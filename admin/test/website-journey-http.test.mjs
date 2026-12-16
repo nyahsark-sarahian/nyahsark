@@ -518,6 +518,100 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(controlItem.response.status, 200);
   assert.equal((await call(env, '/api/app/cart/controls/item?control_id=cstock-missing-control-0001', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/cart/controls', {token: maker.token})).response.status, 403);
+  const emptyEngraving = await call(env, '/api/app/orders/engraving', {token: buyer.token});
+  assert.equal(emptyEngraving.response.status, 200);
+  assert.equal(emptyEngraving.payload.state, 'empty');
+  assert.equal(emptyEngraving.payload.payment_executed, false);
+  assert.equal(emptyEngraving.payload.order_placed, false);
+  assert.equal((await call(env, '/api/app/orders/engraving?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-engrave-buyer',
+      profile_code: 'rosary-cross',
+      label: 'Buyer cannot save',
+      max_chars: 12,
+      allowed_charset: 'LATIN_BASIC'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/engraving', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-engrave-maker',
+      profile_code: 'rosary-cross',
+      label: 'Maker cannot read',
+      max_chars: 12,
+      allowed_charset: 'LATIN_BASIC'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/engraving', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-pay',
+      profile_code: 'rosary-cross',
+      label: 'Would take payment',
+      max_chars: 12,
+      allowed_charset: 'LATIN_BASIC',
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-hebr',
+      profile_code: 'rosary-cross',
+      label: 'Would invent Hebrew goods',
+      max_chars: 12,
+      allowed_charset: 'LATIN_BASIC',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const savedEngraving = await call(env, '/api/app/orders/engraving', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-engrave-0001',
+      profile_code: 'rosary-cross',
+      label: 'Rosary cross inscription',
+      max_chars: 12,
+      allowed_charset: 'LATIN_BASIC'
+    }
+  });
+  assert.equal(savedEngraving.response.status, 201);
+  assert.equal(savedEngraving.payload.payment_executed, false);
+  assert.equal(savedEngraving.payload.order_placed, false);
+  const listedEngraving = await call(env, '/api/app/orders/engraving', {token: buyer.token});
+  assert.equal(listedEngraving.payload.items[0].profile_code, 'rosary-cross');
+  const engravingDetail = await call(env, '/api/app/orders/engraving/profile?profile_code=rosary-cross', {token: buyer.token});
+  assert.equal(engravingDetail.response.status, 200);
+  assert.equal(engravingDetail.payload.max_chars, 12);
+  const acceptedEngraving = await call(env, '/api/app/orders/engraving/preview', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-engrave-text-1',
+      profile_code: 'rosary-cross',
+      text: 'Ave Maria'
+    }
+  });
+  assert.equal(acceptedEngraving.response.status, 201);
+  assert.equal(acceptedEngraving.payload.status, 'ACCEPTED');
+  assert.equal(acceptedEngraving.payload.order_placed, false);
+  assert.equal('text' in acceptedEngraving.payload, false);
+  assert.equal((await call(env, '/api/app/orders/engraving/preview', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-engrave-text-2',
+      profile_code: 'rosary-cross',
+      text: 'This inscription is too long'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

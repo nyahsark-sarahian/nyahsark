@@ -448,6 +448,12 @@ import {
   reviewLanguageContribution,
   submitLanguageContribution
 } from './catholic-language-preservation-service.js';
+import {
+  getEngravingConstraintProfile,
+  listEngravingConstraintProfiles,
+  previewEngravingText,
+  upsertEngravingConstraintProfile
+} from './storefront-engraving-constraint-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -543,6 +549,83 @@ async function memberCatholicCartCapability(env, principal) {
   let binary = '';
   for (const byte of sig) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function engravingPayload(row) {
+  return {
+    profile_id: row.profile_id,
+    profile_code: row.profile_code,
+    label: row.label,
+    max_chars: row.max_chars,
+    allowed_charset: row.allowed_charset,
+    enabled: row.enabled,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    order_placed: false
+  };
+}
+
+function refuseEngravingCommerce(input) {
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true || input?.price || input?.photo || input?.file) {
+    fail(400, 'Engraving checks do not take payment or photos');
+  }
+}
+
+export async function listMemberEngravingProfiles(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseEngravingCommerce(input);
+  const listed = await listEngravingConstraintProfiles(database, memberActor(principal));
+  const items = (listed.items || []).map(engravingPayload);
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, order_placed: false, items};
+}
+
+export async function getMemberEngravingProfile(database, principal, profileCode, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseEngravingCommerce(input);
+  const detail = await getEngravingConstraintProfile(database, profileCode, memberActor(principal));
+  return engravingPayload(detail);
+}
+
+export async function saveMemberEngravingProfile(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseEngravingCommerce(input);
+  const saved = await upsertEngravingConstraintProfile(database, {
+    requestId: requestId(input?.requestId),
+    profileCode: input?.profileCode || input?.profile_code,
+    label: input?.label,
+    maxChars: input?.maxChars ?? input?.max_chars,
+    allowedCharset: input?.allowedCharset || input?.allowed_charset,
+    enabled: input?.enabled
+  }, memberActor(principal));
+  const detail = await getEngravingConstraintProfile(database, saved.profile_code, memberActor(principal));
+  return {...engravingPayload(detail), idempotent: saved.idempotent};
+}
+
+export async function previewMemberEngravingText(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseEngravingCommerce(input);
+  const preview = await previewEngravingText(database, {
+    requestId: requestId(input?.requestId),
+    profileCode: input?.profileCode || input?.profile_code,
+    text: input?.text
+  }, memberActor(principal));
+  return {
+    profile_id: preview.profile_id,
+    profile_code: preview.profile_code,
+    status: preview.status,
+    max_chars: preview.max_chars,
+    allowed_charset: preview.allowed_charset,
+    character_count: preview.character_count,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    order_placed: false,
+    idempotent: preview.idempotent
+  };
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

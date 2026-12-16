@@ -43,6 +43,7 @@
 | 0107 map | Inclusive Artisan member work progress (SRC-06-F009) | LOCAL_TESTED |
 | 0023 map | Inclusive Artisan member QC feedback (SRC-06-F011) | LOCAL_TESTED |
 | 0141 map | Inclusive Artisan member counselor referrals (SRC-06-F017) | LOCAL_TESTED |
+| 0120 map | Catholic engraving constraints (SRC-05-F012) | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

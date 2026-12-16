@@ -70,5 +70,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0107 map | Inclusive Artisan member work progress | `artisan-video-progress` 1/1 |
 | 0023 map | Inclusive Artisan member QC feedback | artisan HTTP 1/1 |
 | 0141 map | Inclusive Artisan member counselor referrals | artisan HTTP 1/1 |
+| 0120 map | Catholic engraving constraints | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

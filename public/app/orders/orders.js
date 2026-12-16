@@ -526,3 +526,106 @@ supportForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   await submitSupport(supportForm);
 });
+
+async function loadEngravingList() {
+  const panel = document.getElementById('engraving-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic engraving limits…');
+  const listed = await authorizedJson('/api/app/orders/engraving');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Engraving limits could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No Catholic engraving limit is listed. This check does not place an order or take payment.'
+      : `${listed.payload.items.map((item) => item.profile_code).join(', ')}. Payment stays off.`
+  );
+}
+
+async function openEngraving(profileCode) {
+  const panel = document.getElementById('engraving-history');
+  paintSurface(panel, 'loading', 'Loading engraving limit…');
+  const detail = await authorizedJson(
+    `/api/app/orders/engraving/profile?profile_code=${encodeURIComponent(profileCode)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Engraving limit could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.label}. Up to ${detail.payload.max_chars} characters. Payment stays off.`
+  );
+}
+
+document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const profileCode = form.elements.namedItem('profile_code').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/engraving/preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('engraving-check'),
+        profile_code: profileCode,
+        text: form.elements.namedItem('text').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('engraving-history'), 'error', result?.error || 'Engraving text could not be checked.');
+      return;
+    }
+    paintSurface(
+      document.getElementById('engraving-history'),
+      'ready',
+      `${result.status}. ${result.character_count} characters. Payment stays off. No order was placed.`
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('engraving-profile-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const profileCode = form.elements.namedItem('profile_code').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/engraving', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('engraving-limit'),
+        profile_code: profileCode,
+        label: form.elements.namedItem('label').value,
+        max_chars: Number(form.elements.namedItem('max_chars').value),
+        allowed_charset: form.elements.namedItem('allowed_charset').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('engraving-history'), 'error', result?.error || 'Engraving limit could not be saved.');
+      return;
+    }
+    await loadEngravingList();
+    await openEngraving(profileCode);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+const engravingParams = new URLSearchParams(location.search);
+if (document.getElementById('engraving-list')) {
+  void loadEngravingList();
+  if (engravingParams.get('profile_code')) void openEngraving(engravingParams.get('profile_code'));
+}

@@ -156,3 +156,59 @@ export async function validateEngravingText(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  return actor.subject;
+}
+
+function isOwner(actor) {
+  return Boolean(actor?.subject && actor.subject === actor.ownerSubject);
+}
+
+function profileRow(row) {
+  return {
+    profile_id: row.id,
+    profile_code: row.profile_code,
+    label: row.label,
+    max_chars: Number(row.max_chars),
+    allowed_charset: row.allowed_charset,
+    enabled: row.enabled === 1,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false
+  };
+}
+
+export async function listEngravingConstraintProfiles(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Engraving constraints are temporarily unavailable');
+  requireActor(actor);
+  const listed = await database.prepare(
+    `SELECT id,profile_code,label,max_chars,allowed_charset,enabled
+     FROM commerce_engraving_constraint_profiles
+     WHERE faith_scope='CATHOLIC' AND enabled=1
+     ORDER BY profile_code ASC LIMIT 20`
+  ).all();
+  const items = (listed.results || []).map(profileRow);
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, items};
+}
+
+export async function getEngravingConstraintProfile(database, profileCode, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Engraving constraints are temporarily unavailable');
+  requireActor(actor);
+  if (typeof profileCode !== 'string' || !CODE_PATTERN.test(profileCode)) invalid('Profile code is invalid');
+  const row = await database.prepare(
+    `SELECT id,profile_code,label,max_chars,allowed_charset,enabled
+     FROM commerce_engraving_constraint_profiles
+     WHERE profile_code=? AND faith_scope='CATHOLIC'`
+  ).bind(profileCode).first();
+  if (!row || (row.enabled !== 1 && !isOwner(actor))) throw new HttpError(404, 'Engraving constraint profile not found');
+  return profileRow(row);
+}
+
+export async function previewEngravingText(database, input, actor) {
+  if (!database?.prepare || typeof database.batch !== 'function') {
+    throw new HttpError(503, 'Engraving constraints are temporarily unavailable');
+  }
+  requireActor(actor);
+  return validateEngravingText(database, input, {...actor, ownerSubject: actor.subject});
+}

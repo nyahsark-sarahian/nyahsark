@@ -87,6 +87,47 @@
       <p id="order-confirmation-copy" class="help">No confirmation is queued for this order. Live email no. Payment instrument data is not shown.</p>
     </section>
 
+    <section id="engraving-list" class="panel" data-state="empty">
+      <h2>Engraving limits</h2>
+      <p id="engraving-list-copy" data-surface-copy>No Catholic engraving limit is listed. This check does not place an order or take payment. Photos stay off.</p>
+    </section>
+    <section id="engraving-history" class="panel" data-state="empty">
+      <h2>Engraving check</h2>
+      <p id="engraving-history-copy" data-surface-copy>No engraving text has been checked. Payment stays off.</p>
+    </section>
+    <form id="engraving-form" class="panel">
+      <h2>Check engraving text</h2>
+      <p>Catholic character limits only. This does not place an order, take payment, or upload a photo. Hebrew/Jewish goods are not invented.</p>
+      <label>Profile
+        <input name="profile_code" type="text" required minlength="2" maxlength="64" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Text
+        <input name="text" type="text" required maxlength="200" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Check text</button>
+    </form>
+    <form id="engraving-profile-form" class="panel">
+      <h2>Save an engraving limit</h2>
+      <p>Owner only. No payment and no photo.</p>
+      <label>Profile code
+        <input name="profile_code" type="text" required minlength="2" maxlength="64" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Label
+        <input name="label" type="text" required maxlength="120">
+      </label>
+      <label>Max characters
+        <input name="max_chars" type="number" required min="1" max="200" value="24">
+      </label>
+      <label>Characters
+        <select name="allowed_charset" required>
+          <option value="LATIN_BASIC">Latin letters, digits, and simple punctuation</option>
+          <option value="LATIN_EXTENDED">Extended letters</option>
+          <option value="DIGITS_SPACE_PUNCT">Digits and punctuation</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save limit</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

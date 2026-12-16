@@ -521,6 +521,9 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-cases/messages': ['POST'],
       '/api/app/orders/confirmation': ['GET'],
       '/api/app/orders/shipment': ['GET'],
+      '/api/app/orders/engraving': ['GET', 'POST'],
+      '/api/app/orders/engraving/profile': ['GET'],
+      '/api/app/orders/engraving/preview': ['POST'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2128,6 +2131,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const orderRef = params.get('order_ref');
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
       ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/engraving/profile') {
+    const profileCode = params.get('profile_code');
+    if (!profileCode || params.getAll('profile_code').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(profileCode)
+      ? `?profile_code=${encodeURIComponent(profileCode)}`
       : null;
   }
   if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages') {

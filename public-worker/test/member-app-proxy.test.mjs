@@ -396,6 +396,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(js, /\/api\/app\/home/);
   assert.match(js, /\/api\/app\/session/);
   assert.match(orders, /\/api\/app\/orders\/item/);
+  assert.match(orders, /engraving-list/);
+  assert.match(orders, /\/api\/app\/orders\/engraving/);
+  assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
   assert.match(orders, /\/api\/app\/orders\/support-case/);
@@ -4731,6 +4734,25 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     request('/api/app/orders/shipment?order_ref=DEMO-ORDER-0001&foo=1', {headers}),
     env
   )).status, 404);
+  const engravingList = await proxyPublicRequest(request('/api/app/orders/engraving', {headers}), env);
+  assert.equal(engravingList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving?foo=1', {headers}), env)).status, 404);
+  const engravingProfile = await proxyPublicRequest(
+    request('/api/app/orders/engraving/profile?profile_code=rosary-cross', {headers}),
+    env
+  );
+  assert.equal(engravingProfile.status, 200);
+  assert.equal(new URL(observed.url).search, '?profile_code=rosary-cross');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving/preview', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
   const opened = await proxyPublicRequest(request('/api/app/orders/support-cases', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

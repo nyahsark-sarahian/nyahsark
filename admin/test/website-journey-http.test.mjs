@@ -7638,6 +7638,94 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...rightsBody, artifact_id: otherRightsArtifact.artifact_id}
   })).response.status, 409);
+  const draftBody = {
+    request_id: 'http-artisan-pub-0001',
+    artifact_id: rightsArtifact.artifact_id,
+    public_title: 'HTTP practice draft',
+    content_classification: 'NEUTRAL'
+  };
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: maker.token,
+    body: draftBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-miss', artifact_id: 'artisan-artf-missing-000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-jew', content_classification: 'JEWISH_RELIGIOUS_CULTURAL'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, photo: 'panel.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-live', published: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-stat', status: 'PUBLISHED'}
+  })).response.status, 400);
+  const createdDraft = await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: draftBody
+  });
+  assert.equal(createdDraft.response.status, 201);
+  assert.equal(createdDraft.payload.artifact_id, rightsArtifact.artifact_id);
+  assert.equal(createdDraft.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(createdDraft.payload.status, 'DRAFT');
+  assert.equal(createdDraft.payload.content_classification, 'NEUTRAL');
+  assert.equal(createdDraft.payload.published, false);
+  assert.equal(createdDraft.payload.dual_default, false);
+  assert.equal(createdDraft.payload.catalog_published, false);
+  assert.equal(createdDraft.payload.payment_executed, false);
+  assert.equal(createdDraft.payload.live_email_sent, false);
+  assert.equal(createdDraft.payload.idempotent, false);
+  assert.equal(JSON.stringify(createdDraft.payload).includes('content_hash'), false);
+  const draftReplay = await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: draftBody
+  });
+  assert.equal(draftReplay.response.status, 200);
+  assert.equal(draftReplay.payload.publication_id, createdDraft.payload.publication_id);
+  assert.equal(draftReplay.payload.status, 'DRAFT');
+  assert.equal(draftReplay.payload.published, false);
+  assert.equal(draftReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, public_title: 'HTTP practice draft revised'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...draftBody, request_id: 'http-artisan-pub-again'}
+  })).response.status, 409);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',

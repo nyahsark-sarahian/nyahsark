@@ -1006,7 +1006,7 @@ import {executeStorefrontMembershipSeo} from './storefront-membership-seo-servic
 import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {buildCheckoutContext, upsertCheckoutShippingOption, upsertCheckoutTaxProfile} from './storefront-checkout-context-service.js';
-import {clearArtisanArtifactRights, createArtisanArtifact} from './artisan-catalog-bridge-service.js';
+import {clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1233,6 +1233,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/submission',
   '/api/app/artisan/reviews',
   '/api/app/artisan/artifacts',
+  '/api/app/artisan/artifacts/publications',
   '/api/app/artisan/artifacts/rights-clear',
   '/api/app/artisan/review',
   '/api/app/artisan/assignment',
@@ -6672,6 +6673,49 @@ async function dispatchMember(request, env, url) {
       rights_status: result.rights_status,
       consent_status: result.consent_status,
       catalog_unassigned: result.catalog_unassigned === true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/artifacts/publications') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Catalog draft body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'artifact_id', 'public_title', 'content_classification',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Catalog draft field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (body.content_classification === 'JEWISH_RELIGIOUS_CULTURAL') {
+      throw new HttpError(400, 'Jewish religious content stays off this draft');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await createArtisanCatalogPublication(env.DB, {
+      requestId: body.request_id,
+      artifactId: body.artifact_id,
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      contentClassification: body.content_classification,
+      publicTitle: body.public_title
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      publication_id: result.publication_id,
+      artifact_id: result.artifact_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      status: 'DRAFT',
+      content_classification: result.content_classification,
+      published: false,
+      dual_default: false,
       catalog_published: false,
       payment_executed: false,
       live_email_sent: false,

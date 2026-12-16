@@ -175,6 +175,23 @@
       </label>
       <button class="button" type="submit">Clear rights</button>
     </form>
+    <form id="publication-draft-form" class="panel">
+      <h2>Save a catalog draft</h2>
+      <p>Owner only. Saves one Catholic draft for a private artifact. It stays unpublished. No payment is taken.</p>
+      <label>Artifact
+        <input name="artifact_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Draft title
+        <input name="public_title" type="text" maxlength="200" autocomplete="off">
+      </label>
+      <label>Classification
+        <select name="content_classification">
+          <option value="NEUTRAL">Neutral</option>
+          <option value="CATHOLIC_RELIGIOUS">Catholic/Christian</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save draft</button>
+    </form>
     <section id="help-list" class="panel" data-state="empty">
       <h2>Help-request list</h2>
       <p id="help-list-copy" data-surface-copy>No coach help requests are listed yet.</p>

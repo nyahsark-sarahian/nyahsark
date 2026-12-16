@@ -127,6 +127,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic checkout tax profile | `POST /api/app/orders/tax-profiles` | LOCAL_TESTED |
 | Catholic checkout context | `POST /api/app/orders/checkout-contexts` | LOCAL_TESTED |
 | Artisan private artifact | `POST /api/app/artisan/artifacts` | LOCAL_TESTED |
+| Artisan catalog draft | `POST /api/app/artisan/artifacts/publications` | LOCAL_TESTED |
 | Artisan artifact rights clear | `POST /api/app/artisan/artifacts/rights-clear` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |

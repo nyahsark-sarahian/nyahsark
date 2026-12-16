@@ -1458,6 +1458,35 @@ document.getElementById('rights-clear-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('publication-draft-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const title = form.elements.namedItem('public_title').value.trim();
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/artifacts/publications', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-draft'),
+        artifact_id: form.elements.namedItem('artifact_id').value,
+        content_classification: form.elements.namedItem('content_classification').value,
+        ...(title ? {public_title: title} : {})
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catalog draft saved. It stays unpublished. No payment was taken.'
+        : (result?.error || 'Catalog draft could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkspace() {
   renderJourneyState('loading', 'Loading artisan workspace…');
   const {response, payload} = await authorizedJson('/api/app/artisan/workspace');

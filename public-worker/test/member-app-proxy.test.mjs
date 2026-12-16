@@ -1547,6 +1547,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /artifact-command-read-form/);
   assert.match(heritage, /need-command-read-form/);
   assert.match(heritage, /transition-command-read-form/);
+  assert.match(heritage, /inventory-command-read-form/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/site/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/artifacts/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/needs/);
@@ -6523,6 +6524,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(heritageTransitionRow.status, 200);
   assert.equal(new URL(observed.url).search, '?transition_id=her-trn-trans-0000000001');
+  const heritageInventoryCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/inventories/command?request_id=http-her-inv-000000001'), env);
+  assert.equal(heritageInventoryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/inventories/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-her-inv-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/inventories/command?request_id=http-her-inv-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/inventories/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/inventories?request_id=http-her-inv-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/inventory?request_id=http-her-inv-000000001'), env)).status, 404);
   const heritageInventoriesProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/inventories'), env);
   assert.equal(heritageInventoriesProxy.status, 200);
   const heritageInventoryRow = await proxyPublicRequest(

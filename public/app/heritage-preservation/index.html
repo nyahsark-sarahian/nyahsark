@@ -180,6 +180,13 @@
       </label>
       <button class="button" type="submit">Open inventory</button>
     </form>
+    <form id="inventory-command-read-form" class="panel">
+      <label>Inventory request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read inventory command</button>
+      <p class="form-note">The run, site, and label stay hidden. The triaged transition command stays triaged.</p>
+    </form>
     <section id="inventory-list" class="panel" data-state="empty">
       <h2>Inventories</h2>
       <p id="inventory-list-copy" data-surface-copy>No inventory snapshots are listed. Snapshots are never rewritten.</p>

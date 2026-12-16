@@ -412,6 +412,27 @@ document.getElementById('transition-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('inventory-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const inventoryRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/inventories/command?request_id=${encodeURIComponent(inventoryRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inventory-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Inventory command read. The run, site, and label stay hidden. The triaged transition command stays triaged.'
+        : (payload?.error || 'The inventory command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('inventory-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

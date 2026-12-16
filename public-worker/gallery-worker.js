@@ -1139,6 +1139,7 @@ function publicRoute(pathname, method) {
       '/api/app/heritage-preservation/transition': ['GET', 'POST'],
       '/api/app/heritage-preservation/transition/command': ['GET'],
       '/api/app/heritage-preservation/inventories': ['GET', 'POST'],
+      '/api/app/heritage-preservation/inventories/command': ['GET'],
       '/api/app/heritage-preservation/inventory': ['GET'],
       '/api/app/heritage-preservation/entries': ['GET', 'POST'],
       '/api/app/heritage-preservation/entry': ['GET'],
@@ -2511,6 +2512,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/inventories/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/heritage-preservation/transition/command') {

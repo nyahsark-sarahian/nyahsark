@@ -133,6 +133,31 @@ function rejectMemorialWrite(row) {
   return row;
 }
 
+function rejectMemorialClosed(row) {
+  if (row?.dedication_visibility && row.dedication_visibility !== 'PRIVATE') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (row?.dedication_consent_recorded === false || row?.memorial_handoff === false || row?.memorial_dedication === false) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (row?.status && row.status !== 'INTENT_RECORDED') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  return row;
+}
+
+function rejectMemorialList(payload, memorialId) {
+  rejectMemorialClosed(payload);
+  if (!memorialId) return payload;
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  const match = items.find((item) => item?.memorial_id === memorialId || item?.intent_id === memorialId);
+  if (match) rejectMemorialClosed(match);
+  return payload;
+}
+
 export const DECADE_TITLES = {
   Joyful: [
     'The Annunciation',
@@ -1443,10 +1468,11 @@ export function createRosaryShell({session, client} = {}) {
     async submitMemorial() {
       return run(async () => {
         route = 'memorial';
-        const created = rejectMemorialWrite(await client.createMemorial({requestId: newRequestId('ros')}));
-        const listed = rejectMemorialWrite(await client.listMemorials());
+        const created = rejectMemorialClosed(rejectMemorialWrite(await client.createMemorial({requestId: newRequestId('ros')})));
+        const memorialId = created.memorial_id || created.intent_id;
+        const listed = rejectMemorialList(rejectMemorialWrite(await client.listMemorials()), memorialId);
         memorials = Array.isArray(listed.items) ? listed.items : [];
-        selectedMemorial = rejectMemorialWrite(await client.getMemorial(created.memorial_id || created.intent_id));
+        selectedMemorial = rejectMemorialClosed(rejectMemorialWrite(await client.getMemorial(memorialId)));
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged Offertory memorial handoff. Dedication stays private. Nothing was charged.';

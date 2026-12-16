@@ -1319,6 +1319,106 @@ test('Rosary coordinated prayer refuses a lighting claim on the write', async ()
   assert.equal(reads, 0);
 });
 
+test('Rosary memorial save refuses an intent that was already settled', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          status: 'SETTLED',
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          charged: false,
+          payment_attempted: false,
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], memorial_handoff: true, charged: false, live_email: false, hardware: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {memorial_id: 'memorial-aaaaaaaa', status: 'INTENT_RECORDED', charged: false, hardware: false};
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial reload refuses a public dedication', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: false,
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listMemorials() {
+        return {
+          memorial_handoff: true,
+          charged: false,
+          live_email: false,
+          hardware: false,
+          items: [{
+            memorial_id: 'memorial-aaaaaaaa',
+            status: 'INTENT_RECORDED',
+            dedication_visibility: 'PRIVATE',
+            dedication_consent_recorded: true,
+            memorial_handoff: true,
+            charged: false,
+            live_email: false,
+            hardware: false
+          }]
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PUBLIC',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          charged: false,
+          live_email: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary memorial save refuses live email on the memorial list', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

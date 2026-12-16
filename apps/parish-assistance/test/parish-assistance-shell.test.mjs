@@ -3164,6 +3164,74 @@ test('Parish assistance appointment propose refuses a non-Catholic scope', async
   assert.equal(reads, 0);
 });
 
+test('Parish assistance appointment confirm refuses a moved start', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'SCHEDULED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        reads += 1;
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', timezone: 'America/New_York', faith_scope: 'CATHOLIC', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+      },
+      async confirmAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', starts_at: 1900086400, state: 'CONFIRMED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const before = reads;
+  const confirmed = shell.confirmAppointment('apt-aaaaaaaa', 'req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await confirmed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance appointment confirm reload refuses a moved start', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SCHEDULED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        if (appointmentReads === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', timezone: 'America/New_York', faith_scope: 'CATHOLIC', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', starts_at: 1900086400, state: 'CONFIRMED', timezone: 'America/New_York', faith_scope: 'CATHOLIC', contact_mode: 'IN_PERSON', live_email: false, aid_promised: false, emergency: false};
+      },
+      async confirmAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', starts_at: 1900000000, state: 'CONFIRMED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const before = appointmentReads;
+  const confirmed = shell.confirmAppointment('apt-aaaaaaaa', 'req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await confirmed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(appointmentReads, before + 1);
+});
+
 test('Parish assistance appointment confirm refuses a different assignment', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

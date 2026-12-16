@@ -1304,6 +1304,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     async confirmAppointment(appointmentId, assistanceRequestId) {
       return run(async () => {
         const expectedAssignmentId = String(appointment?.assignment_id || '').trim();
+        const expectedStartsAt = appointment?.starts_at;
         const confirmed = await client.confirmAppointment({
           requestId: newRequestId('pas'),
           appointmentId
@@ -1318,6 +1319,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (expectedAssignmentId && confirmed.assignment_id && confirmed.assignment_id !== expectedAssignmentId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (expectedStartsAt != null && confirmed.starts_at != null && Number(confirmed.starts_at) !== Number(expectedStartsAt)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CONFIRMED');
@@ -1328,6 +1332,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (expectedAssignmentId && appointment?.assignment_id && appointment.assignment_id !== expectedAssignmentId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (expectedStartsAt != null && appointment?.starts_at != null && Number(appointment.starts_at) !== Number(expectedStartsAt)) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'appointment';

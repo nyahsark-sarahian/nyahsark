@@ -1317,6 +1317,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /\/api\/app\/tribunal\/grants/);
   assert.match(tribunal, /grant-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/documents/);
+  assert.match(tribunal, /document-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/document/);
   assert.match(tribunal, /\/api\/app\/tribunal\/events/);
   assert.match(tribunal, /\/api\/app\/tribunal\/event/);
@@ -4887,6 +4888,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?grant_id=tri-grn-grant-0000000000001');
   const tribunalDocuments = await proxyPublicRequest(request('/api/app/tribunal/documents'), env);
   assert.equal(tribunalDocuments.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/documents?request_id=http-tri-doc-00000001'), env)).status, 404);
+  const tribunalDocumentCommand = await proxyPublicRequest(
+    request('/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001'),
+    env
+  );
+  assert.equal(tribunalDocumentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/documents/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-tri-doc-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/documents/command'), env)).status, 404);
+  const tribunalDocumentsStill = await proxyPublicRequest(request('/api/app/tribunal/documents'), env);
+  assert.equal(tribunalDocumentsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/documents');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/documents?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

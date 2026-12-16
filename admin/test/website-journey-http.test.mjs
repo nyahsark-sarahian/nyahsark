@@ -23354,6 +23354,81 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(tribunalDocument.payload.status, 'RECEIVED');
   assert.equal(tribunalDocument.payload.scan_status, 'QUEUED');
   assert.equal(tribunalDocument.payload.file_uploaded, false);
+  const storedTribunalDocumentCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM tribunal_tracker_commands WHERE request_id=?'
+  ).bind('http-tri-doc-00000001').first();
+  assert.equal(storedTribunalDocumentCommand.action, 'SUBMIT_DOCUMENT');
+  assert.equal(JSON.parse(storedTribunalDocumentCommand.result_json).status, 'RECEIVED');
+  assert.equal(JSON.parse(storedTribunalDocumentCommand.result_json).scan_status, 'QUEUED');
+  assert.equal(JSON.parse(storedTribunalDocumentCommand.result_json).document_type, 'PETITION');
+  assert.equal(JSON.parse(storedTribunalDocumentCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedTribunalDocumentCommand.result_json).canonical_outcome, undefined);
+  assert.equal(JSON.parse(storedTribunalDocumentCommand.result_json).live_email, undefined);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=missing-tri-doc-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents?request_id=http-tri-doc-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/document?request_id=http-tri-doc-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-grn-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-case-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readTribunalDocumentCommand = await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001', {token: ownerToken});
+  assert.equal(readTribunalDocumentCommand.response.status, 200);
+  assert.equal(readTribunalDocumentCommand.payload.found, true);
+  assert.equal(readTribunalDocumentCommand.payload.status, 'RECEIVED');
+  assert.equal(readTribunalDocumentCommand.payload.scan_status, 'QUEUED');
+  assert.equal(readTribunalDocumentCommand.payload.document_type, 'PETITION');
+  assert.equal(readTribunalDocumentCommand.payload.disclosure_state, 'PRIVATE');
+  assert.equal(readTribunalDocumentCommand.payload.version_label, 'v1');
+  assert.equal(readTribunalDocumentCommand.payload.public, false);
+  assert.equal(readTribunalDocumentCommand.payload.receipt_issued, true);
+  assert.equal(readTribunalDocumentCommand.payload.file_uploaded, false);
+  assert.equal(readTribunalDocumentCommand.payload.canonical_outcome, false);
+  assert.equal(readTribunalDocumentCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTribunalDocumentCommand.payload.internal_notes_exposed, false);
+  assert.equal(readTribunalDocumentCommand.payload.autonomous_theology, false);
+  assert.equal(readTribunalDocumentCommand.payload.teaching_authority, false);
+  assert.equal(readTribunalDocumentCommand.payload.can_publish, false);
+  assert.equal(readTribunalDocumentCommand.payload.live_storage, false);
+  assert.equal(readTribunalDocumentCommand.payload.kyc_live, false);
+  assert.equal(readTribunalDocumentCommand.payload.payments_enabled, false);
+  assert.equal(readTribunalDocumentCommand.payload.emergency_dispatch, false);
+  assert.equal(readTribunalDocumentCommand.payload.identity_verified, false);
+  assert.equal(readTribunalDocumentCommand.payload.live_email, false);
+  assert.equal(readTribunalDocumentCommand.payload.live_email_sent, false);
+  assert.equal(readTribunalDocumentCommand.payload.faith_inferred, false);
+  assert.equal(readTribunalDocumentCommand.payload.photo_attached, false);
+  assert.equal(readTribunalDocumentCommand.payload.payment_executed, false);
+  assert.equal(readTribunalDocumentCommand.payload.catalog_published, false);
+  assert.equal(readTribunalDocumentCommand.payload.mark_paid, false);
+  assert.equal(readTribunalDocumentCommand.payload.theology_decided, false);
+  assert.equal(readTribunalDocumentCommand.payload.document_id, undefined);
+  assert.equal(readTribunalDocumentCommand.payload.case_id, undefined);
+  assert.equal(readTribunalDocumentCommand.payload.file_name, undefined);
+  assert.equal(readTribunalDocumentCommand.payload.content_checksum, undefined);
+  assert.equal(readTribunalDocumentCommand.payload.uploaded_by_subject, undefined);
+  assert.equal(readTribunalDocumentCommand.payload.content_hash, undefined);
+  assert.equal(readTribunalDocumentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes(tribunalDocument.payload.document_id), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes(tribunalCase.payload.case_id), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes('petition-http'), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes(tribunalChecksum), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes('GRANT_ACCESS'), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes('OPEN_CASE'), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes('RECORD_STATUS'), false);
+  assert.equal(JSON.stringify(readTribunalDocumentCommand.payload).includes('CATALOG_APPROVED'), false);
+  const tribunalDocumentListCommandStill = await call(env, '/api/app/tribunal/documents', {token: buyer.token});
+  assert.equal(tribunalDocumentListCommandStill.response.status, 200);
+  assert.equal(tribunalDocumentListCommandStill.payload.state, 'ready');
+  assert.equal('file_name' in tribunalDocumentListCommandStill.payload.items[0], false);
+  assert.equal(tribunalDocumentListCommandStill.payload.items[0].document_id, tribunalDocument.payload.document_id);
   const tribunalDocumentDetail = await call(
     env,
     `/api/app/tribunal/document?document_id=${tribunalDocument.payload.document_id}`,
@@ -23428,6 +23503,25 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(tribunalEvent.response.status, 201);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-evt-00000001', {token: ownerToken})).response.status, 404);
+  const documentCommandAfterEvent = await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000001', {token: ownerToken});
+  assert.equal(documentCommandAfterEvent.response.status, 200);
+  assert.equal(documentCommandAfterEvent.payload.status, 'RECEIVED');
+  assert.equal(documentCommandAfterEvent.payload.scan_status, 'QUEUED');
+  assert.equal(documentCommandAfterEvent.payload.file_uploaded, false);
+  assert.equal(documentCommandAfterEvent.payload.canonical_outcome, false);
+  assert.equal(documentCommandAfterEvent.payload.live_email, false);
+  assert.equal(documentCommandAfterEvent.payload.catalog_published, false);
+  assert.equal(documentCommandAfterEvent.payload.mark_paid, false);
+  assert.equal(documentCommandAfterEvent.payload.emergency_dispatch, false);
+  assert.equal(documentCommandAfterEvent.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes('RECORD_STATUS'), false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes('GRANT_ACCESS'), false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes('Case pending'), false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes('petition-http'), false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes(tribunalChecksum), false);
+  assert.equal(JSON.stringify(documentCommandAfterEvent.payload).includes(tribunalDocument.payload.document_id), false);
   assert.equal(tribunalEvent.payload.notification_status, 'QUEUED');
   assert.equal(tribunalEvent.payload.live_email, false);
   const tribunalEventDetail = await call(
@@ -23497,6 +23591,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       version_label: 'v1'
     }
   })).response.status, 404);
+  for (const missedTribunalDocument of ['http-tri-doc-00000002', 'http-tri-doc-00000003', 'http-tri-doc-00000004']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM tribunal_tracker_commands WHERE request_id=?'
+    ).bind(missedTribunalDocument).first(), null);
+  }
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/command?request_id=http-tri-doc-00000004', {token: ownerToken})).response.status, 404);
   const vacantTranslationSources = await call(env, '/api/app/translation/sources', {token: buyer.token});
   assert.equal(vacantTranslationSources.response.status, 200);
   assert.equal(vacantTranslationSources.payload.state, 'empty');

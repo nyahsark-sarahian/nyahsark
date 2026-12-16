@@ -363,6 +363,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Sacramental acceptance command read | Sacramental acceptance command read | FamilyTies HTTP 1/1 |
 | Tribunal case command read | Tribunal case command read | FamilyTies HTTP 1/1 |
 | Tribunal grant command read | Tribunal grant command read | FamilyTies HTTP 1/1 |
+| Tribunal document command read | Tribunal document command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

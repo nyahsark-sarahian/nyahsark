@@ -1916,6 +1916,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (expectedCreatedAt != null && failed.created_at != null && Number(failed.created_at) !== expectedCreatedAt) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (failed.faith_scope && failed.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedNotice = await client.getNotice(value);
         if (selectedNotice.live_email || selectedNotice.sensitive_payload || (selectedNotice.delivery_state && selectedNotice.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
@@ -1939,6 +1942,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (expectedCreatedAt != null && selectedNotice?.created_at != null && Number(selectedNotice.created_at) !== expectedCreatedAt) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedNotice?.faith_scope && selectedNotice.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'notice';

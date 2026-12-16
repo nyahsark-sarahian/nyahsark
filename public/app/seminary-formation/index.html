@@ -183,6 +183,13 @@
       </label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="review-command-read-form" class="panel">
+      <label>Review request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read review command</button>
+      <p class="form-note">The review, assignment, reviewer, and feedback stay hidden. A later research citation does not change this command.</p>
+    </form>
     <section id="review-list" class="panel" data-state="empty">
       <h2>Reviews</h2>
       <p id="review-list-copy" data-surface-copy>No reviews are listed. AI cannot complete formation evaluation.</p>

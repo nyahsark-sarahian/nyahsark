@@ -1507,6 +1507,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /module-command-read-form/);
   assert.match(seminary, /assignment-command-read-form/);
   assert.match(seminary, /submission-command-read-form/);
+  assert.match(seminary, /review-command-read-form/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
@@ -6254,6 +6255,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?submission_id=sfc-sub-submit-00000000001');
   const seminaryReviews = await proxyPublicRequest(request('/api/app/seminary-formation/reviews'), env);
   assert.equal(seminaryReviews.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/reviews');
+  assert.equal(new URL(observed.url).search, '');
+  const seminaryReviewCommand = await proxyPublicRequest(request('/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001'), env);
+  assert.equal(seminaryReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/reviews/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sfc-rev-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/reviews/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/reviews?request_id=http-sfc-rev-000000001'), env)).status, 404);
+  const seminaryReviewsStill = await proxyPublicRequest(request('/api/app/seminary-formation/reviews'), env);
+  assert.equal(seminaryReviewsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/reviews');
+  assert.equal(new URL(observed.url).search, '');
   const seminaryReviewRow = await proxyPublicRequest(
     request('/api/app/seminary-formation/review?review_id=sfc-rev-review-00000000001'),
     env

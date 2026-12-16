@@ -32038,6 +32038,92 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(submissionCommandAfterReview.payload).includes('RECORD_REVIEW'), false);
   assert.equal(JSON.stringify(submissionCommandAfterReview.payload).includes('REVIEWED'), false);
   assert.equal(JSON.stringify(submissionCommandAfterReview.payload).includes('The synthesis correctly distinguishes received revelation from private opinion.'), false);
+  const seminaryReviewStored = await env.DB.prepare(
+    'SELECT action, result_json FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-rev-000000001').first();
+  const seminaryReviewPrior = JSON.parse(seminaryReviewStored.result_json);
+  assert.equal(seminaryReviewStored.action, 'RECORD_REVIEW');
+  assert.equal(seminaryReviewPrior.status, 'RECORDED');
+  assert.equal(seminaryReviewPrior.ai_completed, false);
+  assert.equal(seminaryReviewPrior.faith_scope, 'CATHOLIC');
+  assert.equal(seminaryReviewPrior.reviewer_subject, ownerSubject);
+  assert.equal(seminaryReviewPrior.feedback_summary, 'The synthesis correctly distinguishes received revelation from private opinion.');
+  assert.equal(seminaryReviewPrior.confession_content, undefined);
+  assert.equal(seminaryReviewPrior.eligibility_implied, undefined);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-sub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/submissions/command?request_id=http-sfc-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews?request_id=http-sfc-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/review?request_id=http-sfc-rev-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSeminaryReviewCommand = await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001', {token: ownerToken});
+  assert.equal(readSeminaryReviewCommand.response.status, 200);
+  assert.equal(readSeminaryReviewCommand.payload.found, true);
+  assert.equal(readSeminaryReviewCommand.payload.action, 'RECORD_REVIEW');
+  assert.equal(readSeminaryReviewCommand.payload.status, 'RECORDED');
+  assert.equal(readSeminaryReviewCommand.payload.ai_completed, false);
+  assert.equal(readSeminaryReviewCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSeminaryReviewCommand.payload.eligibility_implied, false);
+  assert.equal(readSeminaryReviewCommand.payload.confession_content, false);
+  assert.equal(readSeminaryReviewCommand.payload.autonomous, false);
+  assert.equal(readSeminaryReviewCommand.payload.autonomous_theology, false);
+  assert.equal(readSeminaryReviewCommand.payload.teaching_authority, false);
+  assert.equal(readSeminaryReviewCommand.payload.canonical_outcome, false);
+  assert.equal(readSeminaryReviewCommand.payload.live_email, false);
+  assert.equal(readSeminaryReviewCommand.payload.live_email_sent, false);
+  assert.equal(readSeminaryReviewCommand.payload.internal_notes_exposed, false);
+  assert.equal(readSeminaryReviewCommand.payload.public, false);
+  assert.equal(readSeminaryReviewCommand.payload.faith_inferred, false);
+  assert.equal(readSeminaryReviewCommand.payload.photo_attached, false);
+  assert.equal(readSeminaryReviewCommand.payload.payment_executed, false);
+  assert.equal(readSeminaryReviewCommand.payload.catalog_published, false);
+  assert.equal(readSeminaryReviewCommand.payload.theology_decided, false);
+  assert.equal(readSeminaryReviewCommand.payload.mark_paid, false);
+  assert.equal(readSeminaryReviewCommand.payload.emergency_dispatch, false);
+  assert.equal(readSeminaryReviewCommand.payload.identity_verified, false);
+  assert.equal(readSeminaryReviewCommand.payload.kyc_live, false);
+  assert.equal(readSeminaryReviewCommand.payload.payments_enabled, false);
+  assert.equal(readSeminaryReviewCommand.payload.file_uploaded, false);
+  assert.equal(readSeminaryReviewCommand.payload.live_storage, false);
+  assert.equal(readSeminaryReviewCommand.payload.money_moved, false);
+  assert.equal(readSeminaryReviewCommand.payload.can_publish, false);
+  assert.equal(readSeminaryReviewCommand.payload.review_id, undefined);
+  assert.equal(readSeminaryReviewCommand.payload.assignment_id, undefined);
+  assert.equal(readSeminaryReviewCommand.payload.reviewer_subject, undefined);
+  assert.equal(readSeminaryReviewCommand.payload.feedback_summary, undefined);
+  assert.equal(readSeminaryReviewCommand.payload.content_hash, undefined);
+  assert.equal(readSeminaryReviewCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenSeminaryReview = JSON.stringify(readSeminaryReviewCommand.payload);
+  assert.equal(hiddenSeminaryReview.includes(seminaryReview.payload.review_id), false);
+  assert.equal(hiddenSeminaryReview.includes(seminaryAssignment.payload.assignment_id), false);
+  assert.equal(hiddenSeminaryReview.includes(ownerSubject), false);
+  assert.equal(hiddenSeminaryReview.includes('The synthesis correctly distinguishes received revelation from private opinion.'), false);
+  assert.equal(hiddenSeminaryReview.includes('SUBMITTED'), false);
+  assert.equal(hiddenSeminaryReview.includes('SUBMIT_ASSIGNMENT'), false);
+  assert.equal(hiddenSeminaryReview.includes('PUBLISHED'), false);
+  assert.equal(hiddenSeminaryReview.includes('ACTIVE'), false);
+  assert.equal(hiddenSeminaryReview.includes('CATALOG_APPROVED'), false);
+  const seminaryReviewList = await call(env, '/api/app/seminary-formation/reviews', {token: buyer.token});
+  assert.equal(seminaryReviewList.response.status, 200);
+  assert.equal('feedback_summary' in seminaryReviewList.payload.items[0], false);
+  assert.equal(seminaryReviewList.payload.items[0].status, 'RECORDED');
+  assert.equal(seminaryReviewList.payload.items[0].ai_completed, false);
+  const submissionCommandAfterReviewRead = await call(env, '/api/app/seminary-formation/submissions/command?request_id=http-sfc-sub-000000001', {token: ownerToken});
+  assert.equal(submissionCommandAfterReviewRead.response.status, 200);
+  assert.equal(submissionCommandAfterReviewRead.payload.action, 'SUBMIT_ASSIGNMENT');
+  assert.equal(submissionCommandAfterReviewRead.payload.status, 'SUBMITTED');
+  assert.equal(JSON.stringify(submissionCommandAfterReviewRead.payload).includes('RECORD_REVIEW'), false);
+  assert.equal(JSON.stringify(submissionCommandAfterReviewRead.payload).includes('RECORDED'), false);
   const seminaryReviewDetail = await call(
     env,
     `/api/app/seminary-formation/review?review_id=${seminaryReview.payload.review_id}`,
@@ -32058,6 +32144,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(publicResource.response.status, 201);
+  const reviewCommandAfterResource = await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001', {token: ownerToken});
+  assert.equal(reviewCommandAfterResource.response.status, 200);
+  assert.equal(reviewCommandAfterResource.payload.action, 'RECORD_REVIEW');
+  assert.equal(reviewCommandAfterResource.payload.status, 'RECORDED');
+  assert.equal(reviewCommandAfterResource.payload.ai_completed, false);
+  assert.equal(JSON.stringify(reviewCommandAfterResource.payload).includes('PUBLISH_RESOURCE'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterResource.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterResource.payload).includes('Catechism of the Catholic Church, nn. 50-73.'), false);
   const publicResourceDetail = await call(
     env,
     `/api/app/seminary-formation/resource?resource_id=${publicResource.payload.resource_id}`,

@@ -132,6 +132,7 @@
 | Catholic seller disclosure read | Catholic seller disclosure read | LOCAL_TESTED |
 | Catholic draft archive | Catholic draft archive | LOCAL_TESTED |
 | Catholic draft restore | Catholic draft restore | LOCAL_TESTED |
+| Catholic draft readiness | Catholic draft readiness | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

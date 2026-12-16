@@ -821,6 +821,27 @@ document.getElementById('restore-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('preview-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const artworkId = form.elements.namedItem('artwork_id').value;
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/archive/preview?artwork_id=${encodeURIComponent(artworkId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft readiness opened. The listing stays unpublished and no payment was taken.'
+        : (result?.error || 'The draft readiness could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

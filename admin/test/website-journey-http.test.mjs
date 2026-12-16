@@ -8228,6 +8228,32 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(reunion.response.status, 201);
   assert.equal(reunion.payload.title, 'HTTP summer reunion');
   assert.equal(reunion.payload.faith_inferred, false);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reunion-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-cmt-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readReunion = await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001', {token: ownerToken});
+  assert.equal(readReunion.response.status, 200);
+  assert.equal(readReunion.payload.found, true);
+  assert.equal(readReunion.payload.status, 'PLANNING');
+  assert.equal(readReunion.payload.faith_inferred, false);
+  assert.equal(readReunion.payload.photo_attached, false);
+  assert.equal(readReunion.payload.live_email_sent, false);
+  assert.equal(readReunion.payload.payment_executed, false);
+  assert.equal(readReunion.payload.catalog_published, false);
+  assert.equal(readReunion.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readReunion.payload).includes(reunion.payload.reunion_id), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes('HTTP summer reunion'), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes('reunion_id'), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes('created_by_subject'), false);
+  assert.equal(JSON.stringify(readReunion.payload).includes('content_hash'), false);
   const reunionDetail = await call(env, `/api/app/family/reunion?reunion_id=${reunion.payload.reunion_id}`, {
     token: contributor.token
   });
@@ -8280,6 +8306,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(reunionRsvp.response.status, 201);
   assert.equal(reunionRsvp.payload.response, 'YES');
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reu-loc-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reu-vote-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions?request_id=http-family-reu-rsvp-0001', {token: ownerToken})).response.status, 404);
+  const reunionCommandStill = await call(env, '/api/app/family/reunions?request_id=http-family-reunion-0001', {token: ownerToken});
+  assert.equal(reunionCommandStill.response.status, 200);
+  assert.equal(reunionCommandStill.payload.status, 'PLANNING');
+  assert.equal(JSON.stringify(reunionCommandStill.payload).includes('HTTP summer reunion'), false);
+  assert.equal(JSON.stringify(reunionCommandStill.payload).includes('HTTP lakeside'), false);
   const reunionRsvpDetail = await call(
     env,
     `/api/app/family/reunions/rsvp?rsvp_id=${reunionRsvp.payload.rsvp_id}`,

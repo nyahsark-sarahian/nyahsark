@@ -3588,6 +3588,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal('reserved_units' in savedMaterial.payload, false);
   assert.equal('available_units' in savedMaterial.payload, false);
   assert.equal(JSON.stringify(savedMaterial.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/materials?request_id=http-material-pool-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/materials?request_id=http-material-pool-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/materials?request_id=http-material-pool-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/materials?request_id=http-material-pool-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readMaterial = await call(env, '/api/app/orders/materials?request_id=http-material-pool-0001', {token: ownerToken});
+  assert.equal(readMaterial.response.status, 200);
+  assert.equal(readMaterial.payload.found, true);
+  assert.equal(readMaterial.payload.material_code, 'http-oak');
+  assert.equal(readMaterial.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readMaterial.payload.counts_hidden, true);
+  assert.equal(readMaterial.payload.catalog_published, false);
+  assert.equal(readMaterial.payload.payment_executed, false);
+  assert.equal(readMaterial.payload.live_email_sent, false);
+  assert.equal(readMaterial.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('4'), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('on_hand_units'), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('reserved_units'), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('available_units'), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('material_pool_id'), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('content_hash'), false);
   const materialReplay = await call(env, '/api/app/orders/materials', {
     method: 'POST',
     token: ownerToken,

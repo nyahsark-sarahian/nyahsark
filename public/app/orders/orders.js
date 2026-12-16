@@ -2636,6 +2636,27 @@ document.getElementById('material-pool-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('material-pool-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/materials?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('material-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Material code read. Counts stay hidden. No payment was taken.'
+        : (result?.error || 'The material code could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadMaterials() {
   const panel = document.getElementById('material-list');
   if (!panel) return;

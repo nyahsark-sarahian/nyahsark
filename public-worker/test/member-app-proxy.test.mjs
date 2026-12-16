@@ -510,6 +510,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /The hold expired/);
   assert.match(orders, /material-list/);
   assert.match(orders, /material-pool-form/);
+  assert.match(orders, /material-pool-read-form/);
   assert.match(orders, /\/api\/app\/orders\/materials/);
   assert.match(orders, /Counts stay hidden/);
   assert.match(orders, /work-date-list/);
@@ -5880,6 +5881,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const materialList = await proxyPublicRequest(request('/api/app/orders/materials', {headers}), env);
   assert.equal(materialList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/materials?foo=1', {headers}), env)).status, 404);
+  const materialPoolRead = await proxyPublicRequest(request('/api/app/orders/materials?request_id=http-material-pool-0001', {headers}), env);
+  assert.equal(materialPoolRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/materials');
+  assert.equal(new URL(observed.url).search, '?request_id=http-material-pool-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/materials', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

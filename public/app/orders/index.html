@@ -1022,6 +1022,14 @@
       </label>
       <button class="button" type="submit">Save material code</button>
     </form>
+    <form id="material-pool-read-form" class="panel">
+      <h2>Read a saved material code</h2>
+      <p>Owner only. Reads a sandbox material code that was already recorded. Counts stay hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read material code</button>
+    </form>
 
     <section id="material-list" class="panel" data-state="empty">
       <h2>Material codes</h2>

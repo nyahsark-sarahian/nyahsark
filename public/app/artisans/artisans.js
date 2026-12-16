@@ -1007,6 +1007,27 @@ document.getElementById('earnings-approve-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('template-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/templates?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('template-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Assignment template command read. The template and title stay hidden. The catalog stays unpublished and nothing was marked paid. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The assignment template could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadTemplateList() {
   const panel = document.getElementById('template-list');
   paintSurface(panel, 'loading', 'Loading assignment templates…');

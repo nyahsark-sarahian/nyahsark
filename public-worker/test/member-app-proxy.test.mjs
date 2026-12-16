@@ -1047,6 +1047,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/earnings/);
   assert.match(artisan, /Live payroll stays off/);
   assert.match(artisan, /template-list/);
+  assert.match(artisan, /template-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/templates/);
   assert.match(artisan, /material-list/);
   assert.match(artisan, /\/api\/app\/artisan\/materials/);
@@ -2854,6 +2855,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/agreements?foo=1'), env)).status, 404);
   const templatesList = await proxyPublicRequest(request('/api/app/artisan/templates'), env);
   assert.equal(templatesList.status, 200);
+  const templateCommand = await proxyPublicRequest(
+    request('/api/app/artisan/templates?request_id=http-artisan-tpl-0001'),
+    env
+  );
+  assert.equal(templateCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/templates');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-tpl-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/templates?request_id=http-artisan-tpl-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/templates?foo=1'), env)).status, 404);
   const templateItem = await proxyPublicRequest(
     request('/api/app/artisan/template?template_id=artisan-tpl-template-00000001'),

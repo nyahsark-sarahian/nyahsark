@@ -758,6 +758,14 @@
       <h2>Assignment templates</h2>
       <p id="template-list-copy" data-surface-copy>No assignment template is listed. Hebrew/Jewish kits are not invented. Live email stays off.</p>
     </section>
+    <form id="template-command-read-form" class="panel">
+      <h2>Read an assignment template command</h2>
+      <p>Owner only. Reads a sandbox template that was already approved. A material reservation stays off this read. The template and title stay hidden. This approval does not publish a catalog. Nothing is marked paid. Faith is not inferred and no email is sent. The template list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read template command</button>
+    </form>
     <section id="template-history" class="panel" data-state="empty">
       <h2>Assignment template</h2>
       <p id="template-history-copy" data-surface-copy>No assignment template is open. Live email stays off.</p>

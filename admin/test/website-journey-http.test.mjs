@@ -11500,6 +11500,58 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(templateDetail.response.status, 200);
   assert.equal(templateDetail.payload.title, 'HTTP large-brush panel kit');
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-mat-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readTemplateCommand = await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001', {token: ownerToken});
+  assert.equal(readTemplateCommand.response.status, 200);
+  assert.equal(readTemplateCommand.payload.found, true);
+  assert.equal(readTemplateCommand.payload.status, 'APPROVED');
+  assert.equal(readTemplateCommand.payload.content_classification, 'NEUTRAL');
+  assert.equal(readTemplateCommand.payload.template_version, 1);
+  assert.equal(readTemplateCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTemplateCommand.payload.live_email_sent, false);
+  assert.equal(readTemplateCommand.payload.faith_inferred, false);
+  assert.equal(readTemplateCommand.payload.photo_attached, false);
+  assert.equal(readTemplateCommand.payload.payment_executed, false);
+  assert.equal(readTemplateCommand.payload.catalog_published, false);
+  assert.equal(readTemplateCommand.payload.mark_paid, false);
+  assert.equal(readTemplateCommand.payload.theology_decided, false);
+  assert.equal('template_id' in readTemplateCommand.payload, false);
+  assert.equal('title' in readTemplateCommand.payload, false);
+  assert.equal('content_hash' in readTemplateCommand.payload, false);
+  assert.equal(JSON.stringify(readTemplateCommand.payload).includes(template.payload.template_id), false);
+  assert.equal(JSON.stringify(readTemplateCommand.payload).includes('HTTP large-brush panel kit'), false);
+  assert.equal((await call(env, '/api/app/artisan/templates?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-tpl-query',
+      title: 'HTTP large-brush panel kit',
+      content_classification: 'NEUTRAL',
+      steps_summary: 'Numbered regions with symbol alternatives.',
+      kit_items_summary: 'Canvas, six labeled paints, large brush.',
+      accommodations_summary: 'One step per screen; no timed drills.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-query', {token: ownerToken})).response.status, 404);
+  const templatesStill = await call(env, '/api/app/artisan/templates', {token: maker.token});
+  assert.equal(templatesStill.response.status, 200);
+  assert.equal(templatesStill.payload.state, 'ready');
+  const templateStill = await call(
+    env,
+    `/api/app/artisan/template?template_id=${template.payload.template_id}`,
+    {token: maker.token}
+  );
+  assert.equal(templateStill.response.status, 200);
+  assert.equal(templateStill.payload.title, 'HTTP large-brush panel kit');
   assert.equal((await call(env, '/api/app/artisan/template', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/materials', {
     method: 'POST',
@@ -11523,6 +11575,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(reserved.response.status, 201);
   assert.equal(reserved.payload.status, 'RESERVED');
+  assert.equal((await call(env, '/api/app/artisan/templates?request_id=http-artisan-mat-0001', {token: ownerToken})).response.status, 404);
+  const templateCommandStill = await call(env, '/api/app/artisan/templates?request_id=http-artisan-tpl-0001', {token: ownerToken});
+  assert.equal(templateCommandStill.response.status, 200);
+  assert.equal(templateCommandStill.payload.status, 'APPROVED');
+  assert.equal(templateCommandStill.payload.catalog_published, false);
+  assert.equal(templateCommandStill.payload.mark_paid, false);
   const listedMaterials = await call(env, '/api/app/artisan/materials', {token: maker.token});
   assert.equal(listedMaterials.response.status, 200);
   assert.equal(listedMaterials.payload.state, 'empty');

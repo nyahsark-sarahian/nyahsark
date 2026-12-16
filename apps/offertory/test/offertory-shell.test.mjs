@@ -2862,6 +2862,96 @@ test('Offertory preference save refuses a canonical home parish', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory post subscribe refuses a subscription that did not stick', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', subscribed: true, live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.subscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory post reload refuses a dropped subscription', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.subscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post unsubscribe refuses a subscription that stayed on', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', subscribed: false, live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory post reload refuses a subscription that stayed on', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, live_email: false, charged: false};
+      },
+      async getPost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
 test('Offertory canceled event refuses live email on the post list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -711,7 +711,9 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           postId: value
         }));
+        if (subscribed.subscribed === false) throw new Error('Offertory app refused a charged or emailed response');
         selectedPost = rejectCharged(await client.getPost(value));
+        if (selectedPost.subscribed === false) throw new Error('Offertory app refused a charged or emailed response');
         route = 'post';
         phase = 'success';
         status = subscribed.subscribed
@@ -726,11 +728,13 @@ export function createOffertoryShell({client, session} = {}) {
           ? String(selectedPost?.post_id || '').trim()
           : String(postId || '').trim();
         if (!value) throw new Error('Choose an announcement first.');
-        rejectCharged(await client.unsubscribePost({
+        const cleared = rejectCharged(await client.unsubscribePost({
           requestId: newRequestId('ofr'),
           postId: value
         }));
+        if (cleared.subscribed === true) throw new Error('Offertory app refused a charged or emailed response');
         selectedPost = rejectCharged(await client.getPost(value));
+        if (selectedPost.subscribed === true) throw new Error('Offertory app refused a charged or emailed response');
         route = 'post';
         phase = 'success';
         status = 'Unsubscribed in-app. No live email.';

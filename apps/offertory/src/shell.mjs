@@ -51,13 +51,21 @@ function rejectPlanFaith(row) {
   return row;
 }
 
+function rejectPlanMoney(row) {
+  rejectCharged(row);
+  rejectPlanFaith(row);
+  if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.payment_method_attached === true) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectPlanList(listed) {
-  rejectCharged(listed);
-  rejectPlanFaith(listed);
-  (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => {
-    rejectCharged(item);
-    rejectPlanFaith(item);
-  });
+  rejectPlanMoney(listed);
+  (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => rejectPlanMoney(item));
   return listed;
 }
 
@@ -68,9 +76,27 @@ function planStatusMatches(row, expected) {
 }
 
 function rejectPlanStatus(row, expected) {
-  rejectCharged(row);
-  rejectPlanFaith(row);
+  rejectPlanMoney(row);
   if (!planStatusMatches(row, expected)) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
+function rejectPlanSchedule(row, expected = {}) {
+  if (expected.cadence && row?.cadence && row.cadence !== expected.cadence) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (Object.hasOwn(expected, 'weekday') && expected.weekday == null && row?.weekday != null) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (Number.isInteger(expected.weekday) && row?.weekday != null && row.weekday !== expected.weekday) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (Object.hasOwn(expected, 'monthDay') && expected.monthDay == null && row?.month_day != null) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (Number.isInteger(expected.monthDay) && row?.month_day != null && row.month_day !== expected.monthDay) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return row;
@@ -1152,20 +1178,23 @@ export function createOffertoryShell({client, session} = {}) {
         requireAllocatableFund();
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectPlanStatus(await client.createRecurringPlan({
+        const monthly = {cadence: 'MONTHLY', weekday: null, monthDay: 1};
+        const created = rejectPlanSchedule(rejectPlanStatus(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
           cadence: 'MONTHLY',
           startDate: '2026-12-01',
           monthDay: 1
-        }), 'ACTIVE');
+        }), 'ACTIVE'), monthly);
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        if (!planStatusMatches(plans.find((item) => item.plan_id === created.plan_id), 'ACTIVE')) {
+        const recordedMonthly = plans.find((item) => item.plan_id === created.plan_id);
+        if (!planStatusMatches(recordedMonthly, 'ACTIVE')) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        selectedPlan = rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE');
+        if (recordedMonthly) rejectPlanSchedule(recordedMonthly, monthly);
+        selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), monthly);
         route = 'plan';
         phase = 'success';
         status = 'Uncharged recurring plan. Scheduled charge stays disabled.';
@@ -1176,20 +1205,23 @@ export function createOffertoryShell({client, session} = {}) {
         requireAllocatableFund();
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectPlanStatus(await client.createRecurringPlan({
+        const weekly = {cadence: 'WEEKLY', weekday: 0, monthDay: null};
+        const created = rejectPlanSchedule(rejectPlanStatus(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
           cadence: 'WEEKLY',
           startDate: '2026-12-06',
           weekday: 0
-        }), 'ACTIVE');
+        }), 'ACTIVE'), weekly);
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        if (!planStatusMatches(plans.find((item) => item.plan_id === created.plan_id), 'ACTIVE')) {
+        const recordedWeekly = plans.find((item) => item.plan_id === created.plan_id);
+        if (!planStatusMatches(recordedWeekly, 'ACTIVE')) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        selectedPlan = rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE');
+        if (recordedWeekly) rejectPlanSchedule(recordedWeekly, weekly);
+        selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), weekly);
         route = 'plan';
         phase = 'success';
         status = 'Uncharged weekly plan. Scheduled charge stays disabled.';
@@ -1200,19 +1232,22 @@ export function createOffertoryShell({client, session} = {}) {
         requireAllocatableFund();
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectPlanStatus(await client.createRecurringPlan({
+        const daily = {cadence: 'DAILY', weekday: null, monthDay: null};
+        const created = rejectPlanSchedule(rejectPlanStatus(await client.createRecurringPlan({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents,
           cadence: 'DAILY',
           startDate: '2026-12-08'
-        }), 'ACTIVE');
+        }), 'ACTIVE'), daily);
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
-        if (!planStatusMatches(plans.find((item) => item.plan_id === created.plan_id), 'ACTIVE')) {
+        const recordedDaily = plans.find((item) => item.plan_id === created.plan_id);
+        if (!planStatusMatches(recordedDaily, 'ACTIVE')) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        selectedPlan = rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE');
+        if (recordedDaily) rejectPlanSchedule(recordedDaily, daily);
+        selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), daily);
         route = 'plan';
         phase = 'success';
         status = 'Uncharged daily plan. Scheduled charge stays disabled.';

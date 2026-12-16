@@ -6546,6 +6546,30 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(locked.payload.idempotent, false);
   assert.equal(JSON.stringify(locked.payload).includes('price'), false);
   assert.equal(JSON.stringify(locked.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-lock-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-lock-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-admit-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-lock-0001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-lock-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readLock = await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-lock-0001', {token: ownerToken});
+  assert.equal(readLock.response.status, 200);
+  assert.equal(readLock.payload.found, true);
+  assert.equal(readLock.payload.status, 'LOCKED');
+  assert.equal(readLock.payload.joins_accepted, false);
+  assert.equal(readLock.payload.live_sfu_bound, false);
+  assert.equal(readLock.payload.photo_attached, false);
+  assert.equal(readLock.payload.live_email_sent, false);
+  assert.equal(readLock.payload.payment_executed, false);
+  assert.equal(readLock.payload.faith_inferred, false);
+  assert.equal(readLock.payload.catalog_published, false);
+  assert.equal(readLock.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readLock.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readLock.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readLock.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readLock.payload).includes('content_hash'), false);
+  const stillAdmitted = await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-admit-001', {token: ownerToken});
+  assert.equal(stillAdmitted.payload.status, 'ADMITTED');
   const lockReplay = await call(env, '/api/app/family/tv/rooms/lock', {
     method: 'POST',
     token: contributor.token,

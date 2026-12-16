@@ -233,6 +233,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family TV invite read | Family TV invite read | FamilyTies HTTP 1/1 |
 | Family TV join read | Family TV join read | FamilyTies HTTP 1/1 |
 | Family TV admission read | Family TV admission read | FamilyTies HTTP 1/1 |
+| Family TV lock read | Family TV lock read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

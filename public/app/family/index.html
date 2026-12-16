@@ -114,6 +114,14 @@
       </label>
       <button class="button" type="submit">Lock room</button>
     </form>
+    <form id="family-tv-lock-read-form" class="panel">
+      <h2>Read a locked TV room</h2>
+      <p>Owner only. Reads a sandbox lock that was already recorded. The room stays hidden. New joins stay off, no email is sent, and live video stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read locked room</button>
+    </form>
     <form id="family-tv-close-form" class="panel">
       <h2>Close a TV room</h2>
       <p>Host only. Ends the room. No email is sent and live video stays off.</p>

@@ -2297,6 +2297,27 @@ reunionRsvpForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-expense-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/expenses?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('expense-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Expense command read. The expense, reunion, and label stay hidden. No payment ran.'
+        : (payload?.error || 'The expense could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 expenseForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = expenseForm.querySelector('button[type="submit"]');

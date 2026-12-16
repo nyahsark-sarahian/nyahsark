@@ -1271,6 +1271,14 @@
       </label>
       <button class="button" type="submit">Open shipment intake</button>
     </form>
+    <form id="shipment-intake-read-form" class="panel">
+      <h2>Read a shipment intake</h2>
+      <p>Owner only. Reads a sandbox intake that was already recorded. The subject, the message, the order, and the tracking number stay hidden. No email is sent and no refund is made.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read shipment intake</button>
+    </form>
     <form id="shipment-lookup-form" class="panel">
       <h2>Check a case from a shipment</h2>
       <p>Owner only. Matches one Catholic case when the order and recorded tracking match. No carrier is called, no email is sent, and no refund is made.</p>

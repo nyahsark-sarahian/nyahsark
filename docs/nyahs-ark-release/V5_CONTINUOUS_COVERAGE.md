@@ -190,6 +190,7 @@
 | Catholic owner case read | Catholic owner case read | LOCAL_TESTED |
 | Catholic shipment message read | Catholic shipment message read | LOCAL_TESTED |
 | Catholic shipment case read | Catholic shipment case read | LOCAL_TESTED |
+| Catholic shipment intake read | Catholic shipment intake read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

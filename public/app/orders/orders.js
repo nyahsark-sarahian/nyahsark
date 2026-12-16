@@ -3133,6 +3133,27 @@ document.getElementById('shipment-intake-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('shipment-intake-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/support-cases/shipment-intake?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Shipment intake read. The message and the tracking number stay hidden. No email was sent and no refund was made.'
+        : (result?.error || 'The shipment intake could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('shipment-lookup-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

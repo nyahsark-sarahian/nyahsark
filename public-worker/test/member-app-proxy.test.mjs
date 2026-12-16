@@ -557,6 +557,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /shipment-case-form/);
   assert.match(orders, /shipment-case-read-form/);
   assert.match(orders, /shipment-intake-form/);
+  assert.match(orders, /shipment-intake-read-form/);
   assert.match(orders, /shipment-lookup-form/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/shipment-lookup/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/shipment-intake/);
@@ -6044,6 +6045,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const shipmentIntakeRead = await proxyPublicRequest(request('/api/app/orders/support-cases/shipment-intake?request_id=http-ship-intake-0001', {headers}), env);
+  assert.equal(shipmentIntakeRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/support-cases/shipment-intake');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ship-intake-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases/shipment-intake?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

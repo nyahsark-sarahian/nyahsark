@@ -4903,6 +4903,34 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedShipmentIntake.payload.idempotent, false);
   assert.equal(JSON.stringify(savedShipmentIntake.payload).includes(trackingNumber), false);
   assert.equal(JSON.stringify(savedShipmentIntake.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?request_id=http-ship-intake-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?request_id=http-ship-intake-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?request_id=http-ship-case-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?request_id=http-ship-intake-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-intake?request_id=http-ship-intake-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readShipmentIntake = await call(env, '/api/app/orders/support-cases/shipment-intake?request_id=http-ship-intake-0001', {token: ownerToken});
+  assert.equal(readShipmentIntake.response.status, 200);
+  assert.equal(readShipmentIntake.payload.found, true);
+  assert.equal(readShipmentIntake.payload.status, 'OPEN');
+  assert.equal(readShipmentIntake.payload.initial_message_received, true);
+  assert.equal(readShipmentIntake.payload.live_email_sent, false);
+  assert.equal(readShipmentIntake.payload.live_refund_executed, false);
+  assert.equal(readShipmentIntake.payload.payment_executed, false);
+  assert.equal(readShipmentIntake.payload.catalog_published, false);
+  assert.equal(readShipmentIntake.payload.faith_inferred, false);
+  assert.equal(readShipmentIntake.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('Box has not arrived'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('Please check the recorded shipment'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('subject_summary'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('body_summary'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('order_ref'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('case_id'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('operation_id'), false);
+  assert.equal(JSON.stringify(readShipmentIntake.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-cases?request_id=http-ship-intake-0001', {token: ownerToken})).response.status, 404);
   const shipmentIntakeReplay = await call(env, '/api/app/orders/support-cases/shipment-intake', {
     method: 'POST',
     token: ownerToken,

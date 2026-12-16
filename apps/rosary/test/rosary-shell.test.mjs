@@ -1744,6 +1744,65 @@ test('Rosary memorial save refuses a commerce checkout on the memorial list', as
   assert.equal(reads, 0);
 });
 
+test('Rosary group accept refuses a different invite', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async acceptGroupInvite() {
+        return {invite_id: 'ros-invite-bbbbbbbb', group_id: 'rosary-grp-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false};
+      },
+      async listGroupInvites() {
+        reads += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const accepted = shell.acceptGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await accepted;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group accept list refuses a different group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async acceptGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', group_id: 'rosary-grp-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false};
+      },
+      async listGroupInvites() {
+        return {
+          items: [{invite_id: 'ros-invite-aaaaaaaa', group_id: 'rosary-grp-bbbbbbbb', status: 'ACCEPTED', live_email: false, hardware: false}],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const accepted = shell.acceptGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await accepted;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary group invite refuses a different invited label', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

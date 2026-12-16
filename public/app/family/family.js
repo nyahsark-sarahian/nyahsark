@@ -2251,6 +2251,27 @@ document.getElementById('family-reunion-vote-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-reunion-rsvp-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/rsvp?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reunion-rsvp-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'RSVP command read. The RSVP, reunion, and account stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The RSVP could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 reunionRsvpForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = reunionRsvpForm.querySelector('button[type="submit"]');

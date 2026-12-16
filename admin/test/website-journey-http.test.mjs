@@ -8386,6 +8386,33 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(voteCommandStill.response.status, 200);
   assert.equal(voteCommandStill.payload.vote_value, 'FOR');
   assert.equal(JSON.stringify(voteCommandStill.payload).includes(contributorSubject), false);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reunion-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-loc-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-vote-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readReunionRsvp = await call(env, '/api/app/family/reunions/rsvp?request_id=http-family-reu-rsvp-0001', {token: ownerToken});
+  assert.equal(readReunionRsvp.response.status, 200);
+  assert.equal(readReunionRsvp.payload.found, true);
+  assert.equal(readReunionRsvp.payload.response, 'YES');
+  assert.equal(readReunionRsvp.payload.guest_count, 1);
+  assert.equal(readReunionRsvp.payload.faith_inferred, false);
+  assert.equal(readReunionRsvp.payload.photo_attached, false);
+  assert.equal(readReunionRsvp.payload.live_email_sent, false);
+  assert.equal(readReunionRsvp.payload.payment_executed, false);
+  assert.equal(readReunionRsvp.payload.catalog_published, false);
+  assert.equal(readReunionRsvp.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes(reunionRsvp.payload.rsvp_id), false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes(reunion.payload.reunion_id), false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes('rsvp_id'), false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes('reunion_id'), false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes('account_subject'), false);
+  assert.equal(JSON.stringify(readReunionRsvp.payload).includes('content_hash'), false);
   const reunionRsvpDetail = await call(
     env,
     `/api/app/family/reunions/rsvp?rsvp_id=${reunionRsvp.payload.rsvp_id}`,

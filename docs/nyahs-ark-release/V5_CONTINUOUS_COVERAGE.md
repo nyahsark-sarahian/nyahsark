@@ -227,6 +227,7 @@
 | Family reunion command read | Family reunion command read | LOCAL_TESTED |
 | Family reunion location read | Family reunion location read | LOCAL_TESTED |
 | Family reunion vote read | Family reunion vote read | LOCAL_TESTED |
+| Family reunion RSVP read | Family reunion RSVP read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

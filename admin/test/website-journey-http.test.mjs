@@ -1578,6 +1578,68 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-order-0001', expected_version: orderVersion + 1, ordered_artwork_ids: currentOrder}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/draft-check?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-query-1', offered_for_sale: false}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-draft-buyer-1', offered_for_sale: false}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'short', offered_for_sale: false}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-sale-01', storefront_key: 'HEBREW_JEWISH', offered_for_sale: false}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-pay-001', offered_for_sale: false, payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-photo-1', offered_for_sale: false, photo: 'x'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-title-1', offered_for_sale: false, title: 'Hidden title'}
+  })).response.status, 400);
+  const checkedDisplayDraft = await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-check-1', offered_for_sale: false}
+  });
+  assert.equal(checkedDisplayDraft.response.status, 201);
+  assert.equal(checkedDisplayDraft.payload.valid, true);
+  assert.equal(checkedDisplayDraft.payload.offered_for_sale, false);
+  assert.equal(checkedDisplayDraft.payload.field_error_count, 0);
+  assert.equal(checkedDisplayDraft.payload.catalog_published, false);
+  assert.equal(checkedDisplayDraft.payload.payment_executed, false);
+  assert.equal(checkedDisplayDraft.payload.photo_accepted, false);
+  assert.equal(checkedDisplayDraft.payload.theology_decided, false);
+  assert.equal(JSON.stringify(checkedDisplayDraft.payload).includes('title'), false);
+  assert.equal(JSON.stringify(checkedDisplayDraft.payload).includes('cents'), false);
+  const replayedDisplayDraft = await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-check-1', offered_for_sale: false}
+  });
+  assert.equal(replayedDisplayDraft.response.status, 200);
+  assert.equal(replayedDisplayDraft.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/draft-check', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-check-1', offered_for_sale: true}
+  })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/ai-budget?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/ai-budget', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/orders/ai-budget?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);

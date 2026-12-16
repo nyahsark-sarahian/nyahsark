@@ -170,6 +170,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic failed image request | Catholic failed image request | persona HTTP 1/1 |
 | Catholic fund activity | Catholic fund activity | persona HTTP 1/1 |
 | Catholic managed sign-in status | Catholic managed sign-in status | persona HTTP 1/1 |
+| Catholic draft check | Catholic draft check | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

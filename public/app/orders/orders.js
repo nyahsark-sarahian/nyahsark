@@ -964,6 +964,32 @@ document.getElementById('store-order-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('draft-check-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/draft-check', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('draft-check'),
+        offered_for_sale: form.elements.namedItem('offered_for_sale').checked === true
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft check opened. No title was saved, no listing was published, and no payment was taken.'
+        : (result?.error || 'The draft could not be checked.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

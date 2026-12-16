@@ -143,6 +143,7 @@
 | Catholic failed image request | Catholic failed image request | LOCAL_TESTED |
 | Catholic fund activity | Catholic fund activity | LOCAL_TESTED |
 | Catholic managed sign-in status | Catholic managed sign-in status | LOCAL_TESTED |
+| Catholic draft check | Catholic draft check | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

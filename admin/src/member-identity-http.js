@@ -958,7 +958,10 @@ import {
   updateCatholicStaffFulfillment
 } from './storefront-staff-order-admin-service.js';
 import {getCatholicMemberOrderConfirmation} from './storefront-snapshot-confirmation-service.js';
-import {getCatholicMemberOrderShipment} from './storefront-snapshot-shipment-service.js';
+import {
+  createCatholicSnapshotShipment,
+  getCatholicMemberOrderShipment
+} from './storefront-snapshot-shipment-service.js';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MEMBER_PATHS = new Set([
@@ -1043,6 +1046,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/staff/fulfillment',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
+  '/api/app/orders/shipments',
   '/api/app/orders/engraving',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/engraving/preview',
@@ -3327,6 +3331,40 @@ async function dispatchMember(request, env, url) {
     return publicJson(await getCatholicMemberOrderShipment(env.DB, url.searchParams.get('order_ref'), {
       subject: principal.subject
     }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/shipments') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Shipment body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'carrier_code', 'tracking_reference',
+      'storefront_key', 'storefront', 'live_carrier_tracking', 'carrier_api_called'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Shipment field is not allowed');
+    const result = await createCatholicSnapshotShipment(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      carrierCode: body.carrier_code,
+      trackingReference: body.tracking_reference,
+      storefrontKey: body.storefront_key || body.storefront,
+      liveCarrierTracking: body.live_carrier_tracking,
+      carrierApiCalled: body.carrier_api_called
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      shipment_id: result.shipment_id,
+      order_reference: result.order_reference,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      carrier_code: result.carrier_code,
+      tracking_reference_masked: result.tracking_reference_masked,
+      status: result.status,
+      carrier_api_called: false,
+      live_carrier_tracking: false,
+      idempotent: result.idempotent
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/engraving') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

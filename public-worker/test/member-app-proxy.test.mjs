@@ -441,6 +441,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-fulfillment-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/fulfillment/);
   assert.match(orders, /Fulfillment recorded/);
+  assert.match(orders, /shipment-form/);
+  assert.match(orders, /\/api\/app\/orders\/shipments/);
+  assert.match(orders, /Live carrier tracking is off/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4984,6 +4987,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/shipments', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/shipments?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/staff/fulfillment?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

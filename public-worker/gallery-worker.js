@@ -532,6 +532,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/staff/fulfillment': ['POST'],
       '/api/app/orders/confirmation': ['GET'],
       '/api/app/orders/shipment': ['GET'],
+      '/api/app/orders/shipments': ['POST'],
       '/api/app/orders/engraving': ['GET', 'POST'],
       '/api/app/orders/engraving/profile': ['GET'],
       '/api/app/orders/engraving/preview': ['POST'],
@@ -1246,6 +1247,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/support-cases/resolve' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/staff/fulfillment' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/shipments' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2324,6 +2327,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(profileCode)
       ? `?profile_code=${encodeURIComponent(profileCode)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/shipments') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/staff' || url.pathname === '/api/app/orders/staff/fulfillment') {
     return [...params].length === 0 ? '' : null;

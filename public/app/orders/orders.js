@@ -1433,6 +1433,34 @@ document.getElementById('staff-fulfillment-form')?.addEventListener('submit', as
 });
 
 if (document.getElementById('support-queue')) void loadSupportQueue();
+document.getElementById('shipment-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/shipments', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('shipment-record'),
+        order_ref: form.elements.namedItem('order_ref').value,
+        carrier_code: form.elements.namedItem('carrier_code').value,
+        tracking_reference: form.elements.namedItem('tracking_reference').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('order-shipment'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Shipment recorded. Masked tracking ${result.tracking_reference_masked}. Live carrier tracking is off.`
+        : (result?.error || 'Shipment could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 if (document.getElementById('staff-list')) void loadStaffOrders();
 if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();

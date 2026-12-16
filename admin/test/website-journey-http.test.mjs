@@ -1604,6 +1604,69 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(staffAudit.response.status, 200);
   assert.equal(staffAudit.payload.items.some((item) => item.to_fulfillment === 'SHIPPED'), true);
   assert.equal((await call(env, '/api/app/orders/staff?foo=1', {token: ownerToken})).response.status, 404);
+  const trackingNumber = 'USPS1A2B3C4D';
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ship-buyer',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-live',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber,
+      live_carrier_tracking: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-invent',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: 'PENDING'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-hebr',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const recordedShipment = await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-0001',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber
+    }
+  });
+  assert.equal(recordedShipment.response.status, 201);
+  assert.equal(recordedShipment.payload.status, 'CREATED');
+  assert.equal(recordedShipment.payload.tracking_reference_masked, '••••3C4D');
+  assert.equal(recordedShipment.payload.live_carrier_tracking, false);
+  assert.equal(recordedShipment.payload.carrier_api_called, false);
+  assert.equal(JSON.stringify(recordedShipment.payload).includes(trackingNumber), false);
+  const buyerShipment = await call(env, '/api/app/orders/shipment?order_ref=HTTP-ORDER-0001', {token: buyer.token});
+  assert.equal(buyerShipment.response.status, 200);
+  assert.equal(buyerShipment.payload.tracking_reference_masked, '••••3C4D');
+  assert.equal(JSON.stringify(buyerShipment.payload).includes(trackingNumber), false);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

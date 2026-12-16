@@ -1013,6 +1013,9 @@ export function createParishAssistanceShell({session, client} = {}) {
     },
     async acceptAssignment(assignmentId) {
       return run(async () => {
+        const expectedReason = selectedAssignment?.assignment_id === assignmentId
+          ? String(selectedAssignment.reason || '')
+          : '';
         const decided = await client.decide({
           requestId: newRequestId('pas'),
           assignmentId,
@@ -1023,6 +1026,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         rejectAssignmentShape(decided, {state: 'ACCEPTED', phase: 'ACTIVE', scheduler: true});
         if (decided.assignment_id && decided.assignment_id !== assignmentId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (expectedReason && decided.reason && decided.reason !== expectedReason) {
           throw new Error('Parish assistance app refused live email.');
         }
         queue = assertQueueClosed(await client.ministerQueue());
@@ -1036,6 +1042,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (decided.request_id && selectedAssignment?.request_id && selectedAssignment.request_id !== decided.request_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (expectedReason && selectedAssignment?.reason && selectedAssignment.reason !== expectedReason) {
           throw new Error('Parish assistance app refused live email.');
         }
         returnRoute = 'queue';

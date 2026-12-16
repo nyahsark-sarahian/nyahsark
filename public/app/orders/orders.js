@@ -1071,6 +1071,26 @@ document.getElementById('catalog-membership-count-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('catalog-search-scope-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/search-scope?storefront_key=CATHOLIC_CHRISTIAN');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic catalog search scope opened. No goods were listed and no faith was inferred.'
+        : (result?.error || 'The Catholic catalog search scope could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('commerce-storefront-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

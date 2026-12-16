@@ -153,6 +153,7 @@
 | Catholic listing assist readiness | Catholic listing assist readiness | LOCAL_TESTED |
 | Catholic catalog scope | Catholic catalog scope | LOCAL_TESTED |
 | Catholic catalog membership count | Catholic catalog membership count | LOCAL_TESTED |
+| Catholic catalog search scope | Catholic catalog search scope | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -519,6 +519,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/legacy-item': ['GET'],
       '/api/app/catalog/public-scope': ['GET'],
       '/api/app/catalog/membership-count': ['GET'],
+      '/api/app/catalog/search-scope': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
@@ -2152,6 +2153,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/catalog/legacy-count',
       '/api/app/catalog/legacy-item',
       '/api/app/catalog/membership-count',
+      '/api/app/catalog/search-scope',
       '/api/app/orders/commerce-storefront',
       '/api/app/orders/ai-budget/policy',
       '/api/app/catalog/item',
@@ -2470,6 +2472,23 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'storefront_key' && key !== 'storefront')) return null;
     if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+  }
+  if (url.pathname === '/api/app/catalog/search-scope') {
+    if (params.has('storefront') && params.has('storefront_key')) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (!storefrontKey || params.getAll(params.has('storefront_key') ? 'storefront_key' : 'storefront').length !== 1) return null;
+    if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams();
+    query.set('storefront_key', storefrontKey);
+    for (const name of ['faith', 'religion']) {
+      if (params.getAll(name).length > 1) return null;
+      const value = params.get(name);
+      if (value === null) continue;
+      if (!/^[A-Za-z][A-Za-z-]{0,40}$/.test(value)) return null;
+      query.set(name, value);
+    }
+    if ([...params.keys()].some((key) => key !== 'storefront_key' && key !== 'storefront' && key !== 'faith' && key !== 'religion')) return null;
+    return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/orders/commerce-storefront') {
     if (params.has('storefront') && params.has('storefront_key')) return null;

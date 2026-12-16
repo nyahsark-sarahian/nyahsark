@@ -516,6 +516,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/legacy-count': ['GET'],
+      '/api/app/catalog/legacy-item': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
@@ -2144,6 +2145,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/cart/quote',
       '/api/app/catalog',
       '/api/app/catalog/legacy-count',
+      '/api/app/catalog/legacy-item',
       '/api/app/orders/ai-budget/policy',
       '/api/app/catalog/item',
       '/api/app/catalog/tags',
@@ -2434,6 +2436,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'storefront_key')) return null;
     if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+  }
+  if (url.pathname === '/api/app/catalog/legacy-item') {
+    const stableId = params.get('stable_id');
+    if (!stableId || params.getAll('stable_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,159}$/.test(stableId)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'stable_id' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({stable_id: stableId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/catalog/tags') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

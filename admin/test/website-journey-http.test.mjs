@@ -1657,6 +1657,32 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(JSON.stringify(legacyCount.payload).includes('currency'), false);
   assert.equal(JSON.stringify(legacyCount.payload).includes('cents'), false);
   assert.equal(JSON.stringify(legacyCount.payload).includes('stable_id'), false);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item?stable_id=http-art-missing-0001&storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item?stable_id=http-art-missing-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item?stable_id=http-art-missing-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/legacy-item?stable_id=http-art-missing-0001', {token: ownerToken})).response.status, 404);
+  const legacyStable = sqlite.prepare(`SELECT a.stable_id AS stable_id
+    FROM catalog_artworks a JOIN catalog_artwork_heads h ON h.artwork_id=a.id
+    WHERE h.archived_at IS NULL AND h.published_revision_id IS NOT NULL
+    LIMIT 1`).get();
+  if (legacyStable?.stable_id) {
+    const legacyItem = await call(env, `/api/app/catalog/legacy-item?stable_id=${encodeURIComponent(legacyStable.stable_id)}`, {token: ownerToken});
+    assert.equal(legacyItem.response.status, 200);
+    assert.equal(legacyItem.payload.found, true);
+    assert.equal(typeof legacyItem.payload.offered_for_sale, 'boolean');
+    assert.equal(typeof legacyItem.payload.sale_ready, 'boolean');
+    assert.equal(legacyItem.payload.catalog_published, false);
+    assert.equal(legacyItem.payload.payment_executed, false);
+    assert.equal(legacyItem.payload.theology_decided, false);
+    assert.equal(JSON.stringify(legacyItem.payload).includes(legacyStable.stable_id), false);
+    assert.equal(JSON.stringify(legacyItem.payload).includes('title'), false);
+    assert.equal(JSON.stringify(legacyItem.payload).includes('cents'), false);
+  } else {
+    assert.equal(legacyCount.payload.item_count, 0);
+  }
   assert.equal((await call(env, '/api/app/ops-health/calibration?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/ops-health/calibration', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/ops-health/calibration?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 404);

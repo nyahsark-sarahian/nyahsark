@@ -116,6 +116,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic private catalog count | `GET /api/app/catalog/legacy-count` | LOCAL_TESTED |
 | Catholic calibration mode | `GET /api/app/ops-health/calibration` | LOCAL_TESTED |
 | Catholic image ceiling | `GET /api/app/orders/ai-budget/policy` | LOCAL_TESTED |
+| Catholic private catalog row | `GET /api/app/catalog/legacy-item` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

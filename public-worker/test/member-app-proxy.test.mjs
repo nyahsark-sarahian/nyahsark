@@ -436,6 +436,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/draft-check/);
   assert.match(orders, /legacy-catalog-count-form/);
   assert.match(orders, /\/api\/app\/catalog\/legacy-count/);
+  assert.match(orders, /legacy-catalog-item-form/);
+  assert.match(orders, /\/api\/app\/catalog\/legacy-item/);
   assert.match(orders, /ai-budget-form/);
   assert.match(orders, /\/api\/app\/orders\/ai-budget/);
   assert.match(orders, /ai-budget-policy-form/);
@@ -5525,6 +5527,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(legacyCount.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/catalog/legacy-count');
   assert.equal(new URL(observed.url).search, '');
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/legacy-item?foo=1', {headers}), env)).status, 404);
+  const legacyItem = await proxyPublicRequest(request('/api/app/catalog/legacy-item?stable_id=http-art-00000001', {headers}), env);
+  assert.equal(legacyItem.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/legacy-item');
+  assert.equal(new URL(observed.url).search, '?stable_id=http-art-00000001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/ai-budget?foo=1', {headers}), env)).status, 404);
   const imageBudget = await proxyPublicRequest(request('/api/app/orders/ai-budget', {headers}), env);
   assert.equal(imageBudget.status, 200);

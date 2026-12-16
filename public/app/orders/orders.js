@@ -1010,6 +1010,27 @@ document.getElementById('legacy-catalog-count-form')?.addEventListener('submit',
   }
 });
 
+document.getElementById('legacy-catalog-item-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const stableId = form.elements.namedItem('stable_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/catalog/legacy-item?stable_id=${encodeURIComponent(stableId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Private catalog row opened. No title was shown and no listing was published.'
+        : (result?.error || 'The private catalog row could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

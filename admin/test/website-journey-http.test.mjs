@@ -8195,6 +8195,48 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(personCommandStill.response.status, 200);
   assert.equal(personCommandStill.payload.living_status, 'UNKNOWN');
   assert.equal(JSON.stringify(personCommandStill.payload).includes('HTTP relative'), false);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-00001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-person-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-person-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readRelationship = await call(env, '/api/app/family/relationships?request_id=http-family-rel-00001', {token: ownerToken});
+  assert.equal(readRelationship.response.status, 200);
+  assert.equal(readRelationship.payload.found, true);
+  assert.equal(readRelationship.payload.relationship_type, 'SIBLING_OF');
+  assert.equal(readRelationship.payload.status, 'PROPOSED');
+  assert.equal(readRelationship.payload.faith_inferred, false);
+  assert.equal(readRelationship.payload.photo_attached, false);
+  assert.equal(readRelationship.payload.live_email_sent, false);
+  assert.equal(readRelationship.payload.payment_executed, false);
+  assert.equal(readRelationship.payload.catalog_published, false);
+  assert.equal(readRelationship.payload.theology_decided, false);
+  assert.equal('relationship_id' in readRelationship.payload, false);
+  assert.equal('family_id' in readRelationship.payload, false);
+  assert.equal('person_a_id' in readRelationship.payload, false);
+  assert.equal('person_b_id' in readRelationship.payload, false);
+  assert.equal('content_hash' in readRelationship.payload, false);
+  assert.equal(JSON.stringify(readRelationship.payload).includes(relationship.payload.relationship_id), false);
+  assert.equal(JSON.stringify(readRelationship.payload).includes(person.payload.person_id), false);
+  assert.equal(JSON.stringify(readRelationship.payload).includes(secondPerson.payload.person_id), false);
+  assert.equal(JSON.stringify(readRelationship.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readRelationship.payload).includes('HTTP sibling'), false);
+  assert.equal(JSON.stringify(readRelationship.payload).includes('HTTP relative'), false);
+  assert.equal((await call(env, '/api/app/family/relationships?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-rel-query',
+      family_id: family.family_id,
+      person_a_id: person.payload.person_id,
+      person_b_id: secondPerson.payload.person_id,
+      relationship_type: 'SIBLING_OF'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/relationships?request_id=http-family-rel-query', {token: ownerToken})).response.status, 404);
   const comment = await call(env, '/api/app/family/comments', {
     method: 'POST',
     token: contributor.token,

@@ -672,7 +672,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/relationship': ['GET'],
       '/api/app/family/comment': ['GET'],
       '/api/app/family/people': ['GET', 'POST'],
-      '/api/app/family/relationships': ['POST'],
+      '/api/app/family/relationships': ['GET', 'POST'],
       '/api/app/family/forum': ['GET', 'POST'],
       '/api/app/family/comments': ['GET', 'POST'],
       '/api/app/family/rsvp': ['GET', 'POST'],
@@ -5929,6 +5929,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
     return `?family_id=${encodeURIComponent(familyId)}`;
+  }
+  if (url.pathname === '/api/app/family/relationships') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/relationship') {
     const relationshipId = params.get('relationship_id');

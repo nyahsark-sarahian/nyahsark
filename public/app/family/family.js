@@ -1959,6 +1959,27 @@ inviteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-relationship-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/relationships?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('relationship-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Relationship command read. The relationship, family, and both people stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The relationship could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-person-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

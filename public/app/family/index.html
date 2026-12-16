@@ -597,6 +597,14 @@
       <label>Starts<input name="starts_at" type="datetime-local" required></label>
       <button class="button" type="submit">Save event</button>
     </form>
+    <form id="family-relationship-command-read-form" class="panel">
+      <h2>Read a family relationship command</h2>
+      <p>Owner only. Reads a sandbox relationship that was already saved. The relationship, family, and both people stay hidden. A person stays off this read. Faith is not inferred and no payment runs. The relationship detail stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read relationship command</button>
+    </form>
     <form id="relationship-form" class="panel" hidden>
       <h2>Add a family relationship</h2>
       <input type="hidden" name="family_id">

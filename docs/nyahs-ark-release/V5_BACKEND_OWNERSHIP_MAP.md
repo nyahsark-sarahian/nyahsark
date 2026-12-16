@@ -267,6 +267,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family household calendar command read | Family household calendar command read | FamilyTies HTTP 1/1 |
 | Family household memory command read | Family household memory command read | FamilyTies HTTP 1/1 |
 | Family RSVP command read | Family RSVP command read | FamilyTies HTTP 1/1 |
+| Family relationship command read | Family relationship command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

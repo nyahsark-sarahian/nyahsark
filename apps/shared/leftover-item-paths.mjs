@@ -194,6 +194,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',
   '/api/app/family/tv/pairing/revoke',
+  '/api/app/family/tv/pairing/status',
   '/api/app/family/tv/rooms',
   '/api/app/family/tv/rooms/admit',
   '/api/app/family/tv/rooms/captions',

@@ -144,6 +144,13 @@
       </label>
       <button class="button" type="submit">Submit attempt</button>
     </form>
+    <form id="attempt-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded attempt</button>
+      <p class="form-note">The attempt, exercise, critique, and uncertainty note stay hidden. The score stays empty. Faith is not inferred.</p>
+    </form>
     <section id="attempt-list" class="panel" data-state="empty">
       <h2>Your attempts</h2>
       <p id="attempt-list-copy" data-surface-copy>No attempts are listed. Conformity scores are not stored.</p>

@@ -301,6 +301,27 @@ document.getElementById('exercise-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('attempt-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ai-literacy/attempts/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('attempt-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Attempt command read. The attempt, exercise, critique, and uncertainty note stay hidden. The score stayed empty.'
+        : (payload?.error || 'The attempt command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('attempt-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

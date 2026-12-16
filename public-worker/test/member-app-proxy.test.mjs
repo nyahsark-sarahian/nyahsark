@@ -1444,6 +1444,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /course-command-read-form/);
   assert.match(literacy, /lesson-command-read-form/);
   assert.match(literacy, /exercise-command-read-form/);
+  assert.match(literacy, /attempt-command-read-form/);
   assert.match(literacy, /This is not autonomous theology/);
   assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(literacy, /data-app-state="empty"/);
@@ -5729,6 +5730,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?exercise_id=ail-ex-exercise-0000000001');
   const literacyAttempts = await proxyPublicRequest(request('/api/app/ai-literacy/attempts'), env);
   assert.equal(literacyAttempts.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts');
+  assert.equal(new URL(observed.url).search, '');
+  const literacyAttemptCommand = await proxyPublicRequest(request('/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001'), env);
+  assert.equal(literacyAttemptCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ail-att-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempts/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempts?request_id=http-ail-att-000000001'), env)).status, 404);
+  const literacyAttemptsStill = await proxyPublicRequest(request('/api/app/ai-literacy/attempts'), env);
+  assert.equal(literacyAttemptsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts');
+  assert.equal(new URL(observed.url).search, '');
   const literacyAttempt = await proxyPublicRequest(
     request('/api/app/ai-literacy/attempt?attempt_id=ail-att-attempt-0000000001'),
     env

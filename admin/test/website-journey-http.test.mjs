@@ -28920,6 +28920,96 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const literacyLessonCommandAfterAttempt = await call(env, '/api/app/ai-literacy/lessons/command?request_id=http-ail-lsn-000000001', {token: ownerToken});
   assert.equal(literacyLessonCommandAfterAttempt.response.status, 200);
   assert.equal(literacyLessonCommandAfterAttempt.payload.status, 'PUBLISHED');
+  const literacyAttemptStored = await env.DB.prepare(
+    'SELECT action, result_json FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-att-000000001').first();
+  const literacyAttemptPrior = JSON.parse(literacyAttemptStored.result_json);
+  assert.equal(literacyAttemptStored.action, 'SUBMIT_ATTEMPT');
+  assert.equal(literacyAttemptPrior.status, 'SUBMITTED');
+  assert.equal(literacyAttemptPrior.conformity_score, null);
+  assert.equal(literacyAttemptPrior.private, true);
+  assert.equal(literacyAttemptPrior.recognized_fabricated_citation, true);
+  assert.equal(literacyAttemptPrior.faith_scope, 'CATHOLIC');
+  assert.equal(literacyAttemptPrior.autonomous_theology, undefined);
+  assert.equal(literacyAttemptPrior.autonomous, undefined);
+  assert.equal(literacyAttemptPrior.public, undefined);
+  assert.equal(literacyAttemptPrior.file_uploaded, undefined);
+  assert.equal(literacyAttemptPrior.money_moved, undefined);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-missing-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts?request_id=http-ail-att-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempt?request_id=http-ail-att-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-ex-0000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-lsn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-crs-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLiteracyAttemptCommand = await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001', {token: ownerToken});
+  assert.equal(readLiteracyAttemptCommand.response.status, 200);
+  assert.equal(readLiteracyAttemptCommand.payload.found, true);
+  assert.equal(readLiteracyAttemptCommand.payload.action, 'SUBMIT_ATTEMPT');
+  assert.equal(readLiteracyAttemptCommand.payload.status, 'SUBMITTED');
+  assert.equal(readLiteracyAttemptCommand.payload.conformity_score, null);
+  assert.equal(readLiteracyAttemptCommand.payload.private, true);
+  assert.equal(readLiteracyAttemptCommand.payload.recognized_fabricated_citation, true);
+  assert.equal(readLiteracyAttemptCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readLiteracyAttemptCommand.payload.autonomous, false);
+  assert.equal(readLiteracyAttemptCommand.payload.autonomous_theology, false);
+  assert.equal(readLiteracyAttemptCommand.payload.teaching_authority, false);
+  assert.equal(readLiteracyAttemptCommand.payload.canonical_outcome, false);
+  assert.equal(readLiteracyAttemptCommand.payload.live_email, false);
+  assert.equal(readLiteracyAttemptCommand.payload.live_email_sent, false);
+  assert.equal(readLiteracyAttemptCommand.payload.internal_notes_exposed, false);
+  assert.equal(readLiteracyAttemptCommand.payload.public, false);
+  assert.equal(readLiteracyAttemptCommand.payload.faith_inferred, false);
+  assert.equal(readLiteracyAttemptCommand.payload.photo_attached, false);
+  assert.equal(readLiteracyAttemptCommand.payload.payment_executed, false);
+  assert.equal(readLiteracyAttemptCommand.payload.catalog_published, false);
+  assert.equal(readLiteracyAttemptCommand.payload.theology_decided, false);
+  assert.equal(readLiteracyAttemptCommand.payload.mark_paid, false);
+  assert.equal(readLiteracyAttemptCommand.payload.emergency_dispatch, false);
+  assert.equal(readLiteracyAttemptCommand.payload.identity_verified, false);
+  assert.equal(readLiteracyAttemptCommand.payload.kyc_live, false);
+  assert.equal(readLiteracyAttemptCommand.payload.payments_enabled, false);
+  assert.equal(readLiteracyAttemptCommand.payload.file_uploaded, false);
+  assert.equal(readLiteracyAttemptCommand.payload.live_storage, false);
+  assert.equal(readLiteracyAttemptCommand.payload.money_moved, false);
+  assert.equal(readLiteracyAttemptCommand.payload.can_publish, false);
+  assert.equal(readLiteracyAttemptCommand.payload.attempt_id, undefined);
+  assert.equal(readLiteracyAttemptCommand.payload.exercise_id, undefined);
+  assert.equal(readLiteracyAttemptCommand.payload.learner_subject, undefined);
+  assert.equal(readLiteracyAttemptCommand.payload.critique_summary, undefined);
+  assert.equal(readLiteracyAttemptCommand.payload.uncertainty_note, undefined);
+  assert.equal(readLiteracyAttemptCommand.payload.content_hash, undefined);
+  assert.equal(readLiteracyAttemptCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes(literacyAttempt.payload.attempt_id), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes(literacyExercise.payload.exercise_id), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes('unsupported'), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes('unsure'), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes('escalated'), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes('PUBLISH_EXERCISE'), false);
+  assert.equal(JSON.stringify(readLiteracyAttemptCommand.payload).includes('CATALOG_APPROVED'), false);
+  const literacyAttemptListCommand = await call(env, '/api/app/ai-literacy/attempts', {token: buyer.token});
+  assert.equal(literacyAttemptListCommand.response.status, 200);
+  assert.equal('critique_summary' in literacyAttemptListCommand.payload.items[0], false);
+  assert.equal('uncertainty_note' in literacyAttemptListCommand.payload.items[0], false);
+  assert.equal(literacyAttemptListCommand.payload.items[0].status, 'SUBMITTED');
+  assert.equal(literacyAttemptListCommand.payload.items[0].conformity_score, null);
+  assert.equal(literacyAttemptListCommand.payload.items[0].private, true);
+  assert.equal(literacyAttemptListCommand.payload.items[0].recognized_fabricated_citation, true);
+  assert.equal(literacyAttemptListCommand.payload.items[0].attempt_id, literacyAttempt.payload.attempt_id);
+  const literacyExerciseCommandStillPublished = await call(env, '/api/app/ai-literacy/exercises/command?request_id=http-ail-ex-0000000001', {token: ownerToken});
+  assert.equal(literacyExerciseCommandStillPublished.response.status, 200);
+  assert.equal(literacyExerciseCommandStillPublished.payload.action, 'PUBLISH_EXERCISE');
+  assert.equal(literacyExerciseCommandStillPublished.payload.status, 'PUBLISHED');
+  assert.equal(literacyExerciseCommandStillPublished.payload.synthetic_only, true);
   const literacyAttemptDetail = await call(
     env,
     `/api/app/ai-literacy/attempt?attempt_id=${literacyAttempt.payload.attempt_id}`,
@@ -28986,6 +29076,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       recognized_fabricated_citation: true
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-att-000000005').first(), null);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000005', {token: ownerToken})).response.status, 404);
+  const literacyAttemptCommandAfterExtra = await call(env, '/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001', {token: ownerToken});
+  assert.equal(literacyAttemptCommandAfterExtra.response.status, 200);
+  assert.equal(literacyAttemptCommandAfterExtra.payload.action, 'SUBMIT_ATTEMPT');
+  assert.equal(literacyAttemptCommandAfterExtra.payload.status, 'SUBMITTED');
+  assert.equal(literacyAttemptCommandAfterExtra.payload.conformity_score, null);
+  assert.equal(literacyAttemptCommandAfterExtra.payload.private, true);
+  assert.equal(literacyAttemptCommandAfterExtra.payload.recognized_fabricated_citation, true);
+  assert.equal(JSON.stringify(literacyAttemptCommandAfterExtra.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(literacyAttemptCommandAfterExtra.payload).includes('PUBLISH_EXERCISE'), false);
+  assert.equal(JSON.stringify(literacyAttemptCommandAfterExtra.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(literacyAttemptCommandAfterExtra.payload).includes('Extra query'), false);
+  assert.equal(JSON.stringify(literacyAttemptCommandAfterExtra.payload).includes(literacyAttempt.payload.attempt_id), false);
+  assert.equal(JSON.stringify(literacyAttemptCommandAfterExtra.payload).includes(literacyExercise.payload.exercise_id), false);
+  const literacyExerciseCommandAfterExtraAttempt = await call(env, '/api/app/ai-literacy/exercises/command?request_id=http-ail-ex-0000000001', {token: ownerToken});
+  assert.equal(literacyExerciseCommandAfterExtraAttempt.response.status, 200);
+  assert.equal(literacyExerciseCommandAfterExtraAttempt.payload.status, 'PUBLISHED');
   const instituteChecksum = 'c'.repeat(64);
   assert.equal((await call(env, '/api/app/institute-knowledge/institutes', {token: buyer.token})).payload.state, 'empty');
   assert.equal((await call(env, '/api/app/institute-knowledge/institutes', {

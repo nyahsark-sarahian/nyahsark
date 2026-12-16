@@ -97,6 +97,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic shipment list | `GET /api/app/orders/shipments` | LOCAL_TESTED |
 | Catholic pending order snapshot | `POST /api/app/orders/snapshots` | LOCAL_TESTED |
 | Catholic staff support note | `POST /api/app/orders/support-cases/staff-notes` | LOCAL_TESTED |
+| Catholic artisan help acknowledgment | `POST /api/app/artisan/helps/acknowledge` | LOCAL_TESTED |
 
 ### Rosary reminder delivery (0149)
 

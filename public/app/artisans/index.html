@@ -166,6 +166,14 @@
       </label>
       <button class="button" type="submit">Request help</button>
     </form>
+    <form id="help-acknowledge-form" class="panel">
+      <h2>Acknowledge coach help</h2>
+      <p>Owner only. Records that a coach saw the in-app request. No email is sent, no text message is sent, and no emergency dispatch runs.</p>
+      <label>Help request
+        <input name="help_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Acknowledge help</button>
+    </form>
     <section id="schedule-list" class="panel" data-state="empty">
       <h2>Schedule list</h2>
       <p id="schedule-list-copy" data-surface-copy>No schedule entries are listed yet.</p>

@@ -2124,6 +2124,32 @@ document.getElementById('schedule-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('help-acknowledge-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/helps/acknowledge', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('help-ack'),
+        help_id: form.elements.namedItem('help_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('help-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Help request acknowledged in the app. No email, text message, or emergency dispatch was sent.'
+        : (result?.error || 'The help request could not be acknowledged.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('help-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

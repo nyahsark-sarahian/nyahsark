@@ -1,5 +1,6 @@
 import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
+import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {
   bootstrapOwner,
   changeMemberPassword,
@@ -1171,6 +1172,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/assignment',
   '/api/app/artisan/time',
   '/api/app/artisan/helps',
+  '/api/app/artisan/helps/acknowledge',
   '/api/app/artisan/help',
   '/api/app/artisan/schedules',
   '/api/app/artisan/schedule',
@@ -5520,6 +5522,41 @@ async function dispatchMember(request, env, url) {
       summary: body.summary
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/helps/acknowledge') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Help acknowledgment body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'help_id', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_sms_sent', 'emergency_dispatch'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Help acknowledgment field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (body.live_email_sent === true || body.live_sms_sent === true) {
+      throw new HttpError(400, 'Live email and text messages stay off');
+    }
+    if (body.emergency_dispatch === true) throw new HttpError(400, 'Emergency dispatch stays off');
+    const result = await acknowledgeArtisanHelpRequest(env.DB, {
+      requestId: body.request_id,
+      helpId: body.help_id
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      help_id: result.help_id,
+      status: result.status,
+      emergency_guarantee: false,
+      live_email_sent: false,
+      live_sms_sent: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/help') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

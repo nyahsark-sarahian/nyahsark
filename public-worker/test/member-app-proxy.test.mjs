@@ -646,6 +646,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time-form/);
   assert.match(artisan, /Record working hours/);
   assert.match(artisan, /help-form/);
+  assert.match(artisan, /help-acknowledge-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/helps\/acknowledge/);
   assert.match(artisan, /Request coach help/);
   assert.match(artisan, /help-history/);
   assert.match(artisan, /help-list/);
@@ -1541,6 +1543,16 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?help_id=artisan-help-help-000000000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/help?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps/acknowledge?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},
     body: '{}'

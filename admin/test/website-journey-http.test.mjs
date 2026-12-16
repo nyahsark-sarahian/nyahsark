@@ -4713,6 +4713,59 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       summary: 'Need a simpler step'
     }
   })).response.status, 404);
+  const helpAckBody = {
+    request_id: 'http-help-ack-0001',
+    help_id: coached.payload.help_id
+  };
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: maker.token,
+    body: {...helpAckBody, request_id: 'http-help-ack-maker'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-hebr1', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-mail1', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-sms01', live_sms_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-emerg1', emergency_dispatch: true}
+  })).response.status, 400);
+  const acknowledgedHelp = await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: helpAckBody
+  });
+  assert.equal(acknowledgedHelp.response.status, 201);
+  assert.equal(acknowledgedHelp.payload.status, 'ACKNOWLEDGED');
+  assert.equal(acknowledgedHelp.payload.emergency_guarantee, false);
+  assert.equal(acknowledgedHelp.payload.live_email_sent, false);
+  assert.equal(acknowledgedHelp.payload.live_sms_sent, false);
+  assert.equal(acknowledgedHelp.payload.payment_executed, false);
+  assert.equal(JSON.stringify(acknowledgedHelp.payload).includes('price'), false);
+  const helpAckReplay = await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: helpAckBody
+  });
+  assert.equal(helpAckReplay.response.status, 200);
+  assert.equal(helpAckReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-again1'}
+  })).response.status, 409);
   const scheduled = await call(env, '/api/app/artisan/schedules', {
     method: 'POST',
     token: maker.token,

@@ -667,6 +667,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assignment': ['GET'],
       '/api/app/artisan/time': ['GET'],
       '/api/app/artisan/helps': ['GET', 'POST'],
+      '/api/app/artisan/helps/acknowledge': ['POST'],
       '/api/app/artisan/help': ['GET'],
       '/api/app/artisan/schedules': ['GET', 'POST'],
       '/api/app/artisan/schedule': ['GET'],
@@ -1274,6 +1275,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/catalog/lifecycle' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/artisan/helps/acknowledge' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/catalog/seo' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/technology-offerings' && method === 'POST'
@@ -2463,6 +2466,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!timeEntryId || params.getAll('time_entry_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(timeEntryId)) return null;
     return `?time_entry_id=${encodeURIComponent(timeEntryId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/helps/acknowledge') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/artisan/help') {
     const helpId = params.get('help_id');

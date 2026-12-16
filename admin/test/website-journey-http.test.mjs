@@ -27518,6 +27518,85 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(financeFundCommandAfterBatch.payload).includes('5000'), false);
   assert.equal(JSON.stringify(financeFundCommandAfterBatch.payload).includes('Building fund'), false);
   assert.equal(JSON.stringify(financeFundCommandAfterBatch.payload).includes(financeFund.payload.fund_id), false);
+  const storedFinanceBatchCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM financial_integrity_commands WHERE request_id=?'
+  ).bind('http-fin-bat-000000001').first();
+  assert.equal(storedFinanceBatchCommand.action, 'IMPORT_BATCH');
+  assert.equal(JSON.parse(storedFinanceBatchCommand.result_json).status, 'IMPORTED');
+  assert.equal(JSON.parse(storedFinanceBatchCommand.result_json).money_moved, false);
+  assert.equal(JSON.parse(storedFinanceBatchCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal(JSON.parse(storedFinanceBatchCommand.result_json).public, undefined);
+  assert.equal(JSON.parse(storedFinanceBatchCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedFinanceBatchCommand.result_json).payment_executed, undefined);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=missing-fin-bat-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches?request_id=http-fin-bat-000000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/batch?request_id=http-fin-bat-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-fnd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFinanceBatchCommand = await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001', {token: ownerToken});
+  assert.equal(readFinanceBatchCommand.response.status, 200);
+  assert.equal(readFinanceBatchCommand.payload.found, true);
+  assert.equal(readFinanceBatchCommand.payload.action, 'IMPORT_BATCH');
+  assert.equal(readFinanceBatchCommand.payload.status, 'IMPORTED');
+  assert.equal(readFinanceBatchCommand.payload.money_moved, false);
+  assert.equal(readFinanceBatchCommand.payload.public, false);
+  assert.equal(readFinanceBatchCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readFinanceBatchCommand.payload.file_uploaded, false);
+  assert.equal(readFinanceBatchCommand.payload.live_storage, false);
+  assert.equal(readFinanceBatchCommand.payload.autonomous_theology, false);
+  assert.equal(readFinanceBatchCommand.payload.teaching_authority, false);
+  assert.equal(readFinanceBatchCommand.payload.can_publish, false);
+  assert.equal(readFinanceBatchCommand.payload.canonical_outcome, false);
+  assert.equal(readFinanceBatchCommand.payload.internal_notes_exposed, false);
+  assert.equal(readFinanceBatchCommand.payload.kyc_live, false);
+  assert.equal(readFinanceBatchCommand.payload.payments_enabled, false);
+  assert.equal(readFinanceBatchCommand.payload.emergency_dispatch, false);
+  assert.equal(readFinanceBatchCommand.payload.identity_verified, false);
+  assert.equal(readFinanceBatchCommand.payload.live_email, false);
+  assert.equal(readFinanceBatchCommand.payload.live_email_sent, false);
+  assert.equal(readFinanceBatchCommand.payload.faith_inferred, false);
+  assert.equal(readFinanceBatchCommand.payload.photo_attached, false);
+  assert.equal(readFinanceBatchCommand.payload.payment_executed, false);
+  assert.equal(readFinanceBatchCommand.payload.catalog_published, false);
+  assert.equal(readFinanceBatchCommand.payload.mark_paid, false);
+  assert.equal(readFinanceBatchCommand.payload.theology_decided, false);
+  assert.equal(readFinanceBatchCommand.payload.batch_id, undefined);
+  assert.equal(readFinanceBatchCommand.payload.source_checksum, undefined);
+  assert.equal(readFinanceBatchCommand.payload.transactions, undefined);
+  assert.equal(readFinanceBatchCommand.payload.org_id, undefined);
+  assert.equal(readFinanceBatchCommand.payload.period_label, undefined);
+  assert.equal(readFinanceBatchCommand.payload.content_hash, undefined);
+  assert.equal(readFinanceBatchCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes(financeBatch.payload.batch_id), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes(httpChecksum), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes(financeFund.payload.fund_id), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('Designated gift'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('Approved capital'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('5000'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('2000'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('2026-Q1'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('parish-fin'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('REGISTER_FUND'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('CREATE_REPORT'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('RECONCILED'), false);
+  assert.equal(JSON.stringify(readFinanceBatchCommand.payload).includes('CATALOG_APPROVED'), false);
+  const financeBatchListCommandStill = await call(env, '/api/app/financial-integrity/batches', {token: buyer.token});
+  assert.equal(financeBatchListCommandStill.response.status, 200);
+  assert.equal(financeBatchListCommandStill.payload.state, 'ready');
+  assert.equal(financeBatchListCommandStill.payload.money_moved, false);
+  assert.equal('source_checksum' in financeBatchListCommandStill.payload.items[0], false);
+  assert.equal(financeBatchListCommandStill.payload.items[0].status, 'IMPORTED');
+  assert.equal(financeBatchListCommandStill.payload.items[0].period_label, '2026-Q1');
+  assert.equal(financeBatchListCommandStill.payload.items[0].batch_id, financeBatch.payload.batch_id);
   const financeBatchDetail = await call(
     env,
     `/api/app/financial-integrity/batch?batch_id=${financeBatch.payload.batch_id}`,
@@ -27569,6 +27648,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(financeReport.response.status, 201);
   assert.equal(financeReport.payload.review_status, 'APPROVED');
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-rpt-000000001', {token: ownerToken})).response.status, 404);
+  const financeBatchCommandAfterReport = await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001', {token: ownerToken});
+  assert.equal(financeBatchCommandAfterReport.response.status, 200);
+  assert.equal(financeBatchCommandAfterReport.payload.status, 'IMPORTED');
+  assert.equal(financeBatchCommandAfterReport.payload.money_moved, false);
+  assert.equal(financeBatchCommandAfterReport.payload.payment_executed, false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes('CREATE_REPORT'), false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes('RECONCILED'), false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes('REGISTER_FUND'), false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes(httpChecksum), false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes('5000'), false);
+  assert.equal(JSON.stringify(financeBatchCommandAfterReport.payload).includes(financeBatch.payload.batch_id), false);
   const financeReportDetail = await call(
     env,
     `/api/app/financial-integrity/report?report_id=${financeReport.payload.report_id}`,
@@ -27662,6 +27754,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       transactions: [{direction: 'INFLOW', amount_cents: 1000, memo: 'Extra query is refused.'}]
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM financial_integrity_commands WHERE request_id=?'
+  ).bind('http-fin-bat-000000005').first(), null);
+  assert.equal((await call(env, '/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000005', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/financial-integrity/reports?foo=1', {
     method: 'POST',
     token: ownerToken,

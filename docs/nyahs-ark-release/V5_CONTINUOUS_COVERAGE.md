@@ -361,6 +361,7 @@
 | Accommodation appeal command read | Accommodation appeal command read | LOCAL_TESTED |
 | Adapted resource command read | Adapted resource command read | LOCAL_TESTED |
 | Designated fund command read | Designated fund command read | LOCAL_TESTED |
+| Financial import batch command read | Financial import batch command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

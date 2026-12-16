@@ -1408,6 +1408,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accommodate), false);
   assert.match(finance, /\/api\/app\/financial-integrity\/funds/);
   assert.match(finance, /fund-command-read-form/);
+  assert.match(finance, /batch-command-read-form/);
   assert.match(finance, /fund-activity-form/);
   assert.match(finance, /\/api\/app\/financial-integrity\/fund\/activity/);
   assert.match(finance, /\/api\/app\/financial-integrity\/batches/);
@@ -5501,6 +5502,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?fund_id=fin-fnd-fund-0000000000001');
   const financeBatches = await proxyPublicRequest(request('/api/app/financial-integrity/batches'), env);
   assert.equal(financeBatches.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/batches?request_id=http-fin-bat-000000001'), env)).status, 404);
+  const financeBatchCommand = await proxyPublicRequest(request('/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001'), env);
+  assert.equal(financeBatchCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/batches/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fin-bat-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/batches/command?request_id=http-fin-bat-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/batches/command'), env)).status, 404);
+  const financeBatchesStill = await proxyPublicRequest(request('/api/app/financial-integrity/batches'), env);
+  assert.equal(financeBatchesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/batches');
+  assert.equal(new URL(observed.url).search, '');
   const financeBatch = await proxyPublicRequest(
     request('/api/app/financial-integrity/batch?batch_id=fin-bat-batch-000000000001'),
     env

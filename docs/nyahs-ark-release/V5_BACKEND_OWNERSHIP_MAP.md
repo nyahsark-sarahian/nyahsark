@@ -388,6 +388,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Accommodation appeal command read | Accommodation appeal command read | FamilyTies HTTP 1/1 |
 | Adapted resource command read | Adapted resource command read | FamilyTies HTTP 1/1 |
 | Designated fund command read | Designated fund command read | FamilyTies HTTP 1/1 |
+| Financial import batch command read | Financial import batch command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

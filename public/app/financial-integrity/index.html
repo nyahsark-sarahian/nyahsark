@@ -93,6 +93,13 @@
       </label>
       <button class="button" type="submit">Import batch</button>
     </form>
+    <form id="batch-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded batch</button>
+      <p class="form-note">The batch, checksum, memos, and amounts stay hidden. Money is not moved. Faith is not inferred.</p>
+    </form>
     <section id="batch-list" class="panel" data-state="empty">
       <h2>Import batches</h2>
       <p id="batch-list-copy" data-surface-copy>No financial batches are listed. Money is not moved.</p>

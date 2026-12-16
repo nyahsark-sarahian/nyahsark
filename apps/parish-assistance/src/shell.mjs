@@ -535,6 +535,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.live_email || recorded.emergency || recorded.aid_promised || (recorded.to_status && recorded.to_status !== 'CANCELLED')) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.faith_scope && recorded.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
@@ -545,6 +548,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (eventId && typeof client.getStatusEvent === 'function') {
           selectedStatusEvent = await client.getStatusEvent(eventId);
           if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised || (selectedStatusEvent.to_status && selectedStatusEvent.to_status !== 'CANCELLED')) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.faith_scope && selectedStatusEvent.faith_scope !== 'CATHOLIC') {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';
@@ -1058,6 +1064,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.live_email || recorded.emergency || recorded.aid_promised || (recorded.to_status && recorded.to_status !== 'COMPLETED')) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.faith_scope && recorded.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(selected.request_id);
         assertRequestClosed(selected);
         const mine = assertRequestListClosed(await client.listMine());
@@ -1067,6 +1076,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (eventId && typeof client.getStatusEvent === 'function') {
           selectedStatusEvent = await client.getStatusEvent(eventId);
           if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised || (selectedStatusEvent.to_status && selectedStatusEvent.to_status !== 'COMPLETED')) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.faith_scope && selectedStatusEvent.faith_scope !== 'CATHOLIC') {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';

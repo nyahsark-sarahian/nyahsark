@@ -91,6 +91,7 @@
 | family tv privacy | FamilyTies TV room privacy | LOCAL_TESTED |
 | family tv privacy read | FamilyTies TV room privacy read | LOCAL_TESTED |
 | family tv caption | FamilyTies TV caption publish | LOCAL_TESTED |
+| family tv preview | FamilyTies TV recording preview marker | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

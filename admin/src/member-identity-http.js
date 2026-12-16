@@ -15,6 +15,7 @@ import {
 } from './familyties-tv-room-service.js';
 import {
   getFamilyTvRoomPrivacy,
+  previewFamilyTvRoomRecording,
   publishFamilyTvRoomCaption,
   setFamilyTvRoomPrivacy
 } from './familyties-tv-privacy-service.js';
@@ -1162,6 +1163,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms/remove',
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/rooms/captions',
+  '/api/app/family/tv/rooms/recording-preview',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
@@ -5232,6 +5234,42 @@ async function dispatchMember(request, env, url) {
       language_code: result.language_code,
       label: result.label,
       status: result.status,
+      media_bytes_stored: false,
+      photo_attached: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms/recording-preview') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV preview body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'room_id', 'storefront_key', 'storefront',
+      'live_email_sent', 'execute_live_recording'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV preview field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (body.execute_live_recording === true) throw new HttpError(400, 'Live recording stays off');
+    const result = await previewFamilyTvRoomRecording(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      executeLiveRecording: false
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      preview_id: result.preview_id,
+      room_id: result.room_id,
+      status: result.status,
+      recording_default_off: true,
+      live_recording_executed: false,
       media_bytes_stored: false,
       photo_attached: false,
       live_email_sent: false,

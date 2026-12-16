@@ -118,6 +118,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | family tv privacy | FamilyTies TV room privacy | FamilyTies HTTP 1/1 |
 | family tv privacy read | FamilyTies TV room privacy read | FamilyTies HTTP 1/1 |
 | family tv caption | FamilyTies TV caption publish | FamilyTies HTTP 1/1 |
+| family tv preview | FamilyTies TV recording preview marker | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

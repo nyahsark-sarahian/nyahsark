@@ -1244,6 +1244,32 @@ document.getElementById('family-tv-caption-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('family-tv-preview-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Saving TV preview marker…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms/recording-preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-preview'),
+        room_id: form.elements.room_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The preview marker could not be saved.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Preview marker saved. Live recording stays off and no recording file was stored.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1111,6 +1111,26 @@ document.getElementById('ai-budget-month-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('ai-assist-capabilities-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/ai-assist/capabilities');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Listing assist readiness opened. No model was called and no listing was published.'
+        : (result?.error || 'Listing assist readiness could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-fail-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

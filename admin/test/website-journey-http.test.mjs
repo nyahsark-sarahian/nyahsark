@@ -1759,6 +1759,24 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(imageMonth.payload.payment_executed, false);
   assert.equal(imageMonth.payload.theology_decided, false);
   assert.equal(JSON.stringify(imageMonth.payload).includes('cents'), false);
+  assert.equal((await call(env, '/api/app/orders/ai-assist/capabilities?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-assist/capabilities', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-assist/capabilities?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-assist/capabilities?photo=1', {token: ownerToken})).response.status, 404);
+  const assistCapabilities = await call(env, '/api/app/orders/ai-assist/capabilities', {token: ownerToken});
+  assert.equal(assistCapabilities.response.status, 200);
+  assert.equal(assistCapabilities.payload.enabled, false);
+  assert.equal(assistCapabilities.payload.binding_configured, false);
+  assert.equal(assistCapabilities.payload.model_configured, false);
+  assert.equal(assistCapabilities.payload.gateway_configured, false);
+  assert.equal(assistCapabilities.payload.json_schema_requested, true);
+  assert.equal(assistCapabilities.payload.prompt_version, 'listing-copilot-v4');
+  assert.equal(assistCapabilities.payload.model_called, false);
+  assert.equal(assistCapabilities.payload.catalog_published, false);
+  assert.equal(assistCapabilities.payload.payment_executed, false);
+  assert.equal(assistCapabilities.payload.theology_decided, false);
+  assert.equal(JSON.stringify(assistCapabilities.payload).includes('llama'), false);
+  assert.equal(JSON.stringify(assistCapabilities.payload).includes('@cf'), false);
   const budgetCreatedAt = Math.floor(Date.now() / 1000);
   const budgetMonth = new Date(budgetCreatedAt * 1000).toISOString().slice(0, 7);
   sqlite.prepare(`INSERT OR IGNORE INTO catalog_ai_budget_months(

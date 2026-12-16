@@ -12,6 +12,7 @@ import {validateEngravingText} from './storefront-engraving-constraint-service.j
 import {readReconciliationReadiness} from './reconciliation-readiness.js';
 import {assertCommerceAllowed, assertPublicationAllowed} from './calibration.js';
 import {exactExecutableCommerceStorefront} from './storefront-commerce-authority.js';
+import {aiAssistCapabilities} from './ai-assist.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {aiBudgetPolicy, failAiInferenceBudget, getAiBudgetStatus, utcBudgetMonth} from './ai-budget.js';
@@ -1175,6 +1176,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/ai-budget',
   '/api/app/orders/ai-budget/policy',
   '/api/app/orders/ai-budget/month',
+  '/api/app/orders/ai-assist/capabilities',
   '/api/app/orders/ai-budget/fail',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
@@ -5035,6 +5037,26 @@ async function dispatchMember(request, env, url) {
     if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
     return publicJson({
       month_utc: utcBudgetMonth(),
+      model_called: false,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/ai-assist/capabilities') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const capabilities = aiAssistCapabilities(env);
+    return publicJson({
+      enabled: capabilities.enabled === true,
+      binding_configured: capabilities.binding_configured === true,
+      model_configured: capabilities.model_configured === true,
+      gateway_configured: capabilities.gateway_configured === true,
+      json_schema_requested: capabilities.json_schema_requested === true,
+      prompt_version: capabilities.prompt_version === 'listing-copilot-v4' ? 'listing-copilot-v4' : 'unavailable',
       model_called: false,
       catalog_published: false,
       payment_executed: false,

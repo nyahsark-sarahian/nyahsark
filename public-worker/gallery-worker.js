@@ -573,6 +573,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/ai-budget': ['GET'],
       '/api/app/orders/ai-budget/policy': ['GET'],
       '/api/app/orders/ai-budget/month': ['GET'],
+      '/api/app/orders/ai-assist/capabilities': ['GET'],
       '/api/app/orders/ai-budget/fail': ['POST'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
@@ -2772,6 +2773,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
   }
   if (url.pathname === '/api/app/orders/ai-budget/month') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/ai-assist/capabilities') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/ai-budget/fail') {

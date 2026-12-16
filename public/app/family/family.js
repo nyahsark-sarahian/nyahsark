@@ -2230,6 +2230,27 @@ locationForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-vote-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/votes?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('vote-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Vote command read. The vote, proposal, reunion, and voter stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The vote could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 reunionRsvpForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = reunionRsvpForm.querySelector('button[type="submit"]');

@@ -253,6 +253,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family forum comment read | Family forum comment read | FamilyTies HTTP 1/1 |
 | Family reunion command read | Family reunion command read | FamilyTies HTTP 1/1 |
 | Family reunion location read | Family reunion location read | FamilyTies HTTP 1/1 |
+| Family reunion vote read | Family reunion vote read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

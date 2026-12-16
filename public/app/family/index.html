@@ -657,6 +657,14 @@
       <label>Location<input name="location_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save location proposal</button>
     </form>
+    <form id="family-reunion-vote-read-form" class="panel">
+      <h2>Read a reunion vote command</h2>
+      <p>Owner only. Reads a sandbox vote that was already saved. The vote, proposal, reunion, and voter stay hidden. Faith is not inferred and no payment runs.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read vote command</button>
+    </form>
     <form id="reunion-rsvp-form" class="panel" hidden>
       <h2>RSVP to a reunion</h2>
       <p>No payment is taken. Guest count stays on this family space.</p>

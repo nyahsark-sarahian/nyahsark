@@ -195,6 +195,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Family forum comment read | `GET /api/app/family/comments?request_id=` | LOCAL_TESTED |
 | Family reunion command read | `GET /api/app/family/reunions?request_id=` | LOCAL_TESTED |
 | Family reunion location read | `GET /api/app/family/reunions/locations?request_id=` | LOCAL_TESTED |
+| Family reunion vote read | `GET /api/app/family/reunions/votes?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

@@ -8319,6 +8319,39 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(vote.response.status, 201);
   assert.equal(vote.payload.vote_value, 'FOR');
+  assert.equal((await call(env, '/api/app/family/reunions/votes', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {request_id: 'http-family-reu-vote-extra1', proposal_id: proposal.payload.proposal_id, vote_value: 'FOR'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reunion-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-loc-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readVote = await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001', {token: ownerToken});
+  assert.equal(readVote.response.status, 200);
+  assert.equal(readVote.payload.found, true);
+  assert.equal(readVote.payload.vote_value, 'FOR');
+  assert.equal(readVote.payload.faith_inferred, false);
+  assert.equal(readVote.payload.photo_attached, false);
+  assert.equal(readVote.payload.live_email_sent, false);
+  assert.equal(readVote.payload.payment_executed, false);
+  assert.equal(readVote.payload.catalog_published, false);
+  assert.equal(readVote.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readVote.payload).includes(vote.payload.vote_id), false);
+  assert.equal(JSON.stringify(readVote.payload).includes(proposal.payload.proposal_id), false);
+  assert.equal(JSON.stringify(readVote.payload).includes(reunion.payload.reunion_id), false);
+  assert.equal(JSON.stringify(readVote.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readVote.payload).includes('vote_id'), false);
+  assert.equal(JSON.stringify(readVote.payload).includes('proposal_id'), false);
+  assert.equal(JSON.stringify(readVote.payload).includes('reunion_id'), false);
+  assert.equal(JSON.stringify(readVote.payload).includes('voter_subject'), false);
+  assert.equal(JSON.stringify(readVote.payload).includes('content_hash'), false);
   const voteDetail = await call(env, `/api/app/family/reunions/vote?vote_id=${vote.payload.vote_id}`, {
     token: contributor.token
   });
@@ -8348,6 +8381,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(locationCommandStill.response.status, 200);
   assert.equal(locationCommandStill.payload.status, 'OPEN');
   assert.equal(JSON.stringify(locationCommandStill.payload).includes('HTTP lakeside'), false);
+  assert.equal((await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-rsvp-0001', {token: ownerToken})).response.status, 404);
+  const voteCommandStill = await call(env, '/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001', {token: ownerToken});
+  assert.equal(voteCommandStill.response.status, 200);
+  assert.equal(voteCommandStill.payload.vote_value, 'FOR');
+  assert.equal(JSON.stringify(voteCommandStill.payload).includes(contributorSubject), false);
   const reunionRsvpDetail = await call(
     env,
     `/api/app/family/reunions/rsvp?rsvp_id=${reunionRsvp.payload.rsvp_id}`,

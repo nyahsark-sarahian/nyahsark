@@ -2669,6 +2669,44 @@ test('Offertory budget save refuses a charged budget read', async () => {
   assert.equal(writes, 0);
 });
 
+test('Offertory plan cancel refuses a paid plan on the plan list', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-aaaaaaaa', charged: false, payment_attempted: false, scheduled_charge_enabled: false, last_payment_status: 'FAILED'};
+      },
+      async listRecurringPlans() {
+        return {
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false,
+            last_payment_status: 'SUCCEEDED'
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', charged: false, payment_attempted: false, scheduled_charge_enabled: false, last_payment_status: 'FAILED'};
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory budget save refuses settled cents', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -24,8 +24,13 @@ const PASTORAL_CATEGORY = {
   SACRAMENTAL: 'HOMEBOUND_COMMUNION'
 };
 
+const PAID_PLAN_STATUS = new Set(['SUCCEEDED', 'PAID', 'SETTLED', 'CAPTURED']);
+
 function rejectCharged(payload) {
   if (payload?.charged || payload?.payment_attempted || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name || payload?.charged_extra || payload?.card_on_file) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (PAID_PLAN_STATUS.has(String(payload?.last_payment_status || '').toUpperCase())) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;

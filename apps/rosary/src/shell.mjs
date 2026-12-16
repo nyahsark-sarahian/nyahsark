@@ -979,18 +979,35 @@ export function createRosaryShell({session, client} = {}) {
           ? String(selectedGroup?.group_id || '').trim()
           : String(groupId || '').trim();
         if (!value) throw new Error('Choose a prayer group first.');
+        const invitedLabel = groupName || 'Local sandbox member';
         const created = rejectInviteWrite(await client.createGroupInvite({
           requestId: newRequestId('ros'),
           groupId: value,
-          invitedLabel: groupName || 'Local sandbox member'
+          invitedLabel
         }));
         rejectInviteStatus(created, 'IN_APP_QUEUED', created.invite_id);
+        if (created.invited_label && created.invited_label !== invitedLabel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        const createdItems = Array.isArray(created.items) ? created.items : [];
+        const createdMatch = createdItems.find((item) => item?.invite_id === created.invite_id);
+        if (createdMatch?.invited_label && createdMatch.invited_label !== invitedLabel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         const listed = rejectInviteStatus(rejectInviteWrite(await client.listGroupInvites(value)), 'IN_APP_QUEUED', created.invite_id);
-        groupInvites = Array.isArray(listed.items) ? listed.items : [];
+        const listedItems = Array.isArray(listed.items) ? listed.items : [];
+        const listedMatch = listedItems.find((item) => item?.invite_id === created.invite_id);
+        if (listedMatch?.invited_label && listedMatch.invited_label !== invitedLabel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        groupInvites = listedItems;
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
         const found = rejectInviteStatus(groupInvites.find((item) => item && item.invite_id === created.invite_id) || created, 'IN_APP_QUEUED');
+        if (found?.invited_label && found.invited_label !== invitedLabel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';
         phase = 'success';

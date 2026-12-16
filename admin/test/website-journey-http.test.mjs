@@ -7936,6 +7936,32 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(person.response.status, 201);
+  assert.equal((await call(env, '/api/app/family/people', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-person-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-person-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-person-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-decline-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-person-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-person-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-person-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readPerson = await call(env, '/api/app/family/people?request_id=http-family-person-0001', {token: ownerToken});
+  assert.equal(readPerson.response.status, 200);
+  assert.equal(readPerson.payload.found, true);
+  assert.equal(readPerson.payload.living_status, 'UNKNOWN');
+  assert.equal(readPerson.payload.privacy_level, 'FAMILY_ONLY');
+  assert.equal(readPerson.payload.faith_inferred, false);
+  assert.equal(readPerson.payload.photo_attached, false);
+  assert.equal(readPerson.payload.live_email_sent, false);
+  assert.equal(readPerson.payload.payment_executed, false);
+  assert.equal(readPerson.payload.catalog_published, false);
+  assert.equal(readPerson.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readPerson.payload).includes(person.payload.person_id), false);
+  assert.equal(JSON.stringify(readPerson.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readPerson.payload).includes('HTTP relative'), false);
+  assert.equal(JSON.stringify(readPerson.payload).includes('person_id'), false);
+  assert.equal(JSON.stringify(readPerson.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readPerson.payload).includes('display_name'), false);
+  assert.equal(JSON.stringify(readPerson.payload).includes('content_hash'), false);
   const treeReady = await call(env, `/api/app/family/tree?family_id=${family.family_id}`, {token: contributor.token});
   assert.equal(treeReady.response.status, 200);
   assert.equal(treeReady.payload.state, 'ready');
@@ -8058,6 +8084,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(relationship.response.status, 201);
+  assert.equal((await call(env, '/api/app/family/people?request_id=http-family-rel-00001', {token: ownerToken})).response.status, 404);
+  const personCommandStill = await call(env, '/api/app/family/people?request_id=http-family-person-0001', {token: ownerToken});
+  assert.equal(personCommandStill.response.status, 200);
+  assert.equal(personCommandStill.payload.living_status, 'UNKNOWN');
+  assert.equal(JSON.stringify(personCommandStill.payload).includes('HTTP relative'), false);
   const comment = await call(env, '/api/app/family/comments', {
     method: 'POST',
     token: contributor.token,

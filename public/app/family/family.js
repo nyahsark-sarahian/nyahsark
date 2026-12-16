@@ -1959,6 +1959,27 @@ inviteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-person-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/people?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('person-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Person command read. The person, family, and display name stay hidden. Faith was not inferred.'
+        : (payload?.error || 'The person could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 personForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = personForm.querySelector('button[type="submit"]');

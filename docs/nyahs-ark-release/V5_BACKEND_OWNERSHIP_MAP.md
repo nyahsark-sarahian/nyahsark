@@ -247,6 +247,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family TV media revocation read | Family TV media revocation read | FamilyTies HTTP 1/1 |
 | Family invitation command read | Family invitation command read | FamilyTies HTTP 1/1 |
 | Family invitation decline read | Family invitation decline read | FamilyTies HTTP 1/1 |
+| Family person command read | Family person command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

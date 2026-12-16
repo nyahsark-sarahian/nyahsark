@@ -687,6 +687,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /accept-read-form/);
   assert.match(family, /family-invitation-command-read-form/);
   assert.match(family, /family-invitation-decline-read-form/);
+  assert.match(family, /family-person-command-read-form/);
   assert.match(family, /family-tv-room-form/);
   assert.match(family, /family-tv-room-read-form/);
   assert.match(family, /family-tv-invite-form/);
@@ -1770,6 +1771,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(person.status, 200);
   assert.equal(new URL(observed.url).search, '?person_id=family-person-0000000001');
+  const personCommand = await proxyPublicRequest(
+    request('/api/app/family/people?request_id=http-family-person-0001'),
+    env
+  );
+  assert.equal(personCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/people');
+  assert.equal(new URL(observed.url).search, '?request_id=http-family-person-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/people?request_id=http-family-person-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/person?request_id=http-family-person-0001'), env)).status, 404);
   const versions = await proxyPublicRequest(
     request('/api/app/vault/document/versions?document_id=vault-doc-document-0000001'),
     env

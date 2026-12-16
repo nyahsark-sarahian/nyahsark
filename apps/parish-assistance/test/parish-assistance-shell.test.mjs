@@ -5311,6 +5311,130 @@ test('Parish assistance assignment reload refuses an active proposal', async () 
   assert.equal(reads, 1);
 });
 
+test('Parish assistance assignment decline refuses a different reason', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getAssignment() {
+        reads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'PROPOSED',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false
+        };
+      },
+      async decide() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          reason: 'Sent by email.',
+          state: 'REJECTED',
+          assignment_phase: 'REJECTED',
+          scheduler_active: false,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        reads += 1;
+        return {live_email: false, emergency: false, open_requests: [], proposed_assignments: [], accepted_assignments: []};
+      }
+    }
+  });
+  await shell.openAssignment('asg-aaaaaaaa');
+  const before = reads;
+  const declined = shell.rejectAssignment('asg-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await declined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance assignment decline reload refuses a different reason', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let assignmentReads = 0;
+  let queueReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getAssignment() {
+        assignmentReads += 1;
+        if (assignmentReads === 1) {
+          return {
+            assignment_id: 'asg-aaaaaaaa',
+            request_id: 'req-aaaaaaaa',
+            reason: 'Human coordinator assigned a verified priest. No availability promise.',
+            state: 'PROPOSED',
+            live_email: false,
+            emergency: false,
+            in_service: false,
+            full_notes: false
+          };
+        }
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          reason: 'Sent by email.',
+          state: 'REJECTED',
+          assignment_phase: 'REJECTED',
+          scheduler_active: false,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async decide() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          state: 'REJECTED',
+          assignment_phase: 'REJECTED',
+          scheduler_active: false,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        queueReads += 1;
+        return {live_email: false, emergency: false, open_requests: [], proposed_assignments: [], accepted_assignments: []};
+      }
+    }
+  });
+  await shell.openAssignment('asg-aaaaaaaa');
+  const before = assignmentReads;
+  const declined = shell.rejectAssignment('asg-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await declined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(queueReads, 1);
+  assert.equal(assignmentReads, before + 1);
+});
+
 test('Parish assistance assignment decline reload refuses a different request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

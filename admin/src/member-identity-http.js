@@ -1236,6 +1236,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/artifacts/publications',
   '/api/app/artisan/artifacts/publications/content-review',
   '/api/app/artisan/artifacts/publications/approve',
+  '/api/app/artisan/artifacts/publications/catalog-approve',
   '/api/app/artisan/artifacts/rights-clear',
   '/api/app/artisan/review',
   '/api/app/artisan/assignment',
@@ -6851,6 +6852,70 @@ async function dispatchMember(request, env, url) {
       throw new HttpError(409, 'Publication stays unpublished');
     }
     return approvalPayload(result, result.idempotent === true);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/artifacts/publications/catalog-approve') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Catalog approval body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'publication_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Catalog approval field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const publication = await env.DB.prepare(
+      `SELECT id,status,storefront_key,content_classification
+       FROM artisan_catalog_publications WHERE id=?`
+    ).bind(body.publication_id).first();
+    if (!publication) throw new HttpError(404, 'Publication not found');
+    if (publication.storefront_key !== 'CATHOLIC_CHRISTIAN') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (publication.content_classification === 'JEWISH_RELIGIOUS_CULTURAL') {
+      throw new HttpError(400, 'Jewish religious content stays off this catalog approval');
+    }
+    const catalogPayload = (result, idempotent) => publicJson({
+      publication_id: result.publication_id,
+      artifact_id: result.artifact_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      status: 'CATALOG_APPROVED',
+      published: false,
+      catalog_published: false,
+      disability_exposed: false,
+      faith_inferred: false,
+      payment_executed: false,
+      live_email_sent: false,
+      idempotent
+    }, idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    if (publication.status !== 'APPROVED') {
+      const prior = await env.DB.prepare(
+        `SELECT action,result_json FROM artisan_catalog_bridge_commands WHERE request_id=?`
+      ).bind(body.request_id).first();
+      if (prior?.action === 'ADVANCE_PUBLICATION' && publication.status === 'CATALOG_APPROVED') {
+        const stored = JSON.parse(prior.result_json);
+        if (stored.publication_id === publication.id && stored.status === 'CATALOG_APPROVED' && stored.published !== true) {
+          return catalogPayload(stored, true);
+        }
+      }
+      throw new HttpError(409, 'Only an approved row can be catalog-approved');
+    }
+    const actor = {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    };
+    const result = await advanceArtisanCatalogPublication(env.DB, {
+      requestId: body.request_id,
+      publicationId: body.publication_id
+    }, actor);
+    if (result.status !== 'CATALOG_APPROVED' || result.published === true) {
+      throw new HttpError(409, 'Publication stays unpublished');
+    }
+    return catalogPayload(result, result.idempotent === true);
   }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/artifacts/rights-clear') {
     if (url.search) throw new HttpError(404, 'Not found');

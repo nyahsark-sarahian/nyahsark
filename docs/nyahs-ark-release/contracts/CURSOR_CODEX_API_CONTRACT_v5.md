@@ -130,6 +130,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Artisan catalog draft | `POST /api/app/artisan/artifacts/publications` | LOCAL_TESTED |
 | Artisan content review | `POST /api/app/artisan/artifacts/publications/content-review` | LOCAL_TESTED |
 | Artisan content approval | `POST /api/app/artisan/artifacts/publications/approve` | LOCAL_TESTED |
+| Artisan catalog approval | `POST /api/app/artisan/artifacts/publications/catalog-approve` | LOCAL_TESTED |
 | Artisan artifact rights clear | `POST /api/app/artisan/artifacts/rights-clear` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |

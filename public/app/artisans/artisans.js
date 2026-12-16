@@ -1539,6 +1539,32 @@ document.getElementById('publication-approve-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('catalog-approve-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/artifacts/publications/catalog-approve', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-catalog'),
+        publication_id: form.elements.namedItem('publication_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catalog approval recorded. It stays unpublished. No payment was taken.'
+        : (result?.error || 'Catalog approval could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkspace() {
   renderJourneyState('loading', 'Loading artisan workspace…');
   const {response, payload} = await authorizedJson('/api/app/artisan/workspace');

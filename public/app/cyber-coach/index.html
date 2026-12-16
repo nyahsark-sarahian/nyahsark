@@ -62,6 +62,14 @@
       </label>
       <button class="button" type="submit">Publish module</button>
     </form>
+    <form id="module-command-read-form" class="panel">
+      <h2>Read a module command</h2>
+      <p>Owner only. Reads a sandbox learning module that was already recorded. Guidance and a message check stay off this read. The module list stays a list. The module, slug, title, summary, and account stay hidden. The topic stays with the command. This published module is not an artisan catalog approval. Safety is not guaranteed. No account action runs. No exploit payload is returned. Dispatch is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read module command</button>
+    </form>
     <section id="guidance-list" class="panel" data-state="empty">
       <h2>Published guidance</h2>
       <p id="guidance-list-copy" data-surface-copy>No published guidance is listed. This does not guarantee a message is safe.</p>
@@ -95,6 +103,7 @@
     <form id="check-form" class="panel">
       <h2>Identify a suspicious message</h2>
       <p>Paste a redacted excerpt only. Screenshots are refused. Live email is off. This does not guarantee a message is safe.</p>
+      <p id="cyber-check-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Assess excerpt again without changing any details. The same in-memory check is retried; it is not stored across tabs or page reloads.</p>
       <label>Channel
         <select name="channel" required>
           <option value="CHAT">Chat</option>
@@ -107,7 +116,7 @@
       <label>Redacted excerpt
         <textarea name="redacted_excerpt" required minlength="1" maxlength="800"></textarea>
       </label>
-      <button class="button" type="submit">Assess excerpt</button>
+      <button class="button" type="submit" aria-describedby="cyber-check-recovery" aria-controls="check-result">Assess excerpt</button>
     </form>
     <section id="check-list" class="panel" data-state="empty">
       <h2>Your checks</h2>

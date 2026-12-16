@@ -1,4 +1,9 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxCyberCheckClient} from './sandbox-cyber-check.js';
+
+const CHECK_RECOVERY_MESSAGE = 'The cyber check could not be confirmed. Choose Assess excerpt again with the same details on this open page to recover the original check safely.';
+const CHECK_REFRESH_MESSAGE = 'The cyber check was confirmed, but the check list could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxCyberCheckClient = createSandboxCyberCheckClient({request: authorizedJson});
 
 async function showModule(moduleId) {
   const panel = document.getElementById('module-result');
@@ -38,20 +43,22 @@ async function showGuidance(guidanceId) {
 
 async function showCheck(checkId) {
   const panel = document.getElementById('check-result');
+  if (!panel) return false;
   paintSurface(panel, 'loading', 'Loading cyber check…');
   const {response, payload} = await authorizedJson(
     `/api/app/cyber-coach/check?check_id=${encodeURIComponent(checkId)}`
   );
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     paintSurface(panel, 'error', payload?.error || 'That cyber check could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     panel,
     'ready',
     `${payload.status} · ${payload.assessed_risk}. This does not guarantee a message is safe. Live email is off.`
   );
+  return true;
 }
 
 async function loadModules() {
@@ -108,15 +115,15 @@ async function loadChecks() {
   const panel = document.getElementById('check-list');
   paintSurface(panel, 'loading', 'Loading cyber checks…');
   const listed = await authorizedJson('/api/app/cyber-coach/checks');
-  if (!requireSession(listed.response, listed.payload)) return;
+  if (!requireSession(listed.response, listed.payload)) return false;
   if (!listed.response.ok) {
     paintSurface(panel, 'error', listed.payload?.error || 'Cyber checks could not be loaded.');
-    return;
+    return false;
   }
   const items = listed.payload.items || [];
   if (!items.length) {
     paintSurface(panel, 'empty', 'No message checks are listed. This does not guarantee a message is safe.');
-    return;
+    return true;
   }
   paintSurface(
     panel,
@@ -125,6 +132,7 @@ async function loadChecks() {
       + '. Live email is off.'
   );
   if (items[0]?.check_id) await showCheck(items[0].check_id);
+  return true;
 }
 
 async function loadCyberCoach() {
@@ -150,6 +158,27 @@ async function loadCyberCoach() {
   if (query.get('guidance_id')) await showGuidance(query.get('guidance_id'));
   if (query.get('check_id')) await showCheck(query.get('check_id'));
 }
+
+document.getElementById('module-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cyber-coach/modules/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('module-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Module command read. The module, slug, title, summary, and account stay hidden. Safety is not guaranteed. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The module command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.getElementById('publish-module-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -219,22 +248,38 @@ document.getElementById('check-form')?.addEventListener('submit', async (event) 
   button.disabled = true;
   paintSurface(panel, 'loading', 'Assessing redacted excerpt…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/cyber-coach/checks', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('cyc-check'),
-        channel: form.elements.channel.value,
-        redacted_excerpt: form.elements.redacted_excerpt.value
-      })
-    });
-    if (!requireSession(response, payload)) return;
-    if (!response.ok) {
-      paintSurface(panel, 'error', payload?.error || 'The cyber check could not be submitted.');
+    const outcome = await sandboxCyberCheckClient.submit(
+      form.elements.channel.value,
+      form.elements.redacted_excerpt.value
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(panel, 'error', 'Choose a valid channel and enter a redacted excerpt of 800 characters or fewer.');
       return;
     }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      paintSurface(panel, 'error', outcome.payload?.error || 'The cyber check could not be submitted.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(panel, 'error', CHECK_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.status} · ${outcome.receipt.assessed_risk}. This does not guarantee the message is safe. Live email and automated account action remain off.`;
+    paintSurface(panel, 'ready', confirmed);
     form.elements.redacted_excerpt.value = '';
-    await loadChecks();
-    if (payload.check_id) await showCheck(payload.check_id);
+    try {
+      let refreshed = await loadChecks();
+      if (refreshed) refreshed = await showCheck(outcome.receipt.check_id);
+      paintSurface(panel, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', CHECK_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(panel, 'ready', confirmed);
+      renderJourneyState('error', CHECK_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(panel, 'error', CHECK_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }

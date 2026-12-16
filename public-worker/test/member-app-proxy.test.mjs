@@ -1210,6 +1210,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(charities), false);
   assert.match(cyber, /\/api\/app\/cyber-coach\/modules/);
+  assert.match(cyber, /module-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/module/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/guidance/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/guide/);
@@ -4217,6 +4218,23 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(cyberModulesTopic.status, 200);
   assert.equal(new URL(observed.url).search, '?topic=PHISHING');
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules?request_id=http-cyc-mod-0000001'), env)).status, 404);
+  const cyberModuleCommand = await proxyPublicRequest(
+    request('/api/app/cyber-coach/modules/command?request_id=http-cyc-mod-0000001'),
+    env
+  );
+  assert.equal(cyberModuleCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/modules/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cyc-mod-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules/command?request_id=http-cyc-mod-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules/command'), env)).status, 404);
+  const cyberModulesStill = await proxyPublicRequest(
+    request('/api/app/cyber-coach/modules?topic=PHISHING'),
+    env
+  );
+  assert.equal(cyberModulesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/modules');
+  assert.equal(new URL(observed.url).search, '?topic=PHISHING');
   const cyberModule = await proxyPublicRequest(
     request('/api/app/cyber-coach/module?module_id=cyc-mod-module-0000000001'),
     env

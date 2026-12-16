@@ -723,6 +723,198 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-engrave-valid-1', profile_code: 'rosary-cross', text: 'Amen'}
   })).response.status, 409);
+  sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run('http-art-escal', 'hart-escal');
+  sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
+    id,artwork_id,revision_number,title,snapshot_json,content_hash,actor
+  ) VALUES(?,?,1,'Escalation print','{}',?,'test')`).run('http-rev-escal1', 'http-art-escal', 'e'.repeat(64));
+  sqlite.prepare(`INSERT INTO catalog_compliance_assessments(
+    id,artwork_id,revision_id,policy_version,decision,source,reason_codes_json,messages_json,citations_json,actor
+  ) VALUES(?,?,?,'canonical-listing-v1','review','manual','[]','[]','[]','test')`).run(
+    'http-assess-escal1', 'http-art-escal', 'http-rev-escal1'
+  );
+  const escalationNote = 'Please clarify the listing facts.';
+  assert.equal((await call(env, '/api/app/orders/review-escalations?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?assessment_id=short', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?assessment_id=http-assess-missing1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?assessment_id=http-assess-escal1&storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-query-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-escal-buyer-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'short',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-miss-1',
+      assessment_id: 'http-assess-missing1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-hebr-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-pay-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote,
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-mail-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote,
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-photo-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote,
+      photo: 'listing.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-stage-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'local_priest',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-clear-1',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'cleared',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 400);
+  const recordedEscalation = await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-0001',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  });
+  assert.equal(recordedEscalation.response.status, 201);
+  assert.equal(recordedEscalation.payload.stage, 'seller_clarification');
+  assert.equal(recordedEscalation.payload.outcome, 'requested');
+  assert.equal(recordedEscalation.payload.catalog_published, false);
+  assert.equal(recordedEscalation.payload.payment_executed, false);
+  assert.equal(recordedEscalation.payload.faith_inferred, false);
+  assert.equal('note' in recordedEscalation.payload, false);
+  assert.equal(JSON.stringify(recordedEscalation.payload).includes(escalationNote), false);
+  const replayedEscalation = await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-0001',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  });
+  assert.equal(replayedEscalation.response.status, 200);
+  assert.equal(replayedEscalation.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-escal-0001',
+      assessment_id: 'http-assess-escal1',
+      stage: 'seller_clarification',
+      outcome: 'escalated',
+      reviewer_role: 'Owner',
+      note: escalationNote
+    }
+  })).response.status, 409);
+  const escalationList = await call(env, '/api/app/orders/review-escalations?assessment_id=http-assess-escal1', {token: ownerToken});
+  assert.equal(escalationList.response.status, 200);
+  assert.equal(escalationList.payload.state, 'ready');
+  assert.equal(escalationList.payload.items.length, 1);
+  assert.equal(escalationList.payload.items[0].stage, 'seller_clarification');
+  assert.equal(escalationList.payload.catalog_published, false);
+  assert.equal(JSON.stringify(escalationList.payload).includes(escalationNote), false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

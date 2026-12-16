@@ -644,6 +644,59 @@ document.getElementById('engraving-validate-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('review-escalation-list-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const assessmentId = form.elements.namedItem('assessment_id').value;
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/review-escalations?assessment_id=${encodeURIComponent(assessmentId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-escalation-list'),
+      response.ok ? (result?.state === 'empty' ? 'empty' : 'ready') : 'error',
+      response.ok
+        ? (result?.state === 'empty'
+          ? 'No consultation is recorded. The listing stays unpublished.'
+          : 'Consultations are recorded. The listing stays unpublished and no payment was taken.')
+        : (result?.error || 'The consultations could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('review-escalation-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/review-escalations', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('review-escalation'),
+        assessment_id: form.elements.namedItem('assessment_id').value,
+        stage: form.elements.namedItem('stage').value,
+        outcome: form.elements.namedItem('outcome').value,
+        reviewer_role: form.elements.namedItem('reviewer_role').value,
+        note: form.elements.namedItem('note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-escalation-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Consultation recorded. The listing stays unpublished and no payment was taken.'
+        : (result?.error || 'The consultation could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

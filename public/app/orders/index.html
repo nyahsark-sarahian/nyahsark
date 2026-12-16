@@ -195,6 +195,48 @@
       </label>
       <button class="button" type="submit">Record check</button>
     </form>
+    <section id="review-escalation-list" class="panel" data-state="empty">
+      <h2>Listing consultations</h2>
+      <p id="review-escalation-copy" data-surface-copy>No consultation is recorded. This does not publish a listing, take payment, or decide a theological question.</p>
+    </section>
+    <form id="review-escalation-list-form" class="panel">
+      <h2>Open listing consultations</h2>
+      <p>Owner only. Reads human consultations for one ambiguous Catholic listing.</p>
+      <label>Assessment
+        <input name="assessment_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Open consultations</button>
+    </form>
+    <form id="review-escalation-form" class="panel">
+      <h2>Record a listing consultation</h2>
+      <p>Owner only. Records a human consultation. The listing stays unpublished. No payment is taken and no theological question is decided.</p>
+      <label>Assessment
+        <input name="assessment_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Stage
+        <select name="stage" required>
+          <option value="seller_clarification">Seller clarification</option>
+          <option value="local_priest">Local priest</option>
+          <option value="diocesan_chancery">Diocesan chancery</option>
+        </select>
+      </label>
+      <label>Outcome
+        <select name="outcome" required>
+          <option value="requested">Requested</option>
+          <option value="cleared">Cleared</option>
+          <option value="blocked">Blocked</option>
+          <option value="escalated">Escalated</option>
+          <option value="unable_to_resolve">Unable to resolve</option>
+        </select>
+      </label>
+      <label>Reviewer role
+        <input name="reviewer_role" type="text" required minlength="2" maxlength="160" value="Owner">
+      </label>
+      <label>Note
+        <textarea name="note" required minlength="8" maxlength="4000"></textarea>
+      </label>
+      <button class="button" type="submit">Record consultation</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

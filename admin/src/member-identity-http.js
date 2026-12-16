@@ -6,6 +6,7 @@ import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
+import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1143,6 +1144,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/engraving/profile',
   '/api/app/orders/engraving/preview',
   '/api/app/orders/engraving/validate',
+  '/api/app/orders/review-escalations',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -1845,6 +1847,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/shipment',
   '/api/app/orders/shipments',
   '/api/app/orders/engraving/profile',
+  '/api/app/orders/review-escalations',
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kind',
@@ -2140,6 +2143,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/language-preservation/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
+  '/api/app/orders/review-escalations',
   '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/submissions/queue',
   '/api/app/family/archive/by-type',
@@ -4203,6 +4207,104 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (url.pathname === '/api/app/orders/review-escalations' && (request.method === 'GET' || request.method === 'POST')) {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const reviewId = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    const refuseReviewStorefront = (storefrontKey) => {
+      if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+        throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+      }
+    };
+    const projectReviewEscalation = (row, idempotent = false) => ({
+      escalation_id: row.escalation_id || row.id,
+      assessment_id: row.assessment_id,
+      stage: row.stage,
+      outcome: row.outcome,
+      reviewer_role: row.reviewer_role,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      idempotent
+    });
+    if (request.method === 'GET') {
+      const allowed = new Set(['assessment_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+        if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+      }
+      refuseReviewStorefront(url.searchParams.get('storefront_key') || url.searchParams.get('storefront'));
+      if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+        throw new HttpError(400, 'Payment and live email stay off');
+      }
+      const assessmentId = url.searchParams.get('assessment_id');
+      if (!assessmentId) throw new HttpError(400, 'Assessment is required');
+      if (!reviewId.test(assessmentId)) throw new HttpError(400, 'Assessment is invalid');
+      const assessment = await env.DB.prepare('SELECT id FROM catalog_compliance_assessments WHERE id=?').bind(assessmentId).first();
+      if (!assessment) throw new HttpError(404, 'Assessment not found');
+      const rows = await listReviewEscalations(env.DB, assessmentId);
+      return publicJson({
+        assessment_id: assessmentId,
+        state: rows.length ? 'ready' : 'empty',
+        items: rows.map((row) => projectReviewEscalation(row)),
+        catalog_published: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    if (url.search) throw new HttpError(404, 'Not found');
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Review escalation body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'assessment_id', 'stage', 'outcome', 'reviewer_role', 'note',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Review escalation field is not allowed');
+    refuseReviewStorefront(body.storefront_key || body.storefront);
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (typeof body.request_id !== 'string' || !reviewId.test(body.request_id)) throw new HttpError(400, 'Request is invalid');
+    if (typeof body.assessment_id !== 'string' || !reviewId.test(body.assessment_id)) throw new HttpError(400, 'Assessment is invalid');
+    const requestHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({
+      request_id: body.request_id,
+      assessment_id: body.assessment_id,
+      stage: body.stage,
+      outcome: body.outcome,
+      reviewer_role: body.reviewer_role,
+      note: body.note,
+      actor: principal.subject
+    }))))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const prior = await env.DB.prepare(
+      `SELECT details_json FROM catalog_audit_events
+       WHERE action='member_review_escalation_command' AND json_extract(details_json,'$.request_id')=?
+       ORDER BY id DESC LIMIT 1`
+    ).bind(body.request_id).first();
+    if (prior?.details_json) {
+      const saved = JSON.parse(prior.details_json);
+      if (saved.request_hash !== requestHash) throw new HttpError(409, 'Review escalation retry conflicts with the original request');
+      return publicJson({...saved.projection, idempotent: true}, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    const saved = await saveReviewEscalation(env.DB, {
+      assessment_id: body.assessment_id,
+      stage: body.stage,
+      outcome: body.outcome,
+      reviewer_role: body.reviewer_role,
+      note: body.note
+    }, principal.subject);
+    const projection = projectReviewEscalation(saved.escalation, false);
+    const artwork = await env.DB.prepare('SELECT artwork_id FROM catalog_compliance_assessments WHERE id=?').bind(body.assessment_id).first();
+    await env.DB.prepare(
+      `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
+       VALUES(?,?,'member_review_escalation_command',?)`
+    ).bind(artwork.artwork_id, principal.subject, JSON.stringify({
+      request_id: body.request_id,
+      request_hash: requestHash,
+      projection
+    })).run();
+    return publicJson(projection, 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/apparel') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

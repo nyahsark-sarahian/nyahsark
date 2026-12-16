@@ -2255,6 +2255,91 @@ test('MyWorks testimony withdraw refuses a still-published reload', async () => 
   assert.equal(reads, 0);
 });
 
+test('MyWorks request save refuses a status that is not submitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'ASSIGNED', for_self: true, routing: 'HUMAN', dispatch: false, live_email: false, immediate_availability_promised: false};
+      },
+      async listRequests() {
+        reads += 1;
+        return {items: [], dispatch: false, live_email: false, routing: 'HUMAN'};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'SUBMITTED', for_self: true, routing: 'HUMAN', dispatch: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const saved = shell.submitRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks request reload refuses a request for someone else', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SUBMITTED', for_self: true, routing: 'HUMAN', dispatch: false, live_email: false, immediate_availability_promised: false};
+      },
+      async listRequests() {
+        return {items: [{request_id: 'req-aaaaaaaa', status: 'SUBMITTED', routing: 'HUMAN', dispatch: false}], dispatch: false, live_email: false, routing: 'HUMAN'};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'SUBMITTED', for_self: false, routing: 'HUMAN', dispatch: false, live_email: false, immediate_availability_promised: false};
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const saved = shell.submitRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks request cancel refuses a request that stays submitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SUBMITTED', routing: 'HUMAN', dispatch: false, live_email: false, immediate_availability_promised: false};
+      },
+      async listRequests() {
+        reads += 1;
+        return {items: [], dispatch: false, live_email: false, routing: 'HUMAN'};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'CANCELLED', routing: 'HUMAN', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const cancelled = shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
 test('MyWorks request save refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

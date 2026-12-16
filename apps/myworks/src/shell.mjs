@@ -38,6 +38,22 @@ export const PASTORAL_CATEGORIES = [
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
+function rejectPastoralWrite(row, expected = {}) {
+  if (row?.dispatch || row?.live_email || row?.immediate_availability_promised) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if ((row?.status && expected.status && row.status !== expected.status) || (row?.routing && row.routing !== 'HUMAN')) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (expected.forSelf === true && row?.for_self === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (expected.forSelf === false && row?.for_self) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  return row;
+}
+
 export function createMyWorksShell({
   session,
   client,
@@ -811,27 +827,17 @@ export function createMyWorksShell({
         if (category === 'URGENT_DISPATCH') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        const created = await client.createRequest({
+        const created = rejectPastoralWrite(await client.createRequest({
           requestId: newRequestId('myw'),
           category,
           summary: text
-        });
-        if (created.dispatch || created.live_email || created.immediate_availability_promised) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        }), {status: 'SUBMITTED', forSelf: true});
         notes = '';
-        const listed = await client.listRequests();
-        if (listed.dispatch || listed.live_email || listed.immediate_availability_promised) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        const listed = rejectPastoralWrite(await client.listRequests(), {status: 'SUBMITTED'});
         requests = Array.isArray(listed.items) ? listed.items : [created];
-        if (requests.some((item) => item?.dispatch || item?.live_email || item?.immediate_availability_promised)) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        selectedRequest = await client.getRequest(created.request_id);
-        if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        requests.forEach((item) => rejectPastoralWrite(item, {status: 'SUBMITTED'}));
+        rejectPastoralWrite(requests.find((item) => item?.request_id === created.request_id), {status: 'SUBMITTED', forSelf: true});
+        selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: true});
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,
@@ -849,29 +855,19 @@ export function createMyWorksShell({
       return run(async () => {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
-        const created = await client.createRequest({
+        const created = rejectPastoralWrite(await client.createRequest({
           requestId: newRequestId('myw'),
           category: 'HOMEBOUND_COMMUNION',
           summary: text,
           forSelf: false,
           authorityNote: 'Requesting for a household member with their consent. No dispatch.'
-        });
-        if (created.dispatch || created.live_email || created.immediate_availability_promised || created.for_self) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        }), {status: 'SUBMITTED', forSelf: false});
         notes = '';
-        const listed = await client.listRequests();
-        if (listed.dispatch || listed.live_email || listed.immediate_availability_promised) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        const listed = rejectPastoralWrite(await client.listRequests(), {status: 'SUBMITTED'});
         requests = Array.isArray(listed.items) ? listed.items : [created];
-        if (requests.some((item) => item?.dispatch || item?.live_email || item?.immediate_availability_promised)) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        selectedRequest = await client.getRequest(created.request_id);
-        if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised || selectedRequest.for_self) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        requests.forEach((item) => rejectPastoralWrite(item, {status: 'SUBMITTED'}));
+        rejectPastoralWrite(requests.find((item) => item?.request_id === created.request_id), {status: 'SUBMITTED', forSelf: false});
+        selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: false});
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,
@@ -949,25 +945,15 @@ export function createMyWorksShell({
           ? String(selectedRequest?.request_id || '').trim()
           : String(assistanceRequestId || '').trim();
         if (!value) throw new Error('Choose a pastoral request first.');
-        const cancelled = await client.cancelRequest({
+        const cancelled = rejectPastoralWrite(await client.cancelRequest({
           requestId: newRequestId('myw'),
           assistanceRequestId: value
-        });
-        if (cancelled.dispatch || cancelled.live_email || cancelled.immediate_availability_promised) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        const listed = await client.listRequests();
-        if (listed.dispatch || listed.live_email) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        }), {status: 'CANCELLED'});
+        const listed = rejectPastoralWrite(await client.listRequests(), {});
         requests = Array.isArray(listed.items) ? listed.items : [];
-        if (requests.some((item) => item?.dispatch || item?.live_email || item?.immediate_availability_promised)) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        selectedRequest = await client.getRequest(value);
-        if (selectedRequest.dispatch || selectedRequest.live_email || selectedRequest.immediate_availability_promised) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        const stillOpen = requests.find((item) => item?.request_id === value);
+        rejectPastoralWrite(stillOpen, {status: 'CANCELLED'});
+        selectedRequest = rejectPastoralWrite(await client.getRequest(value), {status: 'CANCELLED'});
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,

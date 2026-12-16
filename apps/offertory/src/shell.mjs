@@ -2980,6 +2980,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.parish_id && confirmation?.parish_id && confirmation.parish_id !== created.parish_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.confirmation_id && confirmation?.confirmation_id && confirmation.confirmation_id !== created.confirmation_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
       });

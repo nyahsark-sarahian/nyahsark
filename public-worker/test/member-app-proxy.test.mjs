@@ -719,6 +719,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-media-audio-form/);
   assert.match(family, /family-tv-media-audio-read-form/);
   assert.match(family, /family-tv-media-revoke-form/);
+  assert.match(family, /family-tv-media-revoke-read-form/);
   assert.match(family, /\/api\/app\/family\/tv\/media\/revoke/);
   assert.match(family, /\/api\/app\/family\/tv\/media\/audio-route/);
   assert.match(family, /\/api\/app\/family\/tv\/media\/grants/);
@@ -2054,6 +2055,12 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const mediaRevokeRead = await proxyPublicRequest(request('/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001'), env);
+  assert.equal(mediaRevokeRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/media/revoke');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-mrev-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/media/revoke'), env)).status, 404);
   const spaceRead = await proxyPublicRequest(
     request('/api/app/family/space?family_id=family-space-000000000001'),
     env

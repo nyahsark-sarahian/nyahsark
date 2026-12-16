@@ -7731,6 +7731,41 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(mediaRevoked.payload).includes('token_material'), false);
   assert.equal(JSON.stringify(mediaRevoked.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(mediaRevoked.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-audio-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-media-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route?request_id=http-fam-tv-mrev-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001&token_material=secret', {token: ownerToken})).response.status, 400);
+  const readMediaRevoke = await call(env, '/api/app/family/tv/media/revoke?request_id=http-fam-tv-mrev-0001', {token: ownerToken});
+  assert.equal(readMediaRevoke.response.status, 200);
+  assert.equal(readMediaRevoke.payload.found, true);
+  assert.equal(readMediaRevoke.payload.status, 'REVOKED');
+  assert.equal(readMediaRevoke.payload.publisher_stopped, true);
+  assert.equal(readMediaRevoke.payload.live_sfu_bound, false);
+  assert.equal(readMediaRevoke.payload.token_issued, false);
+  assert.equal(readMediaRevoke.payload.unrestricted_admin, false);
+  assert.equal(readMediaRevoke.payload.photo_attached, false);
+  assert.equal(readMediaRevoke.payload.live_email_sent, false);
+  assert.equal(readMediaRevoke.payload.payment_executed, false);
+  assert.equal(readMediaRevoke.payload.faith_inferred, false);
+  assert.equal(readMediaRevoke.payload.catalog_published, false);
+  assert.equal(readMediaRevoke.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readMediaRevoke.payload).includes(mediaRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readMediaRevoke.payload).includes(mediaGrant.payload.grant_id), false);
+  assert.equal(JSON.stringify(readMediaRevoke.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readMediaRevoke.payload).includes('grant_id'), false);
+  assert.equal(JSON.stringify(readMediaRevoke.payload).includes('token_material'), false);
+  assert.equal(JSON.stringify(readMediaRevoke.payload).includes('content_hash'), false);
+  const audioStillSet = await call(env, '/api/app/family/tv/media/audio-route?request_id=http-fam-tv-audio-0001', {token: ownerToken});
+  assert.equal(audioStillSet.payload.audio_route, 'TV_OUTPUT');
+  assert.equal(audioStillSet.payload.live_sfu_bound, false);
+  const grantStillIssued = await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001', {token: ownerToken});
+  assert.equal(grantStillIssued.payload.status, 'ACTIVE');
   const mediaRevokeReplay = await call(env, '/api/app/family/tv/media/revoke', {
     method: 'POST',
     token: contributor.token,

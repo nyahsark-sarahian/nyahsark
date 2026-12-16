@@ -13745,6 +13745,55 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       status: 'STARTED'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skp-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-ske-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skm-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSkillsProgress = await call(env, '/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001', {token: ownerToken});
+  assert.equal(readSkillsProgress.response.status, 200);
+  assert.equal(readSkillsProgress.payload.found, true);
+  assert.equal(readSkillsProgress.payload.status, 'STARTED');
+  assert.equal(readSkillsProgress.payload.punitive_grading, false);
+  assert.equal(readSkillsProgress.payload.catalog_published, false);
+  assert.equal(readSkillsProgress.payload.faith_inferred, false);
+  assert.equal(readSkillsProgress.payload.emergency_dispatch, false);
+  assert.equal(readSkillsProgress.payload.identity_verified, false);
+  assert.equal(readSkillsProgress.payload.live_email_sent, false);
+  assert.equal(readSkillsProgress.payload.photo_attached, false);
+  assert.equal(readSkillsProgress.payload.payment_executed, false);
+  assert.equal(readSkillsProgress.payload.mark_paid, false);
+  assert.equal(readSkillsProgress.payload.theology_decided, false);
+  assert.equal('progress_id' in readSkillsProgress.payload, false);
+  assert.equal('enrollment_id' in readSkillsProgress.payload, false);
+  assert.equal('module_id' in readSkillsProgress.payload, false);
+  assert.equal('grade_score' in readSkillsProgress.payload, false);
+  assert.equal('faith_scope' in readSkillsProgress.payload, false);
+  assert.equal(JSON.stringify(readSkillsProgress.payload).includes(recordedProgress.payload.progress_id), false);
+  assert.equal(JSON.stringify(readSkillsProgress.payload).includes(enrolled.payload.enrollment_id), false);
+  assert.equal(JSON.stringify(readSkillsProgress.payload).includes(addedModule.payload.module_id), false);
+  assert.equal(JSON.stringify(readSkillsProgress.payload).includes('CATHOLIC'), false);
+  const skillsProgressStill = await call(env, '/api/app/artisan/skills/progress', {token: maker.token});
+  assert.equal(skillsProgressStill.response.status, 200);
+  assert.equal(skillsProgressStill.payload.state, 'ready');
+  const skillsProgressItemStill = await call(
+    env,
+    `/api/app/artisan/skills/progress/item?progress_id=${recordedProgress.payload.progress_id}`,
+    {token: maker.token}
+  );
+  assert.equal(skillsProgressItemStill.response.status, 200);
+  assert.equal(skillsProgressItemStill.payload.module_id, addedModule.payload.module_id);
   const helped = await call(env, '/api/app/artisan/assignments/respond', {
     method: 'POST',
     token: maker.token,

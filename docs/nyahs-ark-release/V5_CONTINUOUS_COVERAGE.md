@@ -272,6 +272,7 @@
 | Skills program command read | Skills program command read | LOCAL_TESTED |
 | Skills enrollment command read | Skills enrollment command read | LOCAL_TESTED |
 | Skills module command read | Skills module command read | LOCAL_TESTED |
+| Skills progress command read | Skills progress command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

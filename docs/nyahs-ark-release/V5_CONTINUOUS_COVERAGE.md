@@ -223,6 +223,7 @@
 | Family person command read | Family person command read | LOCAL_TESTED |
 | Family calendar event read | Family calendar event read | LOCAL_TESTED |
 | Family forum post read | Family forum post read | LOCAL_TESTED |
+| Family forum comment read | Family forum comment read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

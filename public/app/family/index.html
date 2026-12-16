@@ -612,6 +612,14 @@
       <label>Body<textarea name="body_text" required minlength="1" maxlength="2000" rows="4"></textarea></label>
       <button class="button" type="submit">Post to family</button>
     </form>
+    <form id="family-comment-command-read-form" class="panel">
+      <h2>Read a family comment command</h2>
+      <p>Owner only. Reads a sandbox comment that was already saved. The comment, post, and family stay hidden. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read comment command</button>
+    </form>
     <form id="comment-form" class="panel" hidden>
       <h2>Comment on a post</h2>
       <input type="hidden" name="family_id">

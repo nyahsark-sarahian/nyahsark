@@ -250,6 +250,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family person command read | Family person command read | FamilyTies HTTP 1/1 |
 | Family calendar event read | Family calendar event read | FamilyTies HTTP 1/1 |
 | Family forum post read | Family forum post read | FamilyTies HTTP 1/1 |
+| Family forum comment read | Family forum comment read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

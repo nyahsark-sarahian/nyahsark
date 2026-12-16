@@ -2497,6 +2497,27 @@ timelineForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-comment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/comments?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('comment-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Comment command read. The comment, post, and family stay hidden. Faith was not inferred.'
+        : (payload?.error || 'The comment could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 commentForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = commentForm.querySelector('button[type="submit"]');

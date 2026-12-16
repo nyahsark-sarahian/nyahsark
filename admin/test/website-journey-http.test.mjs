@@ -8166,6 +8166,35 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(postCommandStill.payload.post_kind, 'DISCUSSION');
   assert.equal(JSON.stringify(postCommandStill.payload).includes('HTTP welcome'), false);
   assert.equal(JSON.stringify(postCommandStill.payload).includes('HTTP family reply'), false);
+  assert.equal((await call(env, '/api/app/family/comments', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-cmt-00001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-cmt-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-cmt-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-forum-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-cmt-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-cmt-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/comments?request_id=http-family-cmt-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readComment = await call(env, '/api/app/family/comments?request_id=http-family-cmt-00001', {token: ownerToken});
+  assert.equal(readComment.response.status, 200);
+  assert.equal(readComment.payload.found, true);
+  assert.equal(readComment.payload.moderation_state, 'VISIBLE');
+  assert.equal(readComment.payload.faith_inferred, false);
+  assert.equal(readComment.payload.photo_attached, false);
+  assert.equal(readComment.payload.live_email_sent, false);
+  assert.equal(readComment.payload.payment_executed, false);
+  assert.equal(readComment.payload.catalog_published, false);
+  assert.equal(readComment.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readComment.payload).includes(comment.payload.comment_id), false);
+  assert.equal(JSON.stringify(readComment.payload).includes(post.payload.post_id), false);
+  assert.equal(JSON.stringify(readComment.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('HTTP family reply'), false);
+  assert.equal(JSON.stringify(readComment.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('comment_id'), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('post_id'), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('body_text'), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('author_subject'), false);
+  assert.equal(JSON.stringify(readComment.payload).includes('content_hash'), false);
   const relationshipDetail = await call(
     env,
     `/api/app/family/relationship?relationship_id=${relationship.payload.relationship_id}`,

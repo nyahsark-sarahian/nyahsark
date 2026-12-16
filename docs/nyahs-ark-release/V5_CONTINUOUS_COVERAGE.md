@@ -216,6 +216,7 @@
 | Family TV pairing approval read | Family TV pairing approval read | LOCAL_TESTED |
 | Family TV pairing revocation read | Family TV pairing revocation read | LOCAL_TESTED |
 | Family TV media grant read | Family TV media grant read | LOCAL_TESTED |
+| Family TV audio route read | Family TV audio route read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

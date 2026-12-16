@@ -1378,6 +1378,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ocia), false);
   assert.match(triage, /\/api\/app\/assistance-triage\/requests/);
+  assert.match(triage, /request-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/request/);
   assert.match(triage, /\/api\/app\/assistance-triage\/ministries/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
@@ -5274,6 +5275,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiry?foo=1'), env)).status, 404);
   const triageRequests = await proxyPublicRequest(request('/api/app/assistance-triage/requests'), env);
   assert.equal(triageRequests.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests?request_id=http-triage-req-0000001'), env)).status, 404);
+  const triageRequestCommand = await proxyPublicRequest(request('/api/app/assistance-triage/requests/command?request_id=http-triage-req-0000001'), env);
+  assert.equal(triageRequestCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/requests/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-triage-req-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests/command?request_id=http-triage-req-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests/command'), env)).status, 404);
+  const triageRequestsStill = await proxyPublicRequest(request('/api/app/assistance-triage/requests'), env);
+  assert.equal(triageRequestsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/requests');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Submit request</button>
     </form>
+    <form id="request-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded request</button>
+      <p class="form-note">The request, parish, need, and contact stay hidden. Aid is not promised. This is not emergency dispatch. Faith is not inferred.</p>
+    </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your requests</h2>
       <p id="request-list-copy" data-surface-copy>No assistance requests are listed. Aid is not promised.</p>

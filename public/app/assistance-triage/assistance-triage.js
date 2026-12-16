@@ -159,6 +159,27 @@ async function loadTriage() {
   if (query.get('referral_id')) await showReferral(query.get('referral_id'));
 }
 
+document.getElementById('request-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/assistance-triage/requests/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('request-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Request command read. The request and need stay hidden. Aid is not promised. This is not emergency dispatch.'
+        : (payload?.error || 'The request command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('request-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

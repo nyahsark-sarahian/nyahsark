@@ -1710,10 +1710,29 @@ export function createParishAssistanceShell({session, client} = {}) {
     async createReferral() {
       return run(async () => {
         if (!triage?.triage_request_id) throw new Error('Submit triage first.');
+        const sentShared = ['need_summary', 'safe_contact_preference'];
+        function rejectSharedFields(row) {
+          if (row?.shared_fields == null) return;
+          const fields = row.shared_fields;
+          const keys = Array.isArray(fields)
+            ? fields
+            : (fields && typeof fields === 'object' ? Object.keys(fields) : null);
+          const sameKeys = keys
+            && keys.length === sentShared.length
+            && sentShared.every((field) => keys.includes(field));
+          if (!sameKeys) throw new Error('Parish assistance app refused automated aid.');
+          if (Array.isArray(fields)) return;
+          if (fields.need_summary != null && triage?.need_summary && fields.need_summary !== triage.need_summary) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (fields.safe_contact_preference != null && fields.safe_contact_preference !== 'in-app') {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+        }
         const created = rejectRecordedStatus(await client.createReferral({
           requestId: newRequestId('pas'),
           triageRequestId: triage.triage_request_id,
-          sharedFields: ['need_summary', 'safe_contact_preference']
+          sharedFields: sentShared
         }), 'PENDING_CONSENT');
         if (created.aid_promised || created.emergency || created.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
@@ -1722,6 +1741,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.triage_request_id && created.triage_request_id !== triage.triage_request_id) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectSharedFields(created);
         referral = rejectRecordedStatus(await client.getReferral(created.referral_id), 'PENDING_CONSENT');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
@@ -1733,6 +1753,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.referral_id && referral?.referral_id && referral.referral_id !== created.referral_id) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectSharedFields(referral);
         route = 'referral';
         phase = 'success';
         status = 'Human referral pending consent. No aid promised.';

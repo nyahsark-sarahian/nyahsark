@@ -9066,6 +9066,151 @@ test('Offertory plan cancel reload refuses a different donor', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory plan cancel list refuses a different fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-building',
+            status: 'CANCELLED',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          status: 'CANCELLED',
+          charged: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan cancel reload refuses a different fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            status: 'CANCELLED',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-building',
+          status: 'CANCELLED',
+          charged: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan amount change refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

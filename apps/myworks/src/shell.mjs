@@ -1991,6 +1991,9 @@ export function createMyWorksShell({
         if (created.consent_recorded !== true) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
+        if (created.biographical === false || (created.status && created.status !== 'DRAFT')) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         const listed = await client.listInterviews();
         if (listed.dispatch || listed.live_email || listed.published || listed.contributor_approved || listed.draft === false || listed.consent_recorded === false) {
           throw new Error(listed.consent_recorded === false
@@ -2004,12 +2007,18 @@ export function createMyWorksShell({
         if (interviews.some((item) => item?.consent_recorded !== true)) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
+        if (interviews.some((item) => item?.biographical === false || (item?.status && item.status !== 'DRAFT'))) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         selectedInterview = await client.getInterview(created.interview_id);
         if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published || selectedInterview.contributor_approved || selectedInterview.draft === false) {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (selectedInterview.consent_recorded !== true) {
           throw new Error('MyWorks app refused an interview without consent.');
+        }
+        if (selectedInterview.biographical === false || (selectedInterview.status && selectedInterview.status !== 'DRAFT')) {
+          throw new Error('MyWorks app refused a published interview.');
         }
         route = 'interview';
         phase = 'success';

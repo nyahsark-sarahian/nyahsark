@@ -2438,6 +2438,160 @@ test('MyWorks signup refuses live email on the opportunity list', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks interview save refuses a draft that is not biographical', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {
+          interview_id: 'interview-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          contributor_approved: false,
+          consent_recorded: true,
+          biographical: false,
+          status: 'DRAFT'
+        };
+      },
+      async listInterviews() {
+        reads += 1;
+        return {dispatch: false, live_email: false, published: false, items: []};
+      },
+      async getInterview() {
+        reads += 1;
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, draft: true, contributor_approved: false, consent_recorded: true, biographical: true, status: 'DRAFT'};
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks interview list refuses a draft that left draft status', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {
+          interview_id: 'interview-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          contributor_approved: false,
+          consent_recorded: true,
+          biographical: true,
+          status: 'DRAFT'
+        };
+      },
+      async listInterviews() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          items: [{
+            interview_id: 'interview-aaaaaaaa',
+            dispatch: false,
+            live_email: false,
+            published: false,
+            draft: true,
+            contributor_approved: false,
+            consent_recorded: true,
+            biographical: true,
+            status: 'PUBLISHED'
+          }]
+        };
+      },
+      async getInterview() {
+        reads += 1;
+        return {interview_id: 'interview-aaaaaaaa', dispatch: false, live_email: false, published: false, draft: true, contributor_approved: false, consent_recorded: true, biographical: true, status: 'DRAFT'};
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks interview reload refuses a draft that is not biographical', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {
+          interview_id: 'interview-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          contributor_approved: false,
+          consent_recorded: true,
+          biographical: true,
+          status: 'DRAFT'
+        };
+      },
+      async listInterviews() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          items: [{
+            interview_id: 'interview-aaaaaaaa',
+            dispatch: false,
+            live_email: false,
+            published: false,
+            draft: true,
+            contributor_approved: false,
+            consent_recorded: true,
+            biographical: true,
+            status: 'DRAFT'
+          }]
+        };
+      },
+      async getInterview() {
+        reads += 1;
+        return {
+          interview_id: 'interview-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          contributor_approved: false,
+          consent_recorded: true,
+          biographical: false,
+          status: 'DRAFT'
+        };
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks interview save refuses a contributor approval on the write', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

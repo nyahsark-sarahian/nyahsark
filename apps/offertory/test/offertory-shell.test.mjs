@@ -3145,6 +3145,105 @@ test('Offertory canceled event refuses live email on the post list', async () =>
   assert.match(done.error, /charged or emailed/i);
 });
 
+test('Offertory pastoral save refuses a request that is not still submitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          status: 'ASSIGNED',
+          for_self: true,
+          faith_scope: 'CATHOLIC',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async listPastoralRequests() {
+        reads += 1;
+        return {items: [], dispatch: false, live_email: false, charged: false, routing: 'HUMAN'};
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return {request_id: 'pastoral-aaaaaaaa', status: 'SUBMITTED', for_self: true, dispatch: false, routing: 'HUMAN'};
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory pastoral reload refuses a request for someone else', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          faith_scope: 'CATHOLIC',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async listPastoralRequests() {
+        return {
+          dispatch: false,
+          live_email: false,
+          charged: false,
+          routing: 'HUMAN',
+          items: [{
+            request_id: 'pastoral-aaaaaaaa',
+            status: 'SUBMITTED',
+            for_self: true,
+            faith_scope: 'CATHOLIC',
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            charged: false
+          }]
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: false,
+          faith_scope: 'CATHOLIC',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory pastoral save refuses live email on the request list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

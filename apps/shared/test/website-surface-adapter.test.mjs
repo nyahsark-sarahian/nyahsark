@@ -1955,6 +1955,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/volunteer/applications/command',
     '/api/app/volunteer/completions/command',
     '/api/app/volunteer/training/command',
+    '/api/app/volunteer/notifications/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

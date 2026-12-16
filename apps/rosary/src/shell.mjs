@@ -1488,7 +1488,7 @@ export function createRosaryShell({session, client} = {}) {
           }
           if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
         }
-        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), sessionId, {status: 'LIVE'});
+        const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), sessionId, {status: 'LIVE', participation: 'JOINED'});
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
         selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(sessionId)), {status: 'LIVE', participation: 'JOINED'});
         if (selectedLiveSession?.session_id && selectedLiveSession.session_id !== sessionId) {

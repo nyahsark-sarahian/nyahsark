@@ -356,6 +356,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Ethics project command read | Ethics project command read | FamilyTies HTTP 1/1 |
 | Ethics document command read | Ethics document command read | FamilyTies HTTP 1/1 |
 | Ethics comparison command read | Ethics comparison command read | FamilyTies HTTP 1/1 |
+| Sacramental offering command read | Sacramental offering command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

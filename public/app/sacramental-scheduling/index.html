@@ -34,6 +34,14 @@
       <h2>Parish offerings</h2>
       <p id="offering-list-copy" data-surface-copy>No published sacrament offerings are listed. Eligibility is not implied.</p>
     </section>
+    <form id="offering-command-read-form" class="panel">
+      <h2>Read an offering command</h2>
+      <p>Owner only. Reads a sandbox sacrament offering that was already recorded. An appointment request stays off this read. The offering list stays a list. The offering, parish, slug, title, and preparation summary stay hidden. This published offering is not catalog approval and it is not a comparison. Eligibility is not implied. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read offering command</button>
+    </form>
     <section id="offering-result" class="panel" data-state="empty">
       <h2>Offering</h2>
       <p id="offering-result-copy" data-surface-copy>No sacrament offering is open.</p>

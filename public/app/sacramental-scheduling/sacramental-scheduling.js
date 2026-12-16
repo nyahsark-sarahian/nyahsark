@@ -194,6 +194,27 @@ async function loadScheduling() {
   if (query.get('offer_id')) await showOffer(query.get('offer_id'));
 }
 
+document.getElementById('offering-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/offerings/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offering-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Offering command read. The offering, parish, slug, title, and preparation summary stay hidden. This published offering is not catalog approval. Eligibility is not implied. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The offering command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-offering-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

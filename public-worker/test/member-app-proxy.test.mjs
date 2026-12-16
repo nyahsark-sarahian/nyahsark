@@ -1294,6 +1294,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/requests/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/request/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offerings/);
+  assert.match(scheduling, /offering-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offering/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/preparation/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/item/);
@@ -4726,6 +4727,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(schedulingOfferingsQuery.status, 200);
   assert.equal(new URL(observed.url).search, '?q=baptism');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?request_id=http-sac-off-0000001'), env)).status, 404);
+  const schedulingOfferingCommand = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offerings/command?request_id=http-sac-off-0000001'),
+    env
+  );
+  assert.equal(schedulingOfferingCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offerings/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sac-off-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings/command?request_id=http-sac-off-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings/command'), env)).status, 404);
+  const schedulingOfferingsStill = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings'), env);
+  assert.equal(schedulingOfferingsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offerings');
+  assert.equal(new URL(observed.url).search, '');
   const schedulingOffering = await proxyPublicRequest(
     request('/api/app/sacramental-scheduling/offering?offering_id=sac-off-offering-0000000001'),
     env

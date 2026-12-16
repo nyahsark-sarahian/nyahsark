@@ -1683,6 +1683,25 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   } else {
     assert.equal(legacyCount.payload.item_count, 0);
   }
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 503);
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront?storefront_key=NOT_A_STORE', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront?storefront_key=CATHOLIC_CHRISTIAN&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/commerce-storefront?storefront_key=CATHOLIC_CHRISTIAN&photo=1', {token: ownerToken})).response.status, 400);
+  const commerceGate = await call(env, '/api/app/orders/commerce-storefront?storefront_key=CATHOLIC_CHRISTIAN', {token: ownerToken});
+  assert.equal(commerceGate.response.status, 200);
+  assert.equal(commerceGate.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(commerceGate.payload.executable, true);
+  assert.equal(commerceGate.payload.publication_blocked_by_calibration, false);
+  assert.equal(commerceGate.payload.commerce_blocked_by_calibration, false);
+  assert.equal(commerceGate.payload.order_created, false);
+  assert.equal(commerceGate.payload.payment_executed, false);
+  assert.equal(commerceGate.payload.provider_called, false);
+  assert.equal(commerceGate.payload.catalog_published, false);
+  assert.equal(commerceGate.payload.theology_decided, false);
+  assert.equal(JSON.stringify(commerceGate.payload).includes('00000000'), false);
   assert.equal((await call(env, '/api/app/ops-health/calibration?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/ops-health/calibration', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/ops-health/calibration?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 404);

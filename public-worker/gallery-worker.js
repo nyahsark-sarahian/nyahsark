@@ -584,6 +584,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/variants': ['GET', 'POST'],
       '/api/app/orders/variant': ['GET'],
       '/api/app/orders/boundaries': ['GET'],
+      '/api/app/orders/commerce-storefront': ['GET'],
       '/api/app/orders/boundary': ['GET'],
       '/api/app/orders/boundaries/catholic-only': ['POST'],
       '/api/app/orders/boundaries/marketplace': ['POST'],
@@ -2146,6 +2147,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/catalog',
       '/api/app/catalog/legacy-count',
       '/api/app/catalog/legacy-item',
+      '/api/app/orders/commerce-storefront',
       '/api/app/orders/ai-budget/policy',
       '/api/app/catalog/item',
       '/api/app/catalog/tags',
@@ -2448,6 +2450,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const query = new URLSearchParams({stable_id: stableId});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/orders/commerce-storefront') {
+    if (params.has('storefront') && params.has('storefront_key')) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (!storefrontKey || params.getAll(params.has('storefront_key') ? 'storefront_key' : 'storefront').length !== 1) return null;
+    if ([...params.keys()].some((key) => key !== 'storefront_key' && key !== 'storefront')) return null;
+    if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
   }
   if (url.pathname === '/api/app/catalog/tags') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

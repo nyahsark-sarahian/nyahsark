@@ -1031,6 +1031,26 @@ document.getElementById('legacy-catalog-item-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('commerce-storefront-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/commerce-storefront?storefront_key=CATHOLIC_CHRISTIAN');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic commerce gate opened. No order was created and no payment was taken.'
+        : (result?.error || 'The Catholic commerce gate could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

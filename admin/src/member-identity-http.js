@@ -10,6 +10,8 @@ import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {readReconciliationReadiness} from './reconciliation-readiness.js';
+import {assertCommerceAllowed, assertPublicationAllowed} from './calibration.js';
+import {exactExecutableCommerceStorefront} from './storefront-commerce-authority.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {aiBudgetPolicy, failAiInferenceBudget, getAiBudgetStatus} from './ai-budget.js';
@@ -1115,6 +1117,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
+  '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/list-shell',
@@ -1864,6 +1867,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
+  '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/order',
@@ -2211,6 +2215,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
+  '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/order',
@@ -5304,6 +5309,40 @@ async function dispatchMember(request, env, url) {
     return publicJson(await listMemberModuleBoundaries(env.DB, principal), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/commerce-storefront') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.has('storefront_key') && url.searchParams.has('storefront')) throw new HttpError(404, 'Not found');
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (!storefrontKey || url.searchParams.getAll(url.searchParams.has('storefront_key') ? 'storefront_key' : 'storefront').length !== 1) {
+      throw new HttpError(400, 'Storefront is required');
+    }
+    const storefrontId = exactExecutableCommerceStorefront(storefrontKey);
+    if (typeof storefrontId !== 'string' || !storefrontId) throw new HttpError(404, 'Storefront not found');
+    assertPublicationAllowed(env);
+    assertCommerceAllowed(env);
+    return publicJson({
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      executable: true,
+      publication_blocked_by_calibration: false,
+      commerce_blocked_by_calibration: false,
+      order_created: false,
+      payment_executed: false,
+      provider_called: false,
+      catalog_published: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/boundary') {
     const keys = [...url.searchParams.keys()];

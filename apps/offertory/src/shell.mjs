@@ -89,6 +89,14 @@ function rejectIntentList(listed) {
   return listed;
 }
 
+function rejectCampaignGift(row) {
+  rejectNamedIntent(row);
+  if (row?.accepting_gifts === false || (row?.cadence && row.cadence !== 'ONE_TIME')) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectNamedIntent(row, expected = {}) {
   rejectCharged(row);
   if (row?.status && row.status !== 'INTENT_RECORDED') {
@@ -913,16 +921,19 @@ export function createOffertoryShell({client, session} = {}) {
         }
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
-        const created = rejectCharged(await client.createCampaignGift({
+        const created = rejectCampaignGift(await client.createCampaignGift({
           requestId: newRequestId('ofr'),
           campaignId: selectedCampaign.campaign_id,
           amountCents
         }));
         const listed = rejectIntentList(await client.listIntents());
+        if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         intents = Array.isArray(listed.items) ? listed.items : [];
-        selectedIntent = rejectCharged(await client.getIntent(created.intent_id));
+        selectedIntent = rejectCampaignGift(await client.getIntent(created.intent_id));
         selectedCampaign = rejectCharged(await client.getCampaign(selectedCampaign.campaign_id));
-        if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0) {
+        if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED') {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         route = 'intent';

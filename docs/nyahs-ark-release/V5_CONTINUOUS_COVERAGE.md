@@ -328,6 +328,7 @@
 | Fact review command read | Fact review command read | LOCAL_TESTED |
 | Ethics project command read | Ethics project command read | LOCAL_TESTED |
 | Ethics document command read | Ethics document command read | LOCAL_TESTED |
+| Ethics comparison command read | Ethics comparison command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

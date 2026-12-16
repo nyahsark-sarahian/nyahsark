@@ -1282,6 +1282,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ethics, /document-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/document/);
   assert.match(ethics, /\/api\/app\/ethics\/comparisons/);
+  assert.match(ethics, /comparison-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/comparison/);
   assert.match(ethics, /This is not autonomous theology/);
   assert.match(ethics, /Software has no teaching authority/);
@@ -4671,6 +4672,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?document_id=eth-doc-document-0000000001');
   const ethicsComparisons = await proxyPublicRequest(request('/api/app/ethics/comparisons'), env);
   assert.equal(ethicsComparisons.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons?request_id=http-eth-cmp-0000001'), env)).status, 404);
+  const ethicsComparisonCommand = await proxyPublicRequest(
+    request('/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001'),
+    env
+  );
+  assert.equal(ethicsComparisonCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/comparisons/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eth-cmp-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons/command'), env)).status, 404);
+  const ethicsComparisonsStill = await proxyPublicRequest(request('/api/app/ethics/comparisons'), env);
+  assert.equal(ethicsComparisonsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/comparisons');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

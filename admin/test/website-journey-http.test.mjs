@@ -22160,6 +22160,71 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(ethicsComparison.payload.status, 'BLOCKED');
   assert.equal(ethicsComparison.payload.publication_allowed, false);
   assert.equal(ethicsComparison.payload.autonomous_theology, false);
+  const storedEthicsComparisonCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM ethics_research_commands WHERE request_id=?'
+  ).bind('http-eth-cmp-0000001').first();
+  assert.equal(storedEthicsComparisonCommand.action, 'COMPARE');
+  assert.equal(JSON.parse(storedEthicsComparisonCommand.result_json).status, 'BLOCKED');
+  assert.equal(JSON.parse(storedEthicsComparisonCommand.result_json).unresolved_conflict, true);
+  assert.equal(JSON.parse(storedEthicsComparisonCommand.result_json).publication_allowed, false);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=missing-eth-cmp-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons?request_id=http-eth-cmp-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparison?request_id=http-eth-cmp-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-doc-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-prj-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEthicsComparisonCommand = await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001', {token: ownerToken});
+  assert.equal(readEthicsComparisonCommand.response.status, 200);
+  assert.equal(readEthicsComparisonCommand.payload.found, true);
+  assert.equal(readEthicsComparisonCommand.payload.status, 'BLOCKED');
+  assert.equal(readEthicsComparisonCommand.payload.unresolved_conflict, true);
+  assert.equal(readEthicsComparisonCommand.payload.publication_allowed, false);
+  assert.equal(readEthicsComparisonCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEthicsComparisonCommand.payload.autonomous_theology, false);
+  assert.equal(readEthicsComparisonCommand.payload.teaching_authority, false);
+  assert.equal(readEthicsComparisonCommand.payload.can_publish, false);
+  assert.equal(readEthicsComparisonCommand.payload.file_uploaded, false);
+  assert.equal(readEthicsComparisonCommand.payload.live_storage, false);
+  assert.equal(readEthicsComparisonCommand.payload.kyc_live, false);
+  assert.equal(readEthicsComparisonCommand.payload.payments_enabled, false);
+  assert.equal(readEthicsComparisonCommand.payload.emergency_dispatch, false);
+  assert.equal(readEthicsComparisonCommand.payload.identity_verified, false);
+  assert.equal(readEthicsComparisonCommand.payload.live_email_sent, false);
+  assert.equal(readEthicsComparisonCommand.payload.faith_inferred, false);
+  assert.equal(readEthicsComparisonCommand.payload.photo_attached, false);
+  assert.equal(readEthicsComparisonCommand.payload.payment_executed, false);
+  assert.equal(readEthicsComparisonCommand.payload.catalog_published, false);
+  assert.equal(readEthicsComparisonCommand.payload.mark_paid, false);
+  assert.equal(readEthicsComparisonCommand.payload.theology_decided, false);
+  assert.equal(readEthicsComparisonCommand.payload.comparison_id, undefined);
+  assert.equal(readEthicsComparisonCommand.payload.project_id, undefined);
+  assert.equal(readEthicsComparisonCommand.payload.documents, undefined);
+  assert.equal(readEthicsComparisonCommand.payload.document_ids, undefined);
+  assert.equal(readEthicsComparisonCommand.payload.comparison_summary, undefined);
+  assert.equal(readEthicsComparisonCommand.payload.content_hash, undefined);
+  assert.equal(readEthicsComparisonCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes(ethicsComparison.payload.comparison_id), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes(ethicsProject.payload.project_id), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes(ethicsDocument.payload.document_id), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes(ethicsDocumentB.payload.document_id), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes('Apparent tension'), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes('qualified review'), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes('PUBLISH_DOCUMENT'), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(readEthicsComparisonCommand.payload).includes('CATALOG_APPROVED'), false);
+  const ethicsComparisonListCommandStill = await call(env, '/api/app/ethics/comparisons', {token: buyer.token});
+  assert.equal(ethicsComparisonListCommandStill.response.status, 200);
+  assert.equal(ethicsComparisonListCommandStill.payload.state, 'ready');
+  assert.equal('comparison_summary' in ethicsComparisonListCommandStill.payload.items[0], false);
   const ethicsComparisonDetail = await call(
     env,
     `/api/app/ethics/comparison?comparison_id=${ethicsComparison.payload.comparison_id}`,
@@ -22217,6 +22282,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       comparison_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  for (const missedComparison of ['http-eth-cmp-0000002', 'http-eth-cmp-0000003', 'http-eth-cmp-0000004']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM ethics_research_commands WHERE request_id=?'
+    ).bind(missedComparison).first(), null);
+  }
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000004', {token: ownerToken})).response.status, 404);
   const vacantSchedulingOfferings = await call(env, '/api/app/sacramental-scheduling/offerings', {token: buyer.token});
   assert.equal(vacantSchedulingOfferings.response.status, 200);
   assert.equal(vacantSchedulingOfferings.payload.state, 'empty');
@@ -22250,6 +22323,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(schedulingOffering.response.status, 201);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/command?request_id=http-sac-off-0000001', {token: ownerToken})).response.status, 404);
+  const comparisonCommandAfterOffering = await call(env, '/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001', {token: ownerToken});
+  assert.equal(comparisonCommandAfterOffering.response.status, 200);
+  assert.equal(comparisonCommandAfterOffering.payload.status, 'BLOCKED');
+  assert.equal(comparisonCommandAfterOffering.payload.unresolved_conflict, true);
+  assert.equal(comparisonCommandAfterOffering.payload.publication_allowed, false);
+  assert.equal(comparisonCommandAfterOffering.payload.teaching_authority, false);
+  assert.equal(comparisonCommandAfterOffering.payload.catalog_published, false);
+  assert.equal(comparisonCommandAfterOffering.payload.mark_paid, false);
+  assert.equal(comparisonCommandAfterOffering.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes('PUBLISH_OFFERING'), false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes('PUBLISH_DOCUMENT'), false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes('Apparent tension'), false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes('baptism'), false);
+  assert.equal(JSON.stringify(comparisonCommandAfterOffering.payload).includes(ethicsComparison.payload.comparison_id), false);
   assert.equal(schedulingOffering.payload.status, 'PUBLISHED');
   const schedulingOfferingDetail = await call(
     env,

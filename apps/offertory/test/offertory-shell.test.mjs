@@ -3884,6 +3884,153 @@ test('Offertory canceled event refuses live email on the post list', async () =>
   assert.match(done.error, /charged or emailed/i);
 });
 
+test('Offertory named intent refuses a non-dollar gift', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'EUR',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        reads += 1;
+        return {items: []};
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', status: 'INTENT_RECORDED', visibility: 'NAMED', display_status: 'PENDING', currency_code: 'USD', charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory named intent list refuses a repeating gift', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        return {
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            display_status: 'PENDING',
+            faith_scope: 'CATHOLIC',
+            cadence: 'MONTHLY',
+            currency_code: 'USD',
+            charged: false
+          }]
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', status: 'INTENT_RECORDED', visibility: 'NAMED', display_status: 'PENDING', cadence: 'ONE_TIME', currency_code: 'USD', charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory named intent reload refuses a non-dollar gift', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        return {
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            display_status: 'PENDING',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'USD',
+            charged: false
+          }]
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'PENDING',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'EUR',
+          charged: false,
+          payment_attempted: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory named intent refuses a settled gift', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

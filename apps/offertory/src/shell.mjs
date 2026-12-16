@@ -163,6 +163,12 @@ function rejectNamedIntent(row, expected = {}) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.cadence && row.cadence !== 'ONE_TIME') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (expected.display && row?.display_status && row.display_status !== expected.display) {
     throw new Error('Offertory app refused a charged or emailed response');
   }

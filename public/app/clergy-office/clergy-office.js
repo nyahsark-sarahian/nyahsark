@@ -368,6 +368,27 @@ document.getElementById('offer-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('accept-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const acceptedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/accept/command?request_id=${encodeURIComponent(acceptedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offer-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Accept command read. The offer and appointment stay hidden. This confirmation is not the offered command.'
+        : (payload?.error || 'The accept command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

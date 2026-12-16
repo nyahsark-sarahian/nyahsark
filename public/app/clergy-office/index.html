@@ -117,6 +117,13 @@
       </label>
       <button class="button" type="submit">Accept offer</button>
     </form>
+    <form id="accept-command-read-form" class="panel">
+      <label>Accepted request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read accepted offer</button>
+      <p class="form-note">The offer and appointment stay hidden. This confirmation is not the offered command. Eligibility is not implied.</p>
+    </form>
     <section id="offer-list" class="panel" data-state="empty">
       <h2>Offers</h2>
       <p id="offer-list-copy" data-surface-copy>No calendar offers are listed. Double-booking is refused.</p>

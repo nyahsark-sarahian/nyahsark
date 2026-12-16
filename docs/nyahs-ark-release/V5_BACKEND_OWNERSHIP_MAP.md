@@ -412,6 +412,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Office command read | Office command read | FamilyTies HTTP 1/1 |
 | Appointment command read | Appointment command read | FamilyTies HTTP 1/1 |
 | Offer command read | Offer command read | FamilyTies HTTP 1/1 |
+| Accept command read | Accept command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

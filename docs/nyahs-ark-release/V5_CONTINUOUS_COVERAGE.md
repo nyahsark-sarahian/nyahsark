@@ -348,6 +348,7 @@
 | Healthcare finding command read | Healthcare finding command read | LOCAL_TESTED |
 | Formation topic command read | Formation topic command read | LOCAL_TESTED |
 | OCIA program command read | OCIA program command read | LOCAL_TESTED |
+| Formation plan command read | Formation plan command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

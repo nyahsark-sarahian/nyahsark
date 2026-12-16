@@ -1368,6 +1368,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /program-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/program/);
   assert.match(ocia, /\/api\/app\/ocia\/plans/);
+  assert.match(ocia, /plan-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/inquiries/);
   assert.match(ocia, /Faith is never inferred/);
   assert.match(ocia, /Enrollment is not automatic/);
@@ -5216,6 +5217,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?program_id=ocia-prg-program-0000000001');
   const ociaPlans = await proxyPublicRequest(request('/api/app/ocia/plans'), env);
   assert.equal(ociaPlans.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/plans?request_id=http-ocia-pln-00000001'), env)).status, 404);
+  const ociaPlanCommand = await proxyPublicRequest(
+    request('/api/app/ocia/plans/command?request_id=http-ocia-pln-00000001'),
+    env
+  );
+  assert.equal(ociaPlanCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/plans/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ocia-pln-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/plans/command?request_id=http-ocia-pln-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/plans/command'), env)).status, 404);
+  const ociaPlansStill = await proxyPublicRequest(request('/api/app/ocia/plans'), env);
+  assert.equal(ociaPlansStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/plans');
+  assert.equal(new URL(observed.url).search, '');
   const ociaPlan = await proxyPublicRequest(
     request('/api/app/ocia/plan?plan_id=ocia-pln-plan-0000000000001'),
     env

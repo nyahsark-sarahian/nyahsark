@@ -675,6 +675,81 @@ test('MyWorks profile reload shows loading then error on dispatch', async () => 
   assert.match(done.error, /dispatch/i);
 });
 
+test('MyWorks profile create refuses a different display name', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createProfile() {
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          display_name: 'Someone else',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          dispatch: false,
+          storefront_inferred: false
+        };
+      },
+      async getProfile() {
+        reads += 1;
+        return {profile_id: 'myw-prof-aaaaaaaa', display_name: 'Pat', status: 'ACTIVE', faith_scope: 'CATHOLIC', privacy_level: 'PRIVATE', dispatch: false};
+      }
+    }
+  });
+  shell.setDisplayName('Pat');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks profile reload refuses a different display name', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createProfile() {
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          display_name: 'Pat',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          dispatch: false,
+          storefront_inferred: false
+        };
+      },
+      async getProfile() {
+        reads += 1;
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          display_name: 'Someone else',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          dispatch: false,
+          storefront_inferred: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Pat');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks profile create refuses a suspended lay profile', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   let reads = 0;

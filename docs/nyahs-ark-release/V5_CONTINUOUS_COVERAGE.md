@@ -108,6 +108,7 @@
 | artisan private artifact | Artisan private artifact | LOCAL_TESTED |
 | artisan catalog draft | Artisan catalog draft | LOCAL_TESTED |
 | artisan content review | Artisan content review | LOCAL_TESTED |
+| artisan content approval | Artisan content approval | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

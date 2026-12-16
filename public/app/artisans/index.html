@@ -200,6 +200,14 @@
       </label>
       <button class="button" type="submit">Send to content review</button>
     </form>
+    <form id="publication-approve-form" class="panel">
+      <h2>Approve reviewed content</h2>
+      <p>Owner only. Approves one Catholic row that is in content review. It stays unpublished. No payment is taken.</p>
+      <label>Publication
+        <input name="publication_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Approve content</button>
+    </form>
     <section id="help-list" class="panel" data-state="empty">
       <h2>Help-request list</h2>
       <p id="help-list-copy" data-surface-copy>No coach help requests are listed yet.</p>

@@ -7820,6 +7820,90 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...reviewBody, request_id: 'http-artisan-review-next'}
   })).response.status, 409);
+  const catalogApproveBody = {
+    request_id: 'http-artisan-approve-0001',
+    publication_id: createdDraft.payload.publication_id
+  };
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: maker.token,
+    body: catalogApproveBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-miss', publication_id: 'artisan-pub-missing-000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-draft', publication_id: heldDraft.payload.publication_id}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, photo: 'panel.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-live', published: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-stat', status: 'PUBLISHED'}
+  })).response.status, 400);
+  const approvedDraft = await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: catalogApproveBody
+  });
+  assert.equal(approvedDraft.response.status, 201);
+  assert.equal(approvedDraft.payload.publication_id, createdDraft.payload.publication_id);
+  assert.equal(approvedDraft.payload.artifact_id, rightsArtifact.artifact_id);
+  assert.equal(approvedDraft.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(approvedDraft.payload.status, 'APPROVED');
+  assert.equal(approvedDraft.payload.published, false);
+  assert.equal(approvedDraft.payload.catalog_published, false);
+  assert.equal(approvedDraft.payload.disability_exposed, false);
+  assert.equal(approvedDraft.payload.faith_inferred, false);
+  assert.equal(approvedDraft.payload.payment_executed, false);
+  assert.equal(approvedDraft.payload.live_email_sent, false);
+  assert.equal(approvedDraft.payload.idempotent, false);
+  assert.equal(JSON.stringify(approvedDraft.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(approvedDraft.payload).includes('PUBLISHED'), false);
+  const catalogApproveReplay = await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: catalogApproveBody
+  });
+  assert.equal(catalogApproveReplay.response.status, 200);
+  assert.equal(catalogApproveReplay.payload.publication_id, createdDraft.payload.publication_id);
+  assert.equal(catalogApproveReplay.payload.status, 'APPROVED');
+  assert.equal(catalogApproveReplay.payload.published, false);
+  assert.equal(catalogApproveReplay.payload.catalog_published, false);
+  assert.equal(catalogApproveReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...catalogApproveBody, request_id: 'http-artisan-approve-next'}
+  })).response.status, 409);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',

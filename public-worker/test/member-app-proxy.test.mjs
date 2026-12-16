@@ -700,6 +700,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications/);
   assert.match(artisan, /content-review-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/content-review/);
+  assert.match(artisan, /publication-approve-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/approve/);
   assert.match(artisan, /Photos stay off/);
   assert.match(artisan, /assignment-list/);
   assert.match(artisan, /assignment-offer-form/);
@@ -1546,6 +1548,22 @@ test('member listing, folder, and submission searches fail closed except exact T
   )).status, 200);
   assert.equal((await proxyPublicRequest(
     request('/api/app/artisan/artifacts/publications/content-review?foo=1', {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: '{}'
+    }),
+    env
+  )).status, 404);
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/artisan/artifacts/publications/approve', {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: '{}'
+    }),
+    env
+  )).status, 200);
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/artisan/artifacts/publications/approve?foo=1', {
       method: 'POST',
       headers: {'content-type': 'application/json'},
       body: '{}'

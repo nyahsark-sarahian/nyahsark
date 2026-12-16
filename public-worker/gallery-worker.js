@@ -692,6 +692,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/artifacts': ['POST'],
       '/api/app/artisan/artifacts/publications': ['POST'],
       '/api/app/artisan/artifacts/publications/content-review': ['POST'],
+      '/api/app/artisan/artifacts/publications/approve': ['POST'],
       '/api/app/artisan/artifacts/rights-clear': ['POST'],
       '/api/app/artisan/review': ['GET'],
       '/api/app/artisan/assignment': ['GET'],
@@ -1356,6 +1357,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/artisan/artifacts/publications' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/artifacts/publications/content-review' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/artisan/artifacts/publications/approve' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/artifacts/rights-clear' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}

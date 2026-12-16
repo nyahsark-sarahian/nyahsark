@@ -1987,6 +1987,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/assistance-triage/ministries/command',
     '/api/app/assistance-triage/decisions/command',
     '/api/app/assistance-triage/referrals/command',
+    '/api/app/assistance-triage/referrals/decide/command',
+    '/api/app/disability-accommodation/profiles/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

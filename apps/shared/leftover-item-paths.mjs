@@ -14,6 +14,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/ai-literacy/course',
   '/api/app/ai-literacy/courses/command',
   '/api/app/ai-literacy/exercise',
+  '/api/app/ai-literacy/exercises/command',
   '/api/app/ai-literacy/lesson',
   '/api/app/ai-literacy/lessons/command',
   '/api/app/appointment-dossiers/dossier',

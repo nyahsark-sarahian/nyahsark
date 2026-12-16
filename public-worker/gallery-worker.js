@@ -1230,6 +1230,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/backup': ['GET'],
       '/api/app/vault/backups/verify': ['POST'],
       '/api/app/vault/approvals': ['GET', 'POST'],
+      '/api/app/vault/approvals/command': ['GET'],
       '/api/app/vault/approval': ['GET'],
       '/api/app/vault/approvals/decide': ['POST'],
       '/api/app/vault/search': ['GET'],
@@ -2340,6 +2341,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/artisan/submissions') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/approvals/command') {
+    if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

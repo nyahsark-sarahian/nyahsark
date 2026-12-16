@@ -1678,6 +1678,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /approval-list/);
   assert.match(vault, /approval-result/);
   assert.match(vault, /Open approval run/);
+  assert.match(vault, /approval-command-read-form/);
   assert.match(vault, /\/api\/app\/vault\/approvals/);
   assert.match(vault, /\/api\/app\/vault\/approval/);
   assert.match(vault, /verify-form/);
@@ -6063,6 +6064,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(vaultBackupPost.status, 200);
   const approvals = await proxyPublicRequest(request('/api/app/vault/approvals'), env);
   assert.equal(approvals.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals');
+  assert.equal(new URL(observed.url).search, '');
+  const vaultApprovalCommand = await proxyPublicRequest(
+    request('/api/app/vault/approvals/command?request_id=http-vault-approval-0001'),
+    env
+  );
+  assert.equal(vaultApprovalCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-approval-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/approvals/command?request_id=http-vault-approval-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/approvals/command'), env)).status, 404);
+  const approvalsStill = await proxyPublicRequest(request('/api/app/vault/approvals'), env);
+  assert.equal(approvalsStill.status, 200);
+  assert.equal(new URL(observed.url).search, '');
   const vaultApproval = await proxyPublicRequest(
     request('/api/app/vault/approval?run_id=vault-apr-approval-000000001'),
     env

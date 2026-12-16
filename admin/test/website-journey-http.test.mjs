@@ -15484,6 +15484,53 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       document_id: document.payload.document_id
     }
   })).response.status, 404);
+  const storedApprovalCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_approval_commands WHERE request_id=?'
+  ).bind('http-vault-approval-0001').first();
+  assert.equal(storedApprovalCommand.action, 'OPEN_RUN');
+  assert.equal(JSON.parse(storedApprovalCommand.result_json).state, 'OPEN');
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=missing-vault-approval-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals?request_id=http-vault-approval-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-submit-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-doc-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readApprovalCommand = await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001', {token: ownerToken});
+  assert.equal(readApprovalCommand.response.status, 200);
+  assert.equal(readApprovalCommand.payload.found, true);
+  assert.equal(readApprovalCommand.payload.state, 'OPEN');
+  assert.equal(readApprovalCommand.payload.file_uploaded, false);
+  assert.equal(readApprovalCommand.payload.live_storage, false);
+  assert.equal(readApprovalCommand.payload.emergency_dispatch, false);
+  assert.equal(readApprovalCommand.payload.identity_verified, false);
+  assert.equal(readApprovalCommand.payload.live_email_sent, false);
+  assert.equal(readApprovalCommand.payload.faith_inferred, false);
+  assert.equal(readApprovalCommand.payload.photo_attached, false);
+  assert.equal(readApprovalCommand.payload.payment_executed, false);
+  assert.equal(readApprovalCommand.payload.catalog_published, false);
+  assert.equal(readApprovalCommand.payload.mark_paid, false);
+  assert.equal(readApprovalCommand.payload.theology_decided, false);
+  assert.equal(readApprovalCommand.payload.run_id, undefined);
+  assert.equal(readApprovalCommand.payload.project_id, undefined);
+  assert.equal(readApprovalCommand.payload.document_id, undefined);
+  assert.equal(readApprovalCommand.payload.version_id, undefined);
+  assert.equal(readApprovalCommand.payload.assigned_reviewer_subject, undefined);
+  assert.equal(JSON.stringify(readApprovalCommand.payload).includes(openedApproval.payload.run_id), false);
+  assert.equal(JSON.stringify(readApprovalCommand.payload).includes(document.payload.document_id), false);
+  assert.equal(JSON.stringify(readApprovalCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readApprovalCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readApprovalCommand.payload).includes('DECIDED'), false);
+  assert.equal(JSON.stringify(readApprovalCommand.payload).includes('APPROVED'), false);
+  const approvalListStill = await call(env, '/api/app/vault/approvals', {token: contributor.token});
+  assert.equal(approvalListStill.response.status, 200);
+  assert.equal(approvalListStill.payload.state, 'ready');
   assert.equal((await call(env, '/api/app/vault/approvals/decide', {
     method: 'POST',
     token: contributor.token,
@@ -15528,6 +15575,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(vaultDecidedDetail.response.status, 200);
   assert.equal(vaultDecidedDetail.payload.state, 'DECIDED');
+  assert.equal((await call(env, '/api/app/vault/approvals/command?request_id=http-vault-decide-0001', {token: ownerToken})).response.status, 404);
+  const approvalCommandStill = await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001', {token: ownerToken});
+  assert.equal(approvalCommandStill.response.status, 200);
+  assert.equal(approvalCommandStill.payload.state, 'OPEN');
+  assert.equal(approvalCommandStill.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(approvalCommandStill.payload).includes('DECIDED'), false);
+  assert.equal(JSON.stringify(approvalCommandStill.payload).includes('APPROVED'), false);
   const replayedDecide = await call(env, '/api/app/vault/approvals/decide', {
     method: 'POST',
     token: contributor.token,

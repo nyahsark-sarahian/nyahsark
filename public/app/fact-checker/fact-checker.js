@@ -206,6 +206,27 @@ document.getElementById('claim-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('source-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/fact-checker/sources/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Source command read. The source, slug, title, edition, locator, and provenance stay hidden. This published source is not catalog approval. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The source command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-source-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

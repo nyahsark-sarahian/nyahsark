@@ -1263,6 +1263,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /claim-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/claim/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/sources/);
+  assert.match(factChecker, /source-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/source/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/reviews/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/review/);
@@ -4555,6 +4556,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(factSourcesQuery.status, 200);
   assert.equal(new URL(observed.url).search, '?q=catechism');
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources?request_id=http-fac-src-0000001'), env)).status, 404);
+  const factSourceCommand = await proxyPublicRequest(
+    request('/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001'),
+    env
+  );
+  assert.equal(factSourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/sources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fac-src-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources/command'), env)).status, 404);
+  const factSourcesStill = await proxyPublicRequest(request('/api/app/fact-checker/sources'), env);
+  assert.equal(factSourcesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/sources');
+  assert.equal(new URL(observed.url).search, '');
   const factSource = await proxyPublicRequest(
     request('/api/app/fact-checker/source?authority_source_id=fac-src-source-000000000001'),
     env

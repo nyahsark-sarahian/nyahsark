@@ -21462,6 +21462,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       provenance_summary: 'Published Catechism excerpt locator'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM fact_checker_commands WHERE request_id=?'
+  ).bind('http-fac-src-0000001').first(), null);
   const factSource = await call(env, '/api/app/fact-checker/sources', {
     method: 'POST',
     token: ownerToken,
@@ -21492,6 +21495,67 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes(factSource.payload.authority_source_id), false);
   assert.equal(factSource.payload.status, 'PUBLISHED');
   assert.equal(factSource.payload.teaching_authority, false);
+  const storedSourceCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM fact_checker_commands WHERE request_id=?'
+  ).bind('http-fac-src-0000001').first();
+  assert.equal(storedSourceCommand.action, 'PUBLISH_SOURCE');
+  assert.equal(JSON.parse(storedSourceCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedSourceCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=missing-fac-src-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/sources?request_id=http-fac-src-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/source?request_id=http-fac-src-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-clm-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-vol-ntf-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSourceCommand = await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001', {token: ownerToken});
+  assert.equal(readSourceCommand.response.status, 200);
+  assert.equal(readSourceCommand.payload.found, true);
+  assert.equal(readSourceCommand.payload.status, 'PUBLISHED');
+  assert.equal(readSourceCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSourceCommand.payload.autonomous_theology, false);
+  assert.equal(readSourceCommand.payload.teaching_authority, false);
+  assert.equal(readSourceCommand.payload.can_publish, false);
+  assert.equal(readSourceCommand.payload.file_uploaded, false);
+  assert.equal(readSourceCommand.payload.live_storage, false);
+  assert.equal(readSourceCommand.payload.kyc_live, false);
+  assert.equal(readSourceCommand.payload.payments_enabled, false);
+  assert.equal(readSourceCommand.payload.emergency_dispatch, false);
+  assert.equal(readSourceCommand.payload.identity_verified, false);
+  assert.equal(readSourceCommand.payload.live_email_sent, false);
+  assert.equal(readSourceCommand.payload.faith_inferred, false);
+  assert.equal(readSourceCommand.payload.photo_attached, false);
+  assert.equal(readSourceCommand.payload.payment_executed, false);
+  assert.equal(readSourceCommand.payload.catalog_published, false);
+  assert.equal(readSourceCommand.payload.mark_paid, false);
+  assert.equal(readSourceCommand.payload.theology_decided, false);
+  assert.equal(readSourceCommand.payload.authority_source_id, undefined);
+  assert.equal(readSourceCommand.payload.public_slug, undefined);
+  assert.equal(readSourceCommand.payload.title, undefined);
+  assert.equal(readSourceCommand.payload.edition_label, undefined);
+  assert.equal(readSourceCommand.payload.locator, undefined);
+  assert.equal(readSourceCommand.payload.provenance_summary, undefined);
+  assert.equal(readSourceCommand.payload.content_hash, undefined);
+  assert.equal(readSourceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes(factSource.payload.authority_source_id), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('catechism-excerpt'), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('Catechism'), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('Second edition'), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('CCC 1700'), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('SUBMIT_CLAIM'), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readSourceCommand.payload).includes('RECORD_REVIEW'), false);
+  const factSourceListCommandStill = await call(env, '/api/app/fact-checker/sources?q=catechism', {token: buyer.token});
+  assert.equal(factSourceListCommandStill.response.status, 200);
+  assert.equal(factSourceListCommandStill.payload.state, 'ready');
+  assert.equal(factSourceListCommandStill.payload.items[0].locator, 'CCC 1700');
   const factSourceDetail = await call(
     env,
     `/api/app/fact-checker/source?authority_source_id=${factSource.payload.authority_source_id}`,
@@ -21532,6 +21596,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       provenance_summary: 'Duplicate slug'
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM fact_checker_commands WHERE request_id=?'
+  ).bind('http-fac-src-0000003').first(), null);
   assert.equal((await call(
     env,
     `/api/app/fact-checker/source?authority_source_id=${factSource.payload.authority_source_id}&storefront_key=HEBREW_JEWISH`,
@@ -21566,6 +21633,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(factReview.response.status, 201);
+  assert.equal((await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-rev-0000001', {token: ownerToken})).response.status, 404);
+  const sourceCommandAfterReview = await call(env, '/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001', {token: ownerToken});
+  assert.equal(sourceCommandAfterReview.response.status, 200);
+  assert.equal(sourceCommandAfterReview.payload.status, 'PUBLISHED');
+  assert.equal(sourceCommandAfterReview.payload.teaching_authority, false);
+  assert.equal(sourceCommandAfterReview.payload.catalog_published, false);
+  assert.equal(sourceCommandAfterReview.payload.mark_paid, false);
+  assert.equal(sourceCommandAfterReview.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes('SUBMIT_CLAIM'), false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes('RECORD_REVIEW'), false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes('catechism-excerpt'), false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes('Catechism'), false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes(factSource.payload.authority_source_id), false);
+  assert.equal(JSON.stringify(sourceCommandAfterReview.payload).includes(factClaim.payload.claim_id), false);
   assert.equal(factReview.payload.status, 'RECORDED');
   assert.equal(factReview.payload.ai_authorized, false);
   assert.equal(factReview.payload.autonomous_theology, false);

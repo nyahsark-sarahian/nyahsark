@@ -1098,6 +1098,9 @@ export function createOffertoryShell({client, session} = {}) {
         const pledged = intents.find((item) => item?.intent_id === created.intent_id);
         if (pledged) rejectCampaignGift(pledged);
         selectedIntent = rejectCampaignGift(await client.getIntent(created.intent_id));
+        if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedCampaign = rejectCharged(await client.getCampaign(selectedCampaign.campaign_id));
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED' || (selectedCampaign.received_basis && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED')) {
           throw new Error('Offertory app refused a charged campaign listing.');

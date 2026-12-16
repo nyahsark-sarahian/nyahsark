@@ -1119,6 +1119,33 @@ document.getElementById('family-tv-close-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('family-tv-remove-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Removing TV household…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms/remove', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-remove'),
+        room_id: form.elements.room_id.value,
+        family_id: form.elements.family_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The household could not be removed.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Household removed. The seat is cleared, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

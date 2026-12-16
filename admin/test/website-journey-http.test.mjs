@@ -2794,6 +2794,63 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: closeBody
   })).response.status, 409);
+  const removeBody = {
+    request_id: 'http-fam-tv-remove-01',
+    room_id: openedRoom.payload.room_id,
+    family_id: family.family_id
+  };
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: invitee.token,
+    body: removeBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...removeBody, request_id: 'http-fam-tv-rm-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...removeBody, request_id: 'http-fam-tv-rm-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...removeBody, request_id: 'http-fam-tv-rm-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...removeBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...removeBody, request_id: 'http-fam-tv-rm-host', family_id: startedSpace.payload.family_id}
+  })).response.status, 409);
+  const removed = await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: removeBody
+  });
+  assert.equal(removed.response.status, 201);
+  assert.equal(removed.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(removed.payload.family_id, family.family_id);
+  assert.equal(removed.payload.status, 'REMOVED');
+  assert.equal(removed.payload.seat_number, null);
+  assert.equal(removed.payload.joins_accepted, false);
+  assert.equal(removed.payload.live_sfu_bound, false);
+  assert.equal(removed.payload.photo_attached, false);
+  assert.equal(removed.payload.live_email_sent, false);
+  assert.equal(removed.payload.idempotent, false);
+  assert.equal(JSON.stringify(removed.payload).includes('price'), false);
+  assert.equal(JSON.stringify(removed.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/remove', {
+    method: 'POST',
+    token: contributor.token,
+    body: removeBody
+  })).response.status, 409);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

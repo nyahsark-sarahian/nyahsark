@@ -86,6 +86,7 @@
 | family tv admit | FamilyTies TV room household admission | LOCAL_TESTED |
 | family tv lock | FamilyTies TV room lock | LOCAL_TESTED |
 | family tv close | FamilyTies TV room close | LOCAL_TESTED |
+| family tv remove | FamilyTies TV household removal | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

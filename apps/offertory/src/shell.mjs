@@ -1088,6 +1088,7 @@ export function createOffertoryShell({client, session} = {}) {
         }
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        const sentParishId = selectedCampaign?.parish_id;
         const created = rejectCampaignGift(await client.createCampaignGift({
           requestId: newRequestId('ofr'),
           campaignId: selectedCampaign.campaign_id,
@@ -1099,6 +1100,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedCampaign?.fund_id && created.fund_id && created.fund_id !== selectedCampaign.fund_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (sentParishId && created.parish_id && created.parish_id !== sentParishId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listIntents());
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -1106,6 +1110,9 @@ export function createOffertoryShell({client, session} = {}) {
         intents = Array.isArray(listed.items) ? listed.items : [];
         const pledged = intents.find((item) => item?.intent_id === created.intent_id);
         if (pledged) rejectCampaignGift(pledged);
+        if (sentParishId && pledged?.parish_id && pledged.parish_id !== sentParishId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectCampaignGift(await client.getIntent(created.intent_id));
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -1117,6 +1124,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (selectedCampaign?.fund_id && selectedIntent?.fund_id && selectedIntent.fund_id !== selectedCampaign.fund_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (sentParishId && selectedIntent?.parish_id && selectedIntent.parish_id !== sentParishId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         const campaignId = selectedCampaign.campaign_id;

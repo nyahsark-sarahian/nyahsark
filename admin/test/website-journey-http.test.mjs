@@ -13,6 +13,10 @@ import {
   upsertMtoCapacitySlot,
   upsertMtoMaterialPool
 } from '../src/storefront-stock-mto-service.js';
+import {
+  requestCatholicReturnReview,
+  seedCatholicCustomerOrder
+} from '../src/storefront-customer-order-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -1396,6 +1400,74 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     {token: buyer.token}
   )).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets?foo=1', {token: buyer.token})).response.status, 404);
+  const ownerSubject = sqlite.prepare(`SELECT account_subject FROM member_accounts WHERE handle='sandbox-owner'`).get().account_subject;
+  const buyerSubject = sqlite.prepare(`SELECT account_subject FROM member_accounts WHERE handle='http-buyer'`).get().account_subject;
+  await seedCatholicCustomerOrder(env.DB, {
+    requestId: 'http-return-seed-0001',
+    orderRef: 'HTTP-ORDER-0001',
+    customerSubject: buyerSubject,
+    currency: 'USD',
+    financialState: 'PENDING',
+    fulfillmentState: 'PROCESSING',
+    merchandiseSubtotalCents: 1000,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 1000,
+    lines: [{title: 'HTTP print', configuration_label: 'Plain', seller_display_name: 'Studio', quantity: 1, line_total_cents: 1000}]
+  }, {subject: ownerSubject, ownerSubject});
+  const requestedReview = await requestCatholicReturnReview(env.DB, {
+    requestId: 'http-return-req-0001',
+    orderRef: 'HTTP-ORDER-0001',
+    expectedVersion: 1,
+    resolution: 'RETURN_REVIEW',
+    details: 'Please review this Catholic order.'
+  }, {subject: buyerSubject});
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/decision', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-return-buyer', review_id: requestedReview.review_id, decision: 'APPROVED'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-return-refund',
+      review_id: requestedReview.review_id,
+      decision: 'APPROVED',
+      execute_refund: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-return-mail',
+      review_id: requestedReview.review_id,
+      decision: 'APPROVED',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  const decidedReview = await call(env, '/api/app/orders/return-reviews/decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-return-decide-0001',
+      review_id: requestedReview.review_id,
+      decision: 'NEEDS_INFORMATION',
+      decision_note: 'Human review recorded.'
+    }
+  });
+  assert.equal(decidedReview.response.status, 201);
+  assert.equal(decidedReview.payload.state, 'NEEDS_INFORMATION');
+  assert.equal(decidedReview.payload.live_refund_executed, false);
+  assert.equal(decidedReview.payload.live_email_sent, false);
+  assert.equal('total_cents' in decidedReview.payload, false);
+  const reviewQueue = await call(env, '/api/app/orders/return-reviews', {token: ownerToken});
+  assert.equal(reviewQueue.response.status, 200);
+  assert.equal(reviewQueue.payload.items[0].state, 'NEEDS_INFORMATION');
+  assert.equal(reviewQueue.payload.live_refund_executed, false);
+  assert.equal((await call(env, '/api/app/orders/return-reviews?foo=1', {token: ownerToken})).response.status, 404);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

@@ -59,6 +59,7 @@
 | 0017 map | Catholic subject labels | LOCAL_TESTED |
 | 0113 map | Catholic work dates | LOCAL_TESTED |
 | 0115 map | Catholic publication targets | LOCAL_TESTED |
+| customer orders | Catholic return decisions | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

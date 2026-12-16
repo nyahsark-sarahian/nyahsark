@@ -938,6 +938,8 @@ import {listPrivateParishRequestStatusEvents} from './parish-assistance-status-s
 import {
   getCatholicCustomerOperation,
   getCatholicCustomerOrder,
+  decideCatholicReturnReview,
+  listCatholicReturnReviews,
   requestCatholicReturnReview
 } from './storefront-customer-order-service.js';
 import {
@@ -1019,6 +1021,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/checkout',
   '/api/app/orders/item',
   '/api/app/orders/return-reviews',
+  '/api/app/orders/return-reviews/decision',
   '/api/app/orders/operation',
   '/api/app/orders/support-case',
   '/api/app/orders/support-cases',
@@ -3226,6 +3229,61 @@ async function dispatchMember(request, env, url) {
       aiDetermination: body.ai_determination
     }, {subject: principal.subject});
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/return-reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listCatholicReturnReviews(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      state: listed.items.length ? 'ready' : 'empty',
+      live_refund_executed: false,
+      live_email_sent: false,
+      items: listed.items.map((item) => ({
+        review_id: item.review_id,
+        order_reference: item.order_reference,
+        state: item.state,
+        resolution: item.resolution,
+        operation_reference: item.operation_reference,
+        pending_not_paid: item.pending_not_paid,
+        decision_note: item.decision_note,
+        live_refund_executed: false,
+        live_email_sent: false
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/return-reviews/decision') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Return decision body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'review_id', 'decision', 'decision_note',
+      'live_refund_executed', 'execute_refund', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Return decision field is not allowed');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await decideCatholicReturnReview(env.DB, {
+      requestId: body.request_id,
+      reviewId: body.review_id,
+      decision: body.decision,
+      decisionNote: body.decision_note,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund,
+      liveEmailSent: body.live_email_sent
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      review_id: result.review_id,
+      order_reference: result.order_reference,
+      state: result.state,
+      live_refund_executed: false,
+      live_email_sent: false,
+      idempotent: result.idempotent
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/operation') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

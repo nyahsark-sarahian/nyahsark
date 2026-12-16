@@ -211,6 +211,58 @@ function showOperation(reference, message, {check = false} = {}) {
   if (checkButton) checkButton.hidden = !check;
 }
 
+async function loadReturnQueue() {
+  const panel = document.getElementById('review-queue');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic return reviews…');
+  const listed = await authorizedJson('/api/app/orders/return-reviews');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (listed.response.status === 403) {
+    paintSurface(panel, 'empty', 'The review queue is for the owner. No refund is taken.');
+    return;
+  }
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Return reviews could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => `${item.order_reference} ${item.state}`).join(', ')}. Live refund no. Live email no.`
+      : 'No Catholic return review is waiting. A decision does not refund or email anyone.'
+  );
+}
+
+document.getElementById('review-decision-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/return-reviews/decision', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('return-decision'),
+        review_id: form.elements.namedItem('review_id').value,
+        decision: form.elements.namedItem('decision').value,
+        decision_note: form.elements.namedItem('decision_note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-queue'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Decision recorded. No refund was taken and no email was sent.'
+        : (result?.error || 'Return decision could not be recorded.')
+    );
+    if (response.ok) await loadReturnQueue();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function submitReturnReview(form) {
   if (!currentOrder || returnAttempt.state === 'unknown' || returnAttempt.state === 'processing') return;
   const values = new FormData(form);
@@ -1274,6 +1326,7 @@ if (document.getElementById('lead-time-list')) {
 if (document.getElementById('product-kind-list')) void loadProductKinds();
 if (document.getElementById('variant-list')) void loadVariants('ROSARY');
 if (document.getElementById('boundary-list')) void loadBoundaries();
+if (document.getElementById('review-queue')) void loadReturnQueue();
 if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();

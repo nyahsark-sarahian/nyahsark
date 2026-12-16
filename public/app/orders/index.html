@@ -77,6 +77,32 @@
       <button id="operation-check" class="button light" type="button" hidden>Check the same operation</button>
     </section>
 
+    <section id="review-queue" class="panel" data-state="empty">
+      <h2>Return review queue</h2>
+      <p id="review-queue-copy" data-surface-copy>No Catholic return review is waiting. A decision does not refund or email anyone.</p>
+    </section>
+    <form id="review-decision-form" class="panel">
+      <h2>Record a return decision</h2>
+      <p>Owner only. The decision stays in the review. No refund is taken and no email is sent.</p>
+      <label>Review
+        <input name="review_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Decision
+        <select name="decision" required>
+          <option value="">Choose a decision</option>
+          <option value="UNDER_REVIEW">Under review</option>
+          <option value="NEEDS_INFORMATION">Needs information</option>
+          <option value="APPROVED">Approved</option>
+          <option value="DECLINED">Declined</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <label>Note
+        <input name="decision_note" type="text" maxlength="400">
+      </label>
+      <button class="button" type="submit">Record decision</button>
+    </form>
+
     <section id="order-shipment" class="panel" hidden>
       <h2>Shipment tracking</h2>
       <p id="order-shipment-copy" class="help">No recorded Catholic shipment is open for this order. Tracking numbers are not invented. Live carrier tracking is off.</p>

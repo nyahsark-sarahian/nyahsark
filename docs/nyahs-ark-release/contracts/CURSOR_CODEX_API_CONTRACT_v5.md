@@ -80,6 +80,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic subject labels | `GET /api/app/catalog/tags`, `POST /api/app/catalog/tags` | LOCAL_TESTED (0017 map) |
 | Catholic work dates | `GET /api/app/orders/work-dates`, `GET /api/app/orders/work-date` | LOCAL_TESTED (0113 map) |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
+| Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 
 ### Rosary reminder delivery (0149)
 

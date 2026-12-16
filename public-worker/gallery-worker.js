@@ -518,7 +518,8 @@ function publicRoute(pathname, method) {
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/orders/item': ['GET'],
-      '/api/app/orders/return-reviews': ['POST'],
+      '/api/app/orders/return-reviews': ['GET', 'POST'],
+      '/api/app/orders/return-reviews/decision': ['POST'],
       '/api/app/orders/operation': ['GET'],
       '/api/app/orders/support-case': ['GET'],
       '/api/app/orders/support-cases': ['POST'],
@@ -1230,7 +1231,7 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/checkout' && method === 'POST'
           ? {maximumBody: 256, successScope: 'CATHOLIC_CHRISTIAN'}
-        : pathname === '/api/app/orders/return-reviews' && method === 'POST'
+        : (pathname === '/api/app/orders/return-reviews' || pathname === '/api/app/orders/return-reviews/decision') && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/support-cases' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}

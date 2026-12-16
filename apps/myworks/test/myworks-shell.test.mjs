@@ -1323,6 +1323,99 @@ test('MyWorks settings screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /lay profile first/i);
 });
 
+test('MyWorks settings save refuses a non-English profile', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          profile_id: 'profile-aaaaaaaa',
+          preferred_language: 'he',
+          privacy_level: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          status: 'ACTIVE',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          dispatch: false,
+          hebrew_yiddish_approved: false,
+          pwa_installed: false,
+          clergy_profile_inferred: false,
+          shopping_grant: false
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {profile_id: 'profile-aaaaaaaa', preferred_language: 'en', privacy_level: 'PRIVATE', large_text: true, high_contrast: true, reduce_motion: true, dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks settings reload refuses a dropped large-text choice', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          profile_id: 'profile-aaaaaaaa',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          status: 'ACTIVE',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          dispatch: false,
+          hebrew_yiddish_approved: false,
+          pwa_installed: false,
+          clergy_profile_inferred: false,
+          shopping_grant: false
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {
+          profile_id: 'profile-aaaaaaaa',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          status: 'ACTIVE',
+          large_text: false,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          dispatch: false,
+          hebrew_yiddish_approved: false,
+          pwa_installed: false,
+          clergy_profile_inferred: false,
+          shopping_grant: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks settings save refuses a clergy profile on the reload', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

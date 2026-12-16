@@ -38,6 +38,22 @@ export const PASTORAL_CATEGORIES = [
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
+function rejectLaySettings(row) {
+  if (row?.preferred_language && row.preferred_language !== 'en') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.status && row.status !== 'ACTIVE') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  return row;
+}
+
 function rejectQuestionShape(row, expected = {}) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
@@ -1544,6 +1560,7 @@ export function createMyWorksShell({
         if (saved.live_email || saved.dispatch || saved.hebrew_yiddish_approved || saved.pwa_installed || saved.clergy_profile_inferred || saved.shopping_grant || saved.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectLaySettings(saved);
         assertSettingsSaveClosed(saved);
         settings = await client.getSettings();
         profile = settings;
@@ -1553,6 +1570,7 @@ export function createMyWorksShell({
         if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        rejectLaySettings(settings);
         assertSettingsSaveClosed(settings);
         route = 'settings';
         const kept = Boolean(settings?.profile_id);

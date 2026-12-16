@@ -307,6 +307,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/projects/command',
   '/api/app/heritage-preservation/artifact',
+  '/api/app/heritage-preservation/artifacts/command',
   '/api/app/heritage-preservation/entry',
   '/api/app/heritage-preservation/inventory',
   '/api/app/heritage-preservation/need',

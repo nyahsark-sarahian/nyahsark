@@ -817,6 +817,14 @@
       </label>
       <button class="button" type="submit">Show records</button>
     </form>
+    <form id="family-media-command-read-form" class="panel">
+      <h2>Read a family media command</h2>
+      <p>Owner only. Reads a sandbox media caption that was already saved. The media, family, and title stay hidden. No file is uploaded. Faith is not inferred and no payment runs. The media list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read media command</button>
+    </form>
     <form id="media-form" class="panel" hidden>
       <h2>Record family media</h2>
       <p>Photograph and video captions are metadata only. No file is uploaded. YouTube accepts a private or unlisted 11-character id. Public listings are refused. Faith is never inferred.</p>

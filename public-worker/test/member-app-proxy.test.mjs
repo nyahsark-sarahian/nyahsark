@@ -701,6 +701,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-ballot-command-read-form/);
   assert.match(family, /family-ballot-vote-command-read-form/);
   assert.match(family, /family-archive-command-read-form/);
+  assert.match(family, /family-media-command-read-form/);
   assert.match(family, /family-tv-room-form/);
   assert.match(family, /family-tv-room-read-form/);
   assert.match(family, /family-tv-invite-form/);
@@ -5320,6 +5321,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(mediaList.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const mediaCommand = await proxyPublicRequest(
+    request('/api/app/family/media?request_id=http-family-media-photo'),
+    env
+  );
+  assert.equal(mediaCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/media');
+  assert.equal(new URL(observed.url).search, '?request_id=http-family-media-photo');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/media?request_id=http-family-media-photo&foo=1'), env)).status, 404);
   const mediaItem = await proxyPublicRequest(
     request('/api/app/family/media/item?media_id=fam-media-item-000000000001'),
     env

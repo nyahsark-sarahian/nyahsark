@@ -9162,6 +9162,42 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(photoMedia.payload.file_uploaded, false);
   assert.equal(photoMedia.payload.live_storage, false);
   assert.equal('object_key' in photoMedia.payload, false);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-photo', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-photo&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-archive-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-photo&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-photo&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-photo&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-photo&object_key=photos/caption.jpg', {token: ownerToken})).response.status, 400);
+  const readPhotoMedia = await call(env, '/api/app/family/media?request_id=http-family-media-photo', {token: ownerToken});
+  assert.equal(readPhotoMedia.response.status, 200);
+  assert.equal(readPhotoMedia.payload.found, true);
+  assert.equal(readPhotoMedia.payload.media_kind, 'PHOTO');
+  assert.equal(readPhotoMedia.payload.listing_status, 'NONE');
+  assert.equal(readPhotoMedia.payload.status, 'ACTIVE');
+  assert.equal(readPhotoMedia.payload.file_uploaded, false);
+  assert.equal(readPhotoMedia.payload.live_storage, false);
+  assert.equal(readPhotoMedia.payload.faith_inferred, false);
+  assert.equal(readPhotoMedia.payload.photo_attached, false);
+  assert.equal(readPhotoMedia.payload.live_email_sent, false);
+  assert.equal(readPhotoMedia.payload.payment_executed, false);
+  assert.equal(readPhotoMedia.payload.catalog_published, false);
+  assert.equal(readPhotoMedia.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes(photoMedia.payload.media_id), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('HTTP photograph caption'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('Metadata only'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('media_id'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('note'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('object_key'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('youtube'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('embed'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('uploaded_by_subject'), false);
+  assert.equal(JSON.stringify(readPhotoMedia.payload).includes('content_hash'), false);
   assert.equal((await call(env, '/api/app/family/media', {
     method: 'POST',
     token: contributor.token,
@@ -9190,6 +9226,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(youtubeMedia.payload.youtube_video_id, 'UnlstVid_01');
   assert.equal(youtubeMedia.payload.listing_status, 'UNLISTED');
   assert.equal(youtubeMedia.payload.embed_src, 'https://www.youtube-nocookie.com/embed/UnlstVid_01');
+  const readYoutubeMedia = await call(env, '/api/app/family/media?request_id=http-family-media-youtube', {token: ownerToken});
+  assert.equal(readYoutubeMedia.response.status, 200);
+  assert.equal(readYoutubeMedia.payload.media_kind, 'YOUTUBE_UNLISTED');
+  assert.equal(readYoutubeMedia.payload.listing_status, 'UNLISTED');
+  assert.equal(readYoutubeMedia.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(readYoutubeMedia.payload).includes('HTTP unlisted film'), false);
+  assert.equal(JSON.stringify(readYoutubeMedia.payload).includes('UnlstVid_01'), false);
+  assert.equal(JSON.stringify(readYoutubeMedia.payload).includes(youtubeMedia.payload.media_id), false);
+  const photoMediaStill = await call(env, '/api/app/family/media?request_id=http-family-media-photo', {token: ownerToken});
+  assert.equal(photoMediaStill.response.status, 200);
+  assert.equal(photoMediaStill.payload.media_kind, 'PHOTO');
+  assert.equal(photoMediaStill.payload.listing_status, 'NONE');
   const youtubeDetail = await call(
     env,
     `/api/app/family/media/item?media_id=${youtubeMedia.payload.media_id}`,
@@ -9222,6 +9270,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       storefront_key: 'HEBREW_JEWISH'
     }
   })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-bytes', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-public', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-media-hebrew', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/media/item?media_id=fam-media-missing-item-00000001', {
     token: contributor.token
   })).response.status, 404);
@@ -9246,6 +9297,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(birthday.payload.channel, 'IN_APP');
   assert.equal(birthday.payload.live_email_sent, false);
   assert.equal(birthday.payload.live_push_sent, false);
+  assert.equal((await call(env, '/api/app/family/media?request_id=http-family-occ-bday', {token: ownerToken})).response.status, 404);
   const birthdayDetail = await call(
     env,
     `/api/app/family/occasions/item?notice_id=${birthday.payload.notice_id}`,

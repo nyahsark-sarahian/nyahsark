@@ -11108,6 +11108,69 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/media') {
+    if (url.searchParams.has('request_id')) {
+      const requestId = url.searchParams.get('request_id');
+      const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+      if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+      const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+        if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+      }
+      if (
+        url.searchParams.get('payment_executed') === 'true'
+        || url.searchParams.get('live_email_sent') === 'true'
+        || url.searchParams.get('faith_inferred') === 'true'
+      ) {
+        throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+      }
+      if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+      const prior = await env.DB.prepare(
+        `SELECT action, result_json FROM family_media_commands
+         WHERE action='CREATE_MEDIA' AND request_id=?`
+      ).bind(requestId).first();
+      let saved = null;
+      try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+      const kinds = new Set(['PHOTO', 'VIDEO', 'YOUTUBE_UNLISTED', 'YOUTUBE_PRIVATE']);
+      const youtube = saved?.media_kind === 'YOUTUBE_UNLISTED' || saved?.media_kind === 'YOUTUBE_PRIVATE';
+      const listingOk = youtube
+        ? saved?.listing_status === (saved.media_kind === 'YOUTUBE_UNLISTED' ? 'UNLISTED' : 'PRIVATE')
+          && typeof saved.youtube_video_id === 'string'
+          && /^[A-Za-z0-9_-]{11}$/.test(saved.youtube_video_id)
+          && saved.embed_src === `https://www.youtube-nocookie.com/embed/${saved.youtube_video_id}`
+        : saved?.listing_status === 'NONE' && saved?.youtube_video_id == null && saved?.embed_src == null;
+      if (
+        !saved
+        || typeof saved !== 'object'
+        || prior.action !== 'CREATE_MEDIA'
+        || saved.status !== 'ACTIVE'
+        || !kinds.has(saved.media_kind)
+        || saved.listing_status === 'PUBLIC'
+        || !listingOk
+        || saved.object_key != null
+        || saved.file_bytes_stored !== false
+        || saved.live_storage !== false
+        || typeof saved.title !== 'string'
+        || saved.title.length < 1
+      ) {
+        throw new HttpError(404, 'Family media not found');
+      }
+      return publicJson({
+        found: true,
+        media_kind: saved.media_kind,
+        listing_status: saved.listing_status,
+        status: 'ACTIVE',
+        file_uploaded: false,
+        live_storage: false,
+        faith_inferred: false,
+        photo_attached: false,
+        live_email_sent: false,
+        payment_executed: false,
+        catalog_published: false,
+        theology_decided: false
+      }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberFamilyMedia(env.DB, principal, url.searchParams.get('family_id')));
   }

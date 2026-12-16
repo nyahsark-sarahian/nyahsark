@@ -2444,6 +2444,27 @@ proposalForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-ballot-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/ballots?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('ballot-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Ballot command read. The ballot, family, and title stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The ballot could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 ballotForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = ballotForm.querySelector('button[type="submit"]');

@@ -735,6 +735,14 @@
       <label>Summary<textarea name="body_summary" required minlength="1" maxlength="800" rows="4"></textarea></label>
       <button class="button" type="submit">Save family proposal</button>
     </form>
+    <form id="family-ballot-command-read-form" class="panel">
+      <h2>Read a family ballot command</h2>
+      <p>Owner only. Reads a sandbox ballot that was already saved. The ballot, family, and title stay hidden. Faith is not inferred and no payment runs. The ballot list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read ballot command</button>
+    </form>
     <form id="ballot-form" class="panel" hidden>
       <h2>Open a family ballot</h2>
       <p>Sandbox six-month ballot. Faith is never inferred. No payment runs.</p>

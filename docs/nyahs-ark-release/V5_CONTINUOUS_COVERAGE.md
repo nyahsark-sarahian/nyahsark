@@ -231,6 +231,7 @@
 | Family reunion expense read | Family reunion expense read | LOCAL_TESTED |
 | Family reunion distribution read | Family reunion distribution read | LOCAL_TESTED |
 | Family proposal command read | Family proposal command read | LOCAL_TESTED |
+| Family ballot command read | Family ballot command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

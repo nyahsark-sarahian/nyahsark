@@ -698,6 +698,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-reunion-expense-read-form/);
   assert.match(family, /family-reunion-distribution-read-form/);
   assert.match(family, /family-proposal-command-read-form/);
+  assert.match(family, /family-ballot-command-read-form/);
   assert.match(family, /family-tv-room-form/);
   assert.match(family, /family-tv-room-read-form/);
   assert.match(family, /family-tv-invite-form/);
@@ -5391,6 +5392,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(ballotList.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const ballotCommand = await proxyPublicRequest(
+    request('/api/app/family/ballots?request_id=http-family-ballot-0003'),
+    env
+  );
+  assert.equal(ballotCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/ballots');
+  assert.equal(new URL(observed.url).search, '?request_id=http-family-ballot-0003');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/ballots?request_id=http-family-ballot-0003&foo=1'), env)).status, 404);
   const ballot = await proxyPublicRequest(
     request('/api/app/family/ballot?ballot_id=fam-bal-ballot-000000000001'),
     env

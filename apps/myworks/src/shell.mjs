@@ -1304,11 +1304,11 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           testimonyId: value
         });
-        if (withdrawn.dispatch || withdrawn.live_email || withdrawn.published) {
+        if (withdrawn.dispatch || withdrawn.live_email || withdrawn.published || withdrawn.withdrawn !== true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedTestimony = await client.getTestimony(value);
-        if (selectedTestimony.dispatch || selectedTestimony.live_email || selectedTestimony.published) {
+        if (selectedTestimony.dispatch || selectedTestimony.live_email || selectedTestimony.published || selectedTestimony.withdrawn !== true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const payload = await client.searchTestimonies(String(testimonyQuery || '').trim() || 'mercy');

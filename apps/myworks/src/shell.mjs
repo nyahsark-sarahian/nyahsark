@@ -1775,6 +1775,17 @@ export function createMyWorksShell({
         charityIntents = Array.isArray(listed.items) ? listed.items : [];
         charityIntents.forEach((item) => rejectCharityHandoff(item));
         selectedCharity = rejectCharityHandoff(await client.getCharityIntent(created.charity_id || created.intent_id));
+        const charityId = created.charity_id || created.intent_id;
+        const loadedCharityId = selectedCharity?.charity_id || selectedCharity?.intent_id;
+        if (charityId && loadedCharityId && loadedCharityId !== charityId) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.charity_id && selectedCharity?.charity_id && selectedCharity.charity_id !== created.charity_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.intent_id && selectedCharity?.intent_id && selectedCharity.intent_id !== created.intent_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'donation';
         phase = 'success';
         status = 'Uncharged Offertory charity handoff recorded. No payment instrument is stored here.';

@@ -1581,6 +1581,75 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(imageBudget.payload.theology_decided, false);
   assert.equal(JSON.stringify(imageBudget.payload).includes('cents'), false);
   assert.equal(JSON.stringify(imageBudget.payload).includes('microusd'), false);
+  const budgetCreatedAt = Math.floor(Date.now() / 1000);
+  const budgetMonth = new Date(budgetCreatedAt * 1000).toISOString().slice(0, 7);
+  sqlite.prepare(`INSERT OR IGNORE INTO catalog_ai_budget_months(
+    month_utc,image_cap,budget_microusd,max_images_per_action,created_at,updated_at
+  ) VALUES(?,?,?,?,?,?)`).run(budgetMonth, 100, 5000000, 4, budgetCreatedAt, budgetCreatedAt);
+  sqlite.prepare(`INSERT INTO catalog_ai_inference_ledger(
+    id,action_id,month_utc,image_count,model_id,state,estimated_cost_microusd,usage_json,actor,created_at
+  ) VALUES(?,?,?,?,?,'reserved',0,'{}',?,?)`).run(
+    'ai-http-fail-0001', 'ai-action-http-fail-01', budgetMonth, 1, 'local-none', 'http-owner', budgetCreatedAt
+  );
+  sqlite.prepare(`INSERT INTO catalog_ai_inference_ledger(
+    id,action_id,month_utc,image_count,model_id,state,estimated_cost_microusd,usage_json,actor,created_at
+  ) VALUES(?,?,?,?,?,'reserved',0,'{}',?,?)`).run(
+    'ai-http-done-0001', 'ai-action-http-done-01', budgetMonth, 1, 'local-none', 'http-owner', budgetCreatedAt
+  );
+  sqlite.prepare(`UPDATE catalog_ai_inference_ledger
+    SET state='completed',actual_cost_microusd=0,usage_json='{}',reconciled_at=?
+    WHERE id=?`).run(budgetCreatedAt, 'ai-http-done-0001');
+  const failBody = {request_id: 'http-ai-fail-0001', reservation_id: 'ai-http-fail-0001'};
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail?foo=1', {
+    method: 'POST', token: ownerToken, body: failBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: buyer.token, body: failBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {request_id: 'short', reservation_id: 'ai-http-fail-0001'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {...failBody, request_id: 'http-ai-fail-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {...failBody, request_id: 'http-ai-fail-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {...failBody, request_id: 'http-ai-fail-photo', photo: 'shot.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {...failBody, request_id: 'http-ai-fail-cost', actual_cost_cents: 5}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {request_id: 'http-ai-fail-miss', reservation_id: 'ai-http-missing-01'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {request_id: 'http-ai-fail-done', reservation_id: 'ai-http-done-0001'}
+  })).response.status, 409);
+  const failedBudget = await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: failBody
+  });
+  assert.equal(failedBudget.response.status, 201);
+  assert.equal(failedBudget.payload.state, 'failed');
+  assert.equal(failedBudget.payload.reservation_id, 'ai-http-fail-0001');
+  assert.equal(failedBudget.payload.model_called, false);
+  assert.equal(failedBudget.payload.file_uploaded, false);
+  assert.equal(failedBudget.payload.catalog_published, false);
+  assert.equal(failedBudget.payload.payment_executed, false);
+  assert.equal(failedBudget.payload.theology_decided, false);
+  assert.equal(failedBudget.payload.idempotent, false);
+  assert.equal(JSON.stringify(failedBudget.payload).includes('microusd'), false);
+  assert.equal(JSON.stringify(failedBudget.payload).includes('cents'), false);
+  assert.equal(sqlite.prepare('SELECT state FROM catalog_ai_inference_ledger WHERE id=?').get('ai-http-fail-0001').state, 'failed');
+  const replayedBudget = await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: failBody
+  });
+  assert.equal(replayedBudget.response.status, 200);
+  assert.equal(replayedBudget.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
+    method: 'POST', token: ownerToken, body: {request_id: 'http-ai-fail-0001', reservation_id: 'ai-http-done-0001'}
+  })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

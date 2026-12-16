@@ -360,6 +360,14 @@
       <p>Owner only. Reads how many local image requests remain this month. This does not call a model, upload a photo, publish a listing, or take payment.</p>
       <button class="button" type="submit">Check image budget</button>
     </form>
+    <form id="ai-budget-fail-form" class="panel">
+      <h2>Close a failed image request</h2>
+      <p>Owner only. Marks an existing local image request as failed. This does not call a model, upload a photo, publish a listing, or take payment.</p>
+      <label>Reservation
+        <input name="reservation_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Mark image request failed</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

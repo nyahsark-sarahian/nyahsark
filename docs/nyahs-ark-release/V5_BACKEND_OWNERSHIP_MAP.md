@@ -167,6 +167,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic store order | Catholic store order | persona HTTP 1/1 |
 | Catholic image budget | Catholic image budget | persona HTTP 1/1 |
 | Catholic artisan inquiry | Catholic artisan inquiry | persona HTTP 1/1 |
+| Catholic failed image request | Catholic failed image request | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

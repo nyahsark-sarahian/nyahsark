@@ -566,6 +566,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/reconciliation': ['GET'],
       '/api/app/orders/store-order': ['POST'],
       '/api/app/orders/ai-budget': ['GET'],
+      '/api/app/orders/ai-budget/fail': ['POST'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
@@ -1430,6 +1431,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/store-order' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/ai-budget/fail' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/inquiry' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
@@ -2710,6 +2713,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'storefront_key')) return null;
     if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+  }
+  if (url.pathname === '/api/app/orders/ai-budget/fail') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/archive/preview') {
     if ([...params].length === 0) return null;

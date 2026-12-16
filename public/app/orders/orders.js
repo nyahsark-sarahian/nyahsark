@@ -984,6 +984,32 @@ document.getElementById('ai-budget-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('ai-budget-fail-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/ai-budget/fail', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('ai-budget-fail'),
+        reservation_id: form.elements.namedItem('reservation_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Image request closed as failed. No model was called and no payment was taken.'
+        : (result?.error || 'The image request could not be closed.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -82,6 +82,14 @@
       </label>
       <button class="button" type="submit" aria-describedby="contractor-storefront-recovery" aria-controls="storefront-result">Save sandbox storefront</button>
     </form>
+    <form id="storefront-command-read-form" class="panel">
+      <h2>Read a storefront command</h2>
+      <p>Owner only. Reads a sandbox storefront that was already recorded. An application stays off this read. The storefront list stays a list. The storefront, application, account, display name, and slug stay hidden. It stays unpublished. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read storefront command</button>
+    </form>
     <section id="storefront-result" class="panel" data-state="empty">
       <h2>Storefront</h2>
       <p id="storefront-result-copy" data-surface-copy>No contractor storefront is open. Live KYC is off. Live payment is off.</p>

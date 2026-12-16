@@ -372,6 +372,27 @@ form?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('storefront-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/storefronts/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('storefront-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor storefront command read. The storefront, application, account, display name, and slug stay hidden. It stays unpublished. Live KYC stays off. Payments stay off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The contractor storefront command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 storefrontForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(storefrontForm);

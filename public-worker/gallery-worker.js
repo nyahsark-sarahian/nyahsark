@@ -562,6 +562,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/archive/restore': ['POST'],
       '/api/app/orders/archive/preview': ['GET'],
       '/api/app/orders/archive/list': ['GET'],
+      '/api/app/orders/archive/draft': ['POST'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
@@ -1420,6 +1421,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/archive' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/archive/restore' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/archive/draft' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2673,6 +2676,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/orders/archive/restore') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/archive/draft') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/archive/preview') {

@@ -1362,6 +1362,100 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(archivedList.response.status, 200);
   assert.equal(archivedList.payload.items.some((item) => item.artwork_id === 'http-art-arch1'), false);
   assert.equal(archivedList.payload.catalog_published, false);
+  assert.equal((await call(env, '/api/app/orders/archive/draft?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-query-1', client_id: 'http-draft-0001', title: 'Chapel card'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-draft-buyer-1', client_id: 'http-draft-0001', title: 'Chapel card'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'short', client_id: 'http-draft-0001', title: 'Chapel card'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-short-1', client_id: 'short', title: 'Chapel card'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-blank-1', client_id: 'http-draft-0001', title: ' '}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-draft-hebr-1',
+      client_id: 'http-draft-0001',
+      title: 'Chapel card',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-draft-sale-1',
+      client_id: 'http-draft-0001',
+      title: 'Chapel card',
+      offered_for_sale: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-draft-pay-1',
+      client_id: 'http-draft-0001',
+      title: 'Chapel card',
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-draft-photo-1',
+      client_id: 'http-draft-0001',
+      title: 'Chapel card',
+      photo: 'card.jpg'
+    }
+  })).response.status, 400);
+  const savedDraft = await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-0001', client_id: 'http-draft-0001', title: 'Chapel card'}
+  });
+  assert.equal(savedDraft.response.status, 201);
+  assert.equal(savedDraft.payload.state, 'draft');
+  assert.equal(savedDraft.payload.saved_version, 1);
+  assert.equal(savedDraft.payload.catalog_published, false);
+  assert.equal(savedDraft.payload.payment_executed, false);
+  assert.equal(savedDraft.payload.theology_decided, false);
+  assert.equal(JSON.stringify(savedDraft.payload).includes('Chapel card'), false);
+  assert.equal(JSON.stringify(savedDraft.payload).includes('content_hash'), false);
+  const replayedDraft = await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-0001', client_id: 'http-draft-0001', title: 'Chapel card'}
+  });
+  assert.equal(replayedDraft.response.status, 200);
+  assert.equal(replayedDraft.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-draft-0001', client_id: 'http-draft-0001', title: 'Other card'}
+  })).response.status, 409);
+  const savedRead = await call(env, `/api/app/orders/archive?artwork_id=${savedDraft.payload.artwork_id}`, {token: ownerToken});
+  assert.equal(savedRead.response.status, 200);
+  assert.equal(savedRead.payload.state, 'draft');
+  assert.equal(savedRead.payload.catalog_published, false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

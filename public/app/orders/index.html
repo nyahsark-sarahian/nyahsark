@@ -328,6 +328,17 @@
       </label>
       <button class="button" type="submit">List drafts</button>
     </form>
+    <form id="draft-save-form" class="panel">
+      <h2>Save a Catholic draft</h2>
+      <p>Owner only. Saves one unpublished display draft. This does not offer it for sale, publish it, take payment, or upload a photo.</p>
+      <label>Client
+        <input name="client_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Title
+        <input name="title" type="text" required maxlength="160" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Save draft</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

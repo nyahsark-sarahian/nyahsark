@@ -8,7 +8,7 @@ import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
-import {archiveArtwork, getAdminArtwork, listAdminArtworks, previewDraft, restoreArtwork} from './catalog.js';
+import {archiveArtwork, getAdminArtwork, listAdminArtworks, previewDraft, restoreArtwork, saveDraftBatch} from './catalog.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1155,6 +1155,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/archive/restore',
   '/api/app/orders/archive/preview',
   '/api/app/orders/archive/list',
+  '/api/app/orders/archive/draft',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -4629,6 +4630,76 @@ async function dispatchMember(request, env, url) {
       `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
        VALUES(?,?,'member_artwork_restore_command',?)`
     ).bind(restored.id, principal.subject, JSON.stringify({
+      request_id: body.request_id,
+      request_hash: requestHash,
+      projection
+    })).run();
+    return publicJson(projection, 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/archive/draft') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Draft body must be a JSON object');
+    for (const key of ['photo', 'file', 'object_key', 'photos', 'base_price_cents', 'offered_for_sale', 'items', 'draft']) {
+      if (key in body) throw new HttpError(400, 'Draft sale, price, and photo fields stay off');
+    }
+    const allowed = new Set([
+      'request_id', 'client_id', 'title',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Draft field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const draftId = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    if (typeof body.request_id !== 'string' || !draftId.test(body.request_id)) throw new HttpError(400, 'Request is invalid');
+    if (typeof body.client_id !== 'string' || !draftId.test(body.client_id)) throw new HttpError(400, 'Client is invalid');
+    if (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 160) throw new HttpError(400, 'Title is invalid');
+    const requestHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({
+      request_id: body.request_id,
+      client_id: body.client_id,
+      title: body.title,
+      actor: principal.subject
+    }))))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const prior = await env.DB.prepare(
+      `SELECT details_json FROM catalog_audit_events
+       WHERE action='member_draft_save_command' AND json_extract(details_json,'$.request_id')=?
+       ORDER BY id DESC LIMIT 1`
+    ).bind(body.request_id).first();
+    if (prior?.details_json) {
+      const saved = JSON.parse(prior.details_json);
+      if (saved.request_hash !== requestHash) throw new HttpError(409, 'Draft retry conflicts with the original request');
+      return publicJson({...saved.projection, idempotent: true}, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    const saved = await saveDraftBatch(env.DB, {
+      items: [{
+        client_id: body.client_id,
+        draft: {title: body.title, description: '', offered_for_sale: false}
+      }]
+    }, principal.subject);
+    const row = saved.results?.[0];
+    if (!row?.success) throw new HttpError(row?.status || 400, row?.error || 'Draft could not be saved');
+    const opened = await getAdminArtwork(env.DB, row.artwork_id);
+    const projection = {
+      artwork_id: opened.id,
+      saved_version: row.saved_version,
+      state: opened.state,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false,
+      idempotent: false
+    };
+    await env.DB.prepare(
+      `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
+       VALUES(?,?,'member_draft_save_command',?)`
+    ).bind(opened.id, principal.subject, JSON.stringify({
       request_id: body.request_id,
       request_hash: requestHash,
       projection

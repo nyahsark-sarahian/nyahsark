@@ -886,6 +886,33 @@ document.getElementById('draft-list-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('draft-save-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/archive/draft', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('draft-save'),
+        client_id: form.elements.namedItem('client_id').value,
+        title: form.elements.namedItem('title').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft saved. The listing stays unpublished and no payment was taken.'
+        : (result?.error || 'The draft could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

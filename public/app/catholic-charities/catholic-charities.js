@@ -358,6 +358,27 @@ document.getElementById('compare-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('inquiry-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/catholic-charities/inquiries/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inquiry-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Inquiry command read. The inquiry, charity, program, need, requester, and account stay hidden. Aid is not promised. Eligibility is not guaranteed. No donation is processed. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The inquiry command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('inquiry-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

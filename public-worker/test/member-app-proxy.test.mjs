@@ -1201,6 +1201,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /comparison-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparison/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiries/);
+  assert.match(charities, /inquiry-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiry/);
   assert.match(charities, /Aid is not promised/);
   assert.match(charities, /Eligibility is not guaranteed/);
@@ -4175,6 +4176,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?comparison_id=chn-cmp-compare-0000000001');
   const charityInquiries = await proxyPublicRequest(request('/api/app/catholic-charities/inquiries'), env);
   assert.equal(charityInquiries.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries?request_id=http-chn-inq-0000001'), env)).status, 404);
+  const charityInquiryCommand = await proxyPublicRequest(
+    request('/api/app/catholic-charities/inquiries/command?request_id=http-chn-inq-0000001'),
+    env
+  );
+  assert.equal(charityInquiryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/inquiries/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-chn-inq-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries/command?request_id=http-chn-inq-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries/command'), env)).status, 404);
+  const charityInquiriesStill = await proxyPublicRequest(request('/api/app/catholic-charities/inquiries'), env);
+  assert.equal(charityInquiriesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/inquiries');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

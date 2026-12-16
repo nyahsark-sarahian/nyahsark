@@ -148,6 +148,14 @@
       <input name="preferred_contact" type="hidden" value="IN_APP">
       <button class="button" type="submit">Submit inquiry</button>
     </form>
+    <form id="inquiry-command-read-form" class="panel">
+      <h2>Read an inquiry command</h2>
+      <p>Owner only. Reads a sandbox assistance inquiry that was already recorded. A charity, a program, and a comparison stay off this read. The inquiry list stays a list. The inquiry, charity, program, need, requester, and account stay hidden. Preferred contact stays in the app. This submitted inquiry is not an artisan catalog approval. Aid is not promised. Eligibility is not guaranteed. No donation is processed. Live payment is off. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read inquiry command</button>
+    </form>
     <section id="inquiry-list" class="panel" data-state="empty">
       <h2>Your inquiries</h2>
       <p id="inquiry-list-copy" data-surface-copy>No assistance inquiries are listed. Aid is not promised.</p>

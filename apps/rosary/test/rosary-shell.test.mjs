@@ -2024,6 +2024,66 @@ test('Rosary group join refuses hardware on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group create refuses a non-Catholic group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', group_kind: 'PRIVATE', status: 'ACTIVE', faith_scope: 'OTHER', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC'};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', group_kind: 'PRIVATE', status: 'ACTIVE', faith_scope: 'CATHOLIC', hardware: false};
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group reload refuses a non-Catholic group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', group_kind: 'PRIVATE', status: 'ACTIVE', faith_scope: 'CATHOLIC', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        return {
+          faith_scope: 'CATHOLIC',
+          items: [{group_id: 'rosary-grp-aaaaaaaa', group_kind: 'PRIVATE', status: 'ACTIVE', faith_scope: 'CATHOLIC', hardware: false}]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', group_kind: 'PRIVATE', status: 'ACTIVE', membership_status: 'ACTIVE', role: 'OWNER', faith_scope: 'OTHER', hardware: false, live_email: false};
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group create refuses a parish kind on a private group', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

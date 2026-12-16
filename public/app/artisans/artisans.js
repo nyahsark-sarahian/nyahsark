@@ -1986,6 +1986,27 @@ async function openSubmission(submissionId) {
   );
 }
 
+document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/reviews?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'QC review read. The submission, review, and feedback stay hidden. The catalog stays unpublished. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The QC review could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadReviewList() {
   const panel = document.getElementById('review-list');
   paintSurface(panel, 'loading', 'Loading QC feedback…');

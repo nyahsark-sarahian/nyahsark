@@ -14240,6 +14240,47 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(qcReviewDetail.response.status, 200);
   assert.equal(qcReviewDetail.payload.feedback.includes('border contrast'), true);
   assert.equal((await call(env, '/api/app/artisan/review', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=missing-review-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-sub-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-photo', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readQcReview = await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001', {token: ownerToken});
+  assert.equal(readQcReview.response.status, 200);
+  assert.equal(readQcReview.payload.found, true);
+  assert.equal(readQcReview.payload.status, 'CHANGES_REQUIRED');
+  assert.equal(readQcReview.payload.decision, 'CHANGES_REQUIRED');
+  assert.equal(readQcReview.payload.file_uploaded, false);
+  assert.equal(readQcReview.payload.emergency_dispatch, false);
+  assert.equal(readQcReview.payload.identity_verified, false);
+  assert.equal(readQcReview.payload.live_email_sent, false);
+  assert.equal(readQcReview.payload.faith_inferred, false);
+  assert.equal(readQcReview.payload.photo_attached, false);
+  assert.equal(readQcReview.payload.payment_executed, false);
+  assert.equal(readQcReview.payload.catalog_published, false);
+  assert.equal(readQcReview.payload.mark_paid, false);
+  assert.equal(readQcReview.payload.theology_decided, false);
+  assert.equal(readQcReview.payload.review_id, undefined);
+  assert.equal(readQcReview.payload.submission_id, undefined);
+  assert.equal(readQcReview.payload.feedback, undefined);
+  assert.equal(JSON.stringify(readQcReview.payload).includes(reviewedSubmission.payload.review_id), false);
+  assert.equal(JSON.stringify(readQcReview.payload).includes(submitted.payload.submission_id), false);
+  assert.equal(JSON.stringify(readQcReview.payload).includes('border contrast'), false);
+  assert.equal(JSON.stringify(readQcReview.payload).includes('qc-rubric'), false);
+  assert.equal(JSON.stringify(readQcReview.payload).includes('PUBLISHED'), false);
+  const reviewsStill = await call(env, '/api/app/artisan/reviews', {token: maker.token});
+  assert.equal(reviewsStill.response.status, 200);
+  assert.equal(reviewsStill.payload.items[0].review_id, reviewedSubmission.payload.review_id);
+  assert.equal(reviewsStill.payload.items[0].feedback.includes('border contrast'), true);
   assert.equal((await call(env, '/api/app/artisan/reviews', {
     method: 'POST',
     token: ownerToken,
@@ -14271,6 +14312,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       feedback: 'QC approved for a private artifact.'
     }
   })).response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-rights1', {token: ownerToken})).response.status, 404);
+  const qcReviewStill = await call(env, '/api/app/artisan/reviews?request_id=http-artisan-qc-0001', {token: ownerToken});
+  assert.equal(qcReviewStill.response.status, 200);
+  assert.equal(qcReviewStill.payload.status, 'CHANGES_REQUIRED');
+  assert.equal(qcReviewStill.payload.catalog_published, false);
+  assert.equal(JSON.stringify(qcReviewStill.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(qcReviewStill.payload).includes('border contrast'), false);
   const artifactBody = {
     request_id: 'http-artisan-artf-0001',
     submission_id: rightsSubmission.payload.submission_id,

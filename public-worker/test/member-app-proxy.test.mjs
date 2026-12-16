@@ -885,6 +885,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /submission-queue-form/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions\/queue/);
   assert.match(artisan, /review-list/);
+  assert.match(artisan, /review-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/reviews/);
   assert.match(artisan, /artifact-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts/);
@@ -1746,6 +1747,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     request('/api/app/artisan/reviews?foo=1'),
     env
   )).status, 404);
+  const reviewCommand = await proxyPublicRequest(
+    request('/api/app/artisan/reviews?request_id=http-artisan-qc-0001'),
+    env
+  );
+  assert.equal(reviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/reviews');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-qc-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/reviews?request_id=http-artisan-qc-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(
     request('/api/app/artisan/artifacts', {
       method: 'POST',

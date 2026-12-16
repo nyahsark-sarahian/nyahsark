@@ -219,6 +219,14 @@
       <h2>QC feedback</h2>
       <p id="review-list-copy" data-surface-copy>No QC feedback is listed. Photos stay off. Feedback stays private.</p>
     </section>
+    <form id="review-command-read-form" class="panel">
+      <h2>Read a QC review</h2>
+      <p>Owner only. Reads a sandbox review that was already recorded and still asks for changes. An approval stays off this read and does not publish the catalog. The submission, review, and feedback stay hidden. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The QC list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read review</button>
+    </form>
     <section id="review-history" class="panel" data-state="empty">
       <h2>QC feedback detail</h2>
       <p id="review-history-copy" data-surface-copy>No QC feedback is open. Photos stay off.</p>

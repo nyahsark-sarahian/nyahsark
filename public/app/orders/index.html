@@ -498,6 +498,27 @@
       <button class="button" type="submit">Open checkout</button>
     </form>
 
+    <form id="hold-form" class="panel">
+      <h2>Hold made-to-order units</h2>
+      <p>Owner only. Holds Catholic made-to-order units for one work date. Counts stay hidden. No payment is taken and the catalog stays unpublished.</p>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Material pool
+        <input name="material_pool_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Work date
+        <input name="capacity_slot_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Material units
+        <input name="material_units" type="number" required min="1" max="10000" step="1">
+      </label>
+      <label>Capacity units
+        <input name="capacity_units" type="number" required min="1" max="10000" step="1">
+      </label>
+      <button class="button" type="submit">Hold units</button>
+    </form>
+
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>
       <p id="queue-list-copy" data-surface-copy>No Catholic reservation is listed. Stock counts stay hidden. No money moves.</p>

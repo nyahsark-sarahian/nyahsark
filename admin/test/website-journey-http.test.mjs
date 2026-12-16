@@ -1976,6 +1976,113 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(addedWorkDate.work_date, '2026-12-21');
   assert.equal('capacity_units' in addedWorkDate, false);
   assert.equal('reserved_units' in addedWorkDate, false);
+  const stockedMembership = seedPublishedCatholic(sqlite, 'hold-stock');
+  await setMembershipStockPolicy(env.DB, {
+    requestId: 'http-hold-policy-01',
+    membershipId: stockedMembership,
+    stockPolicy: 'STOCKED'
+  }, ownerActor);
+  const holdBody = {
+    request_id: 'http-hold-0001',
+    membership_id: delayMembership,
+    material_pool_id: savedMaterial.payload.material_pool_id,
+    capacity_slot_id: savedWorkCapacity.payload.capacity_slot_id,
+    material_units: 1,
+    capacity_units: 1
+  };
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: buyer.token,
+    body: holdBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-short', membership_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-missing', membership_id: 'http-mem-missing'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-stocked', membership_id: stockedMembership}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-zero', material_units: 0}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-material', material_units: 5}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, request_id: 'http-hold-capacity', capacity_units: 4}
+  })).response.status, 409);
+  const savedHold = await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: holdBody
+  });
+  assert.equal(savedHold.response.status, 201);
+  assert.equal(savedHold.payload.promise_date, '2026-12-21');
+  assert.equal(savedHold.payload.status, 'ACTIVE');
+  assert.equal(savedHold.payload.estimate_kind, 'MANUFACTURING_ESTIMATE');
+  assert.equal(savedHold.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedHold.payload.counts_hidden, true);
+  assert.equal(savedHold.payload.catalog_published, false);
+  assert.equal(savedHold.payload.payment_executed, false);
+  assert.equal(savedHold.payload.live_email_sent, false);
+  assert.equal(savedHold.payload.idempotent, false);
+  assert.equal('material_units' in savedHold.payload, false);
+  assert.equal('capacity_units' in savedHold.payload, false);
+  assert.equal(JSON.stringify(savedHold.payload).includes('content_hash'), false);
+  const holdReplay = await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: holdBody
+  });
+  assert.equal(holdReplay.response.status, 200);
+  assert.equal(holdReplay.payload.reservation_id, savedHold.payload.reservation_id);
+  assert.equal(holdReplay.payload.counts_hidden, true);
+  assert.equal(holdReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/holds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...holdBody, material_units: 2}
+  })).response.status, 409);
+  const heldQueue = await call(env, '/api/app/orders/queue', {token: buyer.token});
+  const addedHold = heldQueue.payload.items.find((item) => item.reservation_id === savedHold.payload.reservation_id);
+  assert.equal(addedHold.promise_date, '2026-12-21');
+  assert.equal(addedHold.status, 'ACTIVE');
+  assert.equal('material_units' in addedHold, false);
+  assert.equal('capacity_units' in addedHold, false);
   assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
     method: 'POST',
     token: buyer.token,

@@ -580,6 +580,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/materials': ['GET', 'POST'],
       '/api/app/orders/material': ['GET'],
       '/api/app/orders/work-dates': ['GET', 'POST'],
+      '/api/app/orders/holds': ['POST'],
       '/api/app/orders/work-date': ['GET'],
       '/api/app/technology-offerings': ['GET', 'POST'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
@@ -1279,6 +1280,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/queue/expire'
           || pathname === '/api/app/orders/materials'
           || pathname === '/api/app/orders/work-dates'
+          || pathname === '/api/app/orders/holds'
           || pathname === '/api/app/catalog/tags'
           || pathname === '/api/app/catalog/list-shell'
           || pathname === '/api/app/catalog/list-shell/withdraw'
@@ -2425,6 +2427,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^\d{4}-\d{2}-\d{2}$/.test(workDate)
       ? `?work_date=${encodeURIComponent(workDate)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/holds') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/materials') {
     return [...params].length === 0 ? '' : null;

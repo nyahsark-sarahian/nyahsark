@@ -1405,6 +1405,37 @@ async function loadQueue() {
   );
 }
 
+document.getElementById('hold-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/holds', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('mto-hold'),
+        membership_id: form.elements.namedItem('membership_id').value,
+        material_pool_id: form.elements.namedItem('material_pool_id').value,
+        capacity_slot_id: form.elements.namedItem('capacity_slot_id').value,
+        material_units: Number(form.elements.namedItem('material_units').value),
+        capacity_units: Number(form.elements.namedItem('capacity_units').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('queue-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Hold recorded. Counts stay hidden. No payment was taken.'
+        : (result?.error || 'Hold could not be recorded.')
+    );
+    if (response.ok) await loadQueue();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('queue-release-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

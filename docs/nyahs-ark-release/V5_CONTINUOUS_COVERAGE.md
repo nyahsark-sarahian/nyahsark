@@ -112,6 +112,7 @@
 | artisan catalog approval | Artisan catalog approval | LOCAL_TESTED |
 | material pool | Catholic material pool | LOCAL_TESTED |
 | work-date capacity | Catholic work-date capacity | LOCAL_TESTED |
+| made-to-order hold | Catholic made-to-order hold | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

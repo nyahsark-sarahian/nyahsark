@@ -5750,6 +5750,28 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(archived.payload.to_state, 'ARCHIVED');
   assert.equal(archived.payload.payment_executed, false);
   assert.equal(archived.payload.hebrew_goods_invented, false);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle?request_id=http-life-arch-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle?request_id=http-life-arch-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle?request_id=http-life-arch-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle?request_id=http-life-arch-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readArchive = await call(env, '/api/app/catalog/lifecycle?request_id=http-life-arch-0001', {token: ownerToken});
+  assert.equal(readArchive.response.status, 200);
+  assert.equal(readArchive.payload.found, true);
+  assert.equal(readArchive.payload.action, 'ARCHIVE');
+  assert.equal(readArchive.payload.to_state, 'ARCHIVED');
+  assert.equal(readArchive.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readArchive.payload.catalog_published, false);
+  assert.equal(readArchive.payload.payment_executed, false);
+  assert.equal(readArchive.payload.hebrew_goods_invented, false);
+  assert.equal(readArchive.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('Archive one Catholic'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes(lifeMembership), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes(lifeHash), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('note'), false);
   const archiveReplay = await call(env, '/api/app/catalog/lifecycle', {
     method: 'POST',
     token: ownerToken,
@@ -5774,6 +5796,17 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(restored.payload.from_state, 'ARCHIVED');
   assert.equal(restored.payload.to_state, 'DRAFT');
   assert.equal(restored.payload.payment_executed, false);
+  const readRestore = await call(env, '/api/app/catalog/lifecycle?request_id=http-life-restore-01', {token: ownerToken});
+  assert.equal(readRestore.response.status, 200);
+  assert.equal(readRestore.payload.action, 'RESTORE');
+  assert.equal(readRestore.payload.to_state, 'DRAFT');
+  assert.equal(readRestore.payload.catalog_published, false);
+  assert.equal(JSON.stringify(readRestore.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readRestore.payload).includes('Restore one Catholic'), false);
+  assert.equal(JSON.stringify(readRestore.payload).includes(lifeMembership), false);
+  const stillArchived = await call(env, '/api/app/catalog/lifecycle?request_id=http-life-arch-0001', {token: ownerToken});
+  assert.equal(stillArchived.payload.action, 'ARCHIVE');
+  assert.equal(stillArchived.payload.to_state, 'ARCHIVED');
   const seoBody = {
     request_id: 'http-seo-create-0001',
     membership_id: lifeMembership,

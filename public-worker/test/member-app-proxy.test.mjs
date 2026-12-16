@@ -651,6 +651,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /catalog-order-form/);
   assert.match(cart, /catalog-order-read-form/);
   assert.match(cart, /catalog-lifecycle-form/);
+  assert.match(cart, /catalog-lifecycle-read-form/);
   assert.match(cart, /catalog-seo-form/);
   assert.match(cart, /catalog-seo-update-form/);
   assert.match(cart, /\/api\/app\/catalog\/seo/);
@@ -6188,6 +6189,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const lifecycleRead = await proxyPublicRequest(request('/api/app/catalog/lifecycle?request_id=http-life-arch-0001', {headers}), env);
+  assert.equal(lifecycleRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/lifecycle');
+  assert.equal(new URL(observed.url).search, '?request_id=http-life-arch-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/lifecycle?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

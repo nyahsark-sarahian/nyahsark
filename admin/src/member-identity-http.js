@@ -1947,6 +1947,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/confirmations',
   '/api/app/orders/confirmations/retry',
   '/api/app/catalog/list-shell/withdraw',
+  '/api/app/catalog/lifecycle',
   '/api/app/orders/proof',
   '/api/app/orders/queue/item',
   '/api/app/orders/material',
@@ -3980,6 +3981,53 @@ async function dispatchMember(request, env, url) {
       hebrew_goods_invented: false,
       idempotent: moved.idempotent === true
     }, moved.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/lifecycle') {
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT command.action, command.target_state, storefront.storefront_key
+       FROM catalog_membership_lifecycle_commands command
+       JOIN commerce_storefronts storefront
+         ON storefront.id=command.storefront_id AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+       WHERE command.id=?`
+    ).bind(requestId).first();
+    const action = prior?.action;
+    const toState = prior?.target_state;
+    const archive = action === 'ARCHIVE' && toState === 'ARCHIVED';
+    const restore = action === 'RESTORE' && (toState === 'DRAFT' || toState === 'UNPUBLISHED');
+    if (!prior || prior.storefront_key !== 'CATHOLIC_CHRISTIAN' || (!archive && !restore)) {
+      throw new HttpError(404, 'Catalog lifecycle not found');
+    }
+    return publicJson({
+      found: true,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      action,
+      to_state: toState,
+      catalog_published: false,
+      payment_executed: false,
+      hebrew_goods_invented: false,
+      live_payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/catalog/lifecycle') {
     if (url.search) throw new HttpError(404, 'Not found');

@@ -957,6 +957,27 @@ document.getElementById('catalog-lifecycle-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('catalog-lifecycle-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/catalog/lifecycle?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Lifecycle read. The title was not published. No payment was taken.'
+        : (result?.error || 'The lifecycle change could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('catalog-seo-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

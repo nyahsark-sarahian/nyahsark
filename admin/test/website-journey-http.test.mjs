@@ -6630,6 +6630,34 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(privacy.payload.idempotent, false);
   assert.equal(JSON.stringify(privacy.payload).includes('price'), false);
   assert.equal(JSON.stringify(privacy.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, `/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001&room_id=${openedRoom.payload.room_id}`, {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001&live_recording=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readPrivacy = await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001', {token: ownerToken});
+  assert.equal(readPrivacy.response.status, 200);
+  assert.equal(readPrivacy.payload.found, true);
+  assert.equal(readPrivacy.payload.captions_enabled, true);
+  assert.equal(readPrivacy.payload.recording_consent_required, true);
+  assert.equal(readPrivacy.payload.recording_default_off, true);
+  assert.equal(readPrivacy.payload.recording_active, false);
+  assert.equal(readPrivacy.payload.live_recording_executed, false);
+  assert.equal(readPrivacy.payload.photo_attached, false);
+  assert.equal(readPrivacy.payload.live_email_sent, false);
+  assert.equal(readPrivacy.payload.payment_executed, false);
+  assert.equal(readPrivacy.payload.faith_inferred, false);
+  assert.equal(readPrivacy.payload.catalog_published, false);
+  assert.equal(readPrivacy.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readPrivacy.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readPrivacy.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readPrivacy.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readPrivacy.payload).includes('content_hash'), false);
+  const roomPrivacy = await call(env, `/api/app/family/tv/rooms/privacy?room_id=${openedRoom.payload.room_id}`, {token: contributor.token});
+  assert.equal(roomPrivacy.response.status, 200);
+  assert.equal(roomPrivacy.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(roomPrivacy.payload.captions_enabled, true);
   const privacyReplay = await call(env, '/api/app/family/tv/rooms/privacy', {
     method: 'POST',
     token: contributor.token,
@@ -6686,6 +6714,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(caption.payload.language_code, 'en');
   assert.equal(caption.payload.label, 'English captions');
   assert.equal(caption.payload.status, 'PUBLISHED');
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-cap-0001', {token: ownerToken})).response.status, 404);
+  const privacyStillSet = await call(env, '/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001', {token: ownerToken});
+  assert.equal(privacyStillSet.payload.captions_enabled, true);
   assert.equal(caption.payload.media_bytes_stored, false);
   assert.equal(caption.payload.photo_attached, false);
   assert.equal(caption.payload.live_email_sent, false);

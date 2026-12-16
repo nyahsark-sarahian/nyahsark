@@ -702,6 +702,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-snapshot-form/);
   assert.match(family, /family-tv-privacy-form/);
   assert.match(family, /family-tv-privacy-read-form/);
+  assert.match(family, /family-tv-privacy-command-read-form/);
   assert.match(family, /family-tv-caption-form/);
   assert.match(family, /family-tv-preview-form/);
   assert.match(family, /family-tv-pairing-form/);
@@ -1914,6 +1915,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy?room_id=family-tv-room-000000000001'), env)).status, 200);
+  const privacyCommandRead = await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001'), env);
+  assert.equal(privacyCommandRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/privacy');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-priv-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy?request_id=http-fam-tv-priv-0001&room_id=family-tv-room-000000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy?room_id=family-tv-room-000000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/captions', {

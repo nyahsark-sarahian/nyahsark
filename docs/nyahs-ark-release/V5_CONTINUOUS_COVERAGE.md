@@ -209,6 +209,7 @@
 | Family TV lock read | Family TV lock read | LOCAL_TESTED |
 | Family TV close read | Family TV close read | LOCAL_TESTED |
 | Family TV removal read | Family TV removal read | LOCAL_TESTED |
+| Family TV privacy read | Family TV privacy read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

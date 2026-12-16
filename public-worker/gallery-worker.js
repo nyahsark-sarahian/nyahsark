@@ -2166,6 +2166,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?${output.join('&')}`;
   }
   if (url.pathname === '/api/app/family/tv/rooms/privacy' && method === 'GET') {
+    if (params.has('request_id')) {
+      const requestId = params.get('request_id');
+      if (!requestId || params.getAll('request_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+      if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+      return `?request_id=${encodeURIComponent(requestId)}`;
+    }
     const roomId = params.get('room_id');
     if (!roomId || params.getAll('room_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(roomId)) return null;

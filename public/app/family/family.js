@@ -1366,6 +1366,27 @@ document.getElementById('family-tv-privacy-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('family-tv-privacy-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/privacy?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Privacy command read. The room stays hidden. Recording stays off and no email was sent.'
+        : (payload?.error || 'TV room privacy could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-caption-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

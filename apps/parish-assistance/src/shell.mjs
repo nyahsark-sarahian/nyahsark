@@ -504,11 +504,14 @@ export function createParishAssistanceShell({session, client} = {}) {
           requestId: newRequestId('pas'),
           assistanceRequestId: value
         });
-        if (corrected.live_email || corrected.aid_promised || corrected.emergency) {
+        if (corrected.live_email || corrected.aid_promised || corrected.emergency || (corrected.preferred_contact && corrected.preferred_contact !== 'IN_APP') || corrected.contact_corrected === false) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = await client.getRequest(value);
         assertRequestClosed(selected);
+        if ((selected?.preferred_contact && selected.preferred_contact !== 'IN_APP') || selected?.contact_corrected === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         route = 'request-detail';
         phase = selected?.request_id ? 'success' : 'empty';

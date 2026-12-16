@@ -592,7 +592,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/commerce-storefront': ['GET'],
       '/api/app/orders/boundary': ['GET'],
       '/api/app/orders/boundaries/catholic-only': ['POST'],
-      '/api/app/orders/boundaries/marketplace': ['POST'],
+      '/api/app/orders/boundaries/marketplace': ['GET', 'POST'],
       '/api/app/orders/boundaries/publication-targets': ['GET'],
       '/api/app/orders/boundaries/publication-target': ['GET', 'POST'],
       '/api/app/orders/delays': ['GET', 'POST'],
@@ -2660,7 +2660,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?artifact_id=${encodeURIComponent(artifactId)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/engraving/validate' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only' || url.pathname === '/api/app/orders/boundaries/marketplace') {
+  if (url.pathname === '/api/app/orders/boundaries/marketplace') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/engraving/validate' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/boundary') {

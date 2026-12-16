@@ -1896,6 +1896,27 @@ document.getElementById('boundary-market-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('boundary-market-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/boundaries/marketplace?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('boundary-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Marketplace gate read. It stays closed, with no seller registration and no listing.'
+        : (result?.error || 'The marketplace gate could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadDelays() {
   const panel = document.getElementById('delay-list');
   if (!panel) return;

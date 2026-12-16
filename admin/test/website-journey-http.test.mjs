@@ -30191,6 +30191,103 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(crisisAlert.response.status, 201);
   assert.equal(crisisAlert.payload.delivery_mode, 'DRILL_SANDBOX');
   assert.equal(crisisAlert.payload.live_send, false);
+  const alertStored = await env.DB.prepare(
+    'SELECT action, result_json FROM church_crisis_commands WHERE request_id=?'
+  ).bind('http-crs-alt-000000001').first();
+  const alertPrior = JSON.parse(alertStored.result_json);
+  assert.equal(alertStored.action, 'QUEUE_ALERT');
+  assert.equal(alertPrior.status, 'QUEUED');
+  assert.equal(alertPrior.delivery_mode, 'DRILL_SANDBOX');
+  assert.equal(alertPrior.live_send, false);
+  assert.equal(alertPrior.faith_scope, 'CATHOLIC');
+  assert.equal(alertPrior.audience_summary, 'Sandbox drill roster');
+  assert.equal(alertPrior.message_summary, 'Drill: remain in place until the commander closes the exercise.');
+  assert.equal(alertPrior.emergency_dispatch, undefined);
+  assert.equal(alertPrior.automation_dispatch, undefined);
+  assert.equal(alertPrior.file_uploaded, undefined);
+  for (const refusedAlert of ['http-crs-alt-000000003', 'http-crs-alt-000000004', 'http-crs-alt-000000005']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM church_crisis_commands WHERE request_id=?'
+    ).bind(refusedAlert).first(), null);
+    assert.equal((await call(env, `/api/app/crisis-coordination/alerts/command?request_id=${refusedAlert}`, {token: ownerToken})).response.status, 404);
+  }
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts?request_id=http-crs-alt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alert?request_id=http-crs-alt-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-inc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/incidents/command?request_id=http-crs-alt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAlertCommand = await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001', {token: ownerToken});
+  assert.equal(readAlertCommand.response.status, 200);
+  assert.equal(readAlertCommand.payload.found, true);
+  assert.equal(readAlertCommand.payload.action, 'QUEUE_ALERT');
+  assert.equal(readAlertCommand.payload.status, 'QUEUED');
+  assert.equal(readAlertCommand.payload.delivery_mode, 'DRILL_SANDBOX');
+  assert.equal(readAlertCommand.payload.live_send, false);
+  assert.equal(readAlertCommand.payload.audience_summary, 'Sandbox drill roster');
+  assert.equal(readAlertCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readAlertCommand.payload.autonomous, false);
+  assert.equal(readAlertCommand.payload.autonomous_theology, false);
+  assert.equal(readAlertCommand.payload.teaching_authority, false);
+  assert.equal(readAlertCommand.payload.canonical_outcome, false);
+  assert.equal(readAlertCommand.payload.live_email, false);
+  assert.equal(readAlertCommand.payload.live_email_sent, false);
+  assert.equal(readAlertCommand.payload.internal_notes_exposed, false);
+  assert.equal(readAlertCommand.payload.public, false);
+  assert.equal(readAlertCommand.payload.faith_inferred, false);
+  assert.equal(readAlertCommand.payload.photo_attached, false);
+  assert.equal(readAlertCommand.payload.payment_executed, false);
+  assert.equal(readAlertCommand.payload.catalog_published, false);
+  assert.equal(readAlertCommand.payload.theology_decided, false);
+  assert.equal(readAlertCommand.payload.mark_paid, false);
+  assert.equal(readAlertCommand.payload.emergency_dispatch, false);
+  assert.equal(readAlertCommand.payload.automation_dispatch, false);
+  assert.equal(readAlertCommand.payload.identity_verified, false);
+  assert.equal(readAlertCommand.payload.kyc_live, false);
+  assert.equal(readAlertCommand.payload.payments_enabled, false);
+  assert.equal(readAlertCommand.payload.file_uploaded, false);
+  assert.equal(readAlertCommand.payload.live_storage, false);
+  assert.equal(readAlertCommand.payload.money_moved, false);
+  assert.equal(readAlertCommand.payload.can_publish, false);
+  assert.equal(readAlertCommand.payload.alert_id, undefined);
+  assert.equal(readAlertCommand.payload.incident_id, undefined);
+  assert.equal(readAlertCommand.payload.message_summary, undefined);
+  assert.equal(readAlertCommand.payload.approved_by_subject, undefined);
+  assert.equal(readAlertCommand.payload.content_hash, undefined);
+  assert.equal(readAlertCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes(crisisAlert.payload.alert_id), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes(crisisIncident.payload.incident_id), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes(alertPrior.approved_by_subject), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes('remain in place'), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes('Unapproved alert'), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes('DECLARED'), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes('DECLARE_INCIDENT'), false);
+  assert.equal(JSON.stringify(readAlertCommand.payload).includes('CATALOG_APPROVED'), false);
+  const alertList = await call(env, '/api/app/crisis-coordination/alerts', {token: buyer.token});
+  assert.equal(alertList.response.status, 200);
+  assert.equal('message_summary' in alertList.payload.items[0], false);
+  assert.equal(alertList.payload.items[0].audience_summary, 'Sandbox drill roster');
+  assert.equal(alertList.payload.items[0].status, 'QUEUED');
+  assert.equal(alertList.payload.items[0].delivery_mode, 'DRILL_SANDBOX');
+  assert.equal(alertList.payload.items[0].live_send, false);
+  assert.equal(alertList.payload.items[0].alert_id, crisisAlert.payload.alert_id);
+  const incidentCommandAfterAlert = await call(env, '/api/app/crisis-coordination/incidents/command?request_id=http-crs-inc-000000001', {token: ownerToken});
+  assert.equal(incidentCommandAfterAlert.response.status, 200);
+  assert.equal(incidentCommandAfterAlert.payload.action, 'DECLARE_INCIDENT');
+  assert.equal(incidentCommandAfterAlert.payload.status, 'DECLARED');
+  assert.equal(incidentCommandAfterAlert.payload.mode, 'DRILL');
+  assert.equal(incidentCommandAfterAlert.payload.automation_dispatch, false);
+  assert.equal(JSON.stringify(incidentCommandAfterAlert.payload).includes('QUEUE_ALERT'), false);
+  assert.equal(JSON.stringify(incidentCommandAfterAlert.payload).includes('QUEUED'), false);
+  assert.equal(JSON.stringify(incidentCommandAfterAlert.payload).includes('remain in place'), false);
   assert.equal((await call(
     env,
     `/api/app/crisis-coordination/alert?alert_id=${crisisAlert.payload.alert_id}`,

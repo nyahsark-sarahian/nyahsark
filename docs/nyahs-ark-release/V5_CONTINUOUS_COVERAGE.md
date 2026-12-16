@@ -380,6 +380,7 @@
 | Preservation command read | Preservation command read | LOCAL_TESTED |
 | Crisis report command read | Crisis report command read | LOCAL_TESTED |
 | Incident command read | Incident command read | LOCAL_TESTED |
+| Alert command read | Alert command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

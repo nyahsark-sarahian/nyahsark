@@ -249,6 +249,27 @@ document.getElementById('incident-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('alert-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const queuedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/crisis-coordination/alerts/command?request_id=${encodeURIComponent(queuedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('alert-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Alert command read. The alert, incident, message, and approver stay hidden. This is not live email.'
+        : (payload?.error || 'The alert command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('alert-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

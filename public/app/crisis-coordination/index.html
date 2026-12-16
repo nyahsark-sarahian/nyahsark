@@ -118,6 +118,13 @@
       </label>
       <button class="button" type="submit">Queue alert</button>
     </form>
+    <form id="alert-command-read-form" class="panel">
+      <label>Queued request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read queued alert</button>
+      <p class="form-note">The alert, incident, message, and approver stay hidden. This is not live email. Faith is not inferred.</p>
+    </form>
     <section id="alert-list" class="panel" data-state="empty">
       <h2>Queued alerts</h2>
       <p id="alert-list-copy" data-surface-copy>No alerts are queued. This is not live email.</p>

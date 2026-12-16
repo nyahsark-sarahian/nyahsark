@@ -1469,6 +1469,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(crisis, /\/api\/app\/crisis-coordination\/reports/);
   assert.match(crisis, /report-command-read-form/);
   assert.match(crisis, /incident-command-read-form/);
+  assert.match(crisis, /alert-command-read-form/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/report/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/incidents/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/alerts/);
@@ -5938,6 +5939,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?incident_id=crs-inc-incident-000000001');
   const alerts = await proxyPublicRequest(request('/api/app/crisis-coordination/alerts'), env);
   assert.equal(alerts.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/alerts');
+  assert.equal(new URL(observed.url).search, '');
+  const crisisAlertCommand = await proxyPublicRequest(request('/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001'), env);
+  assert.equal(crisisAlertCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/alerts/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-crs-alt-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alerts/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alerts?request_id=http-crs-alt-000000001'), env)).status, 404);
+  const crisisAlertsStill = await proxyPublicRequest(request('/api/app/crisis-coordination/alerts'), env);
+  assert.equal(crisisAlertsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/alerts');
+  assert.equal(new URL(observed.url).search, '');
   const alertRow = await proxyPublicRequest(
     request('/api/app/crisis-coordination/alert?alert_id=crs-alt-alert-00000000001'),
     env

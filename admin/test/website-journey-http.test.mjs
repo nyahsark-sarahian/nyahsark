@@ -17,6 +17,11 @@ import {
   requestCatholicReturnReview,
   seedCatholicCustomerOrder
 } from '../src/storefront-customer-order-service.js';
+import {
+  buildCheckoutContext,
+  upsertCheckoutShippingOption,
+  upsertCheckoutTaxProfile
+} from '../src/storefront-checkout-context-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -1373,6 +1378,110 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     method: 'POST',
     token: ownerToken,
     body: {...approveBody, request_id: 'http-proof-appr-0002'}
+  })).response.status, 409);
+  const shippingOption = await upsertCheckoutShippingOption(env.DB, {
+    requestId: 'http-proof-ship-0001',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    optionCode: 'ground',
+    label: 'Ground',
+    amountCents: 0
+  }, ownerActor);
+  const taxProfile = await upsertCheckoutTaxProfile(env.DB, {
+    requestId: 'http-proof-tax-0001',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    regionCode: 'US-NJ',
+    rateBps: 0
+  }, ownerActor);
+  const checkoutContext = await buildCheckoutContext(env.DB, {
+    requestId: 'http-proof-ctx-0001',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    cartCapabilityDigest: 'a'.repeat(64),
+    shippingOptionId: shippingOption.shipping_option_id,
+    taxProfileId: taxProfile.tax_profile_id,
+    merchandiseCents: 0
+  }, ownerActor);
+  const bindBody = {
+    request_id: 'http-proof-bind-0001',
+    proof_id: savedProof.payload.proof_id,
+    checkout_context_id: checkoutContext.checkout_context_id
+  };
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: buyer.token,
+    body: bindBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, request_id: 'http-proof-bind-miss', checkout_context_id: 'cctx-missing-000000000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, request_id: 'http-proof-bind-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, request_id: 'http-proof-bind-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, photo: 'proof.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, request_id: 'http-proof-bind-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, request_id: 'http-proof-bind-noproof', proof_id: 'qproof-missing-0000000000000003'}
+  })).response.status, 404);
+  const boundProof = await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: bindBody
+  });
+  assert.equal(boundProof.response.status, 201);
+  assert.equal(boundProof.payload.proof_id, savedProof.payload.proof_id);
+  assert.equal(boundProof.payload.checkout_context_id, checkoutContext.checkout_context_id);
+  assert.equal(boundProof.payload.status, 'BOUND');
+  assert.equal(typeof boundProof.payload.bind_id, 'string');
+  assert.equal(boundProof.payload.payment_executed, false);
+  assert.equal(boundProof.payload.price_returned, false);
+  assert.equal(boundProof.payload.order_placed, false);
+  assert.equal(boundProof.payload.live_email_sent, false);
+  assert.equal(boundProof.payload.faith_scope, 'CATHOLIC');
+  assert.equal(boundProof.payload.idempotent, false);
+  assert.equal('priced_cents' in boundProof.payload, false);
+  assert.equal('grand_total_cents' in boundProof.payload, false);
+  assert.equal(JSON.stringify(boundProof.payload).includes('content_hash'), false);
+  const boundReplay = await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: bindBody
+  });
+  assert.equal(boundReplay.response.status, 200);
+  assert.equal(boundReplay.payload.bind_id, boundProof.payload.bind_id);
+  assert.equal(boundReplay.payload.status, 'BOUND');
+  assert.equal(boundReplay.payload.payment_executed, false);
+  assert.equal(boundReplay.payload.idempotent, true);
+  assert.equal('priced_cents' in boundReplay.payload, false);
+  const otherContext = await buildCheckoutContext(env.DB, {
+    requestId: 'http-proof-ctx-0002',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    cartCapabilityDigest: 'b'.repeat(64),
+    shippingOptionId: shippingOption.shipping_option_id,
+    taxProfileId: taxProfile.tax_profile_id,
+    merchandiseCents: 0
+  }, ownerActor);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...bindBody, checkout_context_id: otherContext.checkout_context_id}
   })).response.status, 409);
   const queueReservation = await reserveMtoCapacity(env.DB, {
     requestId: 'http-queue-rsv-0001',

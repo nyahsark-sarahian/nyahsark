@@ -122,6 +122,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | FamilyTies TV media grant revocation | `POST /api/app/family/tv/media/revoke` | LOCAL_TESTED |
 | Catholic quote proof price | `POST /api/app/orders/proofs/price` | LOCAL_TESTED |
 | Catholic quote proof approval | `POST /api/app/orders/proofs/approve` | LOCAL_TESTED |
+| Catholic quote proof checkout bind | `POST /api/app/orders/proofs/bind` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |
 

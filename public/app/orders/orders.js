@@ -1274,6 +1274,34 @@ document.getElementById('proof-approve-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('proof-bind-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/proofs/bind', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('quote-proof-bind'),
+        proof_id: form.elements.namedItem('proof_id').value,
+        checkout_context_id: form.elements.namedItem('checkout_context_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Quote proof bound to checkout. The amount stays off this page and no payment was taken.'
+        : (result?.error || 'Quote proof could not be bound.')
+    );
+    if (response.ok) await loadProofs();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

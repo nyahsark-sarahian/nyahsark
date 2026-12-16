@@ -171,8 +171,6 @@ export async function approveStorefrontQuoteProof(database, input, actor, contex
     'SELECT id,status,expires_at,priced_cents,lead_time_days FROM commerce_quote_proofs WHERE id=?'
   ).bind(input.proofId).first();
   if (!proof) throw new HttpError(404, 'Proof not found');
-  if (proof.status !== 'PRICED') throw new HttpError(409, 'Only priced proofs can be approved');
-  if (!Number.isInteger(proof.expires_at) || proof.expires_at < now) throw new HttpError(409, 'Proof has expired');
   const contentHash = await sha256Hex(JSON.stringify({
     format: 'nyahsark.storefront-quote-proof-approve.v1',
     proof_id: proof.id, status: 'APPROVED', priced_cents: proof.priced_cents,
@@ -184,6 +182,8 @@ export async function approveStorefrontQuoteProof(database, input, actor, contex
   }));
   const replay = await priorCommand(database, input.requestId, requestHash);
   if (replay) return replay;
+  if (proof.status !== 'PRICED') throw new HttpError(409, 'Only priced proofs can be approved');
+  if (!Number.isInteger(proof.expires_at) || proof.expires_at < now) throw new HttpError(409, 'Proof has expired');
   const commandId = `qpcmd-${(await sha256Hex(`${input.requestId}\napprove`)).slice(0, 32)}`;
   const result = {
     proof_id: proof.id, status: 'APPROVED', priced_cents: proof.priced_cents,

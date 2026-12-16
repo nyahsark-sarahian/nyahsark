@@ -444,6 +444,17 @@
       </label>
       <button class="button" type="submit">Approve proof</button>
     </form>
+    <form id="proof-bind-form" class="panel">
+      <h2>Bind a quote proof to checkout</h2>
+      <p>Owner only. Attaches an approved Catholic proof to an open checkout. The amount stays off this page and no payment is taken.</p>
+      <label>Proof
+        <input name="proof_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Checkout
+        <input name="checkout_context_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Bind proof</button>
+    </form>
 
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>

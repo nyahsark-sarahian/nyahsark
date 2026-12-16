@@ -355,6 +355,14 @@
       </label>
       <button class="button" type="submit">Save store order</button>
     </form>
+    <form id="store-order-read-form" class="panel">
+      <h2>Read the Catholic store order</h2>
+      <p>Owner only. Reads a sandbox store order that was already recorded. This does not show artwork ids, publish a listing, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read store order</button>
+    </form>
     <form id="draft-check-form" class="panel">
       <h2>Check a Catholic draft</h2>
       <p>Owner only. Checks whether a display-only or for-sale choice is valid. This does not save a title, publish a listing, take payment, or upload a photo.</p>

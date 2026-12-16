@@ -155,6 +155,7 @@
 | Catholic catalog membership count | Catholic catalog membership count | LOCAL_TESTED |
 | Catholic catalog search scope | Catholic catalog search scope | LOCAL_TESTED |
 | Catholic draft check read | Catholic draft check read | LOCAL_TESTED |
+| Catholic store order read | Catholic store order read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

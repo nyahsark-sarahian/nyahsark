@@ -1578,6 +1578,24 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-order-0001', expected_version: orderVersion + 1, ordered_artwork_ids: currentOrder}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/store-order?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/store-order', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/store-order', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/store-order?request_id=http-order-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/store-order?request_id=http-order-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/store-order?request_id=http-order-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readOrder = await call(env, '/api/app/orders/store-order?request_id=http-order-0001', {token: ownerToken});
+  assert.equal(readOrder.response.status, 200);
+  assert.equal(readOrder.payload.found, true);
+  assert.equal(readOrder.payload.saved, true);
+  assert.equal(readOrder.payload.version, orderVersion + 1);
+  assert.equal(readOrder.payload.item_count, currentOrder.length);
+  assert.equal(readOrder.payload.catalog_published, false);
+  assert.equal(readOrder.payload.payment_executed, false);
+  assert.equal(readOrder.payload.live_email_sent, false);
+  assert.equal(readOrder.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readOrder.payload).includes('request_hash'), false);
+  assert.equal(currentOrder.every((id) => !JSON.stringify(readOrder.payload).includes(id)), true);
   assert.equal((await call(env, '/api/app/orders/draft-check?foo=1', {
     method: 'POST',
     token: ownerToken,

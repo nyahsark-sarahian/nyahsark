@@ -63,6 +63,13 @@ function rejectParishWrite(row) {
   return row;
 }
 
+function rejectPreferenceChannel(row) {
+  if ((row?.notification_channel && row.notification_channel !== 'IN_APP') || row?.anonymity === false || row?.dual_approval_required === false) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectPublicHomeParish(payload) {
   if (payload?.privacy_visibility && payload.privacy_visibility !== 'PRIVATE') {
     throw new Error('Offertory app refused a public home-parish listing.');
@@ -1724,9 +1731,9 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           parishId
         })));
-        const saved = rejectParishWrite(rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')})));
+        const saved = rejectPreferenceChannel(rejectParishWrite(rejectCharged(await client.savePreferences({requestId: newRequestId('ofr')}))));
         assertSettingsSaveClosed(saved);
-        preferences = rejectParishWrite(rejectPublicHomeParish(rejectCharged(await client.getPreferences())));
+        preferences = rejectPreferenceChannel(rejectParishWrite(rejectPublicHomeParish(rejectCharged(await client.getPreferences()))));
         homeParish = rejectParishWrite(rejectPublicHomeParish(await client.getHomeParish()));
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');
         assertSettingsSaveClosed(preferences);

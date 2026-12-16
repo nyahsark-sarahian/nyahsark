@@ -565,7 +565,7 @@ export function createOffertoryShell({client, session} = {}) {
     }
   }
 
-  async function refreshPlanList(preferPlanId, listStatus, expectedStatus) {
+  async function refreshPlanList(preferPlanId, listStatus, expectedStatus, expected = {}) {
     const listed = rejectPlanList(await client.listRecurringPlans());
     plans = Array.isArray(listed.items) ? listed.items : [];
     const keepId = preferPlanId || selectedPlan?.plan_id;
@@ -573,9 +573,15 @@ export function createOffertoryShell({client, session} = {}) {
     if (!planStatusMatches(listedPlan, expectedStatus)) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.amountCents != null && listedPlan?.amount_cents != null && Number(listedPlan.amount_cents) !== expected.amountCents) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.amountCents != null && selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== expected.amountCents) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -1727,7 +1733,10 @@ export function createOffertoryShell({client, session} = {}) {
         if (planId && changed?.plan_id && changed.plan_id !== planId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN');
+        if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents});
       });
     },
     async changeFirstPlanAmount() {
@@ -1746,7 +1755,10 @@ export function createOffertoryShell({client, session} = {}) {
         if (plan.plan_id && changed?.plan_id && changed.plan_id !== plan.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN');
+        if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents});
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {

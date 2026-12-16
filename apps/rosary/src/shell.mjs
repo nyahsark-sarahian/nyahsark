@@ -750,15 +750,22 @@ export function createRosaryShell({session, client} = {}) {
     },
     async saveWeeklyReminders() {
       return run(async () => {
+        const cadence = reminderCadence === 'CUSTOM_OFF' ? 'WEEKLY' : reminderCadence;
         const saved = await client.saveReminders({
           requestId: newRequestId('ros'),
           localHour: 8,
           timezone: 'America/New_York',
           channel: 'NONE',
-          cadence: reminderCadence === 'CUSTOM_OFF' ? 'WEEKLY' : reminderCadence
+          cadence
         });
         rejectLiveReminder(saved);
+        if (saved?.cadence && saved.cadence !== cadence) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminders = saved?.preference_id ? rejectLiveReminder(await client.getReminder(saved.preference_id)) : saved;
+        if (reminders?.cadence && reminders.cadence !== cadence) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminderCadence = reminders.cadence || reminderCadence;
         route = 'reminder';
         phase = 'success';

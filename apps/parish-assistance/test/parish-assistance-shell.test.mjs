@@ -2573,6 +2573,56 @@ test('Parish assistance notice failure reload refuses a notice that stayed queue
   assert.equal(reads, 1);
 });
 
+test('Parish assistance triage submit refuses an emergency screen', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'EMERGENCY_PATH', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        reads += 1;
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  const created = shell.submitTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance triage reload refuses a triaged status', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        reads += 1;
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'TRIAGED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  const created = shell.submitTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance appointment cancel refuses a live request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

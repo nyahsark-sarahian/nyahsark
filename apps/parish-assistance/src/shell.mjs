@@ -112,6 +112,13 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
+  function rejectTriageSubmit(row) {
+    if (row?.aid_promised || row?.emergency || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.safe_contact_preference && row.safe_contact_preference !== 'in-app') || (row?.risk_screen && row.risk_screen !== 'CLEAR')) {
+      throw new Error('Parish assistance app refused automated aid.');
+    }
+    return row;
+  }
+
   function assertRequestListClosed(mine) {
     if (mine?.live_email || mine?.emergency || mine?.aid_promised) {
       throw new Error('Parish assistance app refused live email.');
@@ -1154,19 +1161,13 @@ export function createParishAssistanceShell({session, client} = {}) {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the need before triage.');
         route = 'triage';
-        const created = await client.submitTriage({
+        const created = rejectTriageSubmit(await client.submitTriage({
           requestId: newRequestId('pas'),
           needSummary: text,
           safeContactPreference: 'in-app'
-        });
-        if (created.aid_promised || created.emergency || created.live_email) {
-          throw new Error('Parish assistance app refused automated aid.');
-        }
+        }));
         notes = '';
-        triage = await client.getTriage(created.triage_request_id);
-        if (triage.aid_promised || triage.emergency || triage.live_email) {
-          throw new Error('Parish assistance app refused automated aid.');
-        }
+        triage = rejectTriageSubmit(await client.getTriage(created.triage_request_id));
         route = 'triage';
         phase = 'success';
         status = 'Triage submitted for a human coordinator. No aid promised.';

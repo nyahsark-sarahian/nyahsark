@@ -585,6 +585,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.effectiveFrom != null && listedPlan?.effective_from != null && listedPlan.effective_from !== expected.effectiveFrom) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.lastPaymentStatus != null && listedPlan?.last_payment_status != null && listedPlan.last_payment_status !== expected.lastPaymentStatus) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -600,6 +603,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.effectiveFrom != null && selectedPlan?.effective_from != null && selectedPlan.effective_from !== expected.effectiveFrom) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.lastPaymentStatus != null && selectedPlan?.last_payment_status != null && selectedPlan.last_payment_status !== expected.lastPaymentStatus) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -1769,7 +1775,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (recorded?.plan_id && recorded.plan_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.', 'OPEN');
+        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.', 'OPEN', {lastPaymentStatus: 'FAILED'});
         if (selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== 'FAILED') {
           throw new Error('Offertory app refused a charged or emailed response');
         }

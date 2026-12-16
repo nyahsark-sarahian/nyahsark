@@ -1404,6 +1404,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (posted.over_budget != null && listed?.over_budget != null && listed.over_budget !== posted.over_budget) {
           throw new Error('Offertory app refused a charged budget.');
         }
+        if (posted.percent_planned != null && listed?.percent_planned != null && Number(listed.percent_planned) !== Number(posted.percent_planned)) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id), {year, annualBudgetCents});
         if (posted.budget_id && budget?.budget_id && budget.budget_id !== posted.budget_id) {
           throw new Error('Offertory app refused a charged budget.');
@@ -1436,6 +1439,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged budget.');
         }
         if (posted.over_budget != null && budget?.over_budget != null && budget.over_budget !== posted.over_budget) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
+        if (posted.percent_planned != null && budget?.percent_planned != null && Number(budget.percent_planned) !== Number(posted.percent_planned)) {
           throw new Error('Offertory app refused a charged budget.');
         }
         route = 'budget-record';

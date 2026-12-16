@@ -405,6 +405,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /Not a delivery guarantee/);
   assert.match(orders, /product-kind-list/);
   assert.match(orders, /\/api\/app\/orders\/product-kinds/);
+  assert.match(orders, /variant-list/);
+  assert.match(orders, /\/api\/app\/orders\/variants/);
+  assert.match(orders, /No price is selected/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4792,6 +4795,20 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(kindItem.status, 200);
   assert.equal(new URL(observed.url).search, '?membership_id=http-mem-kind');
+  const variantList = await proxyPublicRequest(
+    request('/api/app/orders/variants?kind_code=ROSARY', {headers}),
+    env
+  );
+  assert.equal(variantList.status, 200);
+  assert.equal(new URL(observed.url).search, '?kind_code=ROSARY');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/variants?kind_code=ROSARY&foo=1', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/variants?kind_code=ORIGINAL_PAINTING', {headers}), env)).status, 404);
+  const variantItem = await proxyPublicRequest(
+    request('/api/app/orders/variant?variant_id=pkvar-0123456789abcdef0123456789abcd', {headers}),
+    env
+  );
+  assert.equal(variantItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?variant_id=pkvar-0123456789abcdef0123456789abcd');
   const opened = await proxyPublicRequest(request('/api/app/orders/support-cases', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

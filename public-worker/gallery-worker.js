@@ -531,6 +531,8 @@ function publicRoute(pathname, method) {
       '/api/app/orders/lead-time': ['GET'],
       '/api/app/orders/product-kinds': ['GET', 'POST'],
       '/api/app/orders/product-kind': ['GET'],
+      '/api/app/orders/variants': ['GET', 'POST'],
+      '/api/app/orders/variant': ['GET'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2142,6 +2144,20 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/variants') {
+    const kindCode = params.get('kind_code');
+    if (!kindCode || params.getAll('kind_code').length !== 1 || [...params].length !== 1) return null;
+    return ['REPRODUCTION_PRINT', 'STATUE_DEVOTIONAL', 'ROSARY', 'JEWELRY'].includes(kindCode)
+      ? `?kind_code=${encodeURIComponent(kindCode)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/variant') {
+    const variantId = params.get('variant_id');
+    if (!variantId || params.getAll('variant_id').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(variantId)
+      ? `?variant_id=${encodeURIComponent(variantId)}`
+      : null;
   }
   if (url.pathname === '/api/app/orders/product-kind') {
     const membershipId = params.get('membership_id');

@@ -857,6 +857,80 @@ document.getElementById('product-kind-save-form')?.addEventListener('submit', as
   }
 });
 
+async function loadVariants(kindCode) {
+  const panel = document.getElementById('variant-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic size and material labels…');
+  const listed = await authorizedJson(
+    `/api/app/orders/variants?kind_code=${encodeURIComponent(kindCode)}`
+  );
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Labels could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No Catholic size or material label is listed. Payment stays off.'
+      : `${listed.payload.items.map((item) => item.label).join(', ')}. No price is selected.`
+  );
+}
+
+async function openVariant(variantId) {
+  const panel = document.getElementById('variant-history');
+  paintSurface(panel, 'loading', 'Loading label…');
+  const detail = await authorizedJson(
+    `/api/app/orders/variant?variant_id=${encodeURIComponent(variantId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Label could not be loaded.');
+    return;
+  }
+  const size = detail.payload.size_label ? ` Size ${detail.payload.size_label}.` : '';
+  const material = detail.payload.material_label ? ` Material ${detail.payload.material_label}.` : '';
+  paintSurface(panel, 'ready', `${detail.payload.label}.${size}${material} Payment stays off.`);
+}
+
+document.getElementById('variant-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await loadVariants(event.currentTarget.elements.namedItem('kind_code').value);
+});
+
+document.getElementById('variant-save-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const kindCode = form.elements.namedItem('kind_code').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/variants', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('kind-variant'),
+        kind_code: kindCode,
+        variant_code: form.elements.namedItem('variant_code').value,
+        label: form.elements.namedItem('label').value,
+        size_label: form.elements.namedItem('size_label').value || null,
+        material_label: form.elements.namedItem('material_label').value || null,
+        sku_descriptor: form.elements.namedItem('sku_descriptor').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('variant-history'), 'error', result?.error || 'Label could not be saved.');
+      return;
+    }
+    await loadVariants(kindCode);
+    if (result.variant_id) await openVariant(result.variant_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -871,3 +945,4 @@ if (document.getElementById('lead-time-list')) {
   if (engravingParams.get('membership_id')) void openLeadTime(engravingParams.get('membership_id'));
 }
 if (document.getElementById('product-kind-list')) void loadProductKinds();
+if (document.getElementById('variant-list')) void loadVariants('ROSARY');

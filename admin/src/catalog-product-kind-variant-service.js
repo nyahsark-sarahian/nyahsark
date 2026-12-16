@@ -113,6 +113,30 @@ export async function upsertCatalogProductKindVariant(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function getCatalogProductKindVariant(database, variantId) {
+  if (!database?.prepare) throw new HttpError(503, 'Product-kind variants are temporarily unavailable');
+  if (typeof variantId !== 'string' || !ID_PATTERN.test(variantId)) invalid('Variant is invalid');
+  const row = await database.prepare(
+    `SELECT id,kind_code,variant_code,label,size_label,material_label,sku_descriptor,enabled
+     FROM catalog_product_kind_variants
+     WHERE id=? AND enabled=1`
+  ).bind(variantId).first();
+  if (!row || !VARIANT_KINDS.has(row.kind_code)) throw new HttpError(404, 'Product-kind variant not found');
+  return {
+    variant_id: row.id,
+    kind_code: row.kind_code,
+    variant_code: row.variant_code,
+    label: row.label,
+    size_label: row.size_label,
+    material_label: row.material_label,
+    sku_descriptor: row.sku_descriptor,
+    enabled: true,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    photo_uploaded: false
+  };
+}
+
 export async function listCatalogProductKindVariants(database, kindCode) {
   if (!database?.prepare) throw new HttpError(503, 'Product-kind variants are temporarily unavailable');
   if (!VARIANT_KINDS.has(kindCode)) invalid('Product kind does not support variants');

@@ -790,6 +790,87 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   const kindDetail = await call(env, `/api/app/orders/product-kind?membership_id=${kindMembership}`, {token: buyer.token});
   assert.equal(kindDetail.response.status, 200);
   assert.equal(kindDetail.payload.kind_label, 'Rosary');
+  const emptyVariants = await call(env, '/api/app/orders/variants?kind_code=ROSARY', {token: buyer.token});
+  assert.equal(emptyVariants.response.status, 200);
+  assert.equal(emptyVariants.payload.state, 'empty');
+  assert.equal(emptyVariants.payload.price_selected, false);
+  assert.equal((await call(env, '/api/app/orders/variants', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/variants?kind_code=ROSARY&foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-var-buyer',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Brown cord',
+      size_label: 'Standard',
+      material_label: 'Wood',
+      sku_descriptor: 'rosary-cord-brown'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-price',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Would set a price',
+      sku_descriptor: 'rosary-cord-brown',
+      price: 1200
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-hebr',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Would invent Hebrew goods',
+      sku_descriptor: 'rosary-cord-brown',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-paint',
+      kind_code: 'ORIGINAL_PAINTING',
+      variant_code: 'large',
+      label: 'Large original',
+      sku_descriptor: 'painting-large'
+    }
+  })).response.status, 400);
+  const savedVariant = await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-0001',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Brown cord',
+      size_label: 'Standard',
+      material_label: 'Wood',
+      sku_descriptor: 'rosary-cord-brown'
+    }
+  });
+  assert.equal(savedVariant.response.status, 201);
+  assert.equal(savedVariant.payload.price_selected, false);
+  assert.equal(savedVariant.payload.photo_uploaded, false);
+  assert.equal(savedVariant.payload.order_placed, false);
+  const listedVariants = await call(env, '/api/app/orders/variants?kind_code=ROSARY', {token: buyer.token});
+  assert.equal(listedVariants.payload.items[0].variant_code, 'cord-brown');
+  const variantDetail = await call(
+    env,
+    `/api/app/orders/variant?variant_id=${savedVariant.payload.variant_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(variantDetail.response.status, 200);
+  assert.equal(variantDetail.payload.size_label, 'Standard');
+  assert.equal(variantDetail.payload.material_label, 'Wood');
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

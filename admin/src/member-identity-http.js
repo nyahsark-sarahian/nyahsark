@@ -845,7 +845,10 @@ import {
   saveMemberLeadTime,
   getMemberProductKind,
   listMemberProductKinds,
-  saveMemberProductKind
+  saveMemberProductKind,
+  getMemberProductKindVariant,
+  listMemberProductKindVariants,
+  saveMemberProductKindVariant
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -999,6 +1002,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kinds',
   '/api/app/orders/product-kind',
+  '/api/app/orders/variants',
+  '/api/app/orders/variant',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1628,6 +1633,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kind',
+  '/api/app/orders/variants',
+  '/api/app/orders/variant',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3299,6 +3306,52 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       membershipId: body.membership_id,
       kindCode: body.kind_code,
+      paymentExecuted: body.payment_executed,
+      price: body.price,
+      photo: body.photo,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/variants') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'kind_code' || url.searchParams.getAll('kind_code').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberProductKindVariants(
+      env.DB,
+      principal,
+      url.searchParams.get('kind_code'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/variant') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'variant_id' || url.searchParams.getAll('variant_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberProductKindVariant(
+      env.DB,
+      principal,
+      url.searchParams.get('variant_id'),
+      {}
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/variants') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await saveMemberProductKindVariant(env.DB, principal, {
+      requestId: body.request_id,
+      kindCode: body.kind_code,
+      variantCode: body.variant_code,
+      label: body.label,
+      sizeLabel: body.size_label,
+      materialLabel: body.material_label,
+      skuDescriptor: body.sku_descriptor,
+      enabled: body.enabled,
       paymentExecuted: body.payment_executed,
       price: body.price,
       photo: body.photo,

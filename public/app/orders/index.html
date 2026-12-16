@@ -225,6 +225,55 @@
       <button class="button" type="submit">Save kind</button>
     </form>
 
+    <section id="variant-list" class="panel" data-state="empty">
+      <h2>Size and material labels</h2>
+      <p id="variant-list-copy" data-surface-copy>No Catholic size or material label is listed. Labels do not set a price or upload a photo.</p>
+    </section>
+    <section id="variant-history" class="panel" data-state="empty">
+      <h2>Label detail</h2>
+      <p id="variant-history-copy" data-surface-copy>No size or material label is open. Payment stays off.</p>
+    </section>
+    <form id="variant-form" class="panel">
+      <h2>Look up a label</h2>
+      <label>Kind
+        <select name="kind_code" required>
+          <option value="ROSARY">Rosary</option>
+          <option value="JEWELRY">Religious jewelry</option>
+          <option value="REPRODUCTION_PRINT">Reproduction or canvas print</option>
+          <option value="STATUE_DEVOTIONAL">Statue or devotional object</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Load labels</button>
+    </form>
+    <form id="variant-save-form" class="panel">
+      <h2>Save a size or material label</h2>
+      <p>Owner only. Catholic kinds that allow variants. Original paintings are not given a variant here. No price and no photo.</p>
+      <label>Kind
+        <select name="kind_code" required>
+          <option value="ROSARY">Rosary</option>
+          <option value="JEWELRY">Religious jewelry</option>
+          <option value="REPRODUCTION_PRINT">Reproduction or canvas print</option>
+          <option value="STATUE_DEVOTIONAL">Statue or devotional object</option>
+        </select>
+      </label>
+      <label>Code
+        <input name="variant_code" type="text" required minlength="2" maxlength="64" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Label
+        <input name="label" type="text" required maxlength="120">
+      </label>
+      <label>Size
+        <input name="size_label" type="text" maxlength="80">
+      </label>
+      <label>Material
+        <input name="material_label" type="text" maxlength="80">
+      </label>
+      <label>Descriptor
+        <input name="sku_descriptor" type="text" required minlength="2" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Save label</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

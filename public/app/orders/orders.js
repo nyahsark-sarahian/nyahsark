@@ -1357,6 +1357,35 @@ document.getElementById('tax-profile-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('checkout-context-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/checkout-contexts', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('checkout-context'),
+        cart_capability_digest: form.elements.namedItem('cart_capability_digest').value,
+        shipping_option_id: form.elements.namedItem('shipping_option_id').value,
+        tax_profile_id: form.elements.namedItem('tax_profile_id').value,
+        merchandise_cents: Number(form.elements.namedItem('merchandise_cents').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Checkout opened. Merchandise, shipping, tax, and the total stay off this page. No payment was taken.'
+        : (result?.error || 'Checkout could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

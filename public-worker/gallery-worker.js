@@ -571,6 +571,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/proofs/bind': ['POST'],
       '/api/app/orders/shipping-options': ['POST'],
       '/api/app/orders/tax-profiles': ['POST'],
+      '/api/app/orders/checkout-contexts': ['POST'],
       '/api/app/orders/proof': ['GET'],
       '/api/app/orders/queue': ['GET'],
       '/api/app/orders/queue/item': ['GET'],
@@ -1267,6 +1268,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/proofs/bind'
           || pathname === '/api/app/orders/shipping-options'
           || pathname === '/api/app/orders/tax-profiles'
+          || pathname === '/api/app/orders/checkout-contexts'
           || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/orders/queue/expire'
           || pathname === '/api/app/catalog/tags'
@@ -2424,7 +2426,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?reservation_id=${encodeURIComponent(reservationId)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/proofs' || url.pathname === '/api/app/orders/proofs/price' || url.pathname === '/api/app/orders/proofs/approve' || url.pathname === '/api/app/orders/proofs/bind' || url.pathname === '/api/app/orders/shipping-options' || url.pathname === '/api/app/orders/tax-profiles') {
+  if (url.pathname === '/api/app/orders/proofs' || url.pathname === '/api/app/orders/proofs/price' || url.pathname === '/api/app/orders/proofs/approve' || url.pathname === '/api/app/orders/proofs/bind' || url.pathname === '/api/app/orders/shipping-options' || url.pathname === '/api/app/orders/tax-profiles' || url.pathname === '/api/app/orders/checkout-contexts') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/proof') {

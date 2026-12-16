@@ -480,6 +480,23 @@
       </label>
       <button class="button" type="submit">Save tax profile</button>
     </form>
+    <form id="checkout-context-form" class="panel">
+      <h2>Open a checkout context</h2>
+      <p>Owner only. Opens one Catholic checkout from a saved shipping option and tax profile. Merchandise, shipping, tax, and the total stay off the confirmation. No payment is taken.</p>
+      <label>Cart digest
+        <input name="cart_capability_digest" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Shipping option
+        <input name="shipping_option_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Tax profile
+        <input name="tax_profile_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Merchandise in cents
+        <input name="merchandise_cents" type="number" required min="0" max="100000000" step="1" inputmode="numeric">
+      </label>
+      <button class="button" type="submit">Open checkout</button>
+    </form>
 
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>

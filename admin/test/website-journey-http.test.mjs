@@ -1615,6 +1615,89 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {...taxBody, rate_bps: 700}
   })).response.status, 409);
+  const contextBody = {
+    request_id: 'http-cctx-0001',
+    cart_capability_digest: 'c'.repeat(64),
+    shipping_option_id: shippingOption.shipping_option_id,
+    tax_profile_id: taxProfile.tax_profile_id,
+    merchandise_cents: 0
+  };
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: buyer.token,
+    body: contextBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, request_id: 'http-cctx-miss-ship', shipping_option_id: 'cshipopt-missing-00000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, request_id: 'http-cctx-miss-tax', tax_profile_id: 'ctax-missing-000000000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, request_id: 'http-cctx-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, request_id: 'http-cctx-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, photo: 'cart.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, request_id: 'http-cctx-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, request_id: 'http-cctx-neg', merchandise_cents: -1}
+  })).response.status, 400);
+  const openedContext = await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: contextBody
+  });
+  assert.equal(openedContext.response.status, 201);
+  assert.equal(typeof openedContext.payload.checkout_context_id, 'string');
+  assert.equal(openedContext.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(openedContext.payload.status, 'OPEN');
+  assert.equal(openedContext.payload.payment_executed, false);
+  assert.equal(openedContext.payload.cents_returned, false);
+  assert.equal(openedContext.payload.live_email_sent, false);
+  assert.equal(openedContext.payload.idempotent, false);
+  assert.equal('merchandise_cents' in openedContext.payload, false);
+  assert.equal('shipping_cents' in openedContext.payload, false);
+  assert.equal('tax_cents' in openedContext.payload, false);
+  assert.equal('grand_total_cents' in openedContext.payload, false);
+  assert.equal('monetary_execution_allowed' in openedContext.payload, false);
+  assert.equal(JSON.stringify(openedContext.payload).includes('content_hash'), false);
+  const contextReplay = await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: contextBody
+  });
+  assert.equal(contextReplay.response.status, 200);
+  assert.equal(contextReplay.payload.checkout_context_id, openedContext.payload.checkout_context_id);
+  assert.equal(contextReplay.payload.status, 'OPEN');
+  assert.equal(contextReplay.payload.payment_executed, false);
+  assert.equal(contextReplay.payload.cents_returned, false);
+  assert.equal(contextReplay.payload.idempotent, true);
+  assert.equal('grand_total_cents' in contextReplay.payload, false);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...contextBody, merchandise_cents: 100}
+  })).response.status, 409);
   const queueReservation = await reserveMtoCapacity(env.DB, {
     requestId: 'http-queue-rsv-0001',
     membershipId: delayMembership,

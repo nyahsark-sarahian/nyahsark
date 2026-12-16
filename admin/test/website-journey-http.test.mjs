@@ -12894,6 +12894,53 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       motor_level: 'GUIDED'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-sched-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAssessment = await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001', {token: ownerToken});
+  assert.equal(readAssessment.response.status, 200);
+  assert.equal(readAssessment.payload.found, true);
+  assert.equal(readAssessment.payload.status, 'DRAFT');
+  assert.equal(readAssessment.payload.auto_assigned, false);
+  assert.equal(readAssessment.payload.emergency_dispatch, false);
+  assert.equal(readAssessment.payload.identity_verified, false);
+  assert.equal(readAssessment.payload.live_email_sent, false);
+  assert.equal(readAssessment.payload.faith_inferred, false);
+  assert.equal(readAssessment.payload.photo_attached, false);
+  assert.equal(readAssessment.payload.payment_executed, false);
+  assert.equal(readAssessment.payload.catalog_published, false);
+  assert.equal(readAssessment.payload.mark_paid, false);
+  assert.equal(readAssessment.payload.theology_decided, false);
+  assert.equal('assessment_id' in readAssessment.payload, false);
+  assert.equal('participant_id' in readAssessment.payload, false);
+  assert.equal('fine_motor_notes' in readAssessment.payload, false);
+  assert.equal('accommodations' in readAssessment.payload, false);
+  assert.equal('motor_level' in readAssessment.payload, false);
+  assert.equal(JSON.stringify(readAssessment.payload).includes(assessed.payload.assessment_id), false);
+  assert.equal(JSON.stringify(readAssessment.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readAssessment.payload).includes('Uses large grips'), false);
+  assert.equal(JSON.stringify(readAssessment.payload).includes('large_controls'), false);
+  assert.equal(JSON.stringify(readAssessment.payload).includes('simple_view'), false);
+  const assessmentsStill = await call(env, '/api/app/artisan/assessments', {token: maker.token});
+  assert.equal(assessmentsStill.response.status, 200);
+  assert.equal(assessmentsStill.payload.items[0].assessment_id, assessed.payload.assessment_id);
+  const assessmentStill = await call(
+    env,
+    `/api/app/artisan/assessment?assessment_id=${assessed.payload.assessment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(assessmentStill.response.status, 200);
+  assert.equal(assessmentStill.payload.fine_motor_notes, 'Uses large grips');
   const submittedAssessment = await call(env, '/api/app/artisan/assessments/submit', {
     method: 'POST',
     token: maker.token,
@@ -12904,6 +12951,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(submittedAssessment.response.status, 200);
   assert.equal(submittedAssessment.payload.status, 'SUBMITTED');
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-submit-1', {token: ownerToken})).response.status, 404);
+  const assessmentAfterSubmit = await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001', {token: ownerToken});
+  assert.equal(assessmentAfterSubmit.response.status, 200);
+  assert.equal(assessmentAfterSubmit.payload.status, 'DRAFT');
+  assert.equal(assessmentAfterSubmit.payload.catalog_published, false);
+  assert.equal(assessmentAfterSubmit.payload.auto_assigned, false);
+  assert.equal(JSON.stringify(assessmentAfterSubmit.payload).includes('Uses large grips'), false);
+  assert.equal(JSON.stringify(assessmentAfterSubmit.payload).includes('large_controls'), false);
+  assert.equal(JSON.stringify(assessmentAfterSubmit.payload).includes(assessed.payload.assessment_id), false);
   assert.equal(submittedAssessment.payload.auto_assigned, false);
   assert.equal(submittedAssessment.payload.identity_verification.enabled, false);
   const submittedAssessmentDetail = await call(

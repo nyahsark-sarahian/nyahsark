@@ -940,6 +940,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Save skill assessment/);
   assert.match(artisan, /assessment-history/);
   assert.match(artisan, /assessment-list/);
+  assert.match(artisan, /assessment-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/assessments/);
   assert.match(artisan, /\/api\/app\/artisan\/assessment/);
   assert.match(artisan, /instruction-form/);
@@ -2405,6 +2406,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(profilePost.status, 200);
   const assessments = await proxyPublicRequest(request('/api/app/artisan/assessments'), env);
   assert.equal(assessments.status, 200);
+  const assessmentCommand = await proxyPublicRequest(
+    request('/api/app/artisan/assessments?request_id=http-artisan-assess-00001'),
+    env
+  );
+  assert.equal(assessmentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/assessments');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-assess-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assessments?request_id=http-artisan-assess-00001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assessments?foo=1'), env)).status, 404);
   const assessment = await proxyPublicRequest(
     request('/api/app/artisan/assessment?assessment_id=artisan-skill-assess-0000000001'),
     env

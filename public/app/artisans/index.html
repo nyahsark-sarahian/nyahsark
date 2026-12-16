@@ -383,6 +383,14 @@
       <h2>Skill assessment list</h2>
       <p id="assessment-list-copy" data-surface-copy>No skill assessments are listed yet.</p>
     </section>
+    <form id="assessment-command-read-form" class="panel">
+      <h2>Read a skill assessment command</h2>
+      <p>Owner only. Reads a sandbox skill assessment that was already recorded. A submitted assessment stays off this read. The assessment, notes, and accommodations stay hidden. This is not a medical diagnosis. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The assessment list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read assessment</button>
+    </form>
     <section id="assessment-history" class="panel" data-state="empty">
       <h2>Skill assessment</h2>
       <p id="assessment-history-copy" data-surface-copy>No skill assessment is open.</p>

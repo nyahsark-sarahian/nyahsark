@@ -293,6 +293,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Time entry command read | Time entry command read | FamilyTies HTTP 1/1 |
 | Help request command read | Help request command read | FamilyTies HTTP 1/1 |
 | Schedule command read | Schedule command read | FamilyTies HTTP 1/1 |
+| Skill assessment command read | Skill assessment command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

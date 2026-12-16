@@ -1327,6 +1327,51 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(materialDetail.payload.counts_hidden, true);
   assert.equal((await call(env, '/api/app/orders/material?material_code=missing-code', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/materials', {token: maker.token})).response.status, 403);
+  const tagMembership = seedPublishedCatholic(sqlite, 'tags');
+  assert.equal((await call(env, '/api/app/catalog/tags', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-tags-buyer', membership_id: tagMembership, tags: 'Rosary'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/tags', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-tags-hebr',
+      membership_id: tagMembership,
+      tags: 'Rosary',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/tags', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-tags-pay', membership_id: tagMembership, tags: 'Rosary', payment_executed: true}
+  })).response.status, 400);
+  const savedTags = await call(env, '/api/app/catalog/tags', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-tags-0001', membership_id: tagMembership, tags: 'Rosary, Saint Joseph'}
+  });
+  assert.equal(savedTags.response.status, 201);
+  assert.equal(savedTags.payload.hebrew_inventory, false);
+  assert.equal(savedTags.payload.payment_executed, false);
+  assert.deepEqual(savedTags.payload.tags.map((tag) => tag.label), ['Rosary', 'Saint Joseph']);
+  const replayTags = await call(env, '/api/app/catalog/tags', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-tags-0001', membership_id: tagMembership, tags: 'Rosary, Saint Joseph'}
+  });
+  assert.equal(replayTags.response.status, 200);
+  assert.equal(replayTags.payload.idempotent, true);
+  const listedTags = await call(env, `/api/app/catalog/tags?membership_id=${tagMembership}`, {token: buyer.token});
+  assert.equal(listedTags.response.status, 200);
+  assert.equal(listedTags.payload.tags.length, 2);
+  assert.equal((await call(env, `/api/app/catalog/tags?membership_id=${tagMembership}&storefront_key=HEBREW_JEWISH`, {
+    token: buyer.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/tags?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, `/api/app/catalog/tags?membership_id=${tagMembership}`, {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

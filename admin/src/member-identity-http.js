@@ -870,7 +870,9 @@ import {
   releaseMemberMtoReservation,
   expireMemberMtoReservation,
   getMemberMaterialCode,
-  listMemberMaterialCodes
+  listMemberMaterialCodes,
+  listMemberSubjectTags,
+  saveMemberSubjectTags
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -1007,6 +1009,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/ops-health/rollback-smoke',
   '/api/app/catalog',
   '/api/app/catalog/item',
+  '/api/app/catalog/tags',
   '/api/app/checkouts',
   '/api/app/checkout',
   '/api/app/orders/item',
@@ -1661,6 +1664,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/marketplace/interest',
   '/api/app/catalog',
   '/api/app/catalog/item',
+  '/api/app/catalog/tags',
   '/api/app/checkout',
   '/api/app/orders/item',
   '/api/app/orders/operation',
@@ -1970,6 +1974,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/cart/quote',
   '/api/app/catalog',
   '/api/app/catalog/item',
+  '/api/app/catalog/tags',
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listing',
@@ -3097,6 +3102,39 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/tags') {
+    const keys = [...url.searchParams.keys()];
+    const allowed = new Set(['membership_id', 'storefront_key', 'storefront']);
+    if (!keys.includes('membership_id') || keys.some((key) => !allowed.has(key) || url.searchParams.getAll(key).length !== 1)) {
+      throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.has('storefront_key') && url.searchParams.has('storefront')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberSubjectTags(
+      env.DB,
+      principal,
+      url.searchParams.get('membership_id'),
+      url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catalog/tags') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Subject tag body must be a JSON object');
+    const allowed = new Set(['request_id', 'membership_id', 'tags', 'storefront_key', 'storefront', 'payment_executed']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Subject tag field is not allowed');
+    const result = await saveMemberSubjectTags(env.DB, principal, {
+      requestId: body.request_id,
+      membershipId: body.membership_id,
+      tags: body.tags,
+      paymentExecuted: body.payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

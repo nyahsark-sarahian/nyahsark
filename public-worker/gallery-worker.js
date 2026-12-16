@@ -514,6 +514,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/item': ['GET'],
+      '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/orders/item': ['GET'],
@@ -1215,6 +1216,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/proofs'
           || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/orders/queue/expire'
+          || pathname === '/api/app/catalog/tags'
           || pathname === '/api/app/privacy/preferences'
           || pathname === '/api/app/privacy/preferences/revoke'
           || pathname === '/api/app/ops-health/snapshots'
@@ -1860,6 +1862,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/cart/quote',
       '/api/app/catalog',
       '/api/app/catalog/item',
+      '/api/app/catalog/tags',
       '/api/app/contractor/application',
       '/api/app/contractor/storefront',
       '/api/app/contractor/listing',
@@ -2121,6 +2124,22 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?interest_id=${encodeURIComponent(interestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?interest_id=${encodeURIComponent(interestId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/tags') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const membershipId = params.get('membership_id');
+    if (!membershipId || params.getAll('membership_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(membershipId)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey) {
+      if ((params.has('storefront_key') && params.getAll('storefront_key').length !== 1)
+        || (params.has('storefront') && params.getAll('storefront').length !== 1)) return null;
+      if ([...params].length !== 2) return null;
+      if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH') return null;
+      return `?membership_id=${encodeURIComponent(membershipId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
+    }
+    if ([...params].length !== 1) return null;
+    return `?membership_id=${encodeURIComponent(membershipId)}`;
   }
   if (url.pathname === '/api/app/catalog/item') {
     const membershipId = params.get('membership_id');

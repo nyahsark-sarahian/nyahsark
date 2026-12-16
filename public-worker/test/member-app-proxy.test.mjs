@@ -450,6 +450,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /checkout-receipt/);
   assert.match(cart, /line-detail/);
   assert.match(cart, /catalog-detail/);
+  assert.match(cart, /tag-form/);
+  assert.match(cart, /\/api\/app\/catalog\/tags/);
+  assert.match(cart, /Subject labels saved/);
   assert.match(cart, /openCatalogItem/);
   assert.match(cart, /quote-result/);
   assert.match(cart, /\/api\/app\/cart\/quote/);
@@ -4909,6 +4912,23 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(materialItem.status, 200);
   assert.equal(new URL(observed.url).search, '?material_code=oak-bead');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/material?material_code=oak-bead&foo=1', {headers}), env)).status, 404);
+  const tagList = await proxyPublicRequest(
+    request('/api/app/catalog/tags?membership_id=http-mem-tags', {headers}),
+    env
+  );
+  assert.equal(tagList.status, 200);
+  assert.equal(new URL(observed.url).search, '?membership_id=http-mem-tags');
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/tags?foo=1', {headers}), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/tags', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/tags?membership_id=http-mem-tags', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/queue/release', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

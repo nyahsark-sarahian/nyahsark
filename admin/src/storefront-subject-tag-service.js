@@ -115,3 +115,27 @@ export async function executeStorefrontSubjectTags(database, input, actor) {
   await database.batch(statements);
   return {...result, idempotent: false};
 }
+
+export async function listStorefrontSubjectTags(database, membershipId) {
+  if (!database?.prepare) throw new HttpError(503, 'Catalog temporarily unavailable');
+  if (typeof membershipId !== 'string' || !ID_PATTERN.test(membershipId)) invalid('Membership is invalid');
+  const membership = await database.prepare(
+    `SELECT id FROM catalog_memberships WHERE id=? AND storefront_id=?`
+  ).bind(membershipId, CATHOLIC_STOREFRONT_ID).first();
+  if (!membership) throw new HttpError(404, 'Membership not found');
+  const rows = await database.prepare(
+    `SELECT tag_label,tag_key,position
+     FROM catalog_membership_subject_tags
+     WHERE membership_id=? AND storefront_id=?
+     ORDER BY position`
+  ).bind(membershipId, CATHOLIC_STOREFRONT_ID).all();
+  return {
+    membership_id: membershipId,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    tags: (rows?.results || []).map((row) => ({
+      label: row.tag_label,
+      key: row.tag_key,
+      position: row.position
+    }))
+  };
+}

@@ -83,5 +83,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0113 map | Catholic reservation release | persona HTTP 1/1 |
 | 0113 map | Catholic reservation expiry | persona HTTP 1/1 |
 | 0113 map | Catholic material codes | persona HTTP 1/1 |
+| 0017 map | Catholic subject labels | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

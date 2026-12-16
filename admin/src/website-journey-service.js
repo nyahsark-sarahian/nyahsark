@@ -502,6 +502,10 @@ import {
   submitStorefrontQuoteProof
 } from './storefront-quote-proof-service.js';
 import {
+  executeStorefrontSubjectTags,
+  listStorefrontSubjectTags
+} from './storefront-subject-tag-service.js';
+import {
   expireMtoReservation,
   getMtoMaterialCode,
   getMtoReservation,
@@ -1278,6 +1282,61 @@ export async function getMemberMaterialCode(database, principal, materialCode) {
   requireDatabase(database);
   readyPrincipal(principal, 'app:cart:read');
   return materialPayload(await getMtoMaterialCode(database, materialCode));
+}
+
+function subjectTagLabels(value) {
+  const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : null;
+  if (!raw || raw.length > 12) fail(400, 'Subject tags are invalid');
+  return raw.map((label) => (typeof label === 'string' ? label.trim() : label)).filter((label) => label !== '');
+}
+
+export async function listMemberSubjectTags(database, principal, membershipId, storefrontKey) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(storefrontKey);
+  const listed = await listStorefrontSubjectTags(database, membershipId);
+  return {
+    membership_id: listed.membership_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    state: listed.tags.length ? 'ready' : 'empty',
+    faith_scope: 'CATHOLIC',
+    hebrew_inventory: false,
+    payment_executed: false,
+    tags: listed.tags
+  };
+}
+
+export async function saveMemberSubjectTags(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true) {
+    fail(400, 'Subject tags do not take payment');
+  }
+  const membershipId = idValue(input?.membershipId || input?.membership_id, 'Membership');
+  const membership = await database.prepare(
+    `SELECT content_version,content_hash
+     FROM catalog_memberships
+     WHERE id=? AND storefront_id='00000000-0000-5100-8000-000000000001'`
+  ).bind(membershipId).first();
+  if (!membership) fail(404, 'Membership not found');
+  const saved = await executeStorefrontSubjectTags(database, {
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    membershipId,
+    requestId: requestId(input?.requestId),
+    expectedContentVersion: Number(membership.content_version),
+    expectedContentHash: membership.content_hash,
+    tags: subjectTagLabels(input?.tags)
+  }, memberActor(principal));
+  return {
+    membership_id: saved.membership_id,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    faith_scope: 'CATHOLIC',
+    hebrew_inventory: false,
+    payment_executed: false,
+    tags: saved.tags,
+    idempotent: saved.idempotent
+  };
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

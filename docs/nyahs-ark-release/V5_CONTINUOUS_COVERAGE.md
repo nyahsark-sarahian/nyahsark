@@ -56,6 +56,7 @@
 | 0113 map | Catholic reservation release | LOCAL_TESTED |
 | 0113 map | Catholic reservation expiry | LOCAL_TESTED |
 | 0113 map | Catholic material codes | LOCAL_TESTED |
+| 0017 map | Catholic subject labels | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

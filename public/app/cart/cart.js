@@ -370,6 +370,31 @@ async function openCatalogItem(membershipId) {
     'ready',
     `${detail.payload.public_title}. Hebrew inventory: no. Live payment: no.`
   );
+  const tagMembership = document.querySelector('#tag-form [name="membership_id"]');
+  if (tagMembership) tagMembership.value = membershipId;
+  await loadSubjectTags(membershipId);
+}
+
+async function loadSubjectTags(membershipId) {
+  const panel = document.getElementById('tag-list');
+  if (!panel || !membershipId) return;
+  paintSurface(panel, 'loading', 'Loading Catholic subject labels…');
+  const listed = await authorizedJson(
+    `/api/app/catalog/tags?membership_id=${encodeURIComponent(membershipId)}`
+  );
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Subject labels could not be loaded.');
+    return;
+  }
+  const labels = (listed.payload.tags || []).map((tag) => tag.label);
+  paintSurface(
+    panel,
+    labels.length ? 'ready' : 'empty',
+    labels.length
+      ? `${labels.join(', ')}. Hebrew inventory: no.`
+      : 'No Catholic subject label is listed. Hebrew/Jewish goods are not created here.'
+  );
 }
 
 async function openLine(lineId) {
@@ -729,6 +754,35 @@ async function loadSwitchChecks() {
       : 'No switch check is recorded. The other cart stays. No goods are created.'
   );
 }
+
+document.getElementById('tag-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const membershipId = form.elements.namedItem('membership_id').value;
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/tags', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('subject-tags'),
+        membership_id: membershipId,
+        tags: form.elements.namedItem('tags').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('tag-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Subject labels saved. No payment was taken.'
+        : (result?.error || 'Subject labels could not be saved.')
+    );
+    if (response.ok) await loadSubjectTags(membershipId);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 document.getElementById('switch-check-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();

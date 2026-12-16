@@ -54,6 +54,22 @@
       <h2>Catalog item</h2>
       <p id="catalog-detail-copy" data-surface-copy>No published Catholic catalog item is open. Hebrew/Jewish goods are not invented here.</p>
     </section>
+    <section id="tag-list" class="panel" data-state="empty">
+      <h2>Subject labels</h2>
+      <p id="tag-list-copy" data-surface-copy>No Catholic subject label is listed. Hebrew/Jewish goods are not created here.</p>
+    </section>
+    <form id="tag-form" class="panel">
+      <h2>Save subject labels</h2>
+      <p>Owner only. Labels stay on the Catholic membership. No payment is taken.</p>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Labels
+        <input name="tags" type="text" maxlength="400" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Save labels</button>
+    </form>
+
     <section id="switch-check-list" class="panel" data-state="empty">
       <h2>Cart switch checks</h2>
       <p id="switch-check-list-copy" data-surface-copy>No switch check is recorded. The other cart stays. No goods are created.</p>

@@ -149,6 +149,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | recorded shipment status | Catholic recorded shipment status | persona HTTP 1/1 |
 | shipment case lookup | Catholic shipment case lookup | persona HTTP 1/1 |
 | artisan assignment decision | Catholic artisan assignment decision | persona HTTP 1/1 |
+| artisan earnings ledger | Catholic artisan earnings ledger | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

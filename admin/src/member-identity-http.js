@@ -1013,7 +1013,7 @@ import {executeStorefrontMembershipSeo} from './storefront-membership-seo-servic
 import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {buildCheckoutContext, upsertCheckoutShippingOption, upsertCheckoutTaxProfile} from './storefront-checkout-context-service.js';
-import {approveArtisanEarningsEntry} from './artisan-earnings-service.js';
+import {approveArtisanEarningsEntry, listArtisanEarnings} from './artisan-earnings-service.js';
 import {reserveMtoCapacity, setMembershipStockPolicy, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
 import {
@@ -1305,6 +1305,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/earnings',
   '/api/app/artisan/earnings/approve',
   '/api/app/artisan/earnings/item',
+  '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/templates',
   '/api/app/artisan/template',
   '/api/app/artisan/materials',
@@ -1878,6 +1879,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/support-grant',
   '/api/app/artisan/support-message',
   '/api/app/artisan/earnings/item',
+  '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/template',
   '/api/app/artisan/material',
   '/api/app/artisan/incident',
@@ -2127,6 +2129,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/language-preservation/review'
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
+  '/api/app/artisan/earnings/ledger',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/pairing/status',
@@ -7961,6 +7964,61 @@ async function dispatchMember(request, env, url) {
     return publicJson(await listMemberArtisanEarnings(env.DB, principal, {
       storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/earnings/ledger') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const allowed = new Set([
+      'participant_id', 'storefront_key', 'storefront',
+      'live_payroll_executed', 'payment_executed', 'live_payment_executed', 'live_email_sent'
+    ]);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    const participantId = url.searchParams.get('participant_id');
+    if (typeof participantId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(participantId)) {
+      throw new HttpError(400, 'Participant is invalid');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (url.searchParams.get('live_payroll_executed') === 'true'
+      || url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_payment_executed') === 'true') {
+      throw new HttpError(400, 'Payment stays off');
+    }
+    if (url.searchParams.get('live_email_sent') === 'true') throw new HttpError(400, 'Live email stays off');
+    const participant = await env.DB.prepare(
+      'SELECT id, account_subject FROM artisan_participants WHERE id=?'
+    ).bind(participantId).first();
+    if (!participant) throw new HttpError(404, 'Participant not found');
+    const isOwner = principal.roles?.includes('OWNER_SUPERADMIN');
+    if (!isOwner && participant.account_subject !== principal.subject) {
+      throw new HttpError(403, 'Participant authorization required');
+    }
+    const listed = await listArtisanEarnings(env.DB, participantId);
+    return publicJson({
+      participant_id: participantId,
+      state: listed.items.length ? 'ready' : 'empty',
+      cents_hidden: true,
+      verified_paid: false,
+      live_payroll_executed: false,
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false,
+      mark_paid: false,
+      faith_scope: 'CATHOLIC',
+      items: listed.items.map((item) => ({
+        earnings_id: item.earnings_id,
+        agreement_type: item.agreement_type,
+        source_type: item.source_type,
+        status: item.status,
+        plain_status: item.plain_status,
+        verified_paid: false,
+        live_payroll_executed: false,
+        payment_executed: false
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/earnings/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

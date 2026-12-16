@@ -753,6 +753,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/earnings': ['GET', 'POST'],
       '/api/app/artisan/earnings/approve': ['POST'],
       '/api/app/artisan/earnings/item': ['GET'],
+      '/api/app/artisan/earnings/ledger': ['GET'],
       '/api/app/artisan/templates': ['GET', 'POST'],
       '/api/app/artisan/template': ['GET'],
       '/api/app/artisan/materials': ['GET', 'POST'],
@@ -2756,6 +2757,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!earningsId || params.getAll('earnings_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(earningsId)) return null;
     return `?earnings_id=${encodeURIComponent(earningsId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/earnings/ledger') {
+    const participantId = params.get('participant_id');
+    if (!participantId || params.getAll('participant_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(participantId)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'participant_id' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({participant_id: participantId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/artisan/template') {
     const templateId = params.get('template_id');

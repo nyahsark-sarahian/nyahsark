@@ -91,6 +91,24 @@ export async function respondToArtisanAssignment(database, input, actor) {
     'SELECT id,participant_id,title,summary,status,support_needed,content_version,content_hash FROM artisan_assignments WHERE id=?'
   ).bind(input.assignmentId).first();
   if (!assignment) throw new HttpError(404, 'Assignment not found');
+  const prior = await database.prepare(
+    'SELECT request_hash,result_json FROM artisan_assignment_commands WHERE request_id=?'
+  ).bind(input.requestId).first();
+  if (prior) {
+    const parsed = JSON.parse(prior.result_json);
+    const requestHash = await sha256Hex(JSON.stringify({
+      format: 'nyahsark.artisan-assignment-response.v1',
+      request_id: input.requestId,
+      assignment_id: input.assignmentId,
+      action: input.action,
+      content_hash: parsed.content_hash,
+      actor: actor.subject
+    }));
+    if (prior.request_hash !== requestHash) {
+      throw new HttpError(409, 'Artisan assignment retry conflicts with the original request');
+    }
+    return {...parsed, idempotent: true};
+  }
   if (assignment.status !== 'OFFERED' && input.action !== 'REQUEST_HELP') {
     throw new HttpError(409, 'Assignment is no longer offered', {code: 'ARTISAN_ASSIGNMENT_STATE'});
   }
@@ -113,8 +131,6 @@ export async function respondToArtisanAssignment(database, input, actor) {
     content_hash: contentHash,
     actor: actor.subject
   }));
-  const replay = await replayOrConflict(database, input.requestId, requestHash);
-  if (replay) return replay;
   const commandId = `artisan-acmd-${(await sha256Hex(`${input.requestId}\n${input.action}`)).slice(0, 32)}`;
   const result = {
     assignment_id: assignment.id,

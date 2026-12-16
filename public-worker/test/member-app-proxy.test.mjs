@@ -852,6 +852,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
   assert.match(artisan, /earnings-list/);
   assert.match(artisan, /earnings-approve-form/);
+  assert.match(artisan, /earnings-ledger-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/earnings\/ledger/);
   assert.match(artisan, /\/api\/app\/artisan\/earnings\/approve/);
   assert.match(artisan, /\/api\/app\/artisan\/earnings/);
   assert.match(artisan, /Live payroll stays off/);
@@ -2340,6 +2342,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(earningsItem.status, 200);
   assert.equal(new URL(observed.url).search, '?earnings_id=artisan-earn-earnings-00000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings/item?foo=1'), env)).status, 404);
+  const earningsLedger = await proxyPublicRequest(
+    request('/api/app/artisan/earnings/ledger?participant_id=artisan-part-participant-000001'),
+    env
+  );
+  assert.equal(earningsLedger.status, 200);
+  assert.equal(new URL(observed.url).search, '?participant_id=artisan-part-participant-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings/ledger?foo=1'), env)).status, 404);
   const earningsPost = await proxyPublicRequest(request('/api/app/artisan/earnings', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -780,6 +780,34 @@ async function openEarnings(earningsId) {
   );
 }
 
+document.getElementById('earnings-ledger-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const participantId = form.elements.namedItem('participant_id').value;
+    const listed = await authorizedJson(
+      `/api/app/artisan/earnings/ledger?participant_id=${encodeURIComponent(participantId)}`
+    );
+    if (!requireSession(listed.response, listed.payload)) return;
+    const panel = document.getElementById('earnings-list');
+    if (!listed.response.ok) {
+      paintSurface(panel, 'error', listed.payload?.error || 'The earnings ledger could not be loaded.');
+      return;
+    }
+    paintSurface(
+      panel,
+      listed.payload.state === 'empty' ? 'empty' : 'ready',
+      listed.payload.state === 'empty'
+        ? 'No earnings are on this ledger. Amounts stay hidden and nothing is marked paid.'
+        : `${listed.payload.items.length} ledger entries. Amounts stay hidden and nothing is marked paid.`
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('earnings-approve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -7017,6 +7017,58 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(approvedEarnings.response.status, 200);
   assert.equal(approvedEarnings.payload.status, 'APPROVED');
+  const ledgerParticipant = profileDetail.payload.participant.participant_id;
+  assert.equal((await call(env, '/api/app/artisan/earnings/ledger', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, `/api/app/artisan/earnings/ledger?participant_id=${ledgerParticipant}`, {
+    token: contributor.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/earnings/ledger?participant_id=short', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/ledger?foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/earnings/ledger?participant_id=artisan-part-missing-person01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, `/api/app/artisan/earnings/ledger?participant_id=${ledgerParticipant}&storefront_key=HEBREW_JEWISH`, {
+    token: ownerToken
+  })).response.status, 403);
+  assert.equal((await call(env, `/api/app/artisan/earnings/ledger?participant_id=${ledgerParticipant}&live_payroll_executed=true`, {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/artisan/earnings/ledger?participant_id=${ledgerParticipant}&live_email_sent=true`, {
+    token: ownerToken
+  })).response.status, 400);
+  const earningsLedger = await call(
+    env,
+    `/api/app/artisan/earnings/ledger?participant_id=${ledgerParticipant}`,
+    {token: maker.token}
+  );
+  assert.equal(earningsLedger.response.status, 200);
+  assert.equal(earningsLedger.payload.state, 'ready');
+  assert.equal(earningsLedger.payload.cents_hidden, true);
+  assert.equal(earningsLedger.payload.verified_paid, false);
+  assert.equal(earningsLedger.payload.live_payroll_executed, false);
+  assert.equal(earningsLedger.payload.payment_executed, false);
+  assert.equal(earningsLedger.payload.live_email_sent, false);
+  assert.equal(earningsLedger.payload.catalog_published, false);
+  assert.equal(earningsLedger.payload.mark_paid, false);
+  assert.equal(earningsLedger.payload.faith_scope, 'CATHOLIC');
+  assert.equal(earningsLedger.payload.items.some((item) => item.earnings_id === earnings.payload.earnings_id && item.status === 'APPROVED'), true);
+  assert.equal(earningsLedger.payload.items.every((item) => item.verified_paid === false), true);
+  assert.equal(JSON.stringify(earningsLedger.payload).includes('amount_cents'), false);
+  assert.equal(JSON.stringify(earningsLedger.payload).includes('currency'), false);
+  assert.equal(JSON.stringify(earningsLedger.payload).includes('source_id'), false);
+  assert.equal(JSON.stringify(earningsLedger.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(earningsLedger.payload).includes('5000'), false);
+  const ownerLedger = await call(
+    env,
+    `/api/app/artisan/earnings/ledger?participant_id=${ledgerParticipant}`,
+    {token: ownerToken}
+  );
+  assert.equal(ownerLedger.response.status, 200);
+  assert.equal(ownerLedger.payload.items.some((item) => item.earnings_id === earnings.payload.earnings_id), true);
   assert.equal(approvedEarnings.payload.verified_paid, false);
   assert.equal(approvedEarnings.payload.live_payroll_executed, false);
   const emptyTemplates = await call(env, '/api/app/artisan/templates', {token: maker.token});

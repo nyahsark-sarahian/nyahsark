@@ -2007,6 +2007,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/ai-literacy/attempts/command',
     '/api/app/institute-knowledge/institutes/command',
     '/api/app/institute-knowledge/collections/command',
+    '/api/app/institute-knowledge/records/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

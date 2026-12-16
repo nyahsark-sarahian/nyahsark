@@ -1980,6 +1980,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/healthcare-ethics/directives/command',
     '/api/app/healthcare-ethics/findings/command',
     '/api/app/ocia/topics/command',
+    '/api/app/ocia/plans/command',
+    '/api/app/ocia/programs/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

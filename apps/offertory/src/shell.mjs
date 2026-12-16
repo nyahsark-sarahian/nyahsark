@@ -1994,6 +1994,8 @@ export function createOffertoryShell({client, session} = {}) {
         }
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
+        const listedIntent = intents.find((item) => item?.intent_id === value);
+        if (listedIntent) rejectHistoryLabel(listedIntent, 'FAILED');
         route = 'intent';
         phase = 'success';
         status = 'This gift is labeled failed. Nothing extra was charged.';

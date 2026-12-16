@@ -1113,10 +1113,13 @@ export function createOffertoryShell({client, session} = {}) {
     async saveCurrentParish() {
       return run(async () => {
         if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
-        rejectParishWrite(await client.saveParish({
+        const recorded = rejectParishWrite(await client.saveParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
         }));
+        if (recorded?.parish_id && recorded.parish_id !== selectedParish.parish_id) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         rejectParishWrite(rejectPublicHomeParish(await client.setHomeParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
@@ -1129,6 +1132,9 @@ export function createOffertoryShell({client, session} = {}) {
           ? rejectParishWrite(await client.getSavedParish(selectedParish.parish_id))
           : savedParishes[0] || null;
         if (selectedSavedParish?.grants_staff_access || selectedSavedParish?.canonical_registration) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        if (selectedSavedParish?.parish_id && selectedSavedParish.parish_id !== selectedParish.parish_id) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         route = 'saved-parish';
@@ -2187,15 +2193,21 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         if (!selectedParish?.parish_id) throw new Error('Choose a parish first.');
         route = 'saved-parish';
-        rejectParishWrite(await client.saveParish({
+        const recorded = rejectParishWrite(await client.saveParish({
           requestId: newRequestId('ofr'),
           parishId: selectedParish.parish_id
         }));
+        if (recorded?.parish_id && recorded.parish_id !== selectedParish.parish_id) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         const saved = rejectParishWrite(await client.listSavedParishes());
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         savedParishes.forEach((item) => rejectParishWrite(item));
         selectedSavedParish = rejectCharged(await client.getSavedParish(selectedParish.parish_id));
         if (selectedSavedParish.grants_staff_access || selectedSavedParish.canonical_registration) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        if (selectedSavedParish?.parish_id && selectedSavedParish.parish_id !== selectedParish.parish_id) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         route = 'saved-parish';

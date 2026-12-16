@@ -955,6 +955,27 @@ document.getElementById('earnings-ledger-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('earnings-approval-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/earnings/approve?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('earnings-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Earnings approval command read. The entry, participant, and amount stay hidden. Nothing was marked paid. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The earnings approval could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('earnings-approve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

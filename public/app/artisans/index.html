@@ -738,6 +738,14 @@
       </label>
       <button class="button" type="submit">Approve earnings</button>
     </form>
+    <form id="earnings-approval-command-read-form" class="panel">
+      <h2>Read an earnings approval command</h2>
+      <p>Owner only. Reads a sandbox approval that was already recorded. The original entry and a paid mark stay off this read. The entry, participant, and amount stay hidden. Nothing is marked paid. Live payroll stays off. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read approval command</button>
+    </form>
     <form id="earnings-ledger-form" class="panel">
       <h2>Earnings ledger</h2>
       <p>The artisan or the owner can read one participant ledger. Amounts stay hidden. Nothing is marked paid and live payroll stays off.</p>

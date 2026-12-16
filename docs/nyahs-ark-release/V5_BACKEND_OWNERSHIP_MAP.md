@@ -281,6 +281,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Support message command read | Support message command read | FamilyTies HTTP 1/1 |
 | Employment agreement command read | Employment agreement command read | FamilyTies HTTP 1/1 |
 | Earnings entry command read | Earnings entry command read | FamilyTies HTTP 1/1 |
+| Earnings approval command read | Earnings approval command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

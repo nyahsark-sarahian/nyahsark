@@ -5971,6 +5971,25 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedTags.payload.hebrew_inventory, false);
   assert.equal(savedTags.payload.payment_executed, false);
   assert.deepEqual(savedTags.payload.tags.map((tag) => tag.label), ['Rosary', 'Saint Joseph']);
+  assert.equal((await call(env, '/api/app/catalog/tags?request_id=http-tags-0001&membership_id=extra', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/tags?request_id=http-tags-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/tags?request_id=http-tags-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/tags?request_id=http-tags-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/tags?request_id=http-tags-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readTags = await call(env, '/api/app/catalog/tags?request_id=http-tags-0001', {token: ownerToken});
+  assert.equal(readTags.response.status, 200);
+  assert.equal(readTags.payload.found, true);
+  assert.equal(readTags.payload.tag_count, 2);
+  assert.equal(readTags.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readTags.payload.hebrew_inventory, false);
+  assert.equal(readTags.payload.catalog_published, false);
+  assert.equal(readTags.payload.payment_executed, false);
+  assert.equal(readTags.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readTags.payload).includes('Rosary'), false);
+  assert.equal(JSON.stringify(readTags.payload).includes('Saint Joseph'), false);
+  assert.equal(JSON.stringify(readTags.payload).includes(tagMembership), false);
+  assert.equal(JSON.stringify(readTags.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readTags.payload).includes('tag_label'), false);
   const replayTags = await call(env, '/api/app/catalog/tags', {
     method: 'POST',
     token: ownerToken,

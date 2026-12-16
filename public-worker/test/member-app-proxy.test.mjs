@@ -624,6 +624,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /line-detail/);
   assert.match(cart, /catalog-detail/);
   assert.match(cart, /tag-form/);
+  assert.match(cart, /tag-read-form/);
   assert.match(cart, /\/api\/app\/catalog\/tags/);
   assert.match(cart, /Subject labels saved/);
   assert.match(cart, /openCatalogItem/);
@@ -6290,6 +6291,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(tagList.status, 200);
   assert.equal(new URL(observed.url).search, '?membership_id=http-mem-tags');
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/tags?foo=1', {headers}), env)).status, 404);
+  const tagRead = await proxyPublicRequest(request('/api/app/catalog/tags?request_id=http-tags-0001', {headers}), env);
+  assert.equal(tagRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/tags');
+  assert.equal(new URL(observed.url).search, '?request_id=http-tags-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/tags', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

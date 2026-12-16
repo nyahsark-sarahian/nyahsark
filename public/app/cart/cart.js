@@ -805,6 +805,27 @@ document.getElementById('tag-form')?.addEventListener('submit', async (event) =>
   }
 });
 
+document.getElementById('tag-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/catalog/tags?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('tag-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Subject labels read. The wording stays hidden and no payment was taken.'
+        : (result?.error || 'The subject labels could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('switch-check-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = event.currentTarget.querySelector('button[type="submit"]');

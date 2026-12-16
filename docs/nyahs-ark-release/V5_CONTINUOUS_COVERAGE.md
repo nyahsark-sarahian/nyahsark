@@ -199,6 +199,7 @@
 | Catholic catalog order move read | Catholic catalog order move read | LOCAL_TESTED |
 | Catholic catalog lifecycle read | Catholic catalog lifecycle read | LOCAL_TESTED |
 | Catholic catalog search-text read | Catholic catalog search-text read | LOCAL_TESTED |
+| Catholic subject label read | Catholic subject label read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

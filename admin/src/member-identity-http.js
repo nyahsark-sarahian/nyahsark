@@ -3646,6 +3646,54 @@ async function dispatchMember(request, env, url) {
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/tags') {
+    const requestId = url.searchParams.get('request_id');
+    if (requestId) {
+      const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+      if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+      const allowed = new Set(['request_id', 'payment_executed', 'live_payment_executed', 'live_email_sent']);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+        if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+      }
+      if (
+        url.searchParams.get('payment_executed') === 'true'
+        || url.searchParams.get('live_payment_executed') === 'true'
+        || url.searchParams.get('live_email_sent') === 'true'
+      ) {
+        throw new HttpError(400, 'Payment and live email stay off');
+      }
+      if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+      const listed = await env.DB.prepare(
+        `SELECT command.tag_count, storefront.storefront_key
+         FROM catalog_subject_tag_commands command
+         JOIN commerce_storefronts storefront
+           ON storefront.id=command.storefront_id AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+         WHERE command.request_id=?`
+      ).bind(requestId).all();
+      const rows = listed?.results ?? [];
+      const tagCount = Number(rows[0]?.tag_count);
+      if (
+        rows.length !== 1
+        || rows[0].storefront_key !== 'CATHOLIC_CHRISTIAN'
+        || !Number.isSafeInteger(tagCount)
+        || tagCount < 0
+      ) {
+        throw new HttpError(404, 'Subject labels not found');
+      }
+      return publicJson({
+        found: true,
+        storefront_key: 'CATHOLIC_CHRISTIAN',
+        tag_count: tagCount,
+        hebrew_inventory: false,
+        catalog_published: false,
+        payment_executed: false,
+        live_payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false,
+        theology_decided: false
+      }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
     const keys = [...url.searchParams.keys()];
     const allowed = new Set(['membership_id', 'storefront_key', 'storefront']);
     if (!keys.includes('membership_id') || keys.some((key) => !allowed.has(key) || url.searchParams.getAll(key).length !== 1)) {

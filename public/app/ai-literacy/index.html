@@ -111,6 +111,13 @@
       </label>
       <button class="button" type="submit">Publish exercise</button>
     </form>
+    <form id="exercise-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded exercise</button>
+      <p class="form-note">The exercise, lesson, title, and scenario stay hidden. Synthetic practice stays on. Faith is not inferred.</p>
+    </form>
     <section id="exercise-list" class="panel" data-state="empty">
       <h2>Exercises</h2>
       <p id="exercise-list-copy" data-surface-copy>No synthetic exercises are listed.</p>

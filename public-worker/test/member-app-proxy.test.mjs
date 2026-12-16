@@ -1443,6 +1443,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /Synthetic data only/);
   assert.match(literacy, /course-command-read-form/);
   assert.match(literacy, /lesson-command-read-form/);
+  assert.match(literacy, /exercise-command-read-form/);
   assert.match(literacy, /This is not autonomous theology/);
   assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(literacy, /data-app-state="empty"/);
@@ -5707,6 +5708,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?lesson_id=ail-lsn-lesson-00000000001');
   const literacyExercises = await proxyPublicRequest(request('/api/app/ai-literacy/exercises'), env);
   assert.equal(literacyExercises.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/exercises');
+  assert.equal(new URL(observed.url).search, '');
+  const literacyExerciseCommand = await proxyPublicRequest(request('/api/app/ai-literacy/exercises/command?request_id=http-ail-ex-0000000001'), env);
+  assert.equal(literacyExerciseCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/exercises/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ail-ex-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/exercises/command?request_id=http-ail-ex-0000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/exercises/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/exercises?request_id=http-ail-ex-0000000001'), env)).status, 404);
+  const literacyExercisesStill = await proxyPublicRequest(request('/api/app/ai-literacy/exercises'), env);
+  assert.equal(literacyExercisesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/exercises');
+  assert.equal(new URL(observed.url).search, '');
   const literacyExercise = await proxyPublicRequest(
     request('/api/app/ai-literacy/exercise?exercise_id=ail-ex-exercise-0000000001'),
     env

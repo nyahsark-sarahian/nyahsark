@@ -370,6 +370,7 @@
 | Ecumenical review command read | Ecumenical review command read | LOCAL_TESTED |
 | AI literacy course command read | AI literacy course command read | LOCAL_TESTED |
 | AI literacy lesson command read | AI literacy lesson command read | LOCAL_TESTED |
+| AI literacy exercise command read | AI literacy exercise command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

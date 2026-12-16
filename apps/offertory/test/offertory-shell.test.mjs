@@ -6605,6 +6605,109 @@ test('Offertory named intent reload refuses a failed label', async () => {
   assert.equal(reads, 1);
 });
 
+function pastoralRow(extra = {}) {
+  return {
+    request_id: 'pastoral-aaaaaaaa',
+    category: 'PRIEST_ASSISTANCE',
+    status: 'SUBMITTED',
+    for_self: true,
+    faith_scope: 'CATHOLIC',
+    urgency: 'ROUTINE',
+    emergency_guidance_shown: false,
+    routing: 'HUMAN',
+    dispatch: false,
+    live_email: false,
+    charged: false,
+    ...extra
+  };
+}
+
+test('Offertory pastoral save refuses a different summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A different visit.'});
+      },
+      async listPastoralRequests() {
+        reads += 1;
+        return {items: [], routing: 'HUMAN', dispatch: false, live_email: false, charged: false};
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.'});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory pastoral reload refuses a different summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.'});
+      },
+      async listPastoralRequests() {
+        return {items: [], routing: 'HUMAN', dispatch: false, live_email: false, charged: false};
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A different visit.'});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory pastoral on-behalf save refuses a different summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A different visit.', for_self: false});
+      },
+      async listPastoralRequests() {
+        reads += 1;
+        return {items: [], routing: 'HUMAN', dispatch: false, live_email: false, charged: false};
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', for_self: false});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoralOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory pastoral reload refuses a different request', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

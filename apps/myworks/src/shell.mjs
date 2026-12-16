@@ -868,6 +868,9 @@ export function createMyWorksShell({
         if (sentName && created.display_name && created.display_name !== sentName) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.content_version != null && Number(created.content_version) !== 1) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         profile = created.profile_id ? await client.getProfile(created.profile_id) : created;
         if (profile.storefront_inferred || profile.dispatch || profile.live_email) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -879,6 +882,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (sentName && profile.display_name && profile.display_name !== sentName) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (profile.content_version != null && Number(profile.content_version) !== 1) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         workspaceState = workspaceAccess.startSession({subject: session.getSession()?.subject});

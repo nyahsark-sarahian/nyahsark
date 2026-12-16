@@ -2124,6 +2124,33 @@ document.getElementById('schedule-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('assignment-offer-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/assignments', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('assignment-offer'),
+        participant_id: form.elements.namedItem('participant_id').value,
+        title: form.elements.namedItem('title').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('assignment-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `${result.title} offered in the app. No email was sent and no payment was taken.`
+        : (result?.error || 'The assignment could not be offered.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('help-acknowledge-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

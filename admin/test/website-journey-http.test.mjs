@@ -5560,6 +5560,61 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(declinedDetail.response.status, 200);
   assert.equal(declinedDetail.payload.status, 'DECLINED');
+  const offerBody = {
+    request_id: 'http-asg-offer-0001',
+    participant_id: profiled.payload.participant.participant_id,
+    title: 'HTTP offered task'
+  };
+  assert.equal((await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: maker.token,
+    body: {...offerBody, request_id: 'http-asg-offer-maker'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offerBody, request_id: 'http-asg-offer-hebr1', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offerBody, request_id: 'http-asg-offer-mail1', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offerBody, request_id: 'http-asg-offer-pay01', live_payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offerBody, request_id: 'http-asg-offer-file1', object_key: 'photos/task.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offerBody, request_id: 'http-asg-offer-miss1', participant_id: 'artisan-part-missing-person01'}
+  })).response.status, 404);
+  const offeredAssignment = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: offerBody
+  });
+  assert.equal(offeredAssignment.response.status, 201);
+  assert.equal(offeredAssignment.payload.status, 'OFFERED');
+  assert.equal(offeredAssignment.payload.title, 'HTTP offered task');
+  assert.equal(offeredAssignment.payload.support_needed, false);
+  assert.equal(offeredAssignment.payload.live_email_sent, false);
+  assert.equal(offeredAssignment.payload.live_payment_executed, false);
+  assert.equal(offeredAssignment.payload.payment_executed, false);
+  assert.equal(JSON.stringify(offeredAssignment.payload).includes('price'), false);
+  const offerReplay = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: ownerToken,
+    body: offerBody
+  });
+  assert.equal(offerReplay.response.status, 200);
+  assert.equal(offerReplay.payload.idempotent, true);
   const submitted = await call(env, '/api/app/artisan/submissions', {
     method: 'POST',
     token: maker.token,

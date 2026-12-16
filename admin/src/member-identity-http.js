@@ -1,6 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
+import {createArtisanAssignment} from './artisan-assignment-service.js';
 import {
   bootstrapOwner,
   changeMemberPassword,
@@ -5423,6 +5424,43 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/assignments') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberArtisanAssignments(env.DB, principal));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/assignments') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Assignment offer body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'participant_id', 'title', 'summary', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_payment_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Assignment offer field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (body.live_email_sent === true || body.live_payment_executed === true) {
+      throw new HttpError(400, 'Live email and payment stay off');
+    }
+    const result = await createArtisanAssignment(env.DB, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      title: body.title,
+      summary: body.summary
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      assignment_id: result.assignment_id,
+      title: result.title,
+      status: result.status,
+      support_needed: false,
+      live_email_sent: false,
+      live_payment_executed: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/times') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

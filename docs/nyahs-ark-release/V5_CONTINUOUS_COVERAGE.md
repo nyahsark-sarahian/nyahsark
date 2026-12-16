@@ -77,6 +77,7 @@
 | order snapshot | Catholic pending order snapshot | LOCAL_TESTED |
 | staff support note | Catholic staff support note | LOCAL_TESTED |
 | help acknowledgment | Catholic artisan help acknowledgment | LOCAL_TESTED |
+| assignment offer | Catholic artisan assignment offer | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

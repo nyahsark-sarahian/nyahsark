@@ -104,5 +104,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | order snapshot | Catholic pending order snapshot | persona HTTP 1/1 |
 | staff support note | Catholic staff support note | persona HTTP 1/1 |
 | help acknowledgment | Catholic artisan help acknowledgment | persona HTTP 1/1 |
+| assignment offer | Catholic artisan assignment offer | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

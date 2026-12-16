@@ -657,7 +657,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/volunteer-signup': ['GET'],
       '/api/app/myworks/volunteer-signup/cancel': ['POST'],
       '/api/app/artisan/workspace': ['GET'],
-      '/api/app/artisan/assignments': ['GET'],
+      '/api/app/artisan/assignments': ['GET', 'POST'],
       '/api/app/artisan/assignments/respond': ['POST'],
       '/api/app/artisan/times': ['GET', 'POST'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
@@ -1274,6 +1274,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/catalog/order' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/catalog/lifecycle' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/artisan/assignments' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/helps/acknowledge' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
@@ -1896,6 +1898,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     || url.pathname === '/api/app/offertory/privacy-preferences/revoke'
     || url.pathname === '/api/app/rosary/account'
     || url.pathname === '/api/app/rosary/prayer-sessions') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/artisan/assignments' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
   if (!url.search) return '';

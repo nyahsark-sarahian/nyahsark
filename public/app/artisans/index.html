@@ -52,6 +52,17 @@
       </label>
       <button class="button" type="submit">Save profile</button>
     </form>
+    <form id="assignment-offer-form" class="panel">
+      <h2>Offer an assignment</h2>
+      <p>Owner only. Offers one in-app Catholic assignment. No email is sent, no payment is taken, and no photo is attached.</p>
+      <label>Participant
+        <input name="participant_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Title
+        <input name="title" type="text" required maxlength="160" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Offer assignment</button>
+    </form>
     <section id="assignment-list" class="panel" data-state="empty">
       <h2>Assignment list</h2>
       <p id="assignment-list-copy" data-surface-copy>No assignments are listed yet. Identity verification stays disabled.</p>

@@ -306,6 +306,20 @@
       </label>
       <button class="button" type="submit">Check readiness</button>
     </form>
+    <form id="draft-list-form" class="panel">
+      <h2>List Catholic drafts</h2>
+      <p>Owner only. Lists unpublished drafts or archived drafts. This does not publish a listing, take payment, or upload a photo.</p>
+      <label>State
+        <select name="status" required>
+          <option value="draft" selected>Draft</option>
+          <option value="archived">Archived</option>
+        </select>
+      </label>
+      <label>Title search
+        <input name="q" type="text" maxlength="160" autocomplete="off">
+      </label>
+      <button class="button" type="submit">List drafts</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

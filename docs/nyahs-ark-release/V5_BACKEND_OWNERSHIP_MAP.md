@@ -160,6 +160,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic draft archive | Catholic draft archive | persona HTTP 1/1 |
 | Catholic draft restore | Catholic draft restore | persona HTTP 1/1 |
 | Catholic draft readiness | Catholic draft readiness | persona HTTP 1/1 |
+| Catholic draft list | Catholic draft list | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -8,7 +8,7 @@ import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
-import {archiveArtwork, getAdminArtwork, previewDraft, restoreArtwork} from './catalog.js';
+import {archiveArtwork, getAdminArtwork, listAdminArtworks, previewDraft, restoreArtwork} from './catalog.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1153,6 +1153,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/archive',
   '/api/app/orders/archive/restore',
   '/api/app/orders/archive/preview',
+  '/api/app/orders/archive/list',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -1860,6 +1861,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
   '/api/app/orders/archive/preview',
+  '/api/app/orders/archive/list',
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kind',
@@ -2160,6 +2162,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
   '/api/app/orders/archive/preview',
+  '/api/app/orders/archive/list',
   '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/submissions/queue',
   '/api/app/family/archive/by-type',
@@ -4619,6 +4622,39 @@ async function dispatchMember(request, env, url) {
       artwork_id: preview.artwork_id,
       state: preview.state,
       can_publish: preview.can_publish === true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/archive/list') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'q', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (status !== 'draft' && status !== 'archived') throw new HttpError(400, 'Draft list status is invalid');
+    const q = url.searchParams.get('q');
+    if (q !== null && !/^[A-Za-z0-9][A-Za-z0-9 .'_-]{0,159}$/.test(q)) throw new HttpError(400, 'Draft search is invalid');
+    const listed = await listAdminArtworks(env.DB, {status, q: q || ''});
+    const items = listed.items.map((item) => ({artwork_id: item.id, state: item.state}));
+    return publicJson({
+      status,
+      page: listed.page,
+      match_count: items.length,
+      items,
       catalog_published: false,
       payment_executed: false,
       live_email_sent: false,

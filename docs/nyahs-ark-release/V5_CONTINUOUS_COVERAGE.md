@@ -133,6 +133,7 @@
 | Catholic draft archive | Catholic draft archive | LOCAL_TESTED |
 | Catholic draft restore | Catholic draft restore | LOCAL_TESTED |
 | Catholic draft readiness | Catholic draft readiness | LOCAL_TESTED |
+| Catholic draft list | Catholic draft list | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

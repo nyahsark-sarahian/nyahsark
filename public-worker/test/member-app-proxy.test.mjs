@@ -409,6 +409,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/archive\/restore/);
   assert.match(orders, /preview-form/);
   assert.match(orders, /\/api\/app\/orders\/archive\/preview/);
+  assert.match(orders, /draft-list-form/);
+  assert.match(orders, /\/api\/app\/orders\/archive\/list/);
   assert.match(orders, /\/api\/app\/orders\/engraving\/validate/);
   assert.match(orders, /\/api\/app\/orders\/engraving/);
   assert.match(orders, /apparel-list/);
@@ -5413,6 +5415,13 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(previewRead.status, 200);
   assert.equal(new URL(observed.url).search, '?artwork_id=http-art-arch1');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/archive/list?foo=1', {headers}), env)).status, 404);
+  const draftList = await proxyPublicRequest(
+    request('/api/app/orders/archive/list?status=draft', {headers}),
+    env
+  );
+  assert.equal(draftList.status, 200);
+  assert.equal(new URL(observed.url).search, '?status=draft');
   const apparelList = await proxyPublicRequest(request('/api/app/orders/apparel', {headers}), env);
   assert.equal(apparelList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/apparel?foo=1', {headers}), env)).status, 404);

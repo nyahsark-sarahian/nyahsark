@@ -560,6 +560,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/archive': ['GET', 'POST'],
       '/api/app/orders/archive/restore': ['POST'],
       '/api/app/orders/archive/preview': ['GET'],
+      '/api/app/orders/archive/list': ['GET'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
@@ -2670,6 +2671,22 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'artwork_id' && key !== 'storefront_key')) return null;
     if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     const query = new URLSearchParams({artwork_id: artworkId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/orders/archive/list') {
+    if ([...params].length === 0) return null;
+    const status = params.get('status');
+    if (!status || params.getAll('status').length !== 1 || !['draft', 'archived'].includes(status)) return null;
+    const q = params.get('q');
+    if (params.getAll('q').length > 1) return null;
+    if (q !== null && !/^[A-Za-z0-9][A-Za-z0-9 .'_-]{0,159}$/.test(q)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'status' && key !== 'q' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({status});
+    if (q) query.set('q', q);
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
   }

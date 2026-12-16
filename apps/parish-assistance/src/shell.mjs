@@ -112,6 +112,19 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
+  function rejectParishPreferences(row) {
+    if (row?.language && row.language !== 'en') {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (row?.other_parish) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    return row;
+  }
+
   function rejectTriageSubmit(row) {
     if (row?.aid_promised || row?.emergency || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.safe_contact_preference && row.safe_contact_preference !== 'in-app') || (row?.risk_screen && row.risk_screen !== 'CLEAR') || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
       throw new Error('Parish assistance app refused automated aid.');
@@ -1511,11 +1524,13 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (saved.live_email || saved.emergency || saved.aid_promised || saved.notification_channel !== 'IN_APP_QUEUED' || saved.hebrew_yiddish_approved || saved.module_admin_grant) {
           throw new Error('Parish assistance app refused live email.');
         }
+        rejectParishPreferences(saved);
         assertSettingsSaveClosed(saved);
         preferences = await client.getPreferences();
         if (preferences.live_email || preferences.emergency || preferences.aid_promised || preferences.notification_channel !== 'IN_APP_QUEUED' || preferences.hebrew_yiddish_approved || preferences.module_admin_grant) {
           throw new Error('Parish assistance app refused live email.');
         }
+        rejectParishPreferences(preferences);
         assertSettingsSaveClosed(preferences);
         route = 'settings';
         const kept = Boolean(preferences?.account_subject);

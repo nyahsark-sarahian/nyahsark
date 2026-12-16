@@ -6379,6 +6379,31 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(joined.payload.idempotent, false);
   assert.equal(JSON.stringify(joined.payload).includes('price'), false);
   assert.equal(JSON.stringify(joined.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-join-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-join-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-invite-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-join-0001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-join-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readJoin = await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-join-0001', {token: ownerToken});
+  assert.equal(readJoin.response.status, 200);
+  assert.equal(readJoin.payload.found, true);
+  assert.equal(readJoin.payload.status, 'WAITING');
+  assert.equal(readJoin.payload.live_sfu_bound, false);
+  assert.equal(readJoin.payload.photo_attached, false);
+  assert.equal(readJoin.payload.live_email_sent, false);
+  assert.equal(readJoin.payload.payment_executed, false);
+  assert.equal(readJoin.payload.faith_inferred, false);
+  assert.equal(readJoin.payload.catalog_published, false);
+  assert.equal(readJoin.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readJoin.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes(joined.payload.family_id), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes(joined.payload.membership_id), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readJoin.payload).includes('content_hash'), false);
   assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
     method: 'POST',
     token: contributor.token,

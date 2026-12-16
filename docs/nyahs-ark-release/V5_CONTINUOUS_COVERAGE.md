@@ -204,6 +204,7 @@
 | Family space read | Family space read | LOCAL_TESTED |
 | Family TV room read | Family TV room read | LOCAL_TESTED |
 | Family TV invite read | Family TV invite read | LOCAL_TESTED |
+| Family TV join read | Family TV join read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

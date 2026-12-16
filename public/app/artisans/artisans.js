@@ -2246,6 +2246,27 @@ document.getElementById('independent-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('portfolio-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/portfolio?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('portfolio-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Portfolio command read. The item, participant, title, and file key stay hidden. No file was uploaded. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The portfolio item could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('portfolio-consent-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1017,6 +1017,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Ranking stays off/);
   assert.match(artisan, /portfolio-consent-form/);
   assert.match(artisan, /portfolio-list/);
+  assert.match(artisan, /portfolio-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
   assert.match(artisan, /Files stay off/);
   assert.match(artisan, /benefits-list/);
@@ -2610,6 +2611,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   }), env)).status, 404);
   const portfolioList = await proxyPublicRequest(request('/api/app/artisan/portfolio'), env);
   assert.equal(portfolioList.status, 200);
+  const portfolioCommand = await proxyPublicRequest(
+    request('/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001'),
+    env
+  );
+  assert.equal(portfolioCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/portfolio');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-pfo-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/portfolio?foo=1'), env)).status, 404);
   const portfolioItem = await proxyPublicRequest(
     request('/api/app/artisan/portfolio/item?item_id=artisan-pfo-portitem-00000001'),
     env

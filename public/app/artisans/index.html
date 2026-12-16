@@ -849,6 +849,14 @@
       <h2>Portfolio</h2>
       <p id="portfolio-list-copy" data-surface-copy>No portfolio item is listed. Files stay off. Public share needs consent. Hebrew/Jewish goods are not invented.</p>
     </section>
+    <form id="portfolio-command-read-form" class="panel">
+      <h2>Read a portfolio item command</h2>
+      <p>Owner only. Reads a sandbox portfolio item that was already saved. A consent command stays off this read. The item, participant, title, and file key stay hidden. No file is uploaded. Faith is not inferred and no email is sent. The portfolio list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read portfolio command</button>
+    </form>
     <section id="portfolio-history" class="panel" data-state="empty">
       <h2>Portfolio item</h2>
       <p id="portfolio-history-copy" data-surface-copy>No portfolio item is open. Files stay off. Live storage stays off.</p>

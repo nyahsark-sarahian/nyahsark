@@ -3552,6 +3552,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recognitionId)) return null;
     return `?recognition_id=${encodeURIComponent(recognitionId)}`;
   }
+  if (url.pathname === '/api/app/artisan/portfolio') {
+    if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (url.pathname === '/api/app/artisan/portfolio/item') {
     const itemId = params.get('item_id');
     if (!itemId || params.getAll('item_id').length !== 1) return null;

@@ -246,6 +246,7 @@
 | Independent catalog command read | Independent catalog command read | LOCAL_TESTED |
 | Recognition offer command read | Recognition offer command read | LOCAL_TESTED |
 | Recognition consent command read | Recognition consent command read | LOCAL_TESTED |
+| Portfolio item command read | Portfolio item command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

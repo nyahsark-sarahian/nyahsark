@@ -10539,6 +10539,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedPortfolio.response.status, 200);
   assert.equal(replayedPortfolio.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-c-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-rec-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001&object_key=1', {token: ownerToken})).response.status, 400);
+  const readPortfolio = await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-0001', {token: ownerToken});
+  assert.equal(readPortfolio.response.status, 200);
+  assert.equal(readPortfolio.payload.found, true);
+  assert.equal(readPortfolio.payload.visibility, 'PRIVATE');
+  assert.equal(readPortfolio.payload.public_consent, false);
+  assert.equal(readPortfolio.payload.file_uploaded, false);
+  assert.equal(readPortfolio.payload.live_storage, false);
+  assert.equal(readPortfolio.payload.live_email_sent, false);
+  assert.equal(readPortfolio.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readPortfolio.payload.faith_inferred, false);
+  assert.equal(readPortfolio.payload.photo_attached, false);
+  assert.equal(readPortfolio.payload.payment_executed, false);
+  assert.equal(readPortfolio.payload.catalog_published, false);
+  assert.equal(readPortfolio.payload.theology_decided, false);
+  assert.equal('item_id' in readPortfolio.payload, false);
+  assert.equal('participant_id' in readPortfolio.payload, false);
+  assert.equal('title' in readPortfolio.payload, false);
+  assert.equal('object_key' in readPortfolio.payload, false);
+  assert.equal('content_hash' in readPortfolio.payload, false);
+  assert.equal(JSON.stringify(readPortfolio.payload).includes(addedPortfolio.payload.item_id), false);
+  assert.equal(JSON.stringify(readPortfolio.payload).includes(createdProfile.payload.participant_id), false);
+  assert.equal(JSON.stringify(readPortfolio.payload).includes('HTTP completed panel'), false);
+  assert.equal(JSON.stringify(readPortfolio.payload).includes('private/artisan/portfolio/http-001'), false);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-pfo-query',
+      participant_id: profileDetail.payload.participant.participant_id,
+      title: 'Query panel',
+      object_key: 'private/artisan/portfolio/query-001'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio?request_id=http-artisan-pfo-query', {token: ownerToken})).response.status, 404);
+  const portfolioStill = await call(env, '/api/app/artisan/portfolio', {token: maker.token});
+  assert.equal(portfolioStill.response.status, 200);
+  assert.equal(portfolioStill.payload.state, 'ready');
+  assert.equal(portfolioStill.payload.items[0].title, 'HTTP completed panel');
   const emptyBenefits = await call(env, '/api/app/artisan/benefits', {token: maker.token});
   assert.equal(emptyBenefits.response.status, 200);
   assert.equal(emptyBenefits.payload.state, 'empty');

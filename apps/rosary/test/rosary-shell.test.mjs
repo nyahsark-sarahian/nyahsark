@@ -1283,6 +1283,65 @@ test('Rosary memorial save refuses a commerce checkout on the memorial list', as
   assert.equal(reads, 0);
 });
 
+test('Rosary group invite refuses an invite that is already accepted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false};
+      },
+      async listGroupInvites() {
+        reads += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group invite reload refuses an invite that was declined', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', status: 'IN_APP_QUEUED', live_email: false, hardware: false};
+      },
+      async listGroupInvites() {
+        return {
+          items: [{invite_id: 'ros-invite-aaaaaaaa', status: 'DECLINED', live_email: false, hardware: false}],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary group invite refuses live email on the write list', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

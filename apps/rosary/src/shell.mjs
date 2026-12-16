@@ -74,6 +74,20 @@ function rejectInviteWrite(row) {
   return row;
 }
 
+function rejectInviteStatus(row, expected, inviteId) {
+  if (row?.status && row.status !== expected) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (inviteId) {
+    const items = Array.isArray(row?.items) ? row.items : [];
+    const match = items.find((item) => item?.invite_id === inviteId);
+    if (match?.status && match.status !== expected) {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
+  }
+  return row;
+}
+
 function rejectLiveWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
   const claimed = (item) => item?.individual_enumeration || item?.hardware || item?.lighting || item?.crucifix_counts || item?.live_email || item?.participants || item?.participant_names;
@@ -826,12 +840,13 @@ export function createRosaryShell({session, client} = {}) {
           groupId: value,
           invitedLabel: groupName || 'Local sandbox member'
         }));
-        const listed = rejectInviteWrite(await client.listGroupInvites(value));
+        rejectInviteStatus(created, 'IN_APP_QUEUED', created.invite_id);
+        const listed = rejectInviteStatus(rejectInviteWrite(await client.listGroupInvites(value)), 'IN_APP_QUEUED', created.invite_id);
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
-        const found = groupInvites.find((item) => item && item.invite_id === created.invite_id) || created;
+        const found = rejectInviteStatus(groupInvites.find((item) => item && item.invite_id === created.invite_id) || created, 'IN_APP_QUEUED');
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';
         phase = 'success';
@@ -848,17 +863,17 @@ export function createRosaryShell({session, client} = {}) {
           ? String(groupInvites.find((item) => item.status === 'IN_APP_QUEUED')?.invite_id || '').trim()
           : String(inviteId || '').trim();
         if (!value || !invite) throw new Error('Choose an in-app invite first.');
-        const accepted = rejectInviteWrite(await client.acceptGroupInvite({
+        const accepted = rejectInviteStatus(rejectInviteWrite(await client.acceptGroupInvite({
           requestId: newRequestId('ros'),
           groupId: value,
           inviteId: invite
-        }));
-        const listed = rejectInviteWrite(await client.listGroupInvites(value));
+        })), 'ACCEPTED', invite);
+        const listed = rejectInviteStatus(rejectInviteWrite(await client.listGroupInvites(value)), 'ACCEPTED', invite);
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
-        const found = groupInvites.find((item) => item && item.invite_id === invite) || accepted;
+        const found = rejectInviteStatus(groupInvites.find((item) => item && item.invite_id === invite) || accepted, 'ACCEPTED');
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';
         phase = 'success';
@@ -875,17 +890,17 @@ export function createRosaryShell({session, client} = {}) {
           ? String(groupInvites.find((item) => item.status === 'IN_APP_QUEUED')?.invite_id || '').trim()
           : String(inviteId || '').trim();
         if (!value || !invite) throw new Error('Choose an in-app invite first.');
-        const declined = rejectInviteWrite(await client.declineGroupInvite({
+        const declined = rejectInviteStatus(rejectInviteWrite(await client.declineGroupInvite({
           requestId: newRequestId('ros'),
           groupId: value,
           inviteId: invite
-        }));
-        const listed = rejectInviteWrite(await client.listGroupInvites(value));
+        })), 'DECLINED', invite);
+        const listed = rejectInviteStatus(rejectInviteWrite(await client.listGroupInvites(value)), 'DECLINED', invite);
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
-        const found = groupInvites.find((item) => item && item.invite_id === invite) || declined;
+        const found = rejectInviteStatus(groupInvites.find((item) => item && item.invite_id === invite) || declined, 'DECLINED');
         selectedGroupInvite = closedInvite(found);
         route = 'group-invite';
         phase = 'success';

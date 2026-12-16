@@ -140,6 +140,14 @@
       </label>
       <button class="button" type="submit">Record preparation</button>
     </form>
+    <form id="prep-command-read-form" class="panel">
+      <h2>Read a preparation command</h2>
+      <p>Owner only. Reads a sandbox preparation item that was already recorded. An appointment request stays off this read. The preparation list stays a list. The appointment request and the item label stay hidden. This submitted item is not published and it is not an offering. Evidence stays private. Eligibility is not implied. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read preparation command</button>
+    </form>
     <section id="prep-list" class="panel" data-state="empty">
       <h2>Preparation items</h2>
       <p id="prep-list-copy" data-surface-copy>No preparation items are listed. Eligibility is not implied.</p>

@@ -1524,6 +1524,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacramental-scheduling/offerings/command',
   '/api/app/sacramental-scheduling/offering',
   '/api/app/sacramental-scheduling/preparation',
+  '/api/app/sacramental-scheduling/preparation/command',
   '/api/app/sacramental-scheduling/item',
   '/api/app/sacramental-scheduling/offers',
   '/api/app/sacramental-scheduling/offer',
@@ -2222,6 +2223,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/sacramental-scheduling/offerings',
   '/api/app/sacramental-scheduling/offerings/command',
   '/api/app/sacramental-scheduling/offering',
+  '/api/app/sacramental-scheduling/preparation/command',
   '/api/app/sacramental-scheduling/item',
   '/api/app/sacramental-scheduling/offer',
   '/api/app/tribunal/case',
@@ -20261,7 +20263,73 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/preparation/command') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM sacramental_scheduling_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    if (!prior) throw new HttpError(404, 'Not found');
+    let saved;
+    try { saved = JSON.parse(prior.result_json); } catch { throw new HttpError(404, 'Not found'); }
+    if (
+      prior.action !== 'RECORD_PREPARATION'
+      || saved.status !== 'SUBMITTED'
+      || saved.request_status !== 'PREPARING'
+      || saved.item_code !== 'PARISH_PACKET'
+      || saved.evidence_private !== true
+      || saved.eligibility_implied !== false
+      || saved.faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'SUBMITTED',
+      request_status: 'PREPARING',
+      item_code: 'PARISH_PACKET',
+      evidence_private: true,
+      eligibility_implied: false,
+      faith_scope: 'CATHOLIC',
+      autonomous_theology: false,
+      teaching_authority: false,
+      can_publish: false,
+      file_uploaded: false,
+      live_storage: false,
+      kyc_live: false,
+      payments_enabled: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/sacramental-scheduling/preparation') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberSchedulingPreparation(
       env.DB,

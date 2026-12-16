@@ -301,6 +301,27 @@ document.getElementById('request-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('prep-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/preparation/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('prep-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Preparation command read. The appointment request and the item label stay hidden. This submitted item is not published. Evidence stays private. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The preparation command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('prep-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

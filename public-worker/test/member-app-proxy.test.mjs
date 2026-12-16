@@ -1298,6 +1298,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /offering-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offering/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/preparation/);
+  assert.match(scheduling, /prep-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/item/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offers/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offer/);
@@ -4764,6 +4765,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?offering_id=sac-off-offering-0000000001');
   const schedulingPrep = await proxyPublicRequest(request('/api/app/sacramental-scheduling/preparation'), env);
   assert.equal(schedulingPrep.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/preparation?request_id=http-sac-prep-0000001'), env)).status, 404);
+  const schedulingPrepCommand = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/preparation/command?request_id=http-sac-prep-0000001'),
+    env
+  );
+  assert.equal(schedulingPrepCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/preparation/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sac-prep-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/preparation/command?request_id=http-sac-prep-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/preparation/command'), env)).status, 404);
+  const schedulingPrepStill = await proxyPublicRequest(request('/api/app/sacramental-scheduling/preparation'), env);
+  assert.equal(schedulingPrepStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/preparation');
+  assert.equal(new URL(observed.url).search, '');
   const schedulingPrepItem = await proxyPublicRequest(
     request('/api/app/sacramental-scheduling/item?preparation_item_id=sac-prep-item-0000000000001'),
     env

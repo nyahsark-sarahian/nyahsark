@@ -90,6 +90,14 @@
       <h2>Assignment list</h2>
       <p id="assignment-list-copy" data-surface-copy>No assignments are listed yet. Identity verification stays disabled.</p>
     </section>
+    <form id="assignment-offer-command-read-form" class="panel">
+      <h2>Read an assignment offer</h2>
+      <p>Owner only. Reads a sandbox assignment offer that was already recorded. An acceptance, a decline, and a help request stay off this read. The assignment, participant, and title stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The assignment list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read offer</button>
+    </form>
     <form id="assignment-accept-read-form" class="panel">
       <h2>Read an assignment acceptance</h2>
       <p>Owner only. Reads a sandbox acceptance that was already recorded. A decline and a help request stay off this read. The assignment, participant, and title stay hidden. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred and no email is sent. The assignment list stays in place.</p>

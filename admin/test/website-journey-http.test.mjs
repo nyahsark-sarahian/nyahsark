@@ -13899,6 +13899,52 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(offerReplay.response.status, 200);
   assert.equal(offerReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-hebr1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-mail1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-pay01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-file1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-miss1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-artisan-acc-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-artisan-dec-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-artisan-help-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAssignmentOffer = await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001', {token: ownerToken});
+  assert.equal(readAssignmentOffer.response.status, 200);
+  assert.equal(readAssignmentOffer.payload.found, true);
+  assert.equal(readAssignmentOffer.payload.status, 'OFFERED');
+  assert.equal(readAssignmentOffer.payload.support_needed, false);
+  assert.equal(readAssignmentOffer.payload.catalog_published, false);
+  assert.equal(readAssignmentOffer.payload.faith_inferred, false);
+  assert.equal(readAssignmentOffer.payload.emergency_dispatch, false);
+  assert.equal(readAssignmentOffer.payload.identity_verified, false);
+  assert.equal(readAssignmentOffer.payload.live_email_sent, false);
+  assert.equal(readAssignmentOffer.payload.photo_attached, false);
+  assert.equal(readAssignmentOffer.payload.payment_executed, false);
+  assert.equal(readAssignmentOffer.payload.mark_paid, false);
+  assert.equal(readAssignmentOffer.payload.theology_decided, false);
+  assert.equal('assignment_id' in readAssignmentOffer.payload, false);
+  assert.equal('participant_id' in readAssignmentOffer.payload, false);
+  assert.equal('title' in readAssignmentOffer.payload, false);
+  assert.equal(JSON.stringify(readAssignmentOffer.payload).includes(offeredAssignment.payload.assignment_id), false);
+  assert.equal(JSON.stringify(readAssignmentOffer.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readAssignmentOffer.payload).includes('HTTP offered task'), false);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-asg-offer-0001', {token: ownerToken})).response.status, 404);
+  const offeredDetail = await call(
+    env,
+    `/api/app/artisan/assignment?assignment_id=${offeredAssignment.payload.assignment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(offeredDetail.response.status, 200);
+  assert.equal(offeredDetail.payload.title, 'HTTP offered task');
   const ownerDecisionBody = {
     request_id: 'http-asg-decide-0001',
     assignment_id: offeredAssignment.payload.assignment_id,
@@ -13967,6 +14013,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(savedOwnerDecision.payload.assignment_id, offeredAssignment.payload.assignment_id);
   assert.equal(savedOwnerDecision.payload.title, 'HTTP offered task');
   assert.equal(savedOwnerDecision.payload.status, 'ACCEPTED');
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-decide-0001', {token: ownerToken})).response.status, 404);
+  const offerAfterDecision = await call(env, '/api/app/artisan/assignments?request_id=http-asg-offer-0001', {token: ownerToken});
+  assert.equal(offerAfterDecision.response.status, 200);
+  assert.equal(offerAfterDecision.payload.status, 'OFFERED');
+  assert.equal(offerAfterDecision.payload.catalog_published, false);
+  assert.equal(JSON.stringify(offerAfterDecision.payload).includes('HTTP offered task'), false);
+  assert.equal(JSON.stringify(offerAfterDecision.payload).includes(offeredAssignment.payload.assignment_id), false);
   assert.equal(savedOwnerDecision.payload.support_needed, false);
   assert.equal(savedOwnerDecision.payload.faith_scope, 'CATHOLIC');
   assert.equal(savedOwnerDecision.payload.live_email_sent, false);

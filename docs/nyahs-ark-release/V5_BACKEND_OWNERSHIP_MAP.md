@@ -300,6 +300,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Skills enrollment command read | Skills enrollment command read | FamilyTies HTTP 1/1 |
 | Skills module command read | Skills module command read | FamilyTies HTTP 1/1 |
 | Skills progress command read | Skills progress command read | FamilyTies HTTP 1/1 |
+| Assignment offer command read | Assignment offer command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

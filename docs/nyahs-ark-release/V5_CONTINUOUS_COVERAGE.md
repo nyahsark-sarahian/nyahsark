@@ -120,6 +120,7 @@
 | shipment support intake | Catholic shipment support intake | LOCAL_TESTED |
 | support shipment record | Catholic support shipment record | LOCAL_TESTED |
 | recorded shipment status | Catholic recorded shipment status | LOCAL_TESTED |
+| shipment case lookup | Catholic shipment case lookup | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

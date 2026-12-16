@@ -147,6 +147,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | shipment support intake | Catholic shipment support intake | persona HTTP 1/1 |
 | support shipment record | Catholic support shipment record | persona HTTP 1/1 |
 | recorded shipment status | Catholic recorded shipment status | persona HTTP 1/1 |
+| shipment case lookup | Catholic shipment case lookup | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

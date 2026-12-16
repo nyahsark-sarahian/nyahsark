@@ -767,6 +767,20 @@
       </label>
       <button class="button" type="submit">Open shipment intake</button>
     </form>
+    <form id="shipment-lookup-form" class="panel">
+      <h2>Check a case from a shipment</h2>
+      <p>Owner only. Matches one Catholic case when the order and recorded tracking match. No carrier is called, no email is sent, and no refund is made.</p>
+      <label>Case
+        <input name="case_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Tracking
+        <input name="tracking_reference" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Check shipment case</button>
+    </form>
     <form id="staff-export-form" class="panel">
       <h2>Record a staff export</h2>
       <p>Owner only. This marks an in-app Catholic order list. It does not email a file, show a price, or move money.</p>

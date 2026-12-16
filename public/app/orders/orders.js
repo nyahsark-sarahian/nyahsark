@@ -1861,6 +1861,33 @@ document.getElementById('shipment-intake-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('shipment-lookup-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/support-cases/shipment-lookup', {
+      method: 'POST',
+      body: JSON.stringify({
+        case_id: form.elements.namedItem('case_id').value,
+        order_ref: form.elements.namedItem('order_ref').value,
+        tracking_reference: form.elements.namedItem('tracking_reference').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Shipment case checked in the app. No carrier was called, no email was sent, and no refund was made.'
+        : (result?.error || 'Shipment case could not be checked.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('order-snapshot-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

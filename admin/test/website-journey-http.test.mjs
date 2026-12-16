@@ -3143,6 +3143,86 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(earlierShipmentStatus.payload.tracking_reference_masked, '••••3C4D');
   assert.equal(earlierShipmentStatus.payload.carrier_api_called, false);
   assert.equal(JSON.stringify(earlierShipmentStatus.payload).includes(trackingNumber), false);
+  const shipmentLookupBody = {
+    case_id: savedShipmentIntake.payload.case_id,
+    order_ref: 'HTTP-ORDER-0001',
+    tracking_reference: trackingNumber
+  };
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: buyer.token,
+    body: shipmentLookupBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentLookupBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, case_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, tracking_reference: 'PENDING'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, tracking_reference: 'MISSING-TRACK'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, case_id: 'http-case-missing'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, live_carrier_tracking: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, live_refund_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentLookupBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  const savedShipmentLookup = await call(env, '/api/app/orders/support-cases/shipment-lookup', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentLookupBody
+  });
+  assert.equal(savedShipmentLookup.response.status, 200);
+  assert.equal(savedShipmentLookup.payload.case_id, savedShipmentIntake.payload.case_id);
+  assert.equal(savedShipmentLookup.payload.order_ref, 'HTTP-ORDER-0001');
+  assert.equal(savedShipmentLookup.payload.status, 'OPEN');
+  assert.equal(savedShipmentLookup.payload.subject_summary, 'Box has not arrived');
+  assert.equal(savedShipmentLookup.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedShipmentLookup.payload.live_email_sent, false);
+  assert.equal(savedShipmentLookup.payload.live_refund_executed, false);
+  assert.equal(savedShipmentLookup.payload.payment_executed, false);
+  assert.equal(savedShipmentLookup.payload.carrier_api_called, false);
+  assert.equal(savedShipmentLookup.payload.catalog_published, false);
+  assert.equal(savedShipmentLookup.payload.messages.some((message) => message.body_summary === 'Please check the recorded shipment.' && message.author_role === 'CUSTOMER'), true);
+  assert.equal(JSON.stringify(savedShipmentLookup.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(savedShipmentLookup.payload).includes(supportTracking), false);
+  assert.equal(JSON.stringify(savedShipmentLookup.payload).includes('content_hash'), false);
   const snapshotBody = {
     request_id: 'http-snap-0001',
     order_ref: 'HTTP-ORDER-NOTE1',

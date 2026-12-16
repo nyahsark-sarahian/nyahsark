@@ -449,16 +449,23 @@ export function createParishAssistanceShell({session, client} = {}) {
           categoryId,
           summary: text
         });
-        if (created.live_email || created.emergency || created.aid_promised) {
+        if (created.live_email || created.emergency || created.aid_promised || (created.status && created.status !== 'SUBMITTED') || created.for_self === false) {
           throw new Error('Parish assistance app refused live email.');
         }
         notes = '';
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
+        const listed = requests.find((item) => item.request_id === created.request_id);
+        if (listed?.status && listed.status !== 'SUBMITTED') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'home';
         route = 'request-detail';
         selected = await client.getRequest(created.request_id || requests[0]?.request_id);
         assertRequestClosed(selected);
+        if ((selected?.status && selected.status !== 'SUBMITTED') || selected?.for_self === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         phase = selected?.request_id ? 'success' : 'empty';
         status = 'Submitted for a human minister. Track this request here. Not emergency dispatch.';
@@ -476,16 +483,23 @@ export function createParishAssistanceShell({session, client} = {}) {
           forSelf: false,
           authorityNote: `${delegationRelationship} with ${delegationAuthority}. Requesting for another person with their consent. No live email. Not dispatched.`
         });
-        if (created.live_email || created.emergency || created.aid_promised) {
+        if (created.live_email || created.emergency || created.aid_promised || (created.status && created.status !== 'SUBMITTED') || created.for_self === true) {
           throw new Error('Parish assistance app refused live email.');
         }
         notes = '';
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
+        const listed = requests.find((item) => item.request_id === created.request_id);
+        if (listed?.status && listed.status !== 'SUBMITTED') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'home';
         route = 'request-detail';
         selected = await client.getRequest(created.request_id || requests[0]?.request_id);
         assertRequestClosed(selected);
+        if ((selected?.status && selected.status !== 'SUBMITTED') || selected?.for_self === true) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         phase = selected?.request_id ? 'success' : 'empty';
         status = 'Submitted on behalf of another person. Track this request here. Notices stay queued.';

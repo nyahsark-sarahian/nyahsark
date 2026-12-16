@@ -2771,6 +2771,62 @@ test('Rosary group create reload refuses a member role', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary group leave refuses a different group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {group_id: 'rosary-grp-bbbbbbbb', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        reads += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', status: 'ACTIVE', membership_status: 'LEFT', hardware: false};
+      }
+    }
+  });
+  const left = shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await left;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group leave reload refuses a different group', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, live_email: false};
+      },
+      async listGroups() {
+        reads += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-bbbbbbbb', status: 'ACTIVE', membership_status: 'LEFT', hardware: false};
+      }
+    }
+  });
+  const left = shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await left;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary group leave refuses a membership that stays active', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

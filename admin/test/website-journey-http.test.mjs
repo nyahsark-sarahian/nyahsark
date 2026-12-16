@@ -31132,6 +31132,94 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(correspondenceCommandAfterDraft.payload).includes('Thank you for writing. A staff member will follow up.'), false);
   assert.equal(JSON.stringify(correspondenceCommandAfterDraft.payload).includes(clergyDraft.payload.draft_id), false);
   assert.equal((await call(env, '/api/app/clergy-office/drafts', {token: buyer.token})).response.status, 403);
+  const draftStored = await env.DB.prepare(
+    'SELECT action, result_json FROM clergy_admin_commands WHERE request_id=?'
+  ).bind('http-caa-dft-000000001').first();
+  const draftPrior = JSON.parse(draftStored.result_json);
+  assert.equal(draftStored.action, 'CREATE_DRAFT');
+  assert.equal(draftPrior.approval_state, 'REVIEW_REQUIRED');
+  assert.equal(draftPrior.autonomous_send, false);
+  assert.equal(draftPrior.template_version, 'bulletin-v1');
+  assert.equal(draftPrior.delivery_status, null);
+  assert.equal(draftPrior.faith_scope, 'CATHOLIC');
+  assert.equal(draftPrior.draft_summary, 'Thank you for writing. A staff member will follow up.');
+  assert.equal(draftPrior.status, undefined);
+  assert.equal(draftPrior.eligibility_implied, undefined);
+  assert.equal(draftPrior.confession_content, undefined);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-cor-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-dft-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts?request_id=http-caa-dft-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/draft?request_id=http-caa-dft-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readDraftCommand = await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001', {token: ownerToken});
+  assert.equal(readDraftCommand.response.status, 200);
+  assert.equal(readDraftCommand.payload.found, true);
+  assert.equal(readDraftCommand.payload.action, 'CREATE_DRAFT');
+  assert.equal(readDraftCommand.payload.approval_state, 'REVIEW_REQUIRED');
+  assert.equal(readDraftCommand.payload.autonomous_send, false);
+  assert.equal(readDraftCommand.payload.template_version, 'bulletin-v1');
+  assert.equal(readDraftCommand.payload.delivery_status, null);
+  assert.equal(readDraftCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readDraftCommand.payload.eligibility_implied, false);
+  assert.equal(readDraftCommand.payload.confession_content, false);
+  assert.equal(readDraftCommand.payload.autonomous, false);
+  assert.equal(readDraftCommand.payload.autonomous_theology, false);
+  assert.equal(readDraftCommand.payload.teaching_authority, false);
+  assert.equal(readDraftCommand.payload.canonical_outcome, false);
+  assert.equal(readDraftCommand.payload.live_email, false);
+  assert.equal(readDraftCommand.payload.live_email_sent, false);
+  assert.equal(readDraftCommand.payload.internal_notes_exposed, false);
+  assert.equal(readDraftCommand.payload.public, false);
+  assert.equal(readDraftCommand.payload.faith_inferred, false);
+  assert.equal(readDraftCommand.payload.photo_attached, false);
+  assert.equal(readDraftCommand.payload.payment_executed, false);
+  assert.equal(readDraftCommand.payload.catalog_published, false);
+  assert.equal(readDraftCommand.payload.theology_decided, false);
+  assert.equal(readDraftCommand.payload.mark_paid, false);
+  assert.equal(readDraftCommand.payload.emergency_dispatch, false);
+  assert.equal(readDraftCommand.payload.identity_verified, false);
+  assert.equal(readDraftCommand.payload.kyc_live, false);
+  assert.equal(readDraftCommand.payload.payments_enabled, false);
+  assert.equal(readDraftCommand.payload.file_uploaded, false);
+  assert.equal(readDraftCommand.payload.live_storage, false);
+  assert.equal(readDraftCommand.payload.money_moved, false);
+  assert.equal(readDraftCommand.payload.can_publish, false);
+  assert.equal(readDraftCommand.payload.draft_id, undefined);
+  assert.equal(readDraftCommand.payload.correspondence_id, undefined);
+  assert.equal(readDraftCommand.payload.author_subject, undefined);
+  assert.equal(readDraftCommand.payload.draft_summary, undefined);
+  assert.equal(readDraftCommand.payload.content_hash, undefined);
+  assert.equal(readDraftCommand.payload.status, undefined);
+  assert.equal(readDraftCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenDraft = JSON.stringify(readDraftCommand.payload);
+  assert.equal(hiddenDraft.includes(clergyDraft.payload.draft_id), false);
+  assert.equal(hiddenDraft.includes(clergyGeneral.payload.correspondence_id), false);
+  assert.equal(hiddenDraft.includes(draftPrior.author_subject), false);
+  assert.equal(hiddenDraft.includes('Thank you for writing. A staff member will follow up.'), false);
+  assert.equal(hiddenDraft.includes('CLASSIFIED'), false);
+  assert.equal(hiddenDraft.includes('CREATE_CORRESPONDENCE'), false);
+  assert.equal(hiddenDraft.includes('CATALOG_APPROVED'), false);
+  const clergyDraftList = await call(env, '/api/app/clergy-office/drafts', {token: ownerToken});
+  assert.equal(clergyDraftList.response.status, 200);
+  assert.equal(clergyDraftList.payload.items[0].template_version, 'bulletin-v1');
+  assert.equal(clergyDraftList.payload.items[0].approval_state, 'REVIEW_REQUIRED');
+  const correspondenceCommandAfterDraftRead = await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001', {token: ownerToken});
+  assert.equal(correspondenceCommandAfterDraftRead.response.status, 200);
+  assert.equal(correspondenceCommandAfterDraftRead.payload.action, 'CREATE_CORRESPONDENCE');
+  assert.equal(correspondenceCommandAfterDraftRead.payload.status, 'CLASSIFIED');
+  assert.equal(correspondenceCommandAfterDraftRead.payload.confidentiality, 'GENERAL');
+  assert.equal(JSON.stringify(correspondenceCommandAfterDraftRead.payload).includes('REVIEW_REQUIRED'), false);
+  assert.equal(JSON.stringify(correspondenceCommandAfterDraftRead.payload).includes('CREATE_DRAFT'), false);
   const clergyTask = await call(env, '/api/app/clergy-office/tasks', {
     method: 'POST',
     token: ownerToken,
@@ -31143,6 +31231,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(clergyTask.response.status, 201);
+  const draftCommandAfterTask = await call(env, '/api/app/clergy-office/drafts/command?request_id=http-caa-dft-000000001', {token: ownerToken});
+  assert.equal(draftCommandAfterTask.response.status, 200);
+  assert.equal(draftCommandAfterTask.payload.action, 'CREATE_DRAFT');
+  assert.equal(draftCommandAfterTask.payload.approval_state, 'REVIEW_REQUIRED');
+  assert.equal(draftCommandAfterTask.payload.autonomous_send, false);
+  assert.equal(JSON.stringify(draftCommandAfterTask.payload).includes('CREATE_TASK'), false);
+  assert.equal(JSON.stringify(draftCommandAfterTask.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(draftCommandAfterTask.payload).includes('Prepare weekly mail batch'), false);
   assert.equal((await call(
     env,
     `/api/app/clergy-office/task?task_id=${clergyTask.payload.task_id}`,

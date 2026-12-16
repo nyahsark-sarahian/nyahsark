@@ -467,6 +467,27 @@ document.getElementById('correspondence-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('draft-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const draftRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/drafts/command?request_id=${encodeURIComponent(draftRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('draft-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft command read. The draft, correspondence, author, and summary stay hidden. This review is not the classified command.'
+        : (payload?.error || 'The draft command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('draft-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

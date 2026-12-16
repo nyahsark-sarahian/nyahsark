@@ -179,6 +179,13 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="draft-command-read-form" class="panel">
+      <label>Draft request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read draft command</button>
+      <p class="form-note">The draft, correspondence, author, and summary stay hidden. This review is not the classified command. Drafts cannot send autonomously.</p>
+    </form>
     <section id="draft-list" class="panel" data-state="empty">
       <h2>Drafts</h2>
       <p id="draft-list-copy" data-surface-copy>No drafts are listed. Drafts cannot send autonomously.</p>

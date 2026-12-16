@@ -543,6 +543,14 @@
       <h2>Skills program list</h2>
       <p id="skills-program-list-copy" data-surface-copy>No skills programs are listed yet.</p>
     </section>
+    <form id="skills-program-command-read-form" class="panel">
+      <h2>Read a skills program command</h2>
+      <p>Owner only. Reads a sandbox skills program that was already recorded. An enrollment, a module, and module progress stay off this read. A published program does not publish the catalog. The program, title, summary, and notes stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The program list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read skills program</button>
+    </form>
     <section id="skills-program-history" class="panel" data-state="empty">
       <h2>Skills program</h2>
       <p id="skills-program-history-copy" data-surface-copy>No skills program is open.</p>

@@ -13415,6 +13415,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       accessibility_notes: 'Use large controls'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-ske-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-ske-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-ipack-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readProgram = await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001', {token: ownerToken});
+  assert.equal(readProgram.response.status, 200);
+  assert.equal(readProgram.payload.found, true);
+  assert.equal(readProgram.payload.status, 'PUBLISHED');
+  assert.equal(readProgram.payload.punitive_grading, false);
+  assert.equal(readProgram.payload.catalog_published, false);
+  assert.equal(readProgram.payload.faith_inferred, false);
+  assert.equal(readProgram.payload.emergency_dispatch, false);
+  assert.equal(readProgram.payload.identity_verified, false);
+  assert.equal(readProgram.payload.live_email_sent, false);
+  assert.equal(readProgram.payload.photo_attached, false);
+  assert.equal(readProgram.payload.payment_executed, false);
+  assert.equal(readProgram.payload.mark_paid, false);
+  assert.equal(readProgram.payload.theology_decided, false);
+  assert.equal('program_id' in readProgram.payload, false);
+  assert.equal('title' in readProgram.payload, false);
+  assert.equal('summary' in readProgram.payload, false);
+  assert.equal('accessibility_notes' in readProgram.payload, false);
+  assert.equal('faith_scope' in readProgram.payload, false);
+  assert.equal(JSON.stringify(readProgram.payload).includes(publishedProgram.payload.program_id), false);
+  assert.equal(JSON.stringify(readProgram.payload).includes(enrolled.payload.enrollment_id), false);
+  assert.equal(JSON.stringify(readProgram.payload).includes('Studio morning skills'), false);
+  assert.equal(JSON.stringify(readProgram.payload).includes('Large-grip studio steps'), false);
+  assert.equal(JSON.stringify(readProgram.payload).includes('Use large controls'), false);
+  const programsStill = await call(env, '/api/app/artisan/skills/programs', {token: maker.token});
+  assert.equal(programsStill.response.status, 200);
+  assert.equal(programsStill.payload.state, 'ready');
+  const programStill = await call(
+    env,
+    `/api/app/artisan/skills/program?program_id=${publishedProgram.payload.program_id}`,
+    {token: maker.token}
+  );
+  assert.equal(programStill.response.status, 200);
+  assert.equal(programStill.payload.title, 'Studio morning skills');
   assert.equal((await call(env, '/api/app/artisan/skills/enrollments?foo=1', {
     method: 'POST',
     token: maker.token,
@@ -13448,6 +13496,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(addedModule.response.status, 201);
   assert.equal(addedModule.payload.status, 'PUBLISHED');
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skm-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skm-00002', {token: ownerToken})).response.status, 404);
+  const programAfterModule = await call(env, '/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001', {token: ownerToken});
+  assert.equal(programAfterModule.response.status, 200);
+  assert.equal(programAfterModule.payload.status, 'PUBLISHED');
+  assert.equal(programAfterModule.payload.catalog_published, false);
+  assert.equal(JSON.stringify(programAfterModule.payload).includes('Tape the first edge'), false);
+  assert.equal(JSON.stringify(programAfterModule.payload).includes('Hold the large grip'), false);
+  assert.equal(JSON.stringify(programAfterModule.payload).includes(addedModule.payload.module_id), false);
   assert.equal(addedModule.payload.punitive_grading, false);
   assert.equal(addedModule.payload.faith_inferred, false);
   assert.equal('faith_scope' in addedModule.payload, false);

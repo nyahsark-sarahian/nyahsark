@@ -238,6 +238,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Skill assessment command read | `GET /api/app/artisan/assessments?request_id=` | LOCAL_TESTED |
 | Ability link command read | `GET /api/app/artisan/abilities?request_id=` | LOCAL_TESTED |
 | Instruction pack command read | `GET /api/app/artisan/instructions?request_id=` | LOCAL_TESTED |
+| Skills program command read | `GET /api/app/artisan/skills/programs?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

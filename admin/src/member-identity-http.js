@@ -1005,6 +1005,7 @@ import {executeStorefrontMembershipLifecycle} from './storefront-membership-life
 import {executeStorefrontMembershipSeo} from './storefront-membership-seo-service.js';
 import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefront-quote-proof-service.js';
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
+import {upsertCheckoutShippingOption} from './storefront-checkout-context-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1143,6 +1144,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/proofs/price',
   '/api/app/orders/proofs/approve',
   '/api/app/orders/proofs/bind',
+  '/api/app/orders/shipping-options',
   '/api/app/orders/proof',
   '/api/app/orders/queue',
   '/api/app/orders/queue/item',
@@ -4442,6 +4444,43 @@ async function dispatchMember(request, env, url) {
       order_placed: false,
       live_email_sent: false,
       faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/shipping-options') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Shipping option body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'option_code', 'label', 'amount_cents',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Shipping option field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront || 'CATHOLIC_CHRISTIAN';
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish checkout shipping is not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await upsertCheckoutShippingOption(env.DB, {
+      requestId: body.request_id,
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      optionCode: body.option_code,
+      label: body.label,
+      amountCents: body.amount_cents
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      shipping_option_id: result.shipping_option_id,
+      option_code: result.option_code,
+      label: result.label,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      amount_returned: false,
+      payment_executed: false,
+      live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

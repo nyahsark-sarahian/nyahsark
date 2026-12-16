@@ -569,6 +569,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/proofs/price': ['POST'],
       '/api/app/orders/proofs/approve': ['POST'],
       '/api/app/orders/proofs/bind': ['POST'],
+      '/api/app/orders/shipping-options': ['POST'],
       '/api/app/orders/proof': ['GET'],
       '/api/app/orders/queue': ['GET'],
       '/api/app/orders/queue/item': ['GET'],
@@ -1263,6 +1264,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/proofs/price'
           || pathname === '/api/app/orders/proofs/approve'
           || pathname === '/api/app/orders/proofs/bind'
+          || pathname === '/api/app/orders/shipping-options'
           || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/orders/queue/expire'
           || pathname === '/api/app/catalog/tags'
@@ -2420,7 +2422,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?reservation_id=${encodeURIComponent(reservationId)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/proofs' || url.pathname === '/api/app/orders/proofs/price' || url.pathname === '/api/app/orders/proofs/approve' || url.pathname === '/api/app/orders/proofs/bind') {
+  if (url.pathname === '/api/app/orders/proofs' || url.pathname === '/api/app/orders/proofs/price' || url.pathname === '/api/app/orders/proofs/approve' || url.pathname === '/api/app/orders/proofs/bind' || url.pathname === '/api/app/orders/shipping-options') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/proof') {

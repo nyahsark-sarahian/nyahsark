@@ -1302,6 +1302,34 @@ document.getElementById('proof-bind-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('shipping-option-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/shipping-options', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('shipping-option'),
+        option_code: form.elements.namedItem('option_code').value,
+        label: form.elements.namedItem('label').value,
+        amount_cents: Number(form.elements.namedItem('amount_cents').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Shipping option saved. The amount stays off this page and no payment was taken.'
+        : (result?.error || 'Shipping option could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

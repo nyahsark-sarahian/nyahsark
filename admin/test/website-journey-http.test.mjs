@@ -1483,6 +1483,73 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {...bindBody, checkout_context_id: otherContext.checkout_context_id}
   })).response.status, 409);
+  const shippingBody = {
+    request_id: 'http-ship-opt-0001',
+    option_code: 'parcel',
+    label: 'Parcel',
+    amount_cents: 6400
+  };
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: buyer.token,
+    body: shippingBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shippingBody, request_id: 'http-ship-opt-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shippingBody, request_id: 'http-ship-opt-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shippingBody, photo: 'box.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shippingBody, request_id: 'http-ship-opt-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shippingBody, request_id: 'http-ship-opt-neg', amount_cents: -1}
+  })).response.status, 400);
+  const savedShipping = await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: shippingBody
+  });
+  assert.equal(savedShipping.response.status, 201);
+  assert.equal(savedShipping.payload.option_code, 'parcel');
+  assert.equal(savedShipping.payload.label, 'Parcel');
+  assert.equal(savedShipping.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(typeof savedShipping.payload.shipping_option_id, 'string');
+  assert.equal(savedShipping.payload.amount_returned, false);
+  assert.equal(savedShipping.payload.payment_executed, false);
+  assert.equal(savedShipping.payload.live_email_sent, false);
+  assert.equal(savedShipping.payload.idempotent, false);
+  assert.equal('amount_cents' in savedShipping.payload, false);
+  assert.equal(JSON.stringify(savedShipping.payload).includes('content_hash'), false);
+  const shippingReplay = await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: shippingBody
+  });
+  assert.equal(shippingReplay.response.status, 200);
+  assert.equal(shippingReplay.payload.shipping_option_id, savedShipping.payload.shipping_option_id);
+  assert.equal(shippingReplay.payload.amount_returned, false);
+  assert.equal(shippingReplay.payload.idempotent, true);
+  assert.equal('amount_cents' in shippingReplay.payload, false);
+  assert.equal((await call(env, '/api/app/orders/shipping-options', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shippingBody, label: 'Parcel rush'}
+  })).response.status, 409);
   const queueReservation = await reserveMtoCapacity(env.DB, {
     requestId: 'http-queue-rsv-0001',
     membershipId: delayMembership,

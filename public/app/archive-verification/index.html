@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Register archive</button>
     </form>
+    <form id="archive-command-read-form" class="panel">
+      <label>Archive request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read archive command</button>
+      <p class="form-note">The archive, public slug, title, and holding summary stay hidden. A later document does not change this command.</p>
+    </form>
     <section id="archive-list" class="panel" data-state="empty">
       <h2>Archives</h2>
       <p id="archive-list-copy" data-surface-copy>No ecclesiastical archives are listed. Restricted records do not leak.</p>

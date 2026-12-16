@@ -32351,6 +32351,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       holding_summary: 'Verified historical holdings with provenance.'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-arc-000000002').first(), null);
   const archiveHttp = await call(env, '/api/app/archive-verification/archives', {
     method: 'POST',
     token: ownerToken,
@@ -32363,6 +32366,91 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(archiveHttp.response.status, 201);
   assert.equal(archiveHttp.payload.file_uploaded, false);
+  const eavArchiveStored = await env.DB.prepare(
+    'SELECT action, result_json FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-arc-000000001').first();
+  const eavArchivePrior = JSON.parse(eavArchiveStored.result_json);
+  assert.equal(eavArchiveStored.action, 'REGISTER_ARCHIVE');
+  assert.equal(eavArchivePrior.status, 'ACTIVE');
+  assert.equal(eavArchivePrior.faith_scope, 'CATHOLIC');
+  assert.equal(eavArchivePrior.public_slug, 'demo-diocesan-archive-http');
+  assert.equal(eavArchivePrior.title, 'Demo diocesan archive');
+  assert.equal(eavArchivePrior.holding_summary, 'Verified historical holdings with provenance.');
+  assert.equal(eavArchivePrior.confession_content, undefined);
+  assert.equal(eavArchivePrior.eligibility_implied, undefined);
+  assert.equal(eavArchivePrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-sfc-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-eav-arc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives?request_id=http-eav-arc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archive?request_id=http-eav-arc-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEavArchiveCommand = await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001', {token: ownerToken});
+  assert.equal(readEavArchiveCommand.response.status, 200);
+  assert.equal(readEavArchiveCommand.payload.found, true);
+  assert.equal(readEavArchiveCommand.payload.action, 'REGISTER_ARCHIVE');
+  assert.equal(readEavArchiveCommand.payload.status, 'ACTIVE');
+  assert.equal(readEavArchiveCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEavArchiveCommand.payload.eligibility_implied, false);
+  assert.equal(readEavArchiveCommand.payload.confession_content, false);
+  assert.equal(readEavArchiveCommand.payload.autonomous, false);
+  assert.equal(readEavArchiveCommand.payload.autonomous_theology, false);
+  assert.equal(readEavArchiveCommand.payload.teaching_authority, false);
+  assert.equal(readEavArchiveCommand.payload.canonical_outcome, false);
+  assert.equal(readEavArchiveCommand.payload.live_email, false);
+  assert.equal(readEavArchiveCommand.payload.live_email_sent, false);
+  assert.equal(readEavArchiveCommand.payload.internal_notes_exposed, false);
+  assert.equal(readEavArchiveCommand.payload.public, false);
+  assert.equal(readEavArchiveCommand.payload.faith_inferred, false);
+  assert.equal(readEavArchiveCommand.payload.photo_attached, false);
+  assert.equal(readEavArchiveCommand.payload.payment_executed, false);
+  assert.equal(readEavArchiveCommand.payload.catalog_published, false);
+  assert.equal(readEavArchiveCommand.payload.theology_decided, false);
+  assert.equal(readEavArchiveCommand.payload.mark_paid, false);
+  assert.equal(readEavArchiveCommand.payload.emergency_dispatch, false);
+  assert.equal(readEavArchiveCommand.payload.identity_verified, false);
+  assert.equal(readEavArchiveCommand.payload.kyc_live, false);
+  assert.equal(readEavArchiveCommand.payload.payments_enabled, false);
+  assert.equal(readEavArchiveCommand.payload.file_uploaded, false);
+  assert.equal(readEavArchiveCommand.payload.live_storage, false);
+  assert.equal(readEavArchiveCommand.payload.money_moved, false);
+  assert.equal(readEavArchiveCommand.payload.can_publish, false);
+  assert.equal(readEavArchiveCommand.payload.archive_id, undefined);
+  assert.equal(readEavArchiveCommand.payload.public_slug, undefined);
+  assert.equal(readEavArchiveCommand.payload.title, undefined);
+  assert.equal(readEavArchiveCommand.payload.holding_summary, undefined);
+  assert.equal(readEavArchiveCommand.payload.content_hash, undefined);
+  assert.equal(readEavArchiveCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenEavArchive = JSON.stringify(readEavArchiveCommand.payload);
+  assert.equal(hiddenEavArchive.includes(archiveHttp.payload.archive_id), false);
+  assert.equal(hiddenEavArchive.includes('demo-diocesan-archive-http'), false);
+  assert.equal(hiddenEavArchive.includes('Demo diocesan archive'), false);
+  assert.equal(hiddenEavArchive.includes('Verified historical holdings with provenance.'), false);
+  assert.equal(hiddenEavArchive.includes('ENROLL_LEARNER'), false);
+  assert.equal(hiddenEavArchive.includes('PUBLISH_RESOURCE'), false);
+  assert.equal(hiddenEavArchive.includes('PUBLISHED'), false);
+  assert.equal(hiddenEavArchive.includes('CATALOG_APPROVED'), false);
+  const eavArchiveList = await call(env, '/api/app/archive-verification/archives', {token: buyer.token});
+  assert.equal(eavArchiveList.response.status, 200);
+  assert.equal('holding_summary' in eavArchiveList.payload.items[0], false);
+  assert.equal(eavArchiveList.payload.items[0].status, 'ACTIVE');
+  assert.equal(eavArchiveList.payload.items[0].public_slug, 'demo-diocesan-archive-http');
+  assert.equal(eavArchiveList.payload.items[0].title, 'Demo diocesan archive');
+  const resourceCommandAfterArchiveRead = await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001', {token: ownerToken});
+  assert.equal(resourceCommandAfterArchiveRead.response.status, 200);
+  assert.equal(resourceCommandAfterArchiveRead.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(resourceCommandAfterArchiveRead.payload.status, 'PUBLISHED');
+  assert.equal(resourceCommandAfterArchiveRead.payload.license_status, 'ACTIVE');
+  assert.equal(JSON.stringify(resourceCommandAfterArchiveRead.payload).includes('REGISTER_ARCHIVE'), false);
   const archiveHttpDetail = await call(
     env,
     `/api/app/archive-verification/archive?archive_id=${archiveHttp.payload.archive_id}`,
@@ -32411,6 +32499,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(publicDocHttp.response.status, 201);
+  const archiveCommandAfterDocument = await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001', {token: ownerToken});
+  assert.equal(archiveCommandAfterDocument.response.status, 200);
+  assert.equal(archiveCommandAfterDocument.payload.action, 'REGISTER_ARCHIVE');
+  assert.equal(archiveCommandAfterDocument.payload.status, 'ACTIVE');
+  assert.equal(JSON.stringify(archiveCommandAfterDocument.payload).includes('PUBLISH_DOCUMENT'), false);
+  assert.equal(JSON.stringify(archiveCommandAfterDocument.payload).includes('VERIFIED_PUBLIC'), false);
+  assert.equal(JSON.stringify(archiveCommandAfterDocument.payload).includes('Charter excerpt http'), false);
   const publicDocHttpDetail = await call(
     env,
     `/api/app/archive-verification/document?document_id=${publicDocHttp.payload.document_id}`,
@@ -32556,6 +32651,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'archive.png'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-arc-000000008').first(), null);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-doc-000000005').first(), null);
   assert.equal((await call(env, '/api/app/archive-verification/archive', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/archive-verification/archive?archive_id=eav-arc-missing-archive-000002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/archive-verification/archives?foo=1', {
@@ -32568,6 +32669,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       holding_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-arc-000000010').first(), null);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000010', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/archive-verification/segments?foo=1', {
     method: 'POST',
     token: ownerToken,

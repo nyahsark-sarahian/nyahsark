@@ -165,6 +165,27 @@ async function loadArchiveVerification() {
   await loadInconsistencies();
 }
 
+document.getElementById('archive-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const archiveRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-verification/archives/command?request_id=${encodeURIComponent(archiveRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Archive command read. The archive, public slug, title, and holding summary stay hidden. A later document does not change this command.'
+        : (payload?.error || 'The archive command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('archive-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

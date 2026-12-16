@@ -1523,6 +1523,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(seminary), false);
   assert.match(archive, /\/api\/app\/archive-verification\/archives/);
+  assert.match(archive, /archive-command-read-form/);
   assert.match(archive, /\/api\/app\/archive-verification\/archive/);
   assert.match(archive, /\/api\/app\/archive-verification\/documents/);
   assert.match(archive, /\/api\/app\/archive-verification\/segments/);
@@ -6311,6 +6312,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/review?foo=1'), env)).status, 404);
   const eavArchives = await proxyPublicRequest(request('/api/app/archive-verification/archives'), env);
   assert.equal(eavArchives.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/archives');
+  assert.equal(new URL(observed.url).search, '');
+  const eavArchiveCommand = await proxyPublicRequest(request('/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001'), env);
+  assert.equal(eavArchiveCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/archives/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eav-arc-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/archives/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/archives?request_id=http-eav-arc-000000001'), env)).status, 404);
+  const eavArchivesStill = await proxyPublicRequest(request('/api/app/archive-verification/archives'), env);
+  assert.equal(eavArchivesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/archives');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/archives?foo=1', {
     method: 'POST',
     body: '{}'

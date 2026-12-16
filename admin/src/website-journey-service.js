@@ -465,6 +465,11 @@ import {
   listMembershipLeadTimeEstimates,
   setMembershipStockPolicy
 } from './storefront-stock-mto-service.js';
+import {
+  assignCatalogMembershipProductKind,
+  getCatalogMembershipProductKind,
+  listCatalogProductKinds
+} from './catalog-product-kind-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -751,6 +756,55 @@ export async function saveMemberLeadTime(database, principal, input) {
     leadTimeDaysEstimate: input?.leadTimeDaysEstimate ?? input?.lead_time_days_estimate
   }, memberActor(principal));
   return {...leadTimePayload(saved), idempotent: saved.idempotent};
+}
+
+function productKindPayload(row) {
+  return {
+    membership_id: row.membership_id || null,
+    kind_code: row.kind_code,
+    kind_label: row.kind_label,
+    supports_unique_stock: row.supports_unique_stock,
+    supports_variants: row.supports_variants,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    photo_uploaded: false,
+    order_placed: false
+  };
+}
+
+function refuseProductKindCommerce(input) {
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.paymentExecuted === true || input?.payment_executed === true || input?.price || input?.photo || input?.file) {
+    fail(400, 'Product kinds do not take payment or photos');
+  }
+}
+
+export async function listMemberProductKinds(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseProductKindCommerce(input);
+  const listed = await listCatalogProductKinds(database);
+  const items = (listed.items || []).map(productKindPayload);
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, photo_uploaded: false, order_placed: false, items};
+}
+
+export async function getMemberProductKind(database, principal, membershipId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseProductKindCommerce(input);
+  return productKindPayload(await getCatalogMembershipProductKind(database, membershipId));
+}
+
+export async function saveMemberProductKind(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseProductKindCommerce(input);
+  const saved = await assignCatalogMembershipProductKind(database, {
+    requestId: requestId(input?.requestId),
+    membershipId: input?.membershipId || input?.membership_id,
+    kindCode: input?.kindCode || input?.kind_code
+  }, memberActor(principal));
+  return {...productKindPayload(saved), idempotent: saved.idempotent};
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

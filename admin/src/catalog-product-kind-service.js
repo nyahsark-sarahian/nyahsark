@@ -79,6 +79,48 @@ export async function assignCatalogMembershipProductKind(database, input, actor)
   return {...result, idempotent: false};
 }
 
+export async function listCatalogProductKinds(database) {
+  if (!database?.prepare) throw new HttpError(503, 'Product kinds are temporarily unavailable');
+  const listed = await database.prepare(
+    `SELECT kind_code,label,supports_unique_stock,supports_variants
+     FROM catalog_product_kinds
+     WHERE faith_scope='CATHOLIC'
+     ORDER BY kind_code ASC`
+  ).all();
+  const items = (listed.results || []).map((row) => ({
+    kind_code: row.kind_code,
+    kind_label: row.label,
+    supports_unique_stock: row.supports_unique_stock === 1,
+    supports_variants: row.supports_variants === 1,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    photo_uploaded: false
+  }));
+  return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, photo_uploaded: false, items};
+}
+
+export async function getCatalogMembershipProductKind(database, membershipId) {
+  if (!database?.prepare) throw new HttpError(503, 'Product kinds are temporarily unavailable');
+  if (typeof membershipId !== 'string' || !ID_PATTERN.test(membershipId)) invalid('Membership is invalid');
+  const row = await database.prepare(
+    `SELECT pk.membership_id,k.kind_code,k.label,k.supports_unique_stock,k.supports_variants
+     FROM catalog_membership_product_kinds pk
+     JOIN catalog_product_kinds k ON k.kind_code=pk.kind_code
+     WHERE pk.membership_id=? AND pk.storefront_id=? AND k.faith_scope='CATHOLIC'`
+  ).bind(membershipId, CATHOLIC_STOREFRONT_ID).first();
+  if (!row) throw new HttpError(404, 'Product kind not found');
+  return {
+    membership_id: row.membership_id,
+    kind_code: row.kind_code,
+    kind_label: row.label,
+    supports_unique_stock: row.supports_unique_stock === 1,
+    supports_variants: row.supports_variants === 1,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    photo_uploaded: false
+  };
+}
+
 export async function listCatalogMembershipsByProductKind(database, kindCode) {
   if (!database?.prepare) throw new HttpError(503, 'Product kinds are temporarily unavailable');
   if (!KIND_CODES.has(kindCode)) invalid('Product kind is invalid');

@@ -842,7 +842,10 @@ import {
   saveMemberApparelOption,
   getMemberLeadTime,
   listMemberLeadTimes,
-  saveMemberLeadTime
+  saveMemberLeadTime,
+  getMemberProductKind,
+  listMemberProductKinds,
+  saveMemberProductKind
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -994,6 +997,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/apparel/check',
   '/api/app/orders/lead-times',
   '/api/app/orders/lead-time',
+  '/api/app/orders/product-kinds',
+  '/api/app/orders/product-kind',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1622,6 +1627,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/engraving/profile',
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
+  '/api/app/orders/product-kind',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3267,6 +3273,35 @@ async function dispatchMember(request, env, url) {
       photo: body.photo,
       tracking: body.tracking,
       carrier: body.carrier,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/product-kinds') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberProductKinds(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/product-kind') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberProductKind(
+      env.DB,
+      principal,
+      url.searchParams.get('membership_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/product-kinds') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await saveMemberProductKind(env.DB, principal, {
+      requestId: body.request_id,
+      membershipId: body.membership_id,
+      kindCode: body.kind_code,
+      paymentExecuted: body.payment_executed,
+      price: body.price,
+      photo: body.photo,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});

@@ -73,5 +73,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | 0120 map | Catholic engraving constraints | persona HTTP 1/1 |
 | 0119 map | Catholic apparel size options | persona HTTP 1/1 |
 | 0113 map | Catholic manufacturing estimates | persona HTTP 1/1 |
+| 0111 map | Catholic product-kind labels | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

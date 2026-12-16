@@ -745,6 +745,51 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(leadDetail.payload.estimate_kind, 'MANUFACTURING_ESTIMATE');
   assert.equal((await call(env, '/api/app/orders/lead-time?membership_id=http-mem-missing', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/lead-times', {token: maker.token})).response.status, 403);
+  const kindList = await call(env, '/api/app/orders/product-kinds', {token: buyer.token});
+  assert.equal(kindList.response.status, 200);
+  assert.equal(kindList.payload.items.some((item) => item.kind_code === 'ROSARY'), true);
+  assert.equal(kindList.payload.payment_executed, false);
+  assert.equal(kindList.payload.photo_uploaded, false);
+  assert.equal((await call(env, '/api/app/orders/product-kinds?foo=1', {token: buyer.token})).response.status, 404);
+  const kindMembership = seedPublishedCatholic(sqlite, 'kind');
+  assert.equal((await call(env, `/api/app/orders/product-kind?membership_id=${kindMembership}`, {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-kind-buyer', membership_id: kindMembership, kind_code: 'ROSARY'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-kind-photo',
+      membership_id: kindMembership,
+      kind_code: 'ROSARY',
+      photo: 'rosary.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-kind-hebr',
+      membership_id: kindMembership,
+      kind_code: 'ROSARY',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const savedKind = await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-kind-0001', membership_id: kindMembership, kind_code: 'ROSARY'}
+  });
+  assert.equal(savedKind.response.status, 201);
+  assert.equal(savedKind.payload.kind_code, 'ROSARY');
+  assert.equal(savedKind.payload.order_placed, false);
+  assert.equal('public_title' in savedKind.payload, false);
+  const kindDetail = await call(env, `/api/app/orders/product-kind?membership_id=${kindMembership}`, {token: buyer.token});
+  assert.equal(kindDetail.response.status, 200);
+  assert.equal(kindDetail.payload.kind_label, 'Rosary');
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

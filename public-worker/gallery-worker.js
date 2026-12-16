@@ -529,6 +529,8 @@ function publicRoute(pathname, method) {
       '/api/app/orders/apparel/check': ['POST'],
       '/api/app/orders/lead-times': ['GET', 'POST'],
       '/api/app/orders/lead-time': ['GET'],
+      '/api/app/orders/product-kinds': ['GET', 'POST'],
+      '/api/app/orders/product-kind': ['GET'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2138,8 +2140,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?order_ref=${encodeURIComponent(orderRef)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times') {
+  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/product-kind') {
+    const membershipId = params.get('membership_id');
+    if (!membershipId || params.getAll('membership_id').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(membershipId)
+      ? `?membership_id=${encodeURIComponent(membershipId)}`
+      : null;
   }
   if (url.pathname === '/api/app/orders/lead-time') {
     const membershipId = params.get('membership_id');

@@ -192,6 +192,39 @@
       <button class="button" type="submit">Save estimate</button>
     </form>
 
+    <section id="product-kind-list" class="panel" data-state="empty">
+      <h2>Catholic product kinds</h2>
+      <p id="product-kind-list-copy" data-surface-copy>Catholic kind labels only. No price, photo, or Hebrew/Jewish goods.</p>
+    </section>
+    <section id="product-kind-history" class="panel" data-state="empty">
+      <h2>Membership kind</h2>
+      <p id="product-kind-history-copy" data-surface-copy>No membership kind is open. Payment stays off.</p>
+    </section>
+    <form id="product-kind-form" class="panel">
+      <h2>Look up a membership kind</h2>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Load kind</button>
+    </form>
+    <form id="product-kind-save-form" class="panel">
+      <h2>Assign a Catholic kind</h2>
+      <p>Owner only. This labels an existing Catholic membership. It does not set a price, upload a photo, or place an order.</p>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Kind
+        <select name="kind_code" required>
+          <option value="ORIGINAL_PAINTING">Original painting</option>
+          <option value="REPRODUCTION_PRINT">Reproduction or canvas print</option>
+          <option value="STATUE_DEVOTIONAL">Statue or devotional object</option>
+          <option value="ROSARY">Rosary</option>
+          <option value="JEWELRY">Religious jewelry</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Save kind</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

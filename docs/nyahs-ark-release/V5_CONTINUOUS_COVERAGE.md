@@ -46,6 +46,7 @@
 | 0120 map | Catholic engraving constraints (SRC-05-F012) | LOCAL_TESTED |
 | 0119 map | Catholic apparel size options (SRC-05-F011) | LOCAL_TESTED |
 | 0113 map | Catholic manufacturing estimates (SRC-05-F014) | LOCAL_TESTED |
+| 0111 map | Catholic product-kind labels | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

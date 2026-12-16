@@ -793,6 +793,70 @@ document.getElementById('lead-time-save-form')?.addEventListener('submit', async
   }
 });
 
+async function loadProductKinds() {
+  const panel = document.getElementById('product-kind-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic product kinds…');
+  const listed = await authorizedJson('/api/app/orders/product-kinds');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Product kinds could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => item.kind_label).join(', ')}. Payment stays off.`
+      : 'No Catholic product kind is listed. Payment stays off.'
+  );
+}
+
+async function openProductKind(membershipId) {
+  const panel = document.getElementById('product-kind-history');
+  paintSurface(panel, 'loading', 'Loading membership kind…');
+  const detail = await authorizedJson(
+    `/api/app/orders/product-kind?membership_id=${encodeURIComponent(membershipId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Membership kind could not be loaded.');
+    return;
+  }
+  paintSurface(panel, 'ready', `${detail.payload.kind_label}. Payment stays off. No order was placed.`);
+}
+
+document.getElementById('product-kind-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await openProductKind(event.currentTarget.elements.namedItem('membership_id').value);
+});
+
+document.getElementById('product-kind-save-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const membershipId = form.elements.namedItem('membership_id').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/product-kinds', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('product-kind'),
+        membership_id: membershipId,
+        kind_code: form.elements.namedItem('kind_code').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('product-kind-history'), 'error', result?.error || 'Product kind could not be saved.');
+      return;
+    }
+    await openProductKind(membershipId);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -806,3 +870,4 @@ if (document.getElementById('lead-time-list')) {
   void loadLeadTimes();
   if (engravingParams.get('membership_id')) void openLeadTime(engravingParams.get('membership_id'));
 }
+if (document.getElementById('product-kind-list')) void loadProductKinds();

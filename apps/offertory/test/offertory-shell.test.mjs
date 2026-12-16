@@ -4002,6 +4002,61 @@ test('Offertory plan cancel reload refuses a different plan', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory plan resume refuses a different plan', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-other', status: 'ACTIVE', action: 'RESUME', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const resumed = shell.resumePlan('plan-aaaaaaaa', 2);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await resumed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan resume reload refuses a different plan', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', action: 'RESUME', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        return {items: [{plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false}]};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-other', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const resumed = shell.resumePlan('plan-aaaaaaaa', 2);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await resumed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan pause refuses a plan that stays active', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

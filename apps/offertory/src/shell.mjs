@@ -1549,13 +1549,16 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async resumePlan(planId, expectedVersion, effectiveFrom = '2026-12-15') {
       return run(async () => {
-        rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
+        const resumed = rejectPlanAction(rejectPlanStatus(await client.changeRecurringPlan({
           requestId: newRequestId('ofr'),
           planId,
           expectedVersion,
           action: 'RESUME',
           effectiveFrom
         }), 'ACTIVE'), 'RESUME');
+        if (planId && resumed?.plan_id && resumed.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.', 'ACTIVE');
       });
     },

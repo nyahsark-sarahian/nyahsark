@@ -1396,6 +1396,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accommodate, /profile-command-read-form/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/profile/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/requests/);
+  assert.match(accommodate, /request-command-read-form/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/resources/);
   assert.match(accommodate, /Diagnosis is not captured/);
   assert.match(accommodate, /This is not autonomous theology/);
@@ -5403,6 +5404,17 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?profile_id=acc-prf-profile-00000000001');
   const accommodateRequests = await proxyPublicRequest(request('/api/app/disability-accommodation/requests'), env);
   assert.equal(accommodateRequests.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/requests?request_id=http-acc-req-000000001'), env)).status, 404);
+  const accommodateRequestCommand = await proxyPublicRequest(request('/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001'), env);
+  assert.equal(accommodateRequestCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/requests/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-acc-req-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/requests/command'), env)).status, 404);
+  const accommodateRequestsStill = await proxyPublicRequest(request('/api/app/disability-accommodation/requests'), env);
+  assert.equal(accommodateRequestsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/requests');
+  assert.equal(new URL(observed.url).search, '');
   const accommodateRequest = await proxyPublicRequest(
     request('/api/app/disability-accommodation/request?accommodation_request_id=acc-req-request-00000000001'),
     env

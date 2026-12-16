@@ -26741,6 +26741,82 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(accommodateProfileCommandAfterRequest.payload).includes('large-print'), false);
   assert.equal(JSON.stringify(accommodateProfileCommandAfterRequest.payload).includes('worship aids'), false);
   assert.equal(JSON.stringify(accommodateProfileCommandAfterRequest.payload).includes(accommodateProfile.payload.profile_id), false);
+  const storedAccommodateRequestCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM disability_accommodation_commands WHERE request_id=?'
+  ).bind('http-acc-req-000000001').first();
+  assert.equal(storedAccommodateRequestCommand.action, 'SUBMIT_REQUEST');
+  assert.equal(JSON.parse(storedAccommodateRequestCommand.result_json).status, 'SUBMITTED');
+  assert.equal(JSON.parse(storedAccommodateRequestCommand.result_json).ai_decision, false);
+  assert.equal(JSON.parse(storedAccommodateRequestCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal(JSON.parse(storedAccommodateRequestCommand.result_json).diagnosis_captured, undefined);
+  assert.equal(JSON.parse(storedAccommodateRequestCommand.result_json).public, undefined);
+  assert.equal(JSON.parse(storedAccommodateRequestCommand.result_json).file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=missing-acc-req-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests?request_id=http-acc-req-000000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/request?request_id=http-acc-req-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-prf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAccommodateRequestCommand = await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001', {token: ownerToken});
+  assert.equal(readAccommodateRequestCommand.response.status, 200);
+  assert.equal(readAccommodateRequestCommand.payload.found, true);
+  assert.equal(readAccommodateRequestCommand.payload.action, 'SUBMIT_REQUEST');
+  assert.equal(readAccommodateRequestCommand.payload.status, 'SUBMITTED');
+  assert.equal(readAccommodateRequestCommand.payload.ai_decision, false);
+  assert.equal(readAccommodateRequestCommand.payload.diagnosis_captured, false);
+  assert.equal(readAccommodateRequestCommand.payload.public, false);
+  assert.equal(readAccommodateRequestCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readAccommodateRequestCommand.payload.file_uploaded, false);
+  assert.equal(readAccommodateRequestCommand.payload.live_storage, false);
+  assert.equal(readAccommodateRequestCommand.payload.autonomous_theology, false);
+  assert.equal(readAccommodateRequestCommand.payload.teaching_authority, false);
+  assert.equal(readAccommodateRequestCommand.payload.can_publish, false);
+  assert.equal(readAccommodateRequestCommand.payload.canonical_outcome, false);
+  assert.equal(readAccommodateRequestCommand.payload.internal_notes_exposed, false);
+  assert.equal(readAccommodateRequestCommand.payload.kyc_live, false);
+  assert.equal(readAccommodateRequestCommand.payload.payments_enabled, false);
+  assert.equal(readAccommodateRequestCommand.payload.emergency_dispatch, false);
+  assert.equal(readAccommodateRequestCommand.payload.identity_verified, false);
+  assert.equal(readAccommodateRequestCommand.payload.live_email, false);
+  assert.equal(readAccommodateRequestCommand.payload.live_email_sent, false);
+  assert.equal(readAccommodateRequestCommand.payload.faith_inferred, false);
+  assert.equal(readAccommodateRequestCommand.payload.photo_attached, false);
+  assert.equal(readAccommodateRequestCommand.payload.payment_executed, false);
+  assert.equal(readAccommodateRequestCommand.payload.catalog_published, false);
+  assert.equal(readAccommodateRequestCommand.payload.mark_paid, false);
+  assert.equal(readAccommodateRequestCommand.payload.theology_decided, false);
+  assert.equal(readAccommodateRequestCommand.payload.accommodation_request_id, undefined);
+  assert.equal(readAccommodateRequestCommand.payload.request_summary, undefined);
+  assert.equal(readAccommodateRequestCommand.payload.profile_id, undefined);
+  assert.equal(readAccommodateRequestCommand.payload.owner_subject, undefined);
+  assert.equal(readAccommodateRequestCommand.payload.org_id, undefined);
+  assert.equal(readAccommodateRequestCommand.payload.content_hash, undefined);
+  assert.equal(readAccommodateRequestCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes(accommodateRequest.payload.accommodation_request_id), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes(accommodateProfile.payload.profile_id), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('large-print'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('worship aids'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('parish-acc'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('CREATE_PROFILE'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('RECORD_PLAN'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(readAccommodateRequestCommand.payload).includes('CATALOG_APPROVED'), false);
+  const accommodateRequestListCommandStill = await call(env, '/api/app/disability-accommodation/requests', {token: buyer.token});
+  assert.equal(accommodateRequestListCommandStill.response.status, 200);
+  assert.equal(accommodateRequestListCommandStill.payload.state, 'ready');
+  assert.equal(accommodateRequestListCommandStill.payload.ai_decision, false);
+  assert.equal('request_summary' in accommodateRequestListCommandStill.payload.items[0], false);
+  assert.equal(accommodateRequestListCommandStill.payload.items[0].status, 'SUBMITTED');
+  assert.equal(accommodateRequestListCommandStill.payload.items[0].accommodation_request_id, accommodateRequest.payload.accommodation_request_id);
   const accommodateRequestDetail = await call(
     env,
     `/api/app/disability-accommodation/request?accommodation_request_id=${accommodateRequest.payload.accommodation_request_id}`,
@@ -26761,6 +26837,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       autonomous: false
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM disability_accommodation_commands WHERE request_id=?'
+  ).bind('http-acc-pln-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-pln-000000002', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/disability-accommodation/plans', {
     method: 'POST',
     token: ownerToken,
@@ -26773,6 +26853,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       autonomous: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM disability_accommodation_commands WHERE request_id=?'
+  ).bind('http-acc-pln-000000003').first(), null);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-pln-000000003', {token: ownerToken})).response.status, 404);
   const accommodatePlan = await call(env, '/api/app/disability-accommodation/plans', {
     method: 'POST',
     token: ownerToken,
@@ -26787,6 +26871,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(accommodatePlan.response.status, 201);
   assert.equal(accommodatePlan.payload.autonomous, false);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-pln-000000001', {token: ownerToken})).response.status, 404);
+  const accommodateRequestCommandAfterPlan = await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000001', {token: ownerToken});
+  assert.equal(accommodateRequestCommandAfterPlan.response.status, 200);
+  assert.equal(accommodateRequestCommandAfterPlan.payload.status, 'SUBMITTED');
+  assert.equal(accommodateRequestCommandAfterPlan.payload.ai_decision, false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes('RECORD_PLAN'), false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes('CREATE_PROFILE'), false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes('worship aids'), false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes('Coordinator approved'), false);
+  assert.equal(JSON.stringify(accommodateRequestCommandAfterPlan.payload).includes(accommodateRequest.payload.accommodation_request_id), false);
   const accommodatePlanDetail = await call(
     env,
     `/api/app/disability-accommodation/plan?plan_id=${accommodatePlan.payload.plan_id}`,
@@ -26914,6 +27010,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       request_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM disability_accommodation_commands WHERE request_id=?'
+  ).bind('http-acc-req-000000005').first(), null);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/command?request_id=http-acc-req-000000005', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/financial-integrity/funds', {token: buyer.token})).payload.state, 'empty');
   assert.equal((await call(env, '/api/app/financial-integrity/funds', {
     method: 'POST',

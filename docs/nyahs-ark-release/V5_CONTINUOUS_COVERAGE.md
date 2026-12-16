@@ -356,6 +356,7 @@
 | Assistance referral command read | Assistance referral command read | LOCAL_TESTED |
 | Assistance referral approval command read | Assistance referral approval command read | LOCAL_TESTED |
 | Accessibility profile command read | Accessibility profile command read | LOCAL_TESTED |
+| Accommodation request command read | Accommodation request command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

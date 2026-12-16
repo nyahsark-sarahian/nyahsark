@@ -74,6 +74,13 @@
       </label>
       <button class="button" type="submit">Submit request</button>
     </form>
+    <form id="request-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded request</button>
+      <p class="form-note">The request and summary stay hidden. Software does not approve or deny. Diagnosis is not captured. Faith is not inferred.</p>
+    </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your requests</h2>
       <p id="request-list-copy" data-surface-copy>No accommodation requests are listed.</p>

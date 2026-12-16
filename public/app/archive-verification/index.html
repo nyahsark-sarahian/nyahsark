@@ -149,6 +149,13 @@
       </label>
       <button class="button" type="submit">Verify transcription</button>
     </form>
+    <form id="verify-command-read-form" class="panel">
+      <label>Verification request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read verification command</button>
+      <p class="form-note">The review, segment, reviewer, and rationale stay hidden. The draft segment command stays a draft.</p>
+    </form>
     <section id="review-result" class="panel" data-state="empty">
       <h2>Review</h2>
       <p id="review-result-copy" data-surface-copy>No review is open.</p>

@@ -399,6 +399,7 @@
 | Archive command read | Archive command read | LOCAL_TESTED |
 | Document command read | Document command read | LOCAL_TESTED |
 | Segment command read | Segment command read | LOCAL_TESTED |
+| Verification command read | Verification command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

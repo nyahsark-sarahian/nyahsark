@@ -32808,6 +32808,93 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(segmentCommandAfterVerify.payload).includes('VERIFY_SEGMENT'), false);
   assert.equal(JSON.stringify(segmentCommandAfterVerify.payload).includes('HUMAN_VERIFIED'), false);
   assert.equal(JSON.stringify(segmentCommandAfterVerify.payload).includes('A palaeographer confirmed the damaged letters against the source checksum.'), false);
+  const eavVerifyStored = await env.DB.prepare(
+    'SELECT action, result_json FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-rev-000000001').first();
+  const eavVerifyPrior = JSON.parse(eavVerifyStored.result_json);
+  assert.equal(eavVerifyStored.action, 'VERIFY_SEGMENT');
+  assert.equal(eavVerifyPrior.status, 'HUMAN_VERIFIED');
+  assert.equal(eavVerifyPrior.decision, 'VERIFY');
+  assert.equal(eavVerifyPrior.publishable, true);
+  assert.equal(eavVerifyPrior.version, 2);
+  assert.equal(eavVerifyPrior.faith_scope, 'CATHOLIC');
+  assert.equal(eavVerifyPrior.rationale, 'A palaeographer confirmed the damaged letters against the source checksum.');
+  assert.equal(typeof eavVerifyPrior.reviewer_subject, 'string');
+  assert.equal(eavVerifyPrior.reviewer_subject.length > 0, true);
+  assert.equal(typeof eavVerifyPrior.content_hash, 'string');
+  assert.equal(eavVerifyPrior.confession_content, undefined);
+  assert.equal(eavVerifyPrior.eligibility_implied, undefined);
+  assert.equal(eavVerifyPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-seg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/command?request_id=http-eav-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/review?request_id=http-eav-rev-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEavVerifyCommand = await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001', {token: ownerToken});
+  assert.equal(readEavVerifyCommand.response.status, 200);
+  assert.equal(readEavVerifyCommand.payload.found, true);
+  assert.equal(readEavVerifyCommand.payload.action, 'VERIFY_SEGMENT');
+  assert.equal(readEavVerifyCommand.payload.status, 'HUMAN_VERIFIED');
+  assert.equal(readEavVerifyCommand.payload.decision, 'VERIFY');
+  assert.equal(readEavVerifyCommand.payload.version, 2);
+  assert.equal(readEavVerifyCommand.payload.publishable, true);
+  assert.equal(readEavVerifyCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEavVerifyCommand.payload.eligibility_implied, false);
+  assert.equal(readEavVerifyCommand.payload.confession_content, false);
+  assert.equal(readEavVerifyCommand.payload.autonomous, false);
+  assert.equal(readEavVerifyCommand.payload.autonomous_theology, false);
+  assert.equal(readEavVerifyCommand.payload.teaching_authority, false);
+  assert.equal(readEavVerifyCommand.payload.canonical_outcome, false);
+  assert.equal(readEavVerifyCommand.payload.live_email, false);
+  assert.equal(readEavVerifyCommand.payload.live_email_sent, false);
+  assert.equal(readEavVerifyCommand.payload.internal_notes_exposed, false);
+  assert.equal(readEavVerifyCommand.payload.public, false);
+  assert.equal(readEavVerifyCommand.payload.faith_inferred, false);
+  assert.equal(readEavVerifyCommand.payload.photo_attached, false);
+  assert.equal(readEavVerifyCommand.payload.payment_executed, false);
+  assert.equal(readEavVerifyCommand.payload.catalog_published, false);
+  assert.equal(readEavVerifyCommand.payload.theology_decided, false);
+  assert.equal(readEavVerifyCommand.payload.mark_paid, false);
+  assert.equal(readEavVerifyCommand.payload.emergency_dispatch, false);
+  assert.equal(readEavVerifyCommand.payload.identity_verified, false);
+  assert.equal(readEavVerifyCommand.payload.kyc_live, false);
+  assert.equal(readEavVerifyCommand.payload.payments_enabled, false);
+  assert.equal(readEavVerifyCommand.payload.file_uploaded, false);
+  assert.equal(readEavVerifyCommand.payload.live_storage, false);
+  assert.equal(readEavVerifyCommand.payload.money_moved, false);
+  assert.equal(readEavVerifyCommand.payload.can_publish, false);
+  assert.equal(readEavVerifyCommand.payload.review_id, undefined);
+  assert.equal(readEavVerifyCommand.payload.segment_id, undefined);
+  assert.equal(readEavVerifyCommand.payload.reviewer_subject, undefined);
+  assert.equal(readEavVerifyCommand.payload.reviewer, undefined);
+  assert.equal(readEavVerifyCommand.payload.rationale, undefined);
+  assert.equal(readEavVerifyCommand.payload.content_hash, undefined);
+  assert.equal(readEavVerifyCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenEavVerify = JSON.stringify(readEavVerifyCommand.payload);
+  assert.equal(hiddenEavVerify.includes(archiveReviewHttp.payload.review_id), false);
+  assert.equal(hiddenEavVerify.includes(archiveSegmentHttp.payload.segment_id), false);
+  assert.equal(hiddenEavVerify.includes(eavVerifyPrior.reviewer_subject), false);
+  assert.equal(hiddenEavVerify.includes('A palaeographer confirmed the damaged letters against the source checksum.'), false);
+  assert.equal(hiddenEavVerify.includes(eavVerifyPrior.content_hash), false);
+  assert.equal(hiddenEavVerify.includes('DRAFT'), false);
+  assert.equal(hiddenEavVerify.includes('CREATE_SEGMENT'), false);
+  assert.equal(hiddenEavVerify.includes('CATALOG_APPROVED'), false);
+  const segmentCommandAfterVerifyRead = await call(env, '/api/app/archive-verification/segments/command?request_id=http-eav-seg-000000001', {token: ownerToken});
+  assert.equal(segmentCommandAfterVerifyRead.response.status, 200);
+  assert.equal(segmentCommandAfterVerifyRead.payload.action, 'CREATE_SEGMENT');
+  assert.equal(segmentCommandAfterVerifyRead.payload.status, 'DRAFT');
+  assert.equal(segmentCommandAfterVerifyRead.payload.publishable, false);
+  assert.equal(JSON.stringify(segmentCommandAfterVerifyRead.payload).includes('HUMAN_VERIFIED'), false);
+  assert.equal(JSON.stringify(segmentCommandAfterVerifyRead.payload).includes('VERIFY_SEGMENT'), false);
   const verifiedSegmentHttp = await call(
     env,
     `/api/app/archive-verification/segment?segment_id=${archiveSegmentHttp.payload.segment_id}`,
@@ -32845,6 +32932,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(archiveInconsistencyHttp.response.status, 201);
   assert.equal(archiveInconsistencyHttp.payload.presented_as_fact, false);
+  const verifyCommandAfterInconsistency = await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001', {token: ownerToken});
+  assert.equal(verifyCommandAfterInconsistency.response.status, 200);
+  assert.equal(verifyCommandAfterInconsistency.payload.action, 'VERIFY_SEGMENT');
+  assert.equal(verifyCommandAfterInconsistency.payload.status, 'HUMAN_VERIFIED');
+  assert.equal(verifyCommandAfterInconsistency.payload.publishable, true);
+  assert.equal(verifyCommandAfterInconsistency.payload.version, 2);
+  assert.equal(JSON.stringify(verifyCommandAfterInconsistency.payload).includes('CREATE_INCONSISTENCY'), false);
+  assert.equal(JSON.stringify(verifyCommandAfterInconsistency.payload).includes('The charter names one donor.'), false);
   const inconsistencyHttpDetail = await call(
     env,
     `/api/app/archive-verification/inconsistency?inconsistency_id=${archiveInconsistencyHttp.payload.inconsistency_id}`,

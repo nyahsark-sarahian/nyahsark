@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Open project</button>
     </form>
+    <form id="project-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded project</button>
+      <p class="form-note">The project, title, topic, and traditions stay hidden. Ranking stays off. Faith is not inferred.</p>
+    </form>
     <section id="project-list" class="panel" data-state="empty">
       <h2>Your projects</h2>
       <p id="project-list-copy" data-surface-copy>No comparison projects are listed. Ranking is not allowed.</p>

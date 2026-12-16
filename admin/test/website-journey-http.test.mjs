@@ -28071,6 +28071,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       traditions: ['Catholic', 'Orthodox']
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ecumenical_research_commands WHERE request_id=?'
+  ).bind('http-ecu-prj-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000002', {token: ownerToken})).response.status, 404);
   const ecumenicalProject = await call(env, '/api/app/ecumenical-research/projects', {
     method: 'POST',
     token: buyer.token,
@@ -28103,6 +28107,83 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedEcumenicalProject.response.status, 200);
   assert.equal(replayedEcumenicalProject.payload.idempotent, true);
+  const ecumenicalProjectStored = await env.DB.prepare(
+    'SELECT action, result_json FROM ecumenical_research_commands WHERE request_id=?'
+  ).bind('http-ecu-prj-000000001').first();
+  const ecumenicalProjectPrior = JSON.parse(ecumenicalProjectStored.result_json);
+  assert.equal(ecumenicalProjectStored.action, 'OPEN_PROJECT');
+  assert.equal(ecumenicalProjectPrior.status, 'OPEN');
+  assert.equal(ecumenicalProjectPrior.ranking_or_merge, false);
+  assert.equal(ecumenicalProjectPrior.faith_scope, 'CATHOLIC');
+  assert.equal(ecumenicalProjectPrior.autonomous, undefined);
+  assert.equal(ecumenicalProjectPrior.public, undefined);
+  assert.equal(ecumenicalProjectPrior.file_uploaded, undefined);
+  assert.equal(ecumenicalProjectPrior.money_moved, undefined);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects?request_id=http-ecu-prj-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/project?request_id=http-ecu-prj-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEcumenicalProjectCommand = await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001', {token: ownerToken});
+  assert.equal(readEcumenicalProjectCommand.response.status, 200);
+  assert.equal(readEcumenicalProjectCommand.payload.found, true);
+  assert.equal(readEcumenicalProjectCommand.payload.action, 'OPEN_PROJECT');
+  assert.equal(readEcumenicalProjectCommand.payload.status, 'OPEN');
+  assert.equal(readEcumenicalProjectCommand.payload.ranking_or_merge, false);
+  assert.equal(readEcumenicalProjectCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEcumenicalProjectCommand.payload.autonomous, false);
+  assert.equal(readEcumenicalProjectCommand.payload.autonomous_theology, false);
+  assert.equal(readEcumenicalProjectCommand.payload.teaching_authority, false);
+  assert.equal(readEcumenicalProjectCommand.payload.canonical_outcome, false);
+  assert.equal(readEcumenicalProjectCommand.payload.live_email, false);
+  assert.equal(readEcumenicalProjectCommand.payload.live_email_sent, false);
+  assert.equal(readEcumenicalProjectCommand.payload.internal_notes_exposed, false);
+  assert.equal(readEcumenicalProjectCommand.payload.public, false);
+  assert.equal(readEcumenicalProjectCommand.payload.faith_inferred, false);
+  assert.equal(readEcumenicalProjectCommand.payload.photo_attached, false);
+  assert.equal(readEcumenicalProjectCommand.payload.payment_executed, false);
+  assert.equal(readEcumenicalProjectCommand.payload.catalog_published, false);
+  assert.equal(readEcumenicalProjectCommand.payload.theology_decided, false);
+  assert.equal(readEcumenicalProjectCommand.payload.mark_paid, false);
+  assert.equal(readEcumenicalProjectCommand.payload.emergency_dispatch, false);
+  assert.equal(readEcumenicalProjectCommand.payload.identity_verified, false);
+  assert.equal(readEcumenicalProjectCommand.payload.kyc_live, false);
+  assert.equal(readEcumenicalProjectCommand.payload.payments_enabled, false);
+  assert.equal(readEcumenicalProjectCommand.payload.file_uploaded, false);
+  assert.equal(readEcumenicalProjectCommand.payload.live_storage, false);
+  assert.equal(readEcumenicalProjectCommand.payload.money_moved, false);
+  assert.equal(readEcumenicalProjectCommand.payload.can_publish, false);
+  assert.equal(readEcumenicalProjectCommand.payload.project_id, undefined);
+  assert.equal(readEcumenicalProjectCommand.payload.title, undefined);
+  assert.equal(readEcumenicalProjectCommand.payload.topic_summary, undefined);
+  assert.equal(readEcumenicalProjectCommand.payload.traditions, undefined);
+  assert.equal(readEcumenicalProjectCommand.payload.owner_subject, undefined);
+  assert.equal(readEcumenicalProjectCommand.payload.content_hash, undefined);
+  assert.equal(readEcumenicalProjectCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes(ecumenicalProject.payload.project_id), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('Baptism'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('without ranking'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('Lutheran'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('Orthodox'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('Catholic'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('FLAG_ANOMALY'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('BLOCKED'), false);
+  assert.equal(JSON.stringify(readEcumenicalProjectCommand.payload).includes('RECORD_REVIEW'), false);
+  const ecumenicalProjectListCommand = await call(env, '/api/app/ecumenical-research/projects', {token: buyer.token});
+  assert.equal(ecumenicalProjectListCommand.response.status, 200);
+  assert.equal(ecumenicalProjectListCommand.payload.state, 'ready');
+  assert.equal('topic_summary' in ecumenicalProjectListCommand.payload.items[0], false);
+  assert.equal(ecumenicalProjectListCommand.payload.items[0].status, 'OPEN');
+  assert.equal(ecumenicalProjectListCommand.payload.items[0].title, 'Baptism comparison');
+  assert.equal(ecumenicalProjectListCommand.payload.items[0].project_id, ecumenicalProject.payload.project_id);
   assert.equal((await call(env, '/api/app/ecumenical-research/sources', {
     method: 'POST',
     token: buyer.token,
@@ -28132,6 +28213,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(ecumenicalSource.response.status, 201);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-src-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-src-000000002', {token: ownerToken})).response.status, 404);
+  const ecumenicalProjectCommandAfterSource = await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001', {token: ownerToken});
+  assert.equal(ecumenicalProjectCommandAfterSource.response.status, 200);
+  assert.equal(ecumenicalProjectCommandAfterSource.payload.action, 'OPEN_PROJECT');
+  assert.equal(ecumenicalProjectCommandAfterSource.payload.status, 'OPEN');
+  assert.equal(ecumenicalProjectCommandAfterSource.payload.ranking_or_merge, false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterSource.payload).includes('PUBLISH_SOURCE'), false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterSource.payload).includes('Catechism'), false);
   const ecumenicalSourceDetail = await call(
     env,
     `/api/app/ecumenical-research/source?source_id=${ecumenicalSource.payload.source_id}`,
@@ -28166,6 +28256,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(ecumenicalReview.response.status, 201);
   assert.equal(ecumenicalReview.payload.publication_allowed, false);
+  assert.equal((await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-rev-000000001', {token: ownerToken})).response.status, 404);
+  const ecumenicalProjectCommandAfterReview = await call(env, '/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001', {token: ownerToken});
+  assert.equal(ecumenicalProjectCommandAfterReview.response.status, 200);
+  assert.equal(ecumenicalProjectCommandAfterReview.payload.action, 'OPEN_PROJECT');
+  assert.equal(ecumenicalProjectCommandAfterReview.payload.status, 'OPEN');
+  assert.equal(ecumenicalProjectCommandAfterReview.payload.ranking_or_merge, false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterReview.payload).includes('RECORD_REVIEW'), false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterReview.payload).includes('BLOCKED'), false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterReview.payload).includes('FLAG_ANOMALY'), false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterReview.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterReview.payload).includes('chrismation'), false);
+  assert.equal(JSON.stringify(ecumenicalProjectCommandAfterReview.payload).includes(ecumenicalProject.payload.project_id), false);
   const ecumenicalReviewDetail = await call(
     env,
     `/api/app/ecumenical-research/review?review_id=${ecumenicalReview.payload.review_id}`,

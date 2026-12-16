@@ -365,6 +365,7 @@
 | Financial report command read | Financial report command read | LOCAL_TESTED |
 | Financial anomaly command read | Financial anomaly command read | LOCAL_TESTED |
 | Financial resolution command read | Financial resolution command read | LOCAL_TESTED |
+| Ecumenical project command read | Ecumenical project command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

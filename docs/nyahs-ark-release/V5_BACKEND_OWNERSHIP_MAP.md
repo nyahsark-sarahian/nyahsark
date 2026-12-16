@@ -392,6 +392,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Financial report command read | Financial report command read | FamilyTies HTTP 1/1 |
 | Financial anomaly command read | Financial anomaly command read | FamilyTies HTTP 1/1 |
 | Financial resolution command read | Financial resolution command read | FamilyTies HTTP 1/1 |
+| Ecumenical project command read | Ecumenical project command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

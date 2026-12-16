@@ -1428,6 +1428,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ecumenical, /\/api\/app\/ecumenical-research\/sources/);
   assert.match(ecumenical, /\/api\/app\/ecumenical-research\/reviews/);
   assert.match(ecumenical, /Ranking is not allowed/);
+  assert.match(ecumenical, /project-command-read-form/);
   assert.match(ecumenical, /This is not autonomous theology/);
   assert.match(ecumenical, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(ecumenical, /data-app-state="empty"/);
@@ -5582,6 +5583,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?fund_id=fin-fnd-fund-0000000000001');
   const ecumenicalProjects = await proxyPublicRequest(request('/api/app/ecumenical-research/projects'), env);
   assert.equal(ecumenicalProjects.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/projects');
+  assert.equal(new URL(observed.url).search, '');
+  const ecumenicalProjectCommand = await proxyPublicRequest(request('/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001'), env);
+  assert.equal(ecumenicalProjectCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/projects/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ecu-prj-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects/command?request_id=http-ecu-prj-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects?request_id=http-ecu-prj-000000001'), env)).status, 404);
+  const ecumenicalProjectsStill = await proxyPublicRequest(request('/api/app/ecumenical-research/projects'), env);
+  assert.equal(ecumenicalProjectsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/projects');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects?foo=1', {
     method: 'POST',
     body: '{}'

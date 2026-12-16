@@ -1195,6 +1195,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /charity-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/charity/);
   assert.match(charities, /\/api\/app\/catholic-charities\/programs/);
+  assert.match(charities, /program-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/program/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparisons/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparison/);
@@ -4120,6 +4121,23 @@ test('member listing, folder, and submission searches fail closed except exact T
     env
   );
   assert.equal(charityProgramsKind.status, 200);
+  assert.equal(new URL(observed.url).search, '?program_kind=ASSISTANCE');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/programs?request_id=http-chn-prg-0000001'), env)).status, 404);
+  const charityProgramCommand = await proxyPublicRequest(
+    request('/api/app/catholic-charities/programs/command?request_id=http-chn-prg-0000001'),
+    env
+  );
+  assert.equal(charityProgramCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/programs/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-chn-prg-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/programs/command?request_id=http-chn-prg-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/programs/command'), env)).status, 404);
+  const charityProgramsStill = await proxyPublicRequest(
+    request('/api/app/catholic-charities/programs?program_kind=ASSISTANCE'),
+    env
+  );
+  assert.equal(charityProgramsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/programs');
   assert.equal(new URL(observed.url).search, '?program_kind=ASSISTANCE');
   const charityProgram = await proxyPublicRequest(
     request('/api/app/catholic-charities/program?program_id=chn-prg-program-0000000001'),

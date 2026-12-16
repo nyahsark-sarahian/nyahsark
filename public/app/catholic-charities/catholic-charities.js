@@ -258,6 +258,27 @@ document.getElementById('publish-charity-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('program-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/catholic-charities/programs/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('program-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Program command read. The program, charity, slug, title, summary, and account stay hidden. Eligibility is not guaranteed. Aid is not promised. Live payment is off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The program command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-program-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

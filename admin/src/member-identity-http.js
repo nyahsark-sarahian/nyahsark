@@ -1461,6 +1461,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catholic-charities/command',
   '/api/app/catholic-charities/charity',
   '/api/app/catholic-charities/programs',
+  '/api/app/catholic-charities/programs/command',
   '/api/app/catholic-charities/program',
   '/api/app/catholic-charities/comparisons',
   '/api/app/catholic-charities/comparison',
@@ -2151,6 +2152,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/catholic-charities/command',
   '/api/app/catholic-charities/charity',
   '/api/app/catholic-charities/programs',
+  '/api/app/catholic-charities/programs/command',
   '/api/app/catholic-charities/program',
   '/api/app/catholic-charities/comparison',
   '/api/app/catholic-charities/inquiry',
@@ -18145,6 +18147,7 @@ async function dispatchMember(request, env, url) {
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/programs') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberCharityPrograms(
       env.DB,
@@ -18163,6 +18166,63 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('program_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catholic-charities/programs/command') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM charity_navigator_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const kinds = new Set(['ASSISTANCE', 'GIVING', 'VOLUNTEER', 'OTHER']);
+    if (
+      !saved || typeof saved !== 'object' || prior.action !== 'PUBLISH_PROGRAM' || saved.status !== 'PUBLISHED'
+      || !kinds.has(saved.program_kind)
+    ) {
+      throw new HttpError(404, 'Charity program command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'PUBLISHED',
+      program_kind: saved.program_kind,
+      eligibility_guaranteed: false,
+      aid_promised: false,
+      live_payment: false,
+      can_publish: false,
+      file_uploaded: false,
+      live_storage: false,
+      kyc_live: false,
+      payments_enabled: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

@@ -36,9 +36,24 @@ function rejectCharged(payload) {
   return payload;
 }
 
-function rejectSettledBudget(payload) {
+function rejectSettledBudget(payload, expected = {}) {
   rejectCharged(payload);
   if (Number(payload?.settled_cents) > 0) {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  if (payload?.currency_code && payload.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  if (payload?.faith_scope && payload.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  if (expected.year != null && payload?.budget_year != null && Number(payload.budget_year) !== expected.year) {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  if (expected.annualBudgetCents != null && payload?.annual_budget_cents != null && Number(payload.annual_budget_cents) !== expected.annualBudgetCents) {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  if (payload?.basis && payload.basis !== 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS') {
     throw new Error('Offertory app refused a charged budget.');
   }
   return payload;
@@ -1160,15 +1175,15 @@ export function createOffertoryShell({client, session} = {}) {
         const year = parsedBudgetYear();
         const annualBudgetCents = parseAmountToCents(budgetText);
         if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
-        const current = rejectSettledBudget(await client.getBudget(year));
+        const current = rejectSettledBudget(await client.getBudget(year), {year});
         const posted = rejectSettledBudget(await client.setBudget({
           requestId: newRequestId('ofr'),
           budgetYear: year,
           annualBudgetCents,
           expectedVersion: current.budget_id ? Number(current.version || 0) : 0
-        }));
-        const listed = rejectSettledBudget(await client.getBudget(year));
-        budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id));
+        }), {year, annualBudgetCents});
+        const listed = rejectSettledBudget(await client.getBudget(year), {year, annualBudgetCents});
+        budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id), {year, annualBudgetCents});
         route = 'budget-record';
         phase = 'success';
         status = `Budget saved for ${year}. Remaining is planned minus settled 0.00. Nothing was charged.`;
@@ -1183,8 +1198,8 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           budgetYear: year,
           dailySetAsideCents
-        }));
-        budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id));
+        }), {year});
+        budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id), {year});
         route = 'budget-record';
         phase = budget.empty && !budget.budget_id ? 'empty' : 'success';
         status = `Daily set-aside saved for ${year}. Money is not held. Nothing was charged.`;
@@ -1194,7 +1209,7 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         requireAllocatableFund();
         const year = parsedBudgetYear();
-        const current = rejectSettledBudget(await client.getBudget(year));
+        const current = rejectSettledBudget(await client.getBudget(year), {year});
         const amountCents = Number(current.daily_set_aside_cents || 0);
         if (!Number.isInteger(amountCents) || amountCents < 100) {
           throw new Error('Save a daily set-aside of at least $1.00 first.');

@@ -905,6 +905,27 @@ document.getElementById('catalog-order-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('catalog-order-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/catalog/order?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catalog move read. Titles stay hidden. No Hebrew goods were created and no payment was taken.'
+        : (result?.error || 'The catalog move could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('catalog-lifecycle-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

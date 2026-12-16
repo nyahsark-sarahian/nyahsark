@@ -2530,6 +2530,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/catalog/order') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;
+    if (params.has('request_id')) {
+      const requestId = params.get('request_id');
+      if (!requestId || params.getAll('request_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+      if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+      return `?request_id=${encodeURIComponent(requestId)}`;
+    }
     if (params.has('storefront_key') && params.has('storefront')) return null;
     const keys = [...params.keys()];
     const allowed = new Set(['page', 'storefront_key', 'storefront']);

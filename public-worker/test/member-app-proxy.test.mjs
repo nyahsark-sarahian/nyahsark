@@ -649,6 +649,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /No goods were created/);
   assert.match(cart, /catalog-order-list/);
   assert.match(cart, /catalog-order-form/);
+  assert.match(cart, /catalog-order-read-form/);
   assert.match(cart, /catalog-lifecycle-form/);
   assert.match(cart, /catalog-seo-form/);
   assert.match(cart, /catalog-seo-update-form/);
@@ -6168,6 +6169,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?page=1', {headers}), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?page=0', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?foo=1', {headers}), env)).status, 404);
+  const catalogOrderRead = await proxyPublicRequest(request('/api/app/catalog/order?request_id=http-order-move-0001', {headers}), env);
+  assert.equal(catalogOrderRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/order');
+  assert.equal(new URL(observed.url).search, '?request_id=http-order-move-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

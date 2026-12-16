@@ -3821,6 +3821,59 @@ async function dispatchMember(request, env, url) {
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/order') {
+    const requestId = url.searchParams.get('request_id');
+    if (requestId) {
+      const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+      if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+      const allowed = new Set(['request_id', 'payment_executed', 'live_payment_executed', 'live_email_sent']);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+        if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+      }
+      if (
+        url.searchParams.get('payment_executed') === 'true'
+        || url.searchParams.get('live_payment_executed') === 'true'
+        || url.searchParams.get('live_email_sent') === 'true'
+      ) {
+        throw new HttpError(400, 'Payment and live email stay off');
+      }
+      if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+      const prior = await env.DB.prepare(
+        `SELECT event.event_kind, event.from_version, event.to_version, storefront.storefront_key
+         FROM catalog_storefront_membership_order_commands command
+         JOIN catalog_storefront_membership_order_events event
+           ON event.command_id=command.id AND event.event_kind='REORDERED'
+         JOIN commerce_storefronts storefront
+           ON storefront.id=command.storefront_id AND storefront.storefront_key='CATHOLIC_CHRISTIAN'
+         WHERE command.id=?`
+      ).bind(requestId).first();
+      const fromVersion = Number(prior?.from_version);
+      const toVersion = Number(prior?.to_version);
+      if (
+        !prior
+        || prior.event_kind !== 'REORDERED'
+        || prior.storefront_key !== 'CATHOLIC_CHRISTIAN'
+        || !Number.isSafeInteger(fromVersion)
+        || !Number.isSafeInteger(toVersion)
+        || toVersion !== fromVersion + 1
+      ) {
+        throw new HttpError(404, 'Catalog order move not found');
+      }
+      return publicJson({
+        found: true,
+        storefront_key: 'CATHOLIC_CHRISTIAN',
+        reordered: true,
+        order_version: toVersion,
+        payment_executed: false,
+        hebrew_goods_invented: false,
+        catalog_published: false,
+        live_payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false,
+        theology_decided: false
+      }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
     const keys = [...url.searchParams.keys()];
     const allowed = new Set(['page', 'storefront_key', 'storefront']);
     if (url.searchParams.has('storefront_key') && url.searchParams.has('storefront')) {

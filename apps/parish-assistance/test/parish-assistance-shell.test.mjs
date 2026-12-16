@@ -4786,6 +4786,61 @@ test('Parish assistance accommodation reload refuses an emailed contact', async 
   assert.equal(reads, 1);
 });
 
+test('Parish assistance notice failure refuses a different safe copy', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getNotice() {
+        reads += 1;
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', safe_copy: 'Request received in-app.', delivery_state: 'QUEUED', channel: 'IN_APP', live_email: false, sensitive_payload: false};
+      },
+      async failNotice() {
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', safe_copy: 'Sent by email.', delivery_state: 'FAILED', channel: 'IN_APP', live_email: false, sensitive_payload: false};
+      }
+    }
+  });
+  await shell.openNotice('delivery-aaaaaaaa');
+  const before = reads;
+  const failed = shell.markNoticeFailed('delivery-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance notice failure reload refuses a different safe copy', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getNotice() {
+        reads += 1;
+        if (reads === 1) {
+          return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', safe_copy: 'Request received in-app.', delivery_state: 'QUEUED', channel: 'IN_APP', live_email: false, sensitive_payload: false};
+        }
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', safe_copy: 'Sent by email.', delivery_state: 'FAILED', channel: 'IN_APP', live_email: false, sensitive_payload: false};
+      },
+      async failNotice() {
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', safe_copy: 'Request received in-app.', delivery_state: 'FAILED', channel: 'IN_APP', live_email: false, sensitive_payload: false};
+      }
+    }
+  });
+  await shell.openNotice('delivery-aaaaaaaa');
+  const before = reads;
+  const failed = shell.markNoticeFailed('delivery-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, before + 1);
+});
+
 test('Parish assistance notice failure refuses a different template', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

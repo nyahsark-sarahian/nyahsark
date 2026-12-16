@@ -1865,6 +1865,10 @@ export function createRosaryShell({session, client} = {}) {
         const memorialId = created.memorial_id || created.intent_id;
         const listed = rejectMemorialList(rejectMemorialWrite(await client.listMemorials()), memorialId);
         memorials = Array.isArray(listed.items) ? listed.items : [];
+        const listedMemorial = memorials.find((item) => (item?.memorial_id || item?.intent_id) === memorialId);
+        if (listedMemorial?.amount_cents != null && Number(listedMemorial.amount_cents) !== sentAmount) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         selectedMemorial = rejectMemorialClosed(rejectMemorialWrite(await client.getMemorial(memorialId)));
         const loadedMemorialId = selectedMemorial?.memorial_id || selectedMemorial?.intent_id;
         if (memorialId && loadedMemorialId && loadedMemorialId !== memorialId) {

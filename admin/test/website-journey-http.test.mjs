@@ -3946,6 +3946,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedPolicy.payload.shipment_created, false);
   assert.equal(savedPolicy.payload.idempotent, false);
   assert.equal(JSON.stringify(savedPolicy.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/stock-policies?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/stock-policies?request_id=http-stock-policy-01', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/stock-policies?request_id=http-stock-policy-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/stock-policies?request_id=http-stock-policy-01&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/stock-policies?request_id=http-stock-policy-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readPolicy = await call(env, '/api/app/orders/stock-policies?request_id=http-stock-policy-01', {token: ownerToken});
+  assert.equal(readPolicy.response.status, 200);
+  assert.equal(readPolicy.payload.found, true);
+  assert.equal(readPolicy.payload.stock_policy, 'STOCKED');
+  assert.equal(readPolicy.payload.estimate_kind, 'NOT_APPLICABLE');
+  assert.equal(readPolicy.payload.guaranteed, false);
+  assert.equal(readPolicy.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readPolicy.payload.catalog_published, false);
+  assert.equal(readPolicy.payload.payment_executed, false);
+  assert.equal(readPolicy.payload.shipment_created, false);
+  assert.equal(readPolicy.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readPolicy.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readPolicy.payload).includes('lead_time'), false);
+  assert.equal(JSON.stringify(readPolicy.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(readPolicy.payload).includes(policyMembership), false);
   const policyReplay = await call(env, '/api/app/orders/stock-policies', {
     method: 'POST',
     token: ownerToken,

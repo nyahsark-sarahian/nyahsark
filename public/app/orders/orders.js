@@ -1690,6 +1690,27 @@ document.getElementById('stock-policy-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('stock-policy-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/stock-policies?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('lead-time-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stock policy read. The membership stays unpublished. No payment was taken.'
+        : (result?.error || 'The stock policy could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadProductKinds() {
   const panel = document.getElementById('product-kind-list');
   if (!panel) return;

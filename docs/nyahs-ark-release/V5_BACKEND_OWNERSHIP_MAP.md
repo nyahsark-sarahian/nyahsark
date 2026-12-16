@@ -209,6 +209,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic reservation release read | Catholic reservation release read | persona HTTP 1/1 |
 | Catholic material pool read | Catholic material pool read | persona HTTP 1/1 |
 | Catholic work date read | Catholic work date read | persona HTTP 1/1 |
+| Catholic stock policy read | Catholic stock policy read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

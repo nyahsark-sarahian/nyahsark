@@ -293,6 +293,42 @@
       <button class="button" type="submit">Check marketplace gate</button>
     </form>
 
+    <section id="delay-list" class="panel" data-state="empty">
+      <h2>Promise delay notices</h2>
+      <p id="delay-list-copy" data-surface-copy>No Catholic promise delay is open. A notice does not email anyone and does not move money.</p>
+    </section>
+    <section id="delay-detail" class="panel" data-state="empty">
+      <h2>Delay notice</h2>
+      <p id="delay-detail-copy" data-surface-copy>No delay notice is open. The customer is not emailed.</p>
+    </section>
+    <form id="delay-form" class="panel">
+      <h2>Record a later promise</h2>
+      <p>Owner only. The new date must be later. No email is sent and no money moves.</p>
+      <label>Reservation
+        <input name="reservation_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>New promise date
+        <input name="new_promise_date" type="date" required>
+      </label>
+      <label>Reason
+        <select name="reason_code" required>
+          <option value="MATERIAL_DELAY">Material delay</option>
+          <option value="CAPACITY_SHIFT">Capacity shift</option>
+          <option value="QUALITY_HOLD">Quality hold</option>
+          <option value="CARRIER_DELAY">Carrier delay</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record delay</button>
+    </form>
+    <form id="delay-ack-form" class="panel">
+      <h2>Acknowledge a delay</h2>
+      <p>Owner only. Acknowledgement stays in the app. The customer is not emailed.</p>
+      <label>Notice
+        <input name="notice_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Acknowledge delay</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

@@ -857,7 +857,11 @@ import {
   getMemberCartRetention,
   listMemberCartRetention,
   listMemberCartSwitchChecks,
-  recordMemberCartSwitchCheck
+  recordMemberCartSwitchCheck,
+  acknowledgeMemberMtoDelay,
+  getMemberMtoDelay,
+  listMemberMtoDelays,
+  recordMemberMtoDelay
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -1020,6 +1024,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/boundary',
   '/api/app/orders/boundaries/catholic-only',
   '/api/app/orders/boundaries/marketplace',
+  '/api/app/orders/delays',
+  '/api/app/orders/delay',
+  '/api/app/orders/delays/acknowledge',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1652,6 +1659,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/variants',
   '/api/app/orders/variant',
   '/api/app/orders/boundary',
+  '/api/app/orders/delay',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3412,6 +3420,54 @@ async function dispatchMember(request, env, url) {
     const body = await readJson(request, 4 * 1024);
     const result = await checkMemberMarketplaceGate(env.DB, principal, {
       requestId: body.request_id,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/delays') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberMtoDelays(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/delay') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'notice_id' || url.searchParams.getAll('notice_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberMtoDelay(
+      env.DB,
+      principal,
+      url.searchParams.get('notice_id')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/delays') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await recordMemberMtoDelay(env.DB, principal, {
+      requestId: body.request_id,
+      reservationId: body.reservation_id,
+      newPromiseDate: body.new_promise_date,
+      reasonCode: body.reason_code,
+      customerNotified: body.customer_notified,
+      liveEmailSent: body.live_email_sent,
+      moneyMoved: body.money_moved,
+      paymentExecuted: body.payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/delays/acknowledge') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await acknowledgeMemberMtoDelay(env.DB, principal, {
+      requestId: body.request_id,
+      noticeId: body.notice_id,
+      customerNotified: body.customer_notified,
+      liveEmailSent: body.live_email_sent,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});

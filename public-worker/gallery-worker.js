@@ -540,6 +540,9 @@ function publicRoute(pathname, method) {
       '/api/app/orders/boundary': ['GET'],
       '/api/app/orders/boundaries/catholic-only': ['POST'],
       '/api/app/orders/boundaries/marketplace': ['POST'],
+      '/api/app/orders/delays': ['GET', 'POST'],
+      '/api/app/orders/delay': ['GET'],
+      '/api/app/orders/delays/acknowledge': ['POST'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -1199,6 +1202,8 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/cart/controls/reconcile'
           || pathname === '/api/app/cart/retention'
           || pathname === '/api/app/cart/switch/checks'
+          || pathname === '/api/app/orders/delays'
+          || pathname === '/api/app/orders/delays/acknowledge'
           || pathname === '/api/app/privacy/preferences'
           || pathname === '/api/app/privacy/preferences/revoke'
           || pathname === '/api/app/ops-health/snapshots'
@@ -2149,6 +2154,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const orderRef = params.get('order_ref');
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
       ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/delays' || url.pathname === '/api/app/orders/delays/acknowledge') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/delay') {
+    const noticeId = params.get('notice_id');
+    if (!noticeId || params.getAll('notice_id').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(noticeId)
+      ? `?notice_id=${encodeURIComponent(noticeId)}`
       : null;
   }
   if (url.pathname === '/api/app/cart/switch/checks' || url.pathname === '/api/app/cart/retention') {

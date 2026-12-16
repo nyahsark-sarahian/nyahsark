@@ -490,6 +490,12 @@ import {
   assertCartSwitchPreservation,
   listCartSwitchAssertions
 } from './storefront-checkout-context-service.js';
+import {
+  acknowledgeMtoDelayNotice,
+  getMtoDelayNotice,
+  listOpenMtoDelayTasks,
+  recordMtoPromiseDelay
+} from './storefront-mto-delay-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -1013,6 +1019,81 @@ export async function expireMemberCartRetention(database, principal, input) {
     ...retentionPayload(saved),
     idempotent: saved.idempotent
   };
+}
+
+function delayPayload(row) {
+  return {
+    notice_id: row.notice_id,
+    reservation_id: row.reservation_id,
+    previous_promise_date: row.previous_promise_date,
+    new_promise_date: row.new_promise_date,
+    reason_code: row.reason_code,
+    staff_task_status: row.staff_task_status,
+    customer_notified: false,
+    money_moved: false,
+    live_email_sent: false,
+    faith_scope: 'CATHOLIC'
+  };
+}
+
+const DELAY_REASONS = new Set(['MATERIAL_DELAY', 'CAPACITY_SHIFT', 'QUALITY_HOLD', 'CARRIER_DELAY']);
+
+export async function listMemberMtoDelays(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const listed = await listOpenMtoDelayTasks(database);
+  const items = (listed.items || []).map(delayPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    customer_notified: false,
+    money_moved: false,
+    live_email_sent: false,
+    items
+  };
+}
+
+export async function getMemberMtoDelay(database, principal, noticeId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return delayPayload(await getMtoDelayNotice(database, noticeId));
+}
+
+export async function recordMemberMtoDelay(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.customerNotified === true || input?.customer_notified === true || input?.liveEmailSent === true || input?.live_email_sent === true) {
+    fail(400, 'A delay notice does not email the customer');
+  }
+  if (input?.moneyMoved === true || input?.money_moved === true || input?.paymentExecuted === true || input?.payment_executed === true) {
+    fail(400, 'A delay notice does not move money');
+  }
+  const reason = input?.reasonCode || input?.reason_code;
+  if (!DELAY_REASONS.has(reason)) fail(400, 'Delay reason is invalid');
+  const saved = await recordMtoPromiseDelay(database, {
+    requestId: requestId(input?.requestId),
+    reservationId: input?.reservationId || input?.reservation_id,
+    newPromiseDate: input?.newPromiseDate || input?.new_promise_date,
+    reasonCode: reason
+  }, memberActor(principal));
+  return {...delayPayload(saved), idempotent: saved.idempotent};
+}
+
+export async function acknowledgeMemberMtoDelay(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.customerNotified === true || input?.customer_notified === true || input?.liveEmailSent === true || input?.live_email_sent === true) {
+    fail(400, 'A delay acknowledgement does not email the customer');
+  }
+  const noticeId = input?.noticeId || input?.notice_id;
+  const saved = await acknowledgeMtoDelayNotice(database, {
+    requestId: requestId(input?.requestId),
+    noticeId
+  }, memberActor(principal));
+  const detail = await getMtoDelayNotice(database, noticeId);
+  return {...delayPayload(detail), idempotent: saved.idempotent};
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

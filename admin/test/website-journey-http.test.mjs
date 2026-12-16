@@ -7,6 +7,12 @@ import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
+import {
+  reserveMtoCapacity,
+  setMembershipStockPolicy,
+  upsertMtoCapacitySlot,
+  upsertMtoMaterialPool
+} from '../src/storefront-stock-mto-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -1014,6 +1020,117 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(listedSwitch.payload.items[0].from_storefront_key, 'CATHOLIC_CHRISTIAN');
   assert.equal(listedSwitch.payload.items[0].to_storefront_key, 'HEBREW_JEWISH');
   assert.equal((await call(env, '/api/app/cart/switch/checks', {token: maker.token})).response.status, 403);
+  const emptyDelays = await call(env, '/api/app/orders/delays', {token: buyer.token});
+  assert.equal(emptyDelays.response.status, 200);
+  assert.equal(emptyDelays.payload.state, 'empty');
+  assert.equal(emptyDelays.payload.customer_notified, false);
+  assert.equal(emptyDelays.payload.money_moved, false);
+  assert.equal((await call(env, '/api/app/orders/delays?foo=1', {token: buyer.token})).response.status, 404);
+  const delayMembership = seedPublishedCatholic(sqlite, 'delay');
+  const ownerAccount = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='sandbox-owner'").get();
+  const ownerActor = {subject: ownerAccount.account_subject, ownerSubject: ownerAccount.account_subject};
+  await setMembershipStockPolicy(env.DB, {
+    requestId: 'http-delay-policy-01',
+    membershipId: delayMembership,
+    stockPolicy: 'MADE_TO_ORDER',
+    leadTimeDaysEstimate: 7
+  }, ownerActor);
+  const pool = await upsertMtoMaterialPool(env.DB, {
+    requestId: 'http-delay-pool-0001',
+    materialCode: 'oak-bead',
+    onHandUnits: 4
+  }, ownerActor);
+  const slot = await upsertMtoCapacitySlot(env.DB, {
+    requestId: 'http-delay-slot-0001',
+    workDate: '2026-12-20',
+    capacityUnits: 2
+  }, ownerActor);
+  const delayReservation = await reserveMtoCapacity(env.DB, {
+    requestId: 'http-delay-rsv-00001',
+    membershipId: delayMembership,
+    materialPoolId: pool.material_pool_id,
+    capacitySlotId: slot.capacity_slot_id,
+    materialUnits: 1,
+    capacityUnits: 1
+  }, ownerActor);
+  assert.equal((await call(env, '/api/app/orders/delays', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-delay-buyer',
+      reservation_id: delayReservation.reservation_id,
+      new_promise_date: '2026-12-27',
+      reason_code: 'MATERIAL_DELAY'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/delays', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-delay-mail',
+      reservation_id: delayReservation.reservation_id,
+      new_promise_date: '2026-12-27',
+      reason_code: 'MATERIAL_DELAY',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/delays', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-delay-pay',
+      reservation_id: delayReservation.reservation_id,
+      new_promise_date: '2026-12-27',
+      reason_code: 'MATERIAL_DELAY',
+      money_moved: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/delays', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-delay-hebr',
+      reservation_id: delayReservation.reservation_id,
+      new_promise_date: '2026-12-27',
+      reason_code: 'MATERIAL_DELAY',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const savedDelay = await call(env, '/api/app/orders/delays', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-delay-0001',
+      reservation_id: delayReservation.reservation_id,
+      new_promise_date: '2026-12-27',
+      reason_code: 'MATERIAL_DELAY'
+    }
+  });
+  assert.equal(savedDelay.response.status, 201);
+  assert.equal(savedDelay.payload.new_promise_date, '2026-12-27');
+  assert.equal(savedDelay.payload.customer_notified, false);
+  assert.equal(savedDelay.payload.money_moved, false);
+  assert.equal(savedDelay.payload.live_email_sent, false);
+  const listedDelays = await call(env, '/api/app/orders/delays', {token: buyer.token});
+  assert.equal(listedDelays.payload.items[0].notice_id, savedDelay.payload.notice_id);
+  const delayDetail = await call(
+    env,
+    `/api/app/orders/delay?notice_id=${savedDelay.payload.notice_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(delayDetail.response.status, 200);
+  assert.equal(delayDetail.payload.reason_code, 'MATERIAL_DELAY');
+  const acknowledged = await call(env, '/api/app/orders/delays/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-delay-ack-0001', notice_id: savedDelay.payload.notice_id}
+  });
+  assert.equal(acknowledged.response.status, 201);
+  assert.equal(acknowledged.payload.staff_task_status, 'ACKNOWLEDGED');
+  assert.equal(acknowledged.payload.customer_notified, false);
+  const afterAck = await call(env, '/api/app/orders/delays', {token: buyer.token});
+  assert.equal(afterAck.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/orders/delays', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

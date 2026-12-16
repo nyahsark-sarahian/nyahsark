@@ -161,6 +161,30 @@ export async function acknowledgeMtoDelayNotice(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function getMtoDelayNotice(database, noticeId) {
+  if (!database?.prepare) throw new HttpError(503, 'MTO delay notices are temporarily unavailable');
+  if (typeof noticeId !== 'string' || !ID_PATTERN.test(noticeId)) invalid('Notice is invalid');
+  const row = await database.prepare(
+    `SELECT id,reservation_id,previous_promise_date,new_promise_date,reason_code,staff_task_status,storefront_id
+     FROM commerce_mto_delay_notices WHERE id=?`
+  ).bind(noticeId).first();
+  if (!row || row.storefront_id !== CATHOLIC_STOREFRONT_ID) throw new HttpError(404, 'Delay notice not found');
+  const acknowledged = await database.prepare(
+    'SELECT notice_id FROM commerce_mto_delay_acknowledgements WHERE notice_id=?'
+  ).bind(row.id).first();
+  return {
+    notice_id: row.id,
+    reservation_id: row.reservation_id,
+    previous_promise_date: row.previous_promise_date,
+    new_promise_date: row.new_promise_date,
+    reason_code: row.reason_code,
+    staff_task_status: acknowledged ? 'ACKNOWLEDGED' : row.staff_task_status,
+    customer_notified: false,
+    money_moved: false,
+    faith_scope: 'CATHOLIC'
+  };
+}
+
 /** Staff-only read of delay notices that still need acknowledgement. */
 export async function listOpenMtoDelayTasks(database) {
   if (!database?.prepare) throw new HttpError(503, 'MTO delay notices are temporarily unavailable');

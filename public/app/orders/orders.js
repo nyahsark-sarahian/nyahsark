@@ -994,6 +994,81 @@ document.getElementById('boundary-market-form')?.addEventListener('submit', asyn
   }
 });
 
+async function loadDelays() {
+  const panel = document.getElementById('delay-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic promise delays…');
+  const listed = await authorizedJson('/api/app/orders/delays');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Delay notices could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.length} open delay notice${listed.payload.items.length === 1 ? '' : 's'}. No email was sent.`
+      : 'No Catholic promise delay is open. No email was sent.'
+  );
+}
+
+document.getElementById('delay-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/delays', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('mto-delay'),
+        reservation_id: form.elements.namedItem('reservation_id').value,
+        new_promise_date: form.elements.namedItem('new_promise_date').value,
+        reason_code: form.elements.namedItem('reason_code').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('delay-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Promise moved to ${result.new_promise_date}. No email was sent and no money moved.`
+        : (result?.error || 'Delay notice could not be recorded.')
+    );
+    if (response.ok) await loadDelays();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('delay-ack-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/delays/acknowledge', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('mto-delay-ack'),
+        notice_id: form.elements.namedItem('notice_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('delay-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Delay acknowledged in the app. The customer was not emailed.'
+        : (result?.error || 'Delay could not be acknowledged.')
+    );
+    if (response.ok) await loadDelays();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -1010,3 +1085,4 @@ if (document.getElementById('lead-time-list')) {
 if (document.getElementById('product-kind-list')) void loadProductKinds();
 if (document.getElementById('variant-list')) void loadVariants('ROSARY');
 if (document.getElementById('boundary-list')) void loadBoundaries();
+if (document.getElementById('delay-list')) void loadDelays();

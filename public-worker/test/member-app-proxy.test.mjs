@@ -411,6 +411,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /boundary-list/);
   assert.match(orders, /\/api\/app\/orders\/boundaries/);
   assert.match(orders, /Faith is not inferred/);
+  assert.match(orders, /delay-list/);
+  assert.match(orders, /\/api\/app\/orders\/delays/);
+  assert.match(orders, /No email was sent/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4851,6 +4854,20 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(boundaryItem.status, 200);
   assert.equal(new URL(observed.url).search, '?boundary_code=OFFERTORY_NO1');
+  const delayList = await proxyPublicRequest(request('/api/app/orders/delays', {headers}), env);
+  assert.equal(delayList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/delays?foo=1', {headers}), env)).status, 404);
+  const delayItem = await proxyPublicRequest(
+    request('/api/app/orders/delay?notice_id=mtodelay-0123456789abcdef0123456789ab', {headers}),
+    env
+  );
+  assert.equal(delayItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?notice_id=mtodelay-0123456789abcdef0123456789ab');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/delays/acknowledge', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/boundaries/catholic-only', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

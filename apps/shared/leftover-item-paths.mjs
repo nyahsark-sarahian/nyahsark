@@ -187,6 +187,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/ecumenical-research/project',
   '/api/app/ecumenical-research/projects/command',
   '/api/app/ecumenical-research/review',
+  '/api/app/ecumenical-research/reviews/command',
   '/api/app/ecumenical-research/source',
   '/api/app/ecumenical-research/sources/command',
   '/api/app/ethics/comparison',

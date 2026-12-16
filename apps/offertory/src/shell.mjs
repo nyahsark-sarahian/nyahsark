@@ -1383,6 +1383,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (posted.daily_set_aside_cents != null && listed?.daily_set_aside_cents != null && Number(listed.daily_set_aside_cents) !== Number(posted.daily_set_aside_cents)) {
           throw new Error('Offertory app refused a charged budget.');
         }
+        if (posted.recurring_annualized_cents != null && listed?.recurring_annualized_cents != null && Number(listed.recurring_annualized_cents) !== Number(posted.recurring_annualized_cents)) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id), {year, annualBudgetCents});
         if (posted.budget_id && budget?.budget_id && budget.budget_id !== posted.budget_id) {
           throw new Error('Offertory app refused a charged budget.');
@@ -1394,6 +1397,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged budget.');
         }
         if (posted.daily_set_aside_cents != null && budget?.daily_set_aside_cents != null && Number(budget.daily_set_aside_cents) !== Number(posted.daily_set_aside_cents)) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
+        if (posted.recurring_annualized_cents != null && budget?.recurring_annualized_cents != null && Number(budget.recurring_annualized_cents) !== Number(posted.recurring_annualized_cents)) {
           throw new Error('Offertory app refused a charged budget.');
         }
         route = 'budget-record';

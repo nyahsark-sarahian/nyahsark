@@ -400,6 +400,27 @@ document.getElementById('module-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('assignment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const assignmentRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/assignments/command?request_id=${encodeURIComponent(assignmentRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assignment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Assignment command read. The assignment, enrollment, formator, title, and instructions stay hidden. A later submission does not change this command.'
+        : (payload?.error || 'The assignment command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assign-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

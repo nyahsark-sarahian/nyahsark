@@ -1505,6 +1505,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /program-command-read-form/);
   assert.match(seminary, /enrollment-command-read-form/);
   assert.match(seminary, /module-command-read-form/);
+  assert.match(seminary, /assignment-command-read-form/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
@@ -6210,6 +6211,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?module_id=sfc-mod-module-00000000001');
   const seminaryAssignments = await proxyPublicRequest(request('/api/app/seminary-formation/assignments'), env);
   assert.equal(seminaryAssignments.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/assignments');
+  assert.equal(new URL(observed.url).search, '');
+  const seminaryAssignmentCommand = await proxyPublicRequest(request('/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001'), env);
+  assert.equal(seminaryAssignmentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/assignments/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sfc-asg-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/assignments/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/assignments?request_id=http-sfc-asg-000000001'), env)).status, 404);
+  const seminaryAssignmentsStill = await proxyPublicRequest(request('/api/app/seminary-formation/assignments'), env);
+  assert.equal(seminaryAssignmentsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/assignments');
+  assert.equal(new URL(observed.url).search, '');
   const seminaryAssignmentRow = await proxyPublicRequest(
     request('/api/app/seminary-formation/assignment?assignment_id=sfc-asg-assign-00000000001'),
     env

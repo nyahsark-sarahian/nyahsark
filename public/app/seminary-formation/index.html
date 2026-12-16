@@ -131,6 +131,13 @@
       </label>
       <button class="button" type="submit">Assign work</button>
     </form>
+    <form id="assignment-command-read-form" class="panel">
+      <label>Assignment request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read assignment command</button>
+      <p class="form-note">The assignment, enrollment, formator, title, and instructions stay hidden. A later submission does not change this command.</p>
+    </form>
     <section id="assignment-list" class="panel" data-state="empty">
       <h2>Assignments</h2>
       <p id="assignment-list-copy" data-surface-copy>No formation assignments are listed.</p>

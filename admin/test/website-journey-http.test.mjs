@@ -31794,6 +31794,94 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(moduleCommandAfterAssignment.payload).includes('ASSIGNED'), false);
   assert.equal(JSON.stringify(moduleCommandAfterAssignment.payload).includes('ACTIVE'), false);
   assert.equal(JSON.stringify(moduleCommandAfterAssignment.payload).includes('Write a synthesis of revelation'), false);
+  const seminaryAssignmentStored = await env.DB.prepare(
+    'SELECT action, result_json FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-asg-000000001').first();
+  const seminaryAssignmentPrior = JSON.parse(seminaryAssignmentStored.result_json);
+  assert.equal(seminaryAssignmentStored.action, 'ASSIGN_FORMATION');
+  assert.equal(seminaryAssignmentPrior.status, 'ASSIGNED');
+  assert.equal(seminaryAssignmentPrior.faith_scope, 'CATHOLIC');
+  assert.equal(seminaryAssignmentPrior.formator_subject, ownerSubject);
+  assert.equal(seminaryAssignmentPrior.title, 'Write a synthesis of revelation');
+  assert.equal(seminaryAssignmentPrior.instructions_summary, 'Summarize the assigned Catechism excerpts in your own words.');
+  assert.equal(seminaryAssignmentPrior.confession_content, undefined);
+  assert.equal(seminaryAssignmentPrior.eligibility_implied, undefined);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-asg-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-mod-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/modules/command?request_id=http-sfc-asg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments?request_id=http-sfc-asg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignment?request_id=http-sfc-asg-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSeminaryAssignmentCommand = await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001', {token: ownerToken});
+  assert.equal(readSeminaryAssignmentCommand.response.status, 200);
+  assert.equal(readSeminaryAssignmentCommand.payload.found, true);
+  assert.equal(readSeminaryAssignmentCommand.payload.action, 'ASSIGN_FORMATION');
+  assert.equal(readSeminaryAssignmentCommand.payload.status, 'ASSIGNED');
+  assert.equal(readSeminaryAssignmentCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSeminaryAssignmentCommand.payload.eligibility_implied, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.confession_content, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.autonomous, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.autonomous_theology, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.teaching_authority, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.canonical_outcome, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.live_email, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.live_email_sent, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.internal_notes_exposed, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.public, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.faith_inferred, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.photo_attached, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.payment_executed, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.catalog_published, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.theology_decided, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.mark_paid, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.emergency_dispatch, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.identity_verified, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.kyc_live, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.payments_enabled, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.file_uploaded, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.live_storage, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.money_moved, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.can_publish, false);
+  assert.equal(readSeminaryAssignmentCommand.payload.assignment_id, undefined);
+  assert.equal(readSeminaryAssignmentCommand.payload.enrollment_id, undefined);
+  assert.equal(readSeminaryAssignmentCommand.payload.formator_subject, undefined);
+  assert.equal(readSeminaryAssignmentCommand.payload.title, undefined);
+  assert.equal(readSeminaryAssignmentCommand.payload.instructions_summary, undefined);
+  assert.equal(readSeminaryAssignmentCommand.payload.content_hash, undefined);
+  assert.equal(readSeminaryAssignmentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenSeminaryAssignment = JSON.stringify(readSeminaryAssignmentCommand.payload);
+  assert.equal(hiddenSeminaryAssignment.includes(seminaryAssignment.payload.assignment_id), false);
+  assert.equal(hiddenSeminaryAssignment.includes(seminaryEnrollment.payload.enrollment_id), false);
+  assert.equal(hiddenSeminaryAssignment.includes(ownerSubject), false);
+  assert.equal(hiddenSeminaryAssignment.includes('Write a synthesis of revelation'), false);
+  assert.equal(hiddenSeminaryAssignment.includes('Summarize the assigned Catechism excerpts in your own words.'), false);
+  assert.equal(hiddenSeminaryAssignment.includes('PUBLISHED'), false);
+  assert.equal(hiddenSeminaryAssignment.includes('PUBLISH_MODULE'), false);
+  assert.equal(hiddenSeminaryAssignment.includes('ACTIVE'), false);
+  assert.equal(hiddenSeminaryAssignment.includes('CATALOG_APPROVED'), false);
+  const seminaryAssignmentList = await call(env, '/api/app/seminary-formation/assignments', {token: buyer.token});
+  assert.equal(seminaryAssignmentList.response.status, 200);
+  assert.equal('instructions_summary' in seminaryAssignmentList.payload.items[0], false);
+  assert.equal(seminaryAssignmentList.payload.items[0].status, 'ASSIGNED');
+  assert.equal(seminaryAssignmentList.payload.items[0].title, 'Write a synthesis of revelation');
+  const moduleCommandAfterAssignmentRead = await call(env, '/api/app/seminary-formation/modules/command?request_id=http-sfc-mod-000000001', {token: ownerToken});
+  assert.equal(moduleCommandAfterAssignmentRead.response.status, 200);
+  assert.equal(moduleCommandAfterAssignmentRead.payload.action, 'PUBLISH_MODULE');
+  assert.equal(moduleCommandAfterAssignmentRead.payload.status, 'PUBLISHED');
+  assert.equal(JSON.stringify(moduleCommandAfterAssignmentRead.payload).includes('ASSIGN_FORMATION'), false);
+  assert.equal(JSON.stringify(moduleCommandAfterAssignmentRead.payload).includes('ASSIGNED'), false);
   const seminaryAssignmentDetail = await call(
     env,
     `/api/app/seminary-formation/assignment?assignment_id=${seminaryAssignment.payload.assignment_id}`,
@@ -31811,6 +31899,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(seminarySubmission.response.status, 201);
+  const assignmentCommandAfterSubmission = await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000001', {token: ownerToken});
+  assert.equal(assignmentCommandAfterSubmission.response.status, 200);
+  assert.equal(assignmentCommandAfterSubmission.payload.action, 'ASSIGN_FORMATION');
+  assert.equal(assignmentCommandAfterSubmission.payload.status, 'ASSIGNED');
+  assert.equal(JSON.stringify(assignmentCommandAfterSubmission.payload).includes('SUBMITTED'), false);
+  assert.equal(JSON.stringify(assignmentCommandAfterSubmission.payload).includes('SUBMIT_ASSIGNMENT'), false);
+  assert.equal(JSON.stringify(assignmentCommandAfterSubmission.payload).includes('Revelation is received in Scripture and Tradition, not invented by the student.'), false);
   const seminarySubmissionDetail = await call(
     env,
     `/api/app/seminary-formation/submission?submission_id=${seminarySubmission.payload.submission_id}`,
@@ -31944,6 +32039,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       instructions_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-asg-000000006').first(), null);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/command?request_id=http-sfc-asg-000000006', {token: ownerToken})).response.status, 404);
   const archiveChecksum = '9'.repeat(64);
   assert.equal((await call(env, '/api/app/archive-verification/archives', {token: buyer.token})).payload.state, 'empty');
   assert.equal((await call(env, '/api/app/archive-verification/archives', {

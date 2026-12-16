@@ -1320,6 +1320,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /document-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/document/);
   assert.match(tribunal, /\/api\/app\/tribunal\/events/);
+  assert.match(tribunal, /event-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/event/);
   assert.match(tribunal, /Filings stay private/);
   assert.match(tribunal, /Canonical outcome is not implied/);
@@ -4915,6 +4916,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?document_id=tri-doc-document-000000001');
   const tribunalEvents = await proxyPublicRequest(request('/api/app/tribunal/events'), env);
   assert.equal(tribunalEvents.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events?request_id=http-tri-evt-00000001'), env)).status, 404);
+  const tribunalEventCommand = await proxyPublicRequest(
+    request('/api/app/tribunal/events/command?request_id=http-tri-evt-00000001'),
+    env
+  );
+  assert.equal(tribunalEventCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/events/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-tri-evt-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events/command?request_id=http-tri-evt-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events/command'), env)).status, 404);
+  const tribunalEventsStill = await proxyPublicRequest(request('/api/app/tribunal/events'), env);
+  assert.equal(tribunalEventsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/events');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

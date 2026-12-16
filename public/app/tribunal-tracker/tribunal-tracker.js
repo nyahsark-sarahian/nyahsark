@@ -305,6 +305,27 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('event-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/tribunal/events/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('event-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Status command read. The notice, case, and disclosure label stay hidden. No email was sent. Faith was not inferred.'
+        : (payload?.error || 'The status command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('event-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -337,6 +337,7 @@
 | Tribunal case command read | Tribunal case command read | LOCAL_TESTED |
 | Tribunal grant command read | Tribunal grant command read | LOCAL_TESTED |
 | Tribunal document command read | Tribunal document command read | LOCAL_TESTED |
+| Tribunal status command read | Tribunal status command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

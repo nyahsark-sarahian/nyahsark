@@ -4674,6 +4674,28 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedShipmentMessage.payload.idempotent, false);
   assert.equal(JSON.stringify(savedShipmentMessage.payload).includes(trackingNumber), false);
   assert.equal(JSON.stringify(savedShipmentMessage.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?request_id=http-ship-msg-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?request_id=http-ship-msg-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?request_id=http-ship-msg-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?request_id=http-ship-msg-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readShipmentMessage = await call(env, '/api/app/orders/support-cases/shipment-messages?request_id=http-ship-msg-0001', {token: ownerToken});
+  assert.equal(readShipmentMessage.response.status, 200);
+  assert.equal(readShipmentMessage.payload.found, true);
+  assert.equal(readShipmentMessage.payload.author_role, 'CUSTOMER');
+  assert.equal(readShipmentMessage.payload.live_email_sent, false);
+  assert.equal(readShipmentMessage.payload.live_refund_executed, false);
+  assert.equal(readShipmentMessage.payload.payment_executed, false);
+  assert.equal(readShipmentMessage.payload.catalog_published, false);
+  assert.equal(readShipmentMessage.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('Please keep this in the app'), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('body_summary'), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('message_id'), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('case_id'), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('order_ref'), false);
+  assert.equal(JSON.stringify(readShipmentMessage.payload).includes('content_hash'), false);
   const shipmentMessageReplay = await call(env, '/api/app/orders/support-cases/shipment-messages', {
     method: 'POST',
     token: ownerToken,

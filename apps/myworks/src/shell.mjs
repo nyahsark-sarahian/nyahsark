@@ -121,6 +121,15 @@ function rejectQuestionShape(row, expected = {}) {
   if (expected.review && row?.review_state && row.review_state !== expected.review) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.consent_recorded === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (expected.delivered === false && row?.delivered === true) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (expected.delivered === true && row?.delivered === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   return row;
 }
 
@@ -1700,7 +1709,7 @@ export function createMyWorksShell({
         if (created.autonomous_answer || created.dispatch || created.live_email || !created.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        rejectQuestionShape(created, {review: 'SUBMITTED'});
+        rejectQuestionShape(created, {review: 'SUBMITTED', delivered: false});
         questionText = '';
         const listed = await client.listQuestions();
         if (listed.autonomous_answer || listed.dispatch || listed.live_email || !listed.human_review) {
@@ -1714,13 +1723,13 @@ export function createMyWorksShell({
         const createdId = created.question_id || created.intention_id;
         questions.forEach((item) => {
           const matches = item?.question_id === createdId || item?.intention_id === createdId;
-          rejectQuestionShape(item, matches ? {review: 'SUBMITTED'} : {});
+          rejectQuestionShape(item, matches ? {review: 'SUBMITTED', delivered: false} : {});
         });
         selectedQuestion = await client.getQuestion(createdId);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        rejectQuestionShape(selectedQuestion, {review: 'SUBMITTED'});
+        rejectQuestionShape(selectedQuestion, {review: 'SUBMITTED', delivered: false});
         route = 'question';
         phase = 'success';
         status = 'Theological question queued for human review. No autonomous answer.';
@@ -1765,12 +1774,12 @@ export function createMyWorksShell({
         if (reviewed.autonomous_answer || reviewed.dispatch || reviewed.live_email || !reviewed.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        rejectQuestionShape(reviewed, {review: 'DELIVERED'});
+        rejectQuestionShape(reviewed, {review: 'DELIVERED', delivered: true});
         selectedQuestion = await client.getQuestion(value);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        rejectQuestionShape(selectedQuestion, {review: 'DELIVERED'});
+        rejectQuestionShape(selectedQuestion, {review: 'DELIVERED', delivered: true});
         route = 'question';
         phase = 'success';
         status = 'Human safety review delivered. No autonomous answer.';

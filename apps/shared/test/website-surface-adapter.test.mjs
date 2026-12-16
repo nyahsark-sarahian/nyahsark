@@ -1906,6 +1906,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/artisan/earnings',
     '/api/app/artisan/earnings/approve',
     '/api/app/artisan/earnings/item',
+    '/api/app/artisan/earnings/ledger',
     '/api/app/artisan/templates',
     '/api/app/artisan/template',
     '/api/app/artisan/materials',

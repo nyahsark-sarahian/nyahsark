@@ -718,6 +718,27 @@ document.getElementById('assessment-review-list-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('active-assessment-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const revisionId = form.elements.namedItem('revision_id').value;
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/assessments/active?revision_id=${encodeURIComponent(revisionId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('assessment-review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Active assessment opened. The listing stays unpublished and no theological question was decided.'
+        : (result?.error || 'The active assessment could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('assessment-review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

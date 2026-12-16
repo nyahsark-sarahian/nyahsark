@@ -7,7 +7,7 @@ import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
-import {getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
+import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {archiveArtwork, getAdminArtwork, listAdminArtworks, previewDraft, restoreArtwork} from './catalog.js';
 import {
   admitFamilyTvRoomHousehold,
@@ -1148,6 +1148,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/engraving/validate',
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
+  '/api/app/orders/assessments/active',
   '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
@@ -1858,6 +1859,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/engraving/profile',
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
+  '/api/app/orders/assessments/active',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
   '/api/app/orders/archive/preview',
@@ -2159,6 +2161,7 @@ const SEARCH_PATHS = new Set([
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
+  '/api/app/orders/assessments/active',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
   '/api/app/orders/archive/preview',
@@ -4356,6 +4359,40 @@ async function dispatchMember(request, env, url) {
       payment_executed: false,
       live_email_sent: false,
       faith_inferred: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/assessments/active') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['revision_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const revisionId = url.searchParams.get('revision_id');
+    if (!revisionId) throw new HttpError(400, 'Revision is required');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(revisionId)) throw new HttpError(400, 'Revision is invalid');
+    const row = await getActiveAssessment(env.DB, revisionId);
+    if (!row) throw new HttpError(404, 'Assessment not found');
+    return publicJson({
+      assessment_id: row.id,
+      revision_id: row.revision_id,
+      decision: row.decision,
+      effective_decision: row.effective_decision,
+      source: row.source,
+      active_policy: true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/assessments/review') {

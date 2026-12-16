@@ -1065,6 +1065,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(reviewedAssessment.payload.effective_decision, 'request_information');
   assert.equal(reviewedAssessment.payload.catalog_published, false);
   assert.equal(JSON.stringify(reviewedAssessment.payload).includes(reviewNote), false);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments/active', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?revision_id=short', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?revision_id=http-rev-missing1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?revision_id=http-rev-escal1&storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?revision_id=http-rev-escal1&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?revision_id=http-rev-escal1&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/active?revision_id=http-rev-escal1&photo=1', {token: ownerToken})).response.status, 400);
+  const activeAssessment = await call(env, '/api/app/orders/assessments/active?revision_id=http-rev-escal1', {token: ownerToken});
+  assert.equal(activeAssessment.response.status, 200);
+  assert.equal(activeAssessment.payload.assessment_id, 'http-assess-escal1');
+  assert.equal(activeAssessment.payload.decision, 'review');
+  assert.equal(activeAssessment.payload.effective_decision, 'request_information');
+  assert.equal(activeAssessment.payload.active_policy, true);
+  assert.equal(activeAssessment.payload.catalog_published, false);
+  assert.equal(activeAssessment.payload.theology_decided, false);
+  assert.equal('disclosure_hash' in activeAssessment.payload, false);
+  assert.equal('messages' in activeAssessment.payload, false);
+  assert.equal('citations' in activeAssessment.payload, false);
+  assert.equal(JSON.stringify(activeAssessment.payload).includes(reviewNote), false);
   sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
     id,artwork_id,revision_number,title,snapshot_json,content_hash,actor
   ) VALUES(?,?,2,'No disclosure','{}',?,'test')`).run('http-rev-nodisc1', 'http-art-escal', 'f'.repeat(64));

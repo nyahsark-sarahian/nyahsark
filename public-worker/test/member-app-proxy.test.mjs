@@ -400,6 +400,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /review-escalation-form/);
   assert.match(orders, /\/api\/app\/orders\/review-escalations/);
   assert.match(orders, /assessment-review-form/);
+  assert.match(orders, /active-assessment-form/);
+  assert.match(orders, /\/api\/app\/orders\/assessments\/active/);
   assert.match(orders, /\/api\/app\/orders\/assessments\/review/);
   assert.match(orders, /disclosure-form/);
   assert.match(orders, /\/api\/app\/orders\/disclosures/);
@@ -5363,6 +5365,13 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     env
   );
   assert.equal(assessmentRead.status, 200);
+  assert.equal(new URL(observed.url).search, '?revision_id=http-rev-escal1');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/assessments/active?foo=1', {headers}), env)).status, 404);
+  const activeAssessment = await proxyPublicRequest(
+    request('/api/app/orders/assessments/active?revision_id=http-rev-escal1', {headers}),
+    env
+  );
+  assert.equal(activeAssessment.status, 200);
   assert.equal(new URL(observed.url).search, '?revision_id=http-rev-escal1');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/assessments/review?foo=1', {
     method: 'POST',

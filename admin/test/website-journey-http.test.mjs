@@ -1906,6 +1906,71 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: moveBody
   })).response.status, 409);
+  const lifeMembership = seedPublishedCatholic(sqlite, 'life');
+  const lifeHash = 'd'.repeat(64);
+  const archiveBody = {
+    request_id: 'http-life-arch-0001',
+    membership_id: lifeMembership,
+    action: 'ARCHIVE',
+    expected_state: 'PUBLISHED',
+    expected_content_version: 1,
+    expected_content_hash: lifeHash,
+    note: 'Archive one Catholic title.'
+  };
+  assert.equal((await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...archiveBody, request_id: 'http-life-arch-buyer'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...archiveBody, request_id: 'http-life-arch-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...archiveBody, request_id: 'http-life-arch-pay', live_payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...archiveBody, request_id: 'http-life-arch-stale', expected_state: 'DRAFT'}
+  })).response.status, 409);
+  const archived = await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: ownerToken,
+    body: archiveBody
+  });
+  assert.equal(archived.response.status, 201);
+  assert.equal(archived.payload.from_state, 'PUBLISHED');
+  assert.equal(archived.payload.to_state, 'ARCHIVED');
+  assert.equal(archived.payload.payment_executed, false);
+  assert.equal(archived.payload.hebrew_goods_invented, false);
+  const archiveReplay = await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: ownerToken,
+    body: archiveBody
+  });
+  assert.equal(archiveReplay.response.status, 200);
+  assert.equal(archiveReplay.payload.idempotent, true);
+  const restored = await call(env, '/api/app/catalog/lifecycle', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-life-restore-01',
+      membership_id: lifeMembership,
+      action: 'RESTORE',
+      expected_state: 'ARCHIVED',
+      expected_content_version: 1,
+      expected_content_hash: lifeHash,
+      note: 'Restore one Catholic title.'
+    }
+  });
+  assert.equal(restored.response.status, 201);
+  assert.equal(restored.payload.from_state, 'ARCHIVED');
+  assert.equal(restored.payload.to_state, 'DRAFT');
+  assert.equal(restored.payload.payment_executed, false);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

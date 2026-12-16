@@ -196,6 +196,32 @@
       </label>
       <button class="button" type="submit">Move title</button>
     </form>
+    <form id="catalog-lifecycle-form" class="panel">
+      <h2>Archive or restore a Catholic title</h2>
+      <p>Owner only. Catholic catalog titles. This does not invent Hebrew/Jewish goods or take payment.</p>
+      <label>Title
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Action
+        <select name="action" required>
+          <option value="ARCHIVE">Archive</option>
+          <option value="RESTORE">Restore</option>
+        </select>
+      </label>
+      <label>Expected state
+        <input name="expected_state" type="text" required minlength="4" maxlength="40" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Content version
+        <input name="expected_content_version" type="number" required min="1" step="1" value="1">
+      </label>
+      <label>Content hash
+        <input name="expected_content_hash" type="text" required minlength="64" maxlength="64" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Note
+        <input name="note" type="text" required minlength="8" maxlength="240" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Save lifecycle</button>
+    </form>
     <section id="catalog-order-list" class="panel" data-state="empty">
       <h2>Catholic catalog order</h2>
       <p id="catalog-order-list-copy" data-surface-copy>No Catholic catalog order is open. Titles stay in their saved order. No payment is taken and Hebrew/Jewish goods are not invented.</p>

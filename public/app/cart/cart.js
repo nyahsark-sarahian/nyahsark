@@ -863,6 +863,37 @@ document.getElementById('catalog-order-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('catalog-lifecycle-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/lifecycle', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('catalog-lifecycle'),
+        membership_id: form.elements.namedItem('membership_id').value,
+        action: form.elements.namedItem('action').value,
+        expected_state: form.elements.namedItem('expected_state').value,
+        expected_content_version: Number(form.elements.namedItem('expected_content_version').value),
+        expected_content_hash: form.elements.namedItem('expected_content_hash').value,
+        note: form.elements.namedItem('note').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Lifecycle saved. ${result.from_state} to ${result.to_state}. No payment was taken.`
+        : (result?.error || 'Lifecycle could not be saved.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
 if (document.getElementById('catalog-order-list')) void loadCatalogOrder();
 if (document.getElementById('retention-list')) void loadRetention();

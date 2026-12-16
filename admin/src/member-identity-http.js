@@ -963,6 +963,7 @@ import {
   executeStorefrontMembershipOrder,
   getStorefrontMembershipOrder
 } from './storefront-membership-ordering-service.js';
+import {executeStorefrontMembershipLifecycle} from './storefront-membership-lifecycle-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1045,6 +1046,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/list-shell',
   '/api/app/catalog/list-shell/withdraw',
   '/api/app/catalog/order',
+  '/api/app/catalog/lifecycle',
   '/api/app/checkouts',
   '/api/app/checkout',
   '/api/app/orders/item',
@@ -3394,6 +3396,47 @@ async function dispatchMember(request, env, url) {
       hebrew_goods_invented: false,
       idempotent: moved.idempotent === true
     }, moved.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catalog/lifecycle') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Lifecycle body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'membership_id', 'action', 'expected_state', 'expected_content_version',
+      'expected_content_hash', 'note', 'storefront_key', 'storefront', 'live_payment_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Lifecycle field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront || 'CATHOLIC_CHRISTIAN';
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish catalog goods are not available');
+    }
+    if (body.live_payment_executed === true) throw new HttpError(400, 'Live payment stays off');
+    if (body.action !== 'ARCHIVE' && body.action !== 'RESTORE') throw new HttpError(400, 'Lifecycle action is invalid');
+    const result = await executeStorefrontMembershipLifecycle(env.DB, {
+      storefrontKey: 'CATHOLIC_CHRISTIAN',
+      membershipId: body.membership_id,
+      action: body.action,
+      expectedState: body.expected_state,
+      expectedContentVersion: body.expected_content_version,
+      expectedContentHash: body.expected_content_hash,
+      requestId: body.request_id,
+      note: body.note
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      membership_id: result.membership_id,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      action: result.action,
+      from_state: result.from_state,
+      to_state: result.to_state,
+      content_version: result.content_version,
+      payment_executed: false,
+      hebrew_goods_invented: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

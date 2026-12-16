@@ -1321,6 +1321,10 @@ export function createRosaryShell({session, client} = {}) {
         })), 'DECLINED', invite), value, invite);
         const listed = rejectInviteIdentity(rejectInviteStatus(rejectInviteWrite(await client.listGroupInvites(value)), 'DECLINED', invite), value, invite);
         groupInvites = Array.isArray(listed.items) ? listed.items : [];
+        const listedMatch = groupInvites.find((item) => item?.invite_id === invite);
+        if (declined.invited_label && listedMatch?.invited_label && listedMatch.invited_label !== declined.invited_label) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');

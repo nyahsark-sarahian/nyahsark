@@ -2414,6 +2414,51 @@ test('Rosary group accept list refuses a different label', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group decline list refuses a different label', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async declineGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-grp-aaaaaaaa',
+          status: 'DECLINED',
+          invited_label: 'Local sandbox member',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        return {
+          items: [{
+            invite_id: 'ros-invite-aaaaaaaa',
+            group_id: 'rosary-grp-aaaaaaaa',
+            status: 'DECLINED',
+            invited_label: 'Someone else',
+            live_email: false,
+            hardware: false
+          }],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const declined = shell.declineGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await declined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary group decline reload refuses a different group', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

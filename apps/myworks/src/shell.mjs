@@ -38,6 +38,25 @@ export const PASTORAL_CATEGORIES = [
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
+function rejectQuestionShape(row, expected = {}) {
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.theological_question === false || row?.safety_review === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.privacy_scope && row.privacy_scope !== 'PARISH_MODERATED') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.moderation_state && row.moderation_state !== 'PENDING_REVIEW') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (expected.review && row?.review_state && row.review_state !== expected.review) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  return row;
+}
+
 function rejectIntentionClosed(row) {
   if (row?.dispatch || row?.live_email) throw new Error('MyWorks app refused a dispatch promise.');
   if (row?.privacy_scope && row.privacy_scope !== 'PRIVATE') {
@@ -1616,19 +1635,27 @@ export function createMyWorksShell({
         if (created.autonomous_answer || created.dispatch || created.live_email || !created.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectQuestionShape(created, {review: 'SUBMITTED'});
         questionText = '';
         const listed = await client.listQuestions();
         if (listed.autonomous_answer || listed.dispatch || listed.live_email || !listed.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectQuestionShape(listed);
         questions = Array.isArray(listed.items) ? listed.items : [];
         if (questions.some((item) => item?.autonomous_answer || item?.dispatch || item?.live_email || !item?.human_review)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        selectedQuestion = await client.getQuestion(created.question_id || created.intention_id);
+        const createdId = created.question_id || created.intention_id;
+        questions.forEach((item) => {
+          const matches = item?.question_id === createdId || item?.intention_id === createdId;
+          rejectQuestionShape(item, matches ? {review: 'SUBMITTED'} : {});
+        });
+        selectedQuestion = await client.getQuestion(createdId);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectQuestionShape(selectedQuestion, {review: 'SUBMITTED'});
         route = 'question';
         phase = 'success';
         status = 'Theological question queued for human review. No autonomous answer.';
@@ -1673,10 +1700,12 @@ export function createMyWorksShell({
         if (reviewed.autonomous_answer || reviewed.dispatch || reviewed.live_email || !reviewed.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectQuestionShape(reviewed, {review: 'DELIVERED'});
         selectedQuestion = await client.getQuestion(value);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        rejectQuestionShape(selectedQuestion, {review: 'DELIVERED'});
         route = 'question';
         phase = 'success';
         status = 'Human safety review delivered. No autonomous answer.';

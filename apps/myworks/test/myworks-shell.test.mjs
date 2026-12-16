@@ -1759,6 +1759,113 @@ test('MyWorks question screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /theological question first/i);
 });
 
+test('MyWorks question save refuses a non-Catholic scope', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createQuestion() {
+        return {
+          question_id: 'question-aaaaaaaa',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'OTHER',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED',
+          moderation_state: 'PENDING_REVIEW',
+          review_state: 'SUBMITTED'
+        };
+      },
+      async listQuestions() {
+        reads += 1;
+        return {autonomous_answer: false, dispatch: false, live_email: false, human_review: true, items: []};
+      },
+      async getQuestion() {
+        reads += 1;
+        return {question_id: 'question-aaaaaaaa', autonomous_answer: false, dispatch: false, live_email: false, human_review: true, review_state: 'SUBMITTED'};
+      }
+    }
+  });
+  shell.setQuestionText('What does the parish teach?');
+  const saved = shell.submitQuestion();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks question reload refuses a delivered review', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createQuestion() {
+        return {
+          question_id: 'question-aaaaaaaa',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED',
+          moderation_state: 'PENDING_REVIEW',
+          review_state: 'SUBMITTED'
+        };
+      },
+      async listQuestions() {
+        return {
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          items: [{
+            question_id: 'question-aaaaaaaa',
+            autonomous_answer: false,
+            dispatch: false,
+            live_email: false,
+            human_review: true,
+            faith_scope: 'CATHOLIC',
+            theological_question: true,
+            safety_review: true,
+            privacy_scope: 'PARISH_MODERATED',
+            moderation_state: 'PENDING_REVIEW',
+            review_state: 'SUBMITTED'
+          }]
+        };
+      },
+      async getQuestion() {
+        reads += 1;
+        return {
+          question_id: 'question-aaaaaaaa',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'CATHOLIC',
+          review_state: 'DELIVERED'
+        };
+      }
+    }
+  });
+  shell.setQuestionText('What does the parish teach?');
+  const saved = shell.submitQuestion();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks question save refuses a missing human review on the saved row', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

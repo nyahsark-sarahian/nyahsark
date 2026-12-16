@@ -45,6 +45,19 @@ function rejectPrayerHardware(row) {
   return row;
 }
 
+function rejectPrayerShape(row, expected = {}) {
+  if (expected.status && row?.status && row.status !== expected.status) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  if (expected.mystery && row?.mystery_set && row.mystery_set !== expected.mystery) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  if (expected.bead === 0 && row?.bead_index != null && Number(row.bead_index) !== 0) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  return row;
+}
+
 function rejectGroupWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
   if (row?.hardware || items.some((item) => item?.hardware)) {
@@ -541,12 +554,11 @@ export function createRosaryShell({session, client} = {}) {
     async startPray() {
       return run(async () => {
         route = 'pray';
-        const started = await client.startPrayer({
+        const started = rejectPrayerShape(rejectPrayerHardware(await client.startPrayer({
           requestId: newRequestId('ros'),
           mysterySet: MYSTERY_SET[mystery]
-        });
-        rejectPrayerHardware(started);
-        prayer = rejectPrayerHardware(await client.getPrayer(started.session_id));
+        })), {status: 'ACTIVE', mystery: MYSTERY_SET[mystery], bead: 0});
+        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(started.session_id)), {status: 'ACTIVE', mystery: MYSTERY_SET[mystery], bead: 0});
         route = 'pray';
         phase = 'success';
         const startedGuide = describeBead(prayer.bead_index, mystery);
@@ -558,11 +570,11 @@ export function createRosaryShell({session, client} = {}) {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
         if (Number(prayer.bead_index) >= TOTAL_BEADS) throw new Error('Final bead reached. Complete this session.');
-        const advanced = rejectPrayerHardware(await client.advancePrayer({
+        const advanced = rejectPrayerShape(rejectPrayerHardware(await client.advancePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
-        }));
-        prayer = rejectPrayerHardware(await client.getPrayer(advanced.session_id || prayer.session_id));
+        })), {status: 'ACTIVE'});
+        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(advanced.session_id || prayer.session_id)), {status: 'ACTIVE'});
         route = 'pray';
         phase = 'success';
         const guide = describeBead(prayer.bead_index, mystery);
@@ -575,11 +587,11 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
-        const completed = rejectPrayerHardware(await client.completePrayer({
+        const completed = rejectPrayerShape(rejectPrayerHardware(await client.completePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayer.session_id
-        }));
-        prayer = rejectPrayerHardware(await client.getPrayer(completed.session_id || prayer.session_id));
+        })), {status: 'COMPLETED'});
+        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(completed.session_id || prayer.session_id)), {status: 'COMPLETED'});
         route = 'pray';
         phase = prayer.status === 'COMPLETED' ? 'success' : 'error';
         status = 'Prayer completed. Hardware stays off. Nothing was emailed.';

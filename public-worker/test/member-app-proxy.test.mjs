@@ -881,6 +881,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time_entries/);
   assert.match(artisan, /submission-history/);
   assert.match(artisan, /submission-list/);
+  assert.match(artisan, /submission-command-read-form/);
   assert.match(artisan, /submission-queue-form/);
   assert.match(artisan, /\/api\/app\/artisan\/submissions\/queue/);
   assert.match(artisan, /review-list/);
@@ -2211,6 +2212,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(project.status, 200);
   const submissions = await proxyPublicRequest(request('/api/app/artisan/submissions'), env);
   assert.equal(submissions.status, 200);
+  const submissionCommand = await proxyPublicRequest(
+    request('/api/app/artisan/submissions?request_id=http-artisan-sub-00001'),
+    env
+  );
+  assert.equal(submissionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/submissions');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-sub-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/submissions?request_id=http-artisan-sub-00001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/submissions?foo=1'), env)).status, 404);
   const submissionQueue = await proxyPublicRequest(
     request('/api/app/artisan/submissions/queue?status=RECEIVED'),
     env

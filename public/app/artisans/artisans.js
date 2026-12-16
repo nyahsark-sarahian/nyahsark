@@ -1927,6 +1927,27 @@ async function openProgress(progressId) {
   );
 }
 
+document.getElementById('submission-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/submissions?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('submission-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Submission read. The submission, assignment, participant, and note stay hidden. The catalog stays unpublished. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The submission could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadSubmissionList() {
   const panel = document.getElementById('submission-list');
   paintSurface(panel, 'loading', 'Loading sandbox submissions…');

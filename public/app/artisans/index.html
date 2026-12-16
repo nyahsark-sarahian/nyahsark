@@ -189,6 +189,14 @@
       <h2>Submission list</h2>
       <p id="submission-list-copy" data-surface-copy>No sandbox submissions are listed yet.</p>
     </section>
+    <form id="submission-command-read-form" class="panel">
+      <h2>Read a submission</h2>
+      <p>Owner only. Reads a sandbox submission that was already recorded. A review stays off this read. The submission, assignment, participant, and note stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The submission list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read submission</button>
+    </form>
     <form id="submission-queue-form" class="panel">
       <h2>Submission queue</h2>
       <p>Owner only. Lists one Catholic status. Photos and files stay off, and the participant stays hidden.</p>

@@ -275,6 +275,7 @@
 | Skills progress command read | Skills progress command read | LOCAL_TESTED |
 | Assignment offer command read | Assignment offer command read | LOCAL_TESTED |
 | Assignment decision command read | Assignment decision command read | LOCAL_TESTED |
+| Submission command read | Submission command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

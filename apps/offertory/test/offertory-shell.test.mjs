@@ -931,6 +931,96 @@ test('Offertory client posts only allowed uncharged intent fields', async () => 
   }
 });
 
+test('Offertory give intent refuses a named Catholic record', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: true}; },
+      async listFunds() { return {items: [{fund_id: 'offertory-fund-aaaaaaaa', public_code: 'general', status: 'ACTIVE'}]}; },
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa', status: 'RECORDED', visibility: 'ANONYMOUS', charged: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  shell.setAmountText('10.00');
+  const saved = shell.submitGiveIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory confirmation reload refuses a recorded gift that left Catholic scope', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: true}; },
+      async listFunds() { return {items: [{fund_id: 'offertory-fund-aaaaaaaa', public_code: 'general', status: 'ACTIVE'}]}; },
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          status: 'RECORDED',
+          intent_status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'OTHER',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  shell.setAmountText('10.00');
+  const saved = shell.submitGiveIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory shell records a charged API response as an error phase', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -97,6 +97,32 @@ function rejectCampaignGift(row) {
   return row;
 }
 
+function rejectAnonymousGive(row, expected = {}) {
+  rejectCharged(row);
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.visibility && row.visibility !== 'ANONYMOUS') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.cadence && row.cadence !== 'ONE_TIME') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.channel && row.channel !== 'IN_APP') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected.status && row?.status && row.status !== expected.status) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.intent_status && row.intent_status !== 'INTENT_RECORDED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  return row;
+}
+
 function rejectNamedIntent(row, expected = {}) {
   rejectCharged(row);
   if (row?.status && row.status !== 'INTENT_RECORDED') {
@@ -1103,12 +1129,12 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Save a daily set-aside of at least $1.00 first.');
         }
         route = 'confirmation';
-        const created = rejectCharged(await client.createDonationIntent({
+        const created = rejectAnonymousGive(await client.createDonationIntent({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents
-        }));
-        confirmation = rejectCharged(await client.getConfirmation(created.donor_reference));
+        }), {status: 'INTENT_RECORDED'});
+        confirmation = rejectAnonymousGive(await client.getConfirmation(created.donor_reference), {status: 'RECORDED'});
         phase = 'success';
         status = 'Daily set-aside recorded as an uncharged intent. Money is not held.';
       });
@@ -2115,12 +2141,12 @@ export function createOffertoryShell({client, session} = {}) {
         const amountCents = parseAmountToCents(amountText);
         if (amountCents == null) throw new Error('Enter an amount of at least $1.00.');
         route = 'confirmation';
-        const created = rejectCharged(await client.createDonationIntent({
+        const created = rejectAnonymousGive(await client.createDonationIntent({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId,
           amountCents
-        }));
-        confirmation = rejectCharged(await client.getConfirmation(created.donor_reference));
+        }), {status: 'INTENT_RECORDED'});
+        confirmation = rejectAnonymousGive(await client.getConfirmation(created.donor_reference), {status: 'RECORDED'});
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
       });

@@ -566,6 +566,14 @@
       </label>
       <button class="button" type="submit">Save person</button>
     </form>
+    <form id="family-calendar-command-read-form" class="panel">
+      <h2>Read a family event command</h2>
+      <p>Owner only. Reads a sandbox event that was already saved. The event, family, and title stay hidden. Faith is not inferred. The calendar list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read event command</button>
+    </form>
     <form id="calendar-form" class="panel" hidden>
       <h2>Add a family event</h2>
       <input type="hidden" name="family_id">

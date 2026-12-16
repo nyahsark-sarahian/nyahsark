@@ -221,6 +221,7 @@
 | Family invitation command read | Family invitation command read | LOCAL_TESTED |
 | Family invitation decline read | Family invitation decline read | LOCAL_TESTED |
 | Family person command read | Family person command read | LOCAL_TESTED |
+| Family calendar event read | Family calendar event read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

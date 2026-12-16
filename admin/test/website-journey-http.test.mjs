@@ -7982,6 +7982,31 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(event.response.status, 201);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-event-00001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-event-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-event-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-person-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-event-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-event-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-event-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readEvent = await call(env, '/api/app/family/calendar?request_id=http-family-event-00001', {token: ownerToken});
+  assert.equal(readEvent.response.status, 200);
+  assert.equal(readEvent.payload.found, true);
+  assert.equal(readEvent.payload.status, 'SCHEDULED');
+  assert.equal(readEvent.payload.visibility, 'FAMILY_ONLY');
+  assert.equal(readEvent.payload.faith_inferred, false);
+  assert.equal(readEvent.payload.photo_attached, false);
+  assert.equal(readEvent.payload.live_email_sent, false);
+  assert.equal(readEvent.payload.payment_executed, false);
+  assert.equal(readEvent.payload.catalog_published, false);
+  assert.equal(readEvent.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readEvent.payload).includes(event.payload.event_id), false);
+  assert.equal(JSON.stringify(readEvent.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readEvent.payload).includes('HTTP gathering'), false);
+  assert.equal(JSON.stringify(readEvent.payload).includes('event_id'), false);
+  assert.equal(JSON.stringify(readEvent.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readEvent.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readEvent.payload).includes('content_hash'), false);
   const calendarReady = await call(env, `/api/app/family/calendar?family_id=${family.family_id}`, {
     token: contributor.token
   });
@@ -8030,6 +8055,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(rsvp.response.status, 201);
   assert.equal(rsvp.payload.response, 'YES');
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-rsvp-00001', {token: ownerToken})).response.status, 404);
+  const eventCommandStill = await call(env, '/api/app/family/calendar?request_id=http-family-event-00001', {token: ownerToken});
+  assert.equal(eventCommandStill.response.status, 200);
+  assert.equal(eventCommandStill.payload.status, 'SCHEDULED');
+  assert.equal(JSON.stringify(eventCommandStill.payload).includes('HTTP gathering'), false);
   const rsvpDetail = await call(env, `/api/app/family/rsvp?rsvp_id=${rsvp.payload.rsvp_id}`, {
     token: contributor.token
   });

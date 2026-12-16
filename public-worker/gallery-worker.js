@@ -2500,6 +2500,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     ].includes(url.pathname)) {
     return null;
   }
+  if (url.pathname === '/api/app/family/calendar' && params.has('request_id')) {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/media', '/api/app/family/occasions', '/api/app/family/memorials', '/api/app/family/timelines', '/api/app/family/ballots'].includes(url.pathname)) {
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;

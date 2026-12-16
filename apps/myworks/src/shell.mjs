@@ -38,6 +38,31 @@ export const PASTORAL_CATEGORIES = [
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
+function rejectCharityHandoff(row) {
+  if (row?.charged || row?.payment_attempted || row?.commerce_checkout || row?.live_email || row?.dispatch) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.visibility && row.visibility !== 'NAMED') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.cadence && row.cadence !== 'ONE_TIME') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.status && row.status !== 'INTENT_RECORDED') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.charity_handoff === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  return row;
+}
+
 function rejectCancelledSignup(row) {
   if (row?.status && row.status !== 'CANCELLED') {
     throw new Error('MyWorks app refused a dispatch promise.');
@@ -1630,22 +1655,11 @@ export function createMyWorksShell({
     async submitCharityIntent() {
       return run(async () => {
         route = 'donation';
-        const created = await client.createCharityIntent({requestId: newRequestId('myw')});
-        if (created.charged || created.payment_attempted || created.commerce_checkout || created.live_email || created.dispatch) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        const listed = await client.listCharityIntents();
-        if (listed.charged || listed.payment_attempted || listed.commerce_checkout || listed.live_email || listed.dispatch) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        const created = rejectCharityHandoff(await client.createCharityIntent({requestId: newRequestId('myw')}));
+        const listed = rejectCharityHandoff(await client.listCharityIntents());
         charityIntents = Array.isArray(listed.items) ? listed.items : [];
-        if (charityIntents.some((item) => item?.charged || item?.payment_attempted || item?.commerce_checkout || item?.live_email || item?.dispatch)) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        selectedCharity = await client.getCharityIntent(created.charity_id || created.intent_id);
-        if (selectedCharity.charged || selectedCharity.payment_attempted || selectedCharity.commerce_checkout || selectedCharity.live_email || selectedCharity.dispatch) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
+        charityIntents.forEach((item) => rejectCharityHandoff(item));
+        selectedCharity = rejectCharityHandoff(await client.getCharityIntent(created.charity_id || created.intent_id));
         route = 'donation';
         phase = 'success';
         status = 'Uncharged Offertory charity handoff recorded. No payment instrument is stored here.';

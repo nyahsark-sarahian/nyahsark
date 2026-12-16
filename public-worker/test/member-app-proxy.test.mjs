@@ -713,6 +713,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-calendar-command-read-form/);
   assert.match(family, /family-household-calendar-command-read-form/);
   assert.match(family, /family-household-memory-command-read-form/);
+  assert.match(family, /family-rsvp-command-read-form/);
   assert.match(family, /family-forum-command-read-form/);
   assert.match(family, /family-comment-command-read-form/);
   assert.match(family, /family-reunion-command-read-form/);
@@ -2189,6 +2190,21 @@ test('member listing, folder, and submission searches fail closed except exact T
     env
   );
   assert.equal(rsvp.status, 200);
+  assert.equal(new URL(observed.url).search, '?rsvp_id=family-rsvp-00000000000001');
+  const rsvpCommand = await proxyPublicRequest(
+    request('/api/app/family/rsvp?request_id=http-family-rsvp-00001'),
+    env
+  );
+  assert.equal(rsvpCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/rsvp');
+  assert.equal(new URL(observed.url).search, '?request_id=http-family-rsvp-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/rsvp?request_id=http-family-rsvp-00001&foo=1'), env)).status, 404);
+  const rsvpDetailStill = await proxyPublicRequest(
+    request('/api/app/family/rsvp?rsvp_id=family-rsvp-00000000000001'),
+    env
+  );
+  assert.equal(rsvpDetailStill.status, 200);
+  assert.equal(new URL(observed.url).search, '?rsvp_id=family-rsvp-00000000000001');
   const folders = await proxyPublicRequest(
     request('/api/app/vault/folders?project_id=vault-prj-project-00000001'),
     env

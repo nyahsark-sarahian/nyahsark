@@ -8086,6 +8086,32 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(rsvp.response.status, 201);
   assert.equal(rsvp.payload.response, 'YES');
   assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-rsvp-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-event-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readRsvp = await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001', {token: ownerToken});
+  assert.equal(readRsvp.response.status, 200);
+  assert.equal(readRsvp.payload.found, true);
+  assert.equal(readRsvp.payload.response, 'YES');
+  assert.equal(readRsvp.payload.faith_inferred, false);
+  assert.equal(readRsvp.payload.photo_attached, false);
+  assert.equal(readRsvp.payload.live_email_sent, false);
+  assert.equal(readRsvp.payload.payment_executed, false);
+  assert.equal(readRsvp.payload.catalog_published, false);
+  assert.equal(readRsvp.payload.theology_decided, false);
+  assert.equal('rsvp_id' in readRsvp.payload, false);
+  assert.equal('event_id' in readRsvp.payload, false);
+  assert.equal('family_id' in readRsvp.payload, false);
+  assert.equal('account_subject' in readRsvp.payload, false);
+  assert.equal('content_hash' in readRsvp.payload, false);
+  assert.equal(JSON.stringify(readRsvp.payload).includes(rsvp.payload.rsvp_id), false);
+  assert.equal(JSON.stringify(readRsvp.payload).includes(event.payload.event_id), false);
+  assert.equal(JSON.stringify(readRsvp.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readRsvp.payload).includes(contributorSubject), false);
   const eventCommandStill = await call(env, '/api/app/family/calendar?request_id=http-family-event-00001', {token: ownerToken});
   assert.equal(eventCommandStill.response.status, 200);
   assert.equal(eventCommandStill.payload.status, 'SCHEDULED');
@@ -8118,6 +8144,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(rsvpNo.response.status, 201);
   assert.equal(rsvpNo.payload.response, 'NO');
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-event-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp?foo=1', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-family-rsvp-query',
+      family_id: family.family_id,
+      event_id: secondEvent.payload.event_id,
+      response: 'MAYBE'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-query', {token: ownerToken})).response.status, 404);
+  const readRsvpNo = await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00002', {token: ownerToken});
+  assert.equal(readRsvpNo.response.status, 200);
+  assert.equal(readRsvpNo.payload.response, 'NO');
+  assert.equal(JSON.stringify(readRsvpNo.payload).includes(rsvpNo.payload.rsvp_id), false);
+  assert.equal(JSON.stringify(readRsvpNo.payload).includes(secondEvent.payload.event_id), false);
+  const rsvpYesStill = await call(env, '/api/app/family/rsvp?request_id=http-family-rsvp-00001', {token: ownerToken});
+  assert.equal(rsvpYesStill.response.status, 200);
+  assert.equal(rsvpYesStill.payload.response, 'YES');
   const rsvpNoDetail = await call(env, `/api/app/family/rsvp?rsvp_id=${rsvpNo.payload.rsvp_id}`, {
     token: contributor.token
   });

@@ -1123,6 +1123,27 @@ async function openMaterial(reservationId) {
   );
 }
 
+document.getElementById('incident-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/incidents?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('incident-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Privacy incident command read. The incident, participant, and summary stay hidden. Human appeal stays available. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The privacy incident could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadIncidentList() {
   const panel = document.getElementById('incident-list');
   paintSurface(panel, 'loading', 'Loading privacy incidents…');

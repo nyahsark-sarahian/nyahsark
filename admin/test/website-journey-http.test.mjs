@@ -11667,6 +11667,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(incidentDetail.response.status, 200);
   assert.equal(incidentDetail.payload.human_appeal_available, true);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-tpl-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-mat-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readIncident = await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-0001', {token: ownerToken});
+  assert.equal(readIncident.response.status, 200);
+  assert.equal(readIncident.payload.found, true);
+  assert.equal(readIncident.payload.status, 'ROUTED');
+  assert.equal(readIncident.payload.human_appeal_available, true);
+  assert.equal(readIncident.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readIncident.payload.live_email_sent, false);
+  assert.equal(readIncident.payload.faith_inferred, false);
+  assert.equal(readIncident.payload.photo_attached, false);
+  assert.equal(readIncident.payload.payment_executed, false);
+  assert.equal(readIncident.payload.catalog_published, false);
+  assert.equal(readIncident.payload.mark_paid, false);
+  assert.equal(readIncident.payload.theology_decided, false);
+  assert.equal('incident_id' in readIncident.payload, false);
+  assert.equal('participant_id' in readIncident.payload, false);
+  assert.equal('summary' in readIncident.payload, false);
+  assert.equal('content_hash' in readIncident.payload, false);
+  assert.equal(JSON.stringify(readIncident.payload).includes(incident.payload.incident_id), false);
+  assert.equal(JSON.stringify(readIncident.payload).includes('Participant requested concern review'), false);
+  assert.equal((await call(env, '/api/app/artisan/incidents?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-prv-query',
+      summary: 'Participant requested concern review for a support note export.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents?request_id=http-artisan-prv-query', {token: ownerToken})).response.status, 404);
+  const incidentsStill = await call(env, '/api/app/artisan/incidents', {token: maker.token});
+  assert.equal(incidentsStill.response.status, 200);
+  assert.equal(incidentsStill.payload.items[0].incident_id, incident.payload.incident_id);
+  const incidentStill = await call(
+    env,
+    `/api/app/artisan/incident?incident_id=${incident.payload.incident_id}`,
+    {token: maker.token}
+  );
+  assert.equal(incidentStill.response.status, 200);
+  assert.equal(incidentStill.payload.human_appeal_available, true);
   assert.equal((await call(env, '/api/app/artisan/incident', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/applications', {token: maker.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/artisan/applications?foo=1', {token: ownerToken})).response.status, 404);

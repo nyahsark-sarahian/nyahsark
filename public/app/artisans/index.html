@@ -790,6 +790,14 @@
       <h2>Privacy incidents</h2>
       <p id="incident-list-copy" data-surface-copy>No privacy incident is listed. Human appeal stays available. Live email stays off.</p>
     </section>
+    <form id="incident-command-read-form" class="panel">
+      <h2>Read a privacy incident command</h2>
+      <p>Owner only. Reads a sandbox incident that was already routed. A template approval and a material reservation stay off this read. The incident, participant, and summary stay hidden. Human appeal stays available. The catalog stays unpublished. Nothing is marked paid. Faith is not inferred and no email is sent. The incident list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read incident command</button>
+    </form>
     <section id="incident-history" class="panel" data-state="empty">
       <h2>Privacy incident</h2>
       <p id="incident-history-copy" data-surface-copy>No privacy incident is open. Human appeal stays available.</p>

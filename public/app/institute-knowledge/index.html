@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Register institute</button>
     </form>
+    <form id="institute-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded institute</button>
+      <p class="form-note">The institute, slug, name, and community label stay hidden. No file is uploaded. Faith is not inferred.</p>
+    </form>
     <section id="institute-list" class="panel" data-state="empty">
       <h2>Institutes</h2>
       <p id="institute-list-copy" data-surface-copy>No religious institutes are listed. Text metadata only.</p>

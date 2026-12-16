@@ -1450,6 +1450,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(literacy), false);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institutes/);
+  assert.match(institute, /institute-command-read-form/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institute/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/records/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/contributions/);
@@ -5758,6 +5759,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempt?foo=1'), env)).status, 404);
   const institutes = await proxyPublicRequest(request('/api/app/institute-knowledge/institutes'), env);
   assert.equal(institutes.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes');
+  assert.equal(new URL(observed.url).search, '');
+  const instituteCommand = await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/command?request_id=http-rik-ins-000000001'), env);
+  assert.equal(instituteCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rik-ins-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/command?request_id=http-rik-ins-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes?request_id=http-rik-ins-000000001'), env)).status, 404);
+  const institutesStill = await proxyPublicRequest(request('/api/app/institute-knowledge/institutes'), env);
+  assert.equal(institutesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes?foo=1', {
     method: 'POST',
     body: '{}'

@@ -181,6 +181,27 @@ async function loadInstituteKnowledge() {
   await loadEvents();
 }
 
+document.getElementById('institute-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/institutes/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('institute-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Institute command read. The institute, slug, name, and community label stay hidden. No file was uploaded.'
+        : (payload?.error || 'The institute command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('institute-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

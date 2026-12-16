@@ -341,6 +341,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | AI literacy lesson command read | `GET /api/app/ai-literacy/lessons/command?request_id=` | LOCAL_TESTED |
 | AI literacy exercise command read | `GET /api/app/ai-literacy/exercises/command?request_id=` | LOCAL_TESTED |
 | AI literacy attempt command read | `GET /api/app/ai-literacy/attempts/command?request_id=` | LOCAL_TESTED |
+| Institute registration command read | `GET /api/app/institute-knowledge/institutes/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

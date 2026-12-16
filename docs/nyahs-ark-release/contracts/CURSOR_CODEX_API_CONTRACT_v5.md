@@ -115,6 +115,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | FamilyTies TV recording preview marker | `POST /api/app/family/tv/rooms/recording-preview` | LOCAL_TESTED |
 | FamilyTies TV pairing challenge | `POST /api/app/family/tv/pairing` | LOCAL_TESTED |
 | FamilyTies TV pairing approval | `POST /api/app/family/tv/pairing/approve` | LOCAL_TESTED |
+| FamilyTies TV receiver grant revocation | `POST /api/app/family/tv/pairing/revoke` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |
 

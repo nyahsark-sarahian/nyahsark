@@ -121,6 +121,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | family tv preview | FamilyTies TV recording preview marker | FamilyTies HTTP 1/1 |
 | family tv pairing | FamilyTies TV pairing challenge | FamilyTies HTTP 1/1 |
 | family tv pairing approve | FamilyTies TV pairing approval | FamilyTies HTTP 1/1 |
+| family tv pairing revoke | FamilyTies TV receiver grant revocation | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

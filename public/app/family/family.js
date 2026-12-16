@@ -1324,6 +1324,32 @@ document.getElementById('family-tv-pairing-approve-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('family-tv-pairing-revoke-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Revoking TV receiver grant…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/pairing/revoke', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-pairing-revoke'),
+        grant_id: form.elements.grant_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The receiver grant could not be revoked.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Receiver grant revoked. No email was sent and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

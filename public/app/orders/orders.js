@@ -1069,6 +1069,56 @@ document.getElementById('delay-ack-form')?.addEventListener('submit', async (eve
   }
 });
 
+async function loadProofs() {
+  const panel = document.getElementById('proof-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic quote proofs…');
+  const listed = await authorizedJson('/api/app/orders/proofs');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Quote proofs could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.length} quote proof${listed.payload.items.length === 1 ? '' : 's'}. No price is set.`
+      : 'No Catholic quote proof is listed. No price is set.'
+  );
+}
+
+document.getElementById('proof-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const text = form.elements.namedItem('personalization_text').value;
+    const {response, payload: result} = await authorizedJson('/api/app/orders/proofs', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('quote-proof'),
+        membership_id: form.elements.namedItem('membership_id').value,
+        proof_kind: form.elements.namedItem('proof_kind').value,
+        personalization_text: text || null,
+        configuration: {note: 'catholic-proof'}
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `${result.proof_kind} proof submitted. No price is set and checkout stays off.`
+        : (result?.error || 'Quote proof could not be submitted.')
+    );
+    if (response.ok) await loadProofs();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -1086,3 +1136,4 @@ if (document.getElementById('product-kind-list')) void loadProductKinds();
 if (document.getElementById('variant-list')) void loadVariants('ROSARY');
 if (document.getElementById('boundary-list')) void loadBoundaries();
 if (document.getElementById('delay-list')) void loadDelays();
+if (document.getElementById('proof-list')) void loadProofs();

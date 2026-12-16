@@ -496,6 +496,11 @@ import {
   listOpenMtoDelayTasks,
   recordMtoPromiseDelay
 } from './storefront-mto-delay-service.js';
+import {
+  getStorefrontQuoteProof,
+  listStorefrontQuoteProofs,
+  submitStorefrontQuoteProof
+} from './storefront-quote-proof-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -1094,6 +1099,78 @@ export async function acknowledgeMemberMtoDelay(database, principal, input) {
   }, memberActor(principal));
   const detail = await getMtoDelayNotice(database, noticeId);
   return {...delayPayload(detail), idempotent: saved.idempotent};
+}
+
+const PROOF_KINDS = new Set(['CUSTOM_ARTWORK', 'PERSONALIZED_GIFT', 'APPAREL', 'ENGRAVING', 'MEMORIAL_MARKER']);
+
+function proofPayload(row) {
+  return {
+    proof_id: row.proof_id,
+    membership_id: row.membership_id,
+    proof_kind: row.proof_kind,
+    status: row.status,
+    cemetery_restriction_ack: row.cemetery_restriction_ack === true,
+    checkout_allowed: false,
+    price_selected: false,
+    photo_uploaded: false,
+    order_placed: false,
+    faith_scope: 'CATHOLIC'
+  };
+}
+
+function refuseProofCommerce(input) {
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.price || input?.pricedCents != null || input?.priced_cents != null || input?.paymentExecuted === true || input?.payment_executed === true) {
+    fail(400, 'Quote proofs do not set a price');
+  }
+  if (input?.photo || input?.file || input?.attachment || input?.attachmentObjectKey || input?.attachment_object_key) {
+    fail(400, 'Quote proofs do not upload a photo');
+  }
+  if (input?.configuration && typeof input.configuration === 'object') {
+    for (const key of Object.keys(input.configuration)) {
+      if (/price|photo|file|attachment|cent/i.test(key)) fail(400, 'Quote proofs do not set a price or upload a photo');
+    }
+  }
+}
+
+export async function listMemberQuoteProofs(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseProofCommerce(input);
+  const listed = await listStorefrontQuoteProofs(database);
+  const items = (listed.items || []).map(proofPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    checkout_allowed: false,
+    price_selected: false,
+    photo_uploaded: false,
+    order_placed: false,
+    items
+  };
+}
+
+export async function getMemberQuoteProof(database, principal, proofId) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return proofPayload(await getStorefrontQuoteProof(database, proofId));
+}
+
+export async function saveMemberQuoteProof(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  refuseProofCommerce(input);
+  const proofKind = input?.proofKind || input?.proof_kind;
+  if (!PROOF_KINDS.has(proofKind)) fail(400, 'Proof kind is invalid');
+  const saved = await submitStorefrontQuoteProof(database, {
+    requestId: requestId(input?.requestId),
+    membershipId: input?.membershipId || input?.membership_id,
+    proofKind,
+    configuration: input?.configuration && typeof input.configuration === 'object' ? input.configuration : {note: 'catholic-proof'},
+    personalizationText: input?.personalizationText || input?.personalization_text || null,
+    cemeteryRestrictionAck: input?.cemeteryRestrictionAck === true || input?.cemetery_restriction_ack === true,
+    attachmentObjectKey: null
+  }, memberActor(principal));
+  return {...proofPayload(saved), idempotent: saved.idempotent};
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

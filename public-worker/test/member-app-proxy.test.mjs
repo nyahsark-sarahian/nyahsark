@@ -414,6 +414,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /delay-list/);
   assert.match(orders, /\/api\/app\/orders\/delays/);
   assert.match(orders, /No email was sent/);
+  assert.match(orders, /proof-list/);
+  assert.match(orders, /\/api\/app\/orders\/proofs/);
+  assert.match(orders, /No price is set/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4863,6 +4866,15 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(delayItem.status, 200);
   assert.equal(new URL(observed.url).search, '?notice_id=mtodelay-0123456789abcdef0123456789ab');
+  const proofList = await proxyPublicRequest(request('/api/app/orders/proofs', {headers}), env);
+  assert.equal(proofList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/proofs?foo=1', {headers}), env)).status, 404);
+  const proofItem = await proxyPublicRequest(
+    request('/api/app/orders/proof?proof_id=qproof-0123456789abcdef0123456789abcd', {headers}),
+    env
+  );
+  assert.equal(proofItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?proof_id=qproof-0123456789abcdef0123456789abcd');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/delays/acknowledge', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

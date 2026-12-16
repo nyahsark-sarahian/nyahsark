@@ -202,6 +202,28 @@ export async function approveStorefrontQuoteProof(database, input, actor, contex
   return {...result, idempotent: false};
 }
 
+export async function listStorefrontQuoteProofs(database) {
+  if (!database?.prepare) throw new HttpError(503, 'Quote proofs are temporarily unavailable');
+  const rows = await database.prepare(
+    `SELECT id,membership_id,proof_kind,status,cemetery_restriction_ack
+     FROM commerce_quote_proofs
+     WHERE storefront_id=?
+     ORDER BY created_at DESC, id`
+  ).bind(CATHOLIC_STOREFRONT_ID).all();
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    items: (rows?.results || []).map((row) => ({
+      proof_id: row.id,
+      membership_id: row.membership_id,
+      proof_kind: row.proof_kind,
+      status: row.status,
+      cemetery_restriction_ack: row.cemetery_restriction_ack === 1,
+      checkout_allowed: false,
+      faith_scope: 'CATHOLIC'
+    }))
+  };
+}
+
 export async function getStorefrontQuoteProof(database, proofId, context = {}) {
   if (!database?.prepare) throw new HttpError(503, 'Quote proofs are temporarily unavailable');
   if (typeof proofId !== 'string' || !ID_PATTERN.test(proofId)) invalid('Proof is invalid');

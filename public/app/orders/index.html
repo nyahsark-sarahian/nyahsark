@@ -329,6 +329,34 @@
       <button class="button" type="submit">Acknowledge delay</button>
     </form>
 
+    <section id="proof-list" class="panel" data-state="empty">
+      <h2>Quote proofs</h2>
+      <p id="proof-list-copy" data-surface-copy>No Catholic quote proof is listed. A proof does not set a price or upload a photo.</p>
+    </section>
+    <section id="proof-detail" class="panel" data-state="empty">
+      <h2>Proof detail</h2>
+      <p id="proof-detail-copy" data-surface-copy>No quote proof is open. Checkout stays off.</p>
+    </section>
+    <form id="proof-form" class="panel">
+      <h2>Submit a quote proof</h2>
+      <p>Owner only. Catholic membership. No price and no photo. Checkout stays off.</p>
+      <label>Membership
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Kind
+        <select name="proof_kind" required>
+          <option value="ENGRAVING">Engraving</option>
+          <option value="APPAREL">Apparel</option>
+          <option value="CUSTOM_ARTWORK">Custom artwork</option>
+          <option value="PERSONALIZED_GIFT">Personalized gift</option>
+        </select>
+      </label>
+      <label>Inscription
+        <input name="personalization_text" type="text" maxlength="240">
+      </label>
+      <button class="button" type="submit">Submit proof</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

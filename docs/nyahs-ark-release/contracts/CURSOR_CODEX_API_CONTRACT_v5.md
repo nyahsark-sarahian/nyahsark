@@ -73,6 +73,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic cart retention marks | `GET\|POST /api/app/cart/retention`, `GET /api/app/cart/retention/run` | LOCAL_TESTED (0148 map) |
 | Catholic cart switch checks | `GET\|POST /api/app/cart/switch/checks` | LOCAL_TESTED (0116 map) |
 | Catholic promise delay notices | `GET\|POST /api/app/orders/delays`, `GET /api/app/orders/delay`, `POST /api/app/orders/delays/acknowledge` | LOCAL_TESTED (0121 map) |
+| Catholic quote proofs | `GET\|POST /api/app/orders/proofs`, `GET /api/app/orders/proof` | LOCAL_TESTED (0112 map) |
 
 ### Rosary reminder delivery (0149)
 

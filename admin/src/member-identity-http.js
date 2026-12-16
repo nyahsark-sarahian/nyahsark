@@ -861,7 +861,10 @@ import {
   acknowledgeMemberMtoDelay,
   getMemberMtoDelay,
   listMemberMtoDelays,
-  recordMemberMtoDelay
+  recordMemberMtoDelay,
+  getMemberQuoteProof,
+  listMemberQuoteProofs,
+  saveMemberQuoteProof
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -1027,6 +1030,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/delays',
   '/api/app/orders/delay',
   '/api/app/orders/delays/acknowledge',
+  '/api/app/orders/proofs',
+  '/api/app/orders/proof',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1660,6 +1665,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/variant',
   '/api/app/orders/boundary',
   '/api/app/orders/delay',
+  '/api/app/orders/proof',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3468,6 +3474,45 @@ async function dispatchMember(request, env, url) {
       noticeId: body.notice_id,
       customerNotified: body.customer_notified,
       liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/proofs') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberQuoteProofs(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/proof') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'proof_id' || url.searchParams.getAll('proof_id').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberQuoteProof(
+      env.DB,
+      principal,
+      url.searchParams.get('proof_id')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/proofs') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await saveMemberQuoteProof(env.DB, principal, {
+      requestId: body.request_id,
+      membershipId: body.membership_id,
+      proofKind: body.proof_kind,
+      configuration: body.configuration,
+      personalizationText: body.personalization_text,
+      cemeteryRestrictionAck: body.cemetery_restriction_ack,
+      price: body.price,
+      pricedCents: body.priced_cents,
+      paymentExecuted: body.payment_executed,
+      photo: body.photo,
+      file: body.file,
+      attachmentObjectKey: body.attachment_object_key,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});

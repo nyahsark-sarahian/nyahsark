@@ -1131,6 +1131,88 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   const afterAck = await call(env, '/api/app/orders/delays', {token: buyer.token});
   assert.equal(afterAck.payload.state, 'empty');
   assert.equal((await call(env, '/api/app/orders/delays', {token: maker.token})).response.status, 403);
+  const emptyProofs = await call(env, '/api/app/orders/proofs', {token: buyer.token});
+  assert.equal(emptyProofs.response.status, 200);
+  assert.equal(emptyProofs.payload.state, 'empty');
+  assert.equal(emptyProofs.payload.checkout_allowed, false);
+  assert.equal(emptyProofs.payload.price_selected, false);
+  assert.equal((await call(env, '/api/app/orders/proofs?foo=1', {token: buyer.token})).response.status, 404);
+  const proofMembership = seedPublishedCatholic(sqlite, 'proof');
+  assert.equal((await call(env, '/api/app/orders/proofs', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-proof-buyer',
+      membership_id: proofMembership,
+      proof_kind: 'ENGRAVING',
+      personalization_text: 'For Anna',
+      configuration: {note: 'catholic-proof'}
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-proof-price',
+      membership_id: proofMembership,
+      proof_kind: 'ENGRAVING',
+      personalization_text: 'For Anna',
+      priced_cents: 1200
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-proof-photo',
+      membership_id: proofMembership,
+      proof_kind: 'ENGRAVING',
+      personalization_text: 'For Anna',
+      photo: 'proof.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-proof-hebr',
+      membership_id: proofMembership,
+      proof_kind: 'ENGRAVING',
+      personalization_text: 'For Anna',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const savedProof = await call(env, '/api/app/orders/proofs', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-proof-0001',
+      membership_id: proofMembership,
+      proof_kind: 'ENGRAVING',
+      personalization_text: 'For Anna',
+      configuration: {note: 'catholic-proof'}
+    }
+  });
+  assert.equal(savedProof.response.status, 201);
+  assert.equal(savedProof.payload.proof_kind, 'ENGRAVING');
+  assert.equal(savedProof.payload.status, 'SUBMITTED');
+  assert.equal(savedProof.payload.checkout_allowed, false);
+  assert.equal(savedProof.payload.price_selected, false);
+  assert.equal(savedProof.payload.photo_uploaded, false);
+  assert.equal(savedProof.payload.order_placed, false);
+  assert.equal('priced_cents' in savedProof.payload, false);
+  assert.equal('personalization_text' in savedProof.payload, false);
+  const listedProofs = await call(env, '/api/app/orders/proofs', {token: buyer.token});
+  assert.equal(listedProofs.payload.items[0].proof_id, savedProof.payload.proof_id);
+  const proofDetail = await call(
+    env,
+    `/api/app/orders/proof?proof_id=${savedProof.payload.proof_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(proofDetail.response.status, 200);
+  assert.equal(proofDetail.payload.checkout_allowed, false);
+  assert.equal('priced_cents' in proofDetail.payload, false);
+  assert.equal((await call(env, '/api/app/orders/proofs', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

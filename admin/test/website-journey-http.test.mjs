@@ -5401,6 +5401,53 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(distributedDetail.response.status, 200);
   assert.equal(distributedDetail.payload.status, 'DISTRIBUTED');
+  const expenseLedgerQuery = `reunion_id=${reunion.payload.reunion_id}`;
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/ledger', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}`, {
+    token: invitee.token
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/ledger?reunion_id=short', {
+    token: contributor.token
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/ledger?reunion_id=fam-reu-missing-reunion-000001', {
+    token: contributor.token
+  })).response.status, 404);
+  assert.equal((await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}&foo=1`, {
+    token: contributor.token
+  })).response.status, 404);
+  assert.equal((await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}&storefront_key=HEBREW_JEWISH`, {
+    token: contributor.token
+  })).response.status, 403);
+  assert.equal((await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}&payment_executed=true`, {
+    token: contributor.token
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}&live_email_sent=true`, {
+    token: contributor.token
+  })).response.status, 400);
+  const expenseLedger = await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}`, {
+    token: contributor.token
+  });
+  assert.equal(expenseLedger.response.status, 200);
+  assert.equal(expenseLedger.payload.state, 'ready');
+  assert.equal(expenseLedger.payload.cents_hidden, true);
+  assert.equal(expenseLedger.payload.charged, false);
+  assert.equal(expenseLedger.payload.live_payment, false);
+  assert.equal(expenseLedger.payload.payment_moved, false);
+  assert.equal(expenseLedger.payload.faith_inferred, false);
+  assert.equal(expenseLedger.payload.items.some((item) => (
+    item.expense_id === expense.payload.expense_id
+    && item.label === 'HTTP picnic food'
+    && item.status === 'DISTRIBUTED'
+  )), true);
+  assert.equal(JSON.stringify(expenseLedger.payload).includes('amount_cents'), false);
+  assert.equal(JSON.stringify(expenseLedger.payload).includes('currency'), false);
+  assert.equal(JSON.stringify(expenseLedger.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(expenseLedger.payload).includes('1000'), false);
+  const ownerExpenseLedger = await call(env, `/api/app/family/reunions/expenses/ledger?${expenseLedgerQuery}`, {
+    token: ownerToken
+  });
+  assert.equal(ownerExpenseLedger.response.status, 200);
+  assert.equal(ownerExpenseLedger.payload.cents_hidden, true);
   assert.equal((await call(env, '/api/app/family/reunions/expenses', {token: contributor.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/reunions/expense', {token: contributor.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/reunions/expense?expense_id=fam-exp-missing-expense-000001', {token: contributor.token})).response.status, 404);

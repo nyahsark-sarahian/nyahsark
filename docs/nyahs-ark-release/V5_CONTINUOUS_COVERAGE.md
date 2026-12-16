@@ -125,6 +125,7 @@
 | artisan earnings ledger | Catholic artisan earnings ledger | LOCAL_TESTED |
 | artisan submission queue | Catholic artisan submission queue | LOCAL_TESTED |
 | family archive type list | Family archive type list | LOCAL_TESTED |
+| family reunion expense ledger | Family reunion expense ledger | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

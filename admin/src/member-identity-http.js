@@ -4,6 +4,7 @@ import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
+import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1226,6 +1227,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/reunions/vote',
   '/api/app/family/reunions/rsvp',
   '/api/app/family/reunions/expenses',
+  '/api/app/family/reunions/expenses/ledger',
   '/api/app/family/reunions/expense',
   '/api/app/family/reunions/expenses/distribute',
   '/api/app/family/proposals',
@@ -1803,6 +1805,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/reunions/vote',
   '/api/app/family/reunions/rsvp',
   '/api/app/family/reunions/expenses',
+  '/api/app/family/reunions/expenses/ledger',
   '/api/app/family/reunions/expense',
   '/api/app/family/proposals',
   '/api/app/family/proposal',
@@ -2138,6 +2141,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/submissions/queue',
   '/api/app/family/archive/by-type',
+  '/api/app/family/reunions/expenses/ledger',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/pairing/status',
@@ -6504,6 +6508,44 @@ async function dispatchMember(request, env, url) {
       guestCount: body.guest_count
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/expenses/ledger') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const allowed = new Set([
+      'reunion_id', 'storefront_key', 'storefront',
+      'live_email_sent', 'payment_executed', 'live_payment_executed'
+    ]);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.get('live_email_sent') === 'true') throw new HttpError(400, 'Live email stays off');
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_payment_executed') === 'true') {
+      throw new HttpError(400, 'Payment stays off');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family records are not available');
+    }
+    const reunionId = url.searchParams.get('reunion_id');
+    if (!reunionId) throw new HttpError(400, 'Reunion is invalid');
+    const listed = await listFamilyReunionExpenses(env.DB, reunionId, {
+      subject: principal.subject,
+      ownerSubject: principal.roles?.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      reunion_id: reunionId,
+      state: listed.items.length ? 'ready' : 'empty',
+      cents_hidden: true,
+      charged: false,
+      live_payment: false,
+      payment_moved: false,
+      faith_inferred: false,
+      items: listed.items.map((item) => ({
+        expense_id: item.expense_id,
+        label: item.label,
+        status: item.status
+      }))
+    }, 200);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/expenses') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

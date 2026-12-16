@@ -692,6 +692,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /Save location proposal/);
   assert.match(family, /Save reunion RSVP/);
   assert.match(family, /Save reunion expense/);
+  assert.match(family, /expense-ledger-form/);
+  assert.match(family, /\/api\/app\/family\/reunions\/expenses\/ledger/);
   assert.match(family, /Save family proposal/);
   assert.match(family, /Save family record/);
   assert.match(family, /value="DIPLOMA"/);
@@ -4857,6 +4859,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(expense.status, 200);
   assert.equal(new URL(observed.url).search, '?expense_id=fam-exp-expense-0000000001');
+  const expenseLedger = await proxyPublicRequest(
+    request('/api/app/family/reunions/expenses/ledger?reunion_id=fam-reu-reunion-0000000001'),
+    env
+  );
+  assert.equal(expenseLedger.status, 200);
+  assert.equal(new URL(observed.url).search, '?reunion_id=fam-reu-reunion-0000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/expenses/ledger?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/expenses?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/expenses?foo=1', {
     method: 'POST',

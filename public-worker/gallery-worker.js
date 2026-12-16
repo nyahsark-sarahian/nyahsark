@@ -657,6 +657,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/reunions/vote': ['GET'],
       '/api/app/family/reunions/rsvp': ['GET', 'POST'],
       '/api/app/family/reunions/expenses': ['GET', 'POST'],
+      '/api/app/family/reunions/expenses/ledger': ['GET'],
       '/api/app/family/reunions/expense': ['GET'],
       '/api/app/family/reunions/expenses/distribute': ['POST'],
       '/api/app/family/proposals': ['GET', 'POST'],
@@ -5165,6 +5166,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!reunionId || params.getAll('reunion_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reunionId)) return null;
     return `?reunion_id=${encodeURIComponent(reunionId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/expenses/ledger') {
+    const reunionId = params.get('reunion_id');
+    if (!reunionId || params.getAll('reunion_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reunionId)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'reunion_id' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({reunion_id: reunionId});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/family/archive/record') {
     const recordId = params.get('record_id');

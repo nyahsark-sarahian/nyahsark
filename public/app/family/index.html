@@ -473,6 +473,12 @@
       <label>Amount in cents<input name="amount_cents" type="number" required min="1" max="100000000" step="1"></label>
       <button class="button" type="submit">Save reunion expense</button>
     </form>
+    <form id="expense-ledger-form" class="panel" hidden>
+      <h2>Reunion expense ledger</h2>
+      <p>Lists recorded labels for one reunion. Amounts stay hidden. No payment is taken or moved.</p>
+      <label>Reunion<select name="reunion_id" required></select></label>
+      <button class="button" type="submit">Show ledger</button>
+    </form>
     <form id="proposal-form" class="panel" hidden>
       <h2>Submit a family proposal</h2>
       <p>Sandbox consideration only. Faith is never inferred. No payment runs.</p>

@@ -10,6 +10,7 @@ const reunionForm = document.getElementById('reunion-form');
 const locationForm = document.getElementById('location-form');
 const reunionRsvpForm = document.getElementById('reunion-rsvp-form');
 const expenseForm = document.getElementById('expense-form');
+const expenseLedgerForm = document.getElementById('expense-ledger-form');
 const proposalForm = document.getElementById('proposal-form');
 const ballotForm = document.getElementById('ballot-form');
 const ballotVoteForm = document.getElementById('ballot-vote-form');
@@ -339,6 +340,7 @@ async function renderMemberSurfaces(familyId, node) {
   fillSelect(locationForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(reunionRsvpForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(expenseForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
+  fillSelect(expenseLedgerForm?.elements.reunion_id, reunions.payload?.items || [], 'reunion_id', 'title');
   fillSelect(archiveForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(mediaForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
   fillSelect(occasionForm?.elements.person_id, tree.payload?.people || [], 'person_id', 'display_name');
@@ -367,6 +369,7 @@ async function renderMemberSurfaces(familyId, node) {
   if (locationForm) locationForm.hidden = !(reunions.payload?.items || []).length;
   if (reunionRsvpForm) reunionRsvpForm.hidden = !(reunions.payload?.items || []).length;
   if (expenseForm) expenseForm.hidden = !(reunions.payload?.items || []).length;
+  if (expenseLedgerForm) expenseLedgerForm.hidden = !(reunions.payload?.items || []).length;
   if (timelineForm) timelineForm.hidden = !(tree.payload?.people || []).length;
   if (ballotForm) ballotForm.hidden = !openProposals.length;
   if (ballotVoteForm) ballotVoteForm.hidden = !(ballots.payload?.items || []).length;
@@ -1751,6 +1754,33 @@ expenseForm?.addEventListener('submit', async (event) => {
     expenseForm.elements.amount_cents.value = '';
     await loadFamily();
     if (payload.expense_id) await openFamilyRecord('expense', payload.expense_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+expenseLedgerForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = expenseLedgerForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const reunionId = expenseLedgerForm.elements.reunion_id.value;
+    const listed = await authorizedJson(
+      `/api/app/family/reunions/expenses/ledger?reunion_id=${encodeURIComponent(reunionId)}`
+    );
+    if (!requireSession(listed.response, listed.payload)) return;
+    const panel = document.getElementById('expense-result');
+    if (!listed.response.ok) {
+      paintSurface(panel, 'error', listed.payload?.error || 'The reunion ledger could not be loaded.');
+      return;
+    }
+    paintSurface(
+      panel,
+      listed.payload.state === 'empty' ? 'empty' : 'ready',
+      listed.payload.state === 'empty'
+        ? 'No reunion expenses are on this ledger. Amounts stay hidden.'
+        : `${listed.payload.items.length} reunion expenses. Amounts stay hidden and no payment is moved.`
+    );
   } finally {
     button.disabled = false;
   }

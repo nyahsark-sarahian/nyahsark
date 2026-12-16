@@ -13,7 +13,7 @@ import {
   removeFamilyTvRoomHousehold,
   requestFamilyTvRoomJoin
 } from './familyties-tv-room-service.js';
-import {setFamilyTvRoomPrivacy} from './familyties-tv-privacy-service.js';
+import {getFamilyTvRoomPrivacy, setFamilyTvRoomPrivacy} from './familyties-tv-privacy-service.js';
 import {
   createMyWorksEducationalResource,
   listMyWorksEducationalResources
@@ -1727,6 +1727,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/post',
   '/api/app/family/space',
   '/api/app/family/tv/rooms/snapshot',
+  '/api/app/family/tv/rooms/privacy',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/rsvp',
@@ -2066,6 +2067,7 @@ const SEARCH_PATHS = new Set([
 ]);
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/family/tv/rooms/snapshot',
+  '/api/app/family/tv/rooms/privacy',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
   '/api/app/marketplace/listings',
@@ -5119,6 +5121,40 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms/privacy') {
+    const allowed = new Set(['room_id', 'storefront', 'storefront_key']);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.has('storefront') && url.searchParams.has('storefront_key')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const result = await getFamilyTvRoomPrivacy(env.DB, url.searchParams.get('room_id'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      room_id: result.room_id,
+      captions_enabled: result.privacy.captions_enabled === true,
+      recording_consent_required: result.privacy.recording_consent_required === true,
+      recording_default_off: result.privacy.recording_default_off === true,
+      recording_active: false,
+      live_recording_executed: false,
+      photo_attached: false,
+      live_email_sent: false,
+      captions: result.captions.map((row) => ({
+        caption_track_id: row.caption_track_id,
+        language_code: row.language_code,
+        label: row.label,
+        status: row.status
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms/privacy') {
     if (url.search) throw new HttpError(404, 'Not found');

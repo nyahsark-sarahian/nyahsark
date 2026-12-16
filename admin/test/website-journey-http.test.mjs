@@ -2940,6 +2940,27 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(snapshot.payload).includes('host_subject'), false);
   assert.equal(JSON.stringify(snapshot.payload).includes('price'), false);
   assert.equal(JSON.stringify(snapshot.payload).includes('content_hash'), false);
+  const privacyPath = `/api/app/family/tv/rooms/privacy?room_id=${openedRoom.payload.room_id}`;
+  assert.equal((await call(env, privacyPath, {token: invitee.token})).response.status, 404);
+  assert.equal((await call(env, `${privacyPath}&storefront=HEBREW_JEWISH`, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, `${privacyPath}&foo=1`, {token: contributor.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy?room_id=missing-room-000000000001', {
+    token: contributor.token
+  })).response.status, 404);
+  const privacyRead = await call(env, privacyPath, {token: contributor.token});
+  assert.equal(privacyRead.response.status, 200);
+  assert.equal(privacyRead.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(privacyRead.payload.captions_enabled, true);
+  assert.equal(privacyRead.payload.recording_consent_required, true);
+  assert.equal(privacyRead.payload.recording_default_off, true);
+  assert.equal(privacyRead.payload.recording_active, false);
+  assert.equal(privacyRead.payload.live_recording_executed, false);
+  assert.equal(privacyRead.payload.photo_attached, false);
+  assert.equal(privacyRead.payload.live_email_sent, false);
+  assert.deepEqual(privacyRead.payload.captions, []);
+  assert.equal(JSON.stringify(privacyRead.payload).includes('price'), false);
+  assert.equal(JSON.stringify(privacyRead.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(privacyRead.payload).includes('track_ref'), false);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

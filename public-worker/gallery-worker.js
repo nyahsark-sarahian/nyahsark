@@ -618,7 +618,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/rooms/lock': ['POST'],
       '/api/app/family/tv/rooms/close': ['POST'],
       '/api/app/family/tv/rooms/remove': ['POST'],
-      '/api/app/family/tv/rooms/privacy': ['POST'],
+      '/api/app/family/tv/rooms/privacy': ['GET', 'POST'],
       '/api/app/family/relationship': ['GET'],
       '/api/app/family/comment': ['GET'],
       '/api/app/family/people': ['POST'],
@@ -1941,6 +1941,24 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/family/tv/rooms/snapshot') {
+    const roomId = params.get('room_id');
+    if (!roomId || params.getAll('room_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(roomId)) return null;
+    const allowed = new Set(['room_id', 'storefront', 'storefront_key']);
+    for (const key of params.keys()) {
+      if (!allowed.has(key) || params.getAll(key).length !== 1) return null;
+    }
+    if (params.has('storefront') && params.has('storefront_key')) return null;
+    const storefront = params.get('storefront') || params.get('storefront_key');
+    if (storefront && storefront !== 'CATHOLIC_CHRISTIAN' && storefront !== 'catholic-christian' && storefront !== 'HEBREW_JEWISH' && storefront !== 'hebrew-jewish') {
+      return null;
+    }
+    const output = [`room_id=${encodeURIComponent(roomId)}`];
+    if (params.has('storefront')) output.push(`storefront=${encodeURIComponent(storefront)}`);
+    if (params.has('storefront_key')) output.push(`storefront_key=${encodeURIComponent(storefront)}`);
+    return `?${output.join('&')}`;
+  }
+  if (url.pathname === '/api/app/family/tv/rooms/privacy' && method === 'GET') {
     const roomId = params.get('room_id');
     if (!roomId || params.getAll('room_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(roomId)) return null;

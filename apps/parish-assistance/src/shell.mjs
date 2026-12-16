@@ -1745,19 +1745,26 @@ export function createParishAssistanceShell({session, client} = {}) {
     async declineReferral() {
       return run(async () => {
         if (!referral?.referral_id) throw new Error('Create a referral first.');
+        const expectedReferralId = referral.referral_id;
         const decided = rejectRecordedStatus(await client.decideReferral({
           requestId: newRequestId('pas'),
-          referralId: referral.referral_id,
+          referralId: expectedReferralId,
           decision: 'DECLINED'
         }), 'DECLINED');
         if (decided.aid_promised || decided.emergency || decided.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
-        referral = rejectRecordedStatus(await client.getReferral(referral.referral_id), 'DECLINED');
+        if (decided.referral_id && decided.referral_id !== expectedReferralId) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
+        referral = rejectRecordedStatus(await client.getReferral(expectedReferralId), 'DECLINED');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         rejectReferralConsent(referral);
+        if (referral?.referral_id && referral.referral_id !== expectedReferralId) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'referral';
         phase = 'success';
         status = 'Referral declined. No aid promised.';

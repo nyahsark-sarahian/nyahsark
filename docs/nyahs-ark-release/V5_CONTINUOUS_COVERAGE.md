@@ -81,6 +81,7 @@
 | assignment offer | Catholic artisan assignment offer | LOCAL_TESTED |
 | family space | FamilyTies invitation-only family space | LOCAL_TESTED |
 | family tv room | FamilyTies synthetic TV room | LOCAL_TESTED |
+| family tv invite | FamilyTies TV room household invite | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

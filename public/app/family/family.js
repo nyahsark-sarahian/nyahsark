@@ -986,6 +986,33 @@ document.getElementById('family-tv-room-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('family-tv-invite-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Recording household invite…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms/invite', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-invite'),
+        room_id: form.elements.room_id.value,
+        family_id: form.elements.family_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The household invite could not be recorded.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Household invite recorded in the app. No email was sent and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

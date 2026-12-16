@@ -20887,6 +20887,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       renew_every_days: 365
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM volunteer_compliance_commands WHERE request_id=?'
+  ).bind('http-vol-trn-0000001').first(), null);
   const volunteerModule = await call(env, '/api/app/volunteer/training', {
     method: 'POST',
     token: ownerToken,
@@ -20957,6 +20960,72 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   )).response.status, 403);
   assert.equal((await call(env, '/api/app/volunteer/module', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/volunteer/module?training_module_id=vol-trn-missing-training-00002', {token: buyer.token})).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM volunteer_compliance_commands WHERE request_id=?'
+  ).bind('http-vol-trn-0000003').first(), null);
+  const storedTrainingCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM volunteer_compliance_commands WHERE request_id=?'
+  ).bind('http-vol-trn-0000001').first();
+  assert.equal(storedTrainingCommand.action, 'PUBLISH_TRAINING');
+  assert.equal(JSON.parse(storedTrainingCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedTrainingCommand.result_json).required, true);
+  assert.equal(JSON.parse(storedTrainingCommand.result_json).renew_every_days, 365);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=missing-vol-trn-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training?request_id=http-vol-trn-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training?required=1&request_id=http-vol-trn-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/module?request_id=http-vol-trn-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-app-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readTrainingCommand = await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001', {token: ownerToken});
+  assert.equal(readTrainingCommand.response.status, 200);
+  assert.equal(readTrainingCommand.payload.found, true);
+  assert.equal(readTrainingCommand.payload.status, 'PUBLISHED');
+  assert.equal(readTrainingCommand.payload.required, true);
+  assert.equal(readTrainingCommand.payload.renew_every_days, 365);
+  assert.equal(readTrainingCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readTrainingCommand.payload.safeguarding_guaranteed, false);
+  assert.equal(readTrainingCommand.payload.employment_decision, false);
+  assert.equal(readTrainingCommand.payload.background_check_adjudicated, false);
+  assert.equal(readTrainingCommand.payload.can_publish, false);
+  assert.equal(readTrainingCommand.payload.file_uploaded, false);
+  assert.equal(readTrainingCommand.payload.live_storage, false);
+  assert.equal(readTrainingCommand.payload.kyc_live, false);
+  assert.equal(readTrainingCommand.payload.payments_enabled, false);
+  assert.equal(readTrainingCommand.payload.emergency_dispatch, false);
+  assert.equal(readTrainingCommand.payload.identity_verified, false);
+  assert.equal(readTrainingCommand.payload.live_email_sent, false);
+  assert.equal(readTrainingCommand.payload.faith_inferred, false);
+  assert.equal(readTrainingCommand.payload.photo_attached, false);
+  assert.equal(readTrainingCommand.payload.payment_executed, false);
+  assert.equal(readTrainingCommand.payload.catalog_published, false);
+  assert.equal(readTrainingCommand.payload.mark_paid, false);
+  assert.equal(readTrainingCommand.payload.theology_decided, false);
+  assert.equal(readTrainingCommand.payload.training_module_id, undefined);
+  assert.equal(readTrainingCommand.payload.public_slug, undefined);
+  assert.equal(readTrainingCommand.payload.title, undefined);
+  assert.equal(readTrainingCommand.payload.content_hash, undefined);
+  assert.equal(readTrainingCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readTrainingCommand.payload).includes(volunteerModule.payload.training_module_id), false);
+  assert.equal(JSON.stringify(readTrainingCommand.payload).includes('safe-environment-http'), false);
+  assert.equal(JSON.stringify(readTrainingCommand.payload).includes('Safe environment'), false);
+  assert.equal(JSON.stringify(readTrainingCommand.payload).includes('REGISTER'), false);
+  assert.equal(JSON.stringify(readTrainingCommand.payload).includes('CATALOG_APPROVED'), false);
+  const volunteerTrainingListStill = await call(env, '/api/app/volunteer/training?required=1', {token: buyer.token});
+  assert.equal(volunteerTrainingListStill.response.status, 200);
+  assert.equal(volunteerTrainingListStill.payload.state, 'ready');
+  const applicationCommandStillTraining = await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001', {token: ownerToken});
+  assert.equal(applicationCommandStillTraining.response.status, 200);
+  assert.equal(applicationCommandStillTraining.payload.status, 'SUBMITTED');
+  assert.equal(applicationCommandStillTraining.payload.catalog_published, false);
   const vacantVolunteerCompletions = await call(env, '/api/app/volunteer/completions', {token: buyer.token});
   assert.equal(vacantVolunteerCompletions.response.status, 200);
   assert.equal(vacantVolunteerCompletions.payload.state, 'empty');
@@ -20969,6 +21038,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(volunteerCompletion.response.status, 201);
+  assert.equal((await call(env, '/api/app/volunteer/training/command?request_id=http-vol-cmp-0000001', {token: ownerToken})).response.status, 404);
+  const trainingCommandAfterCompletion = await call(env, '/api/app/volunteer/training/command?request_id=http-vol-trn-0000001', {token: ownerToken});
+  assert.equal(trainingCommandAfterCompletion.response.status, 200);
+  assert.equal(trainingCommandAfterCompletion.payload.status, 'PUBLISHED');
+  assert.equal(trainingCommandAfterCompletion.payload.required, true);
+  assert.equal(trainingCommandAfterCompletion.payload.renew_every_days, 365);
+  assert.equal(trainingCommandAfterCompletion.payload.catalog_published, false);
+  assert.equal(trainingCommandAfterCompletion.payload.mark_paid, false);
+  assert.equal(trainingCommandAfterCompletion.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(trainingCommandAfterCompletion.payload).includes(volunteerModule.payload.training_module_id), false);
+  assert.equal(JSON.stringify(trainingCommandAfterCompletion.payload).includes(volunteerCompletion.payload.completion_id), false);
+  assert.equal(JSON.stringify(trainingCommandAfterCompletion.payload).includes('safe-environment'), false);
+  assert.equal(JSON.stringify(trainingCommandAfterCompletion.payload).includes('REGISTER'), false);
+  assert.equal(JSON.stringify(trainingCommandAfterCompletion.payload).includes('COMPLETE_TRAINING'), false);
+  assert.equal(JSON.stringify(trainingCommandAfterCompletion.payload).includes('CATALOG_APPROVED'), false);
   assert.equal(volunteerCompletion.payload.status, 'COMPLETE');
   assert.equal(volunteerCompletion.payload.employment_decision, false);
   const volunteerCompletionDetail = await call(

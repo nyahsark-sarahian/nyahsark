@@ -320,6 +320,7 @@
 | Support toolkit guide command read | Support toolkit guide command read | LOCAL_TESTED |
 | Support toolkit request command read | Support toolkit request command read | LOCAL_TESTED |
 | Volunteer application command read | Volunteer application command read | LOCAL_TESTED |
+| Volunteer training command read | Volunteer training command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -1242,6 +1242,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(toolkit), false);
   assert.match(volunteer, /\/api\/app\/volunteer\/applications/);
   assert.match(volunteer, /application-command-read-form/);
+  assert.match(volunteer, /training-command-read-form/);
   assert.match(volunteer, /\/api\/app\/volunteer\/application/);
   assert.match(volunteer, /\/api\/app\/volunteer\/training/);
   assert.match(volunteer, /\/api\/app\/volunteer\/module/);
@@ -4436,6 +4437,23 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(volunteerTrainingRequired.status, 200);
   assert.equal(new URL(observed.url).search, '?required=1');
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training?request_id=http-vol-trn-0000001'), env)).status, 404);
+  const volunteerTrainingCommand = await proxyPublicRequest(
+    request('/api/app/volunteer/training/command?request_id=http-vol-trn-0000001'),
+    env
+  );
+  assert.equal(volunteerTrainingCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/training/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vol-trn-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training/command?request_id=http-vol-trn-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training/command'), env)).status, 404);
+  const volunteerTrainingStill = await proxyPublicRequest(
+    request('/api/app/volunteer/training?required=1'),
+    env
+  );
+  assert.equal(volunteerTrainingStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/training');
+  assert.equal(new URL(observed.url).search, '?required=1');
   const volunteerModule = await proxyPublicRequest(
     request('/api/app/volunteer/module?training_module_id=vol-trn-training-00000000001'),
     env

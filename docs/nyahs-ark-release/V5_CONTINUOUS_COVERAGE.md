@@ -157,6 +157,7 @@
 | Catholic draft check read | Catholic draft check read | LOCAL_TESTED |
 | Catholic store order read | Catholic store order read | LOCAL_TESTED |
 | Catholic image-request fail read | Catholic image-request fail read | LOCAL_TESTED |
+| Catholic draft restore read | Catholic draft restore read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

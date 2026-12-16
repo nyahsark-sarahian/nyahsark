@@ -1329,6 +1329,23 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-restore-0001', artwork_id: 'http-art-arch1', expected_version: 2}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/archive/restore?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/restore?request_id=http-restore-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/restore?request_id=http-restore-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/restore?request_id=http-restore-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const restoredCommand = await call(env, '/api/app/orders/archive/restore?request_id=http-restore-0001', {token: ownerToken});
+  assert.equal(restoredCommand.response.status, 200);
+  assert.equal(restoredCommand.payload.found, true);
+  assert.equal(restoredCommand.payload.state, 'draft');
+  assert.equal(restoredCommand.payload.catalog_published, false);
+  assert.equal(restoredCommand.payload.payment_executed, false);
+  assert.equal(restoredCommand.payload.live_email_sent, false);
+  assert.equal(restoredCommand.payload.theology_decided, false);
+  assert.equal(JSON.stringify(restoredCommand.payload).includes('http-art-arch1'), false);
+  assert.equal(JSON.stringify(restoredCommand.payload).includes('artwork_id'), false);
+  assert.equal(JSON.stringify(restoredCommand.payload).includes('request_hash'), false);
   const restoredRead = await call(env, '/api/app/orders/archive?artwork_id=http-art-arch1', {token: ownerToken});
   assert.equal(restoredRead.response.status, 200);
   assert.equal(restoredRead.payload.state, 'draft');

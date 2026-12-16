@@ -126,6 +126,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic draft check read | `GET /api/app/orders/draft-check` | LOCAL_TESTED |
 | Catholic store order read | `GET /api/app/orders/store-order` | LOCAL_TESTED |
 | Catholic image-request fail read | `GET /api/app/orders/ai-budget/fail` | LOCAL_TESTED |
+| Catholic draft restore read | `GET /api/app/orders/archive/restore` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

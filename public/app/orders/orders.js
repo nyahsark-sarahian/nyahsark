@@ -842,6 +842,27 @@ document.getElementById('restore-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('restore-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/archive/restore?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Restored draft opened. No artwork id was shown and no payment was taken.'
+        : (result?.error || 'The restored draft could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('preview-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

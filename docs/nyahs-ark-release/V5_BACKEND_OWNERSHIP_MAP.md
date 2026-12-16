@@ -184,6 +184,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic draft check read | Catholic draft check read | persona HTTP 1/1 |
 | Catholic store order read | Catholic store order read | persona HTTP 1/1 |
 | Catholic image-request fail read | Catholic image-request fail read | persona HTTP 1/1 |
+| Catholic draft restore read | Catholic draft restore read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

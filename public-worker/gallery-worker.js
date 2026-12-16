@@ -566,7 +566,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/assessments/active': ['GET'],
       '/api/app/orders/disclosures': ['GET'],
       '/api/app/orders/archive': ['GET', 'POST'],
-      '/api/app/orders/archive/restore': ['POST'],
+      '/api/app/orders/archive/restore': ['GET', 'POST'],
       '/api/app/orders/archive/preview': ['GET'],
       '/api/app/orders/archive/list': ['GET'],
       '/api/app/orders/archive/draft': ['POST'],
@@ -2774,7 +2774,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/orders/archive/restore') {
-    return [...params].length === 0 ? '' : null;
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/archive/draft') {
     return [...params].length === 0 ? '' : null;

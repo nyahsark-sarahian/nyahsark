@@ -306,6 +306,14 @@
       </label>
       <button class="button" type="submit">Restore draft</button>
     </form>
+    <form id="restore-read-form" class="panel">
+      <h2>Read a restored draft</h2>
+      <p>Owner only. Reads a sandbox restore that was already recorded. This does not show the artwork id, publish a listing, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read restored draft</button>
+    </form>
     <form id="preview-form" class="panel">
       <h2>Check draft readiness</h2>
       <p>Owner only. Reads whether one Catholic draft is ready. This does not publish the listing, take payment, or upload a photo.</p>

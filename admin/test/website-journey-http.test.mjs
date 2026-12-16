@@ -3156,6 +3156,25 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedShipping.payload.idempotent, false);
   assert.equal('amount_cents' in savedShipping.payload, false);
   assert.equal(JSON.stringify(savedShipping.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/shipping-options?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipping-options?request_id=http-ship-opt-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipping-options?request_id=http-ship-opt-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipping-options?request_id=http-ship-opt-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipping-options?request_id=http-ship-opt-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readShipping = await call(env, '/api/app/orders/shipping-options?request_id=http-ship-opt-0001', {token: ownerToken});
+  assert.equal(readShipping.response.status, 200);
+  assert.equal(readShipping.payload.found, true);
+  assert.equal(readShipping.payload.option_code, 'parcel');
+  assert.equal(readShipping.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readShipping.payload.amount_returned, false);
+  assert.equal(readShipping.payload.payment_executed, false);
+  assert.equal(readShipping.payload.live_email_sent, false);
+  assert.equal(readShipping.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readShipping.payload).includes('6400'), false);
+  assert.equal(JSON.stringify(readShipping.payload).includes('Parcel'), false);
+  assert.equal(JSON.stringify(readShipping.payload).includes('amount_cents'), false);
+  assert.equal(JSON.stringify(readShipping.payload).includes('shipping_option_id'), false);
+  assert.equal(JSON.stringify(readShipping.payload).includes('content_hash'), false);
   const shippingReplay = await call(env, '/api/app/orders/shipping-options', {
     method: 'POST',
     token: ownerToken,

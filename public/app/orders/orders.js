@@ -2343,6 +2343,27 @@ document.getElementById('shipping-option-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('shipping-option-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/shipping-options?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Shipping option read. The label and the amount stay hidden and no payment was taken.'
+        : (result?.error || 'The shipping option could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('tax-profile-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

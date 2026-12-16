@@ -602,7 +602,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/proofs/price': ['GET', 'POST'],
       '/api/app/orders/proofs/approve': ['GET', 'POST'],
       '/api/app/orders/proofs/bind': ['GET', 'POST'],
-      '/api/app/orders/shipping-options': ['POST'],
+      '/api/app/orders/shipping-options': ['GET', 'POST'],
       '/api/app/orders/tax-profiles': ['POST'],
       '/api/app/orders/checkout-contexts': ['POST'],
       '/api/app/orders/proof': ['GET'],
@@ -2652,7 +2652,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
-  if (url.pathname === '/api/app/orders/shipping-options' || url.pathname === '/api/app/orders/tax-profiles' || url.pathname === '/api/app/orders/checkout-contexts') {
+  if (url.pathname === '/api/app/orders/shipping-options') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/tax-profiles' || url.pathname === '/api/app/orders/checkout-contexts') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/proof') {

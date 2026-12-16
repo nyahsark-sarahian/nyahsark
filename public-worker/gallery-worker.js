@@ -3698,6 +3698,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(templateId)) return null;
     return `?template_id=${encodeURIComponent(templateId)}`;
   }
+  if (url.pathname === '/api/app/artisan/materials') {
+    if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (url.pathname === '/api/app/artisan/material') {
     const reservationId = params.get('reservation_id');
     if (!reservationId || params.getAll('reservation_id').length !== 1) return null;

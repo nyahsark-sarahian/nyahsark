@@ -774,6 +774,14 @@
       <h2>Material reservations</h2>
       <p id="material-list-copy" data-surface-copy>No material reservation is listed. Owner records kit reservations. Live email stays off.</p>
     </section>
+    <form id="material-command-read-form" class="panel">
+      <h2>Read a material reservation command</h2>
+      <p>Owner only. Reads a sandbox reservation that was already recorded. An assignment template stays off this read. The reservation, template, and SKU stay hidden. The catalog stays unpublished. Nothing is marked paid. Faith is not inferred and no email is sent. The reservation list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read reservation command</button>
+    </form>
     <section id="material-history" class="panel" data-state="empty">
       <h2>Material reservation</h2>
       <p id="material-history-copy" data-surface-copy>No material reservation is open. Live email stays off.</p>

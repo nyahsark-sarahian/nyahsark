@@ -11587,6 +11587,53 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const ownerMaterials = await call(env, '/api/app/artisan/materials', {token: ownerToken});
   assert.equal(ownerMaterials.response.status, 200);
   assert.equal(ownerMaterials.payload.items[0].reservation_id, reserved.payload.reservation_id);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-tpl-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readMaterial = await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-0001', {token: ownerToken});
+  assert.equal(readMaterial.response.status, 200);
+  assert.equal(readMaterial.payload.found, true);
+  assert.equal(readMaterial.payload.status, 'RESERVED');
+  assert.equal(readMaterial.payload.quantity, 1);
+  assert.equal(readMaterial.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readMaterial.payload.live_email_sent, false);
+  assert.equal(readMaterial.payload.faith_inferred, false);
+  assert.equal(readMaterial.payload.photo_attached, false);
+  assert.equal(readMaterial.payload.payment_executed, false);
+  assert.equal(readMaterial.payload.catalog_published, false);
+  assert.equal(readMaterial.payload.mark_paid, false);
+  assert.equal(readMaterial.payload.theology_decided, false);
+  assert.equal('reservation_id' in readMaterial.payload, false);
+  assert.equal('template_id' in readMaterial.payload, false);
+  assert.equal('assignment_id' in readMaterial.payload, false);
+  assert.equal('sku_label' in readMaterial.payload, false);
+  assert.equal('content_hash' in readMaterial.payload, false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes(reserved.payload.reservation_id), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes(template.payload.template_id), false);
+  assert.equal(JSON.stringify(readMaterial.payload).includes('PBN-KIT-LG-01'), false);
+  assert.equal((await call(env, '/api/app/artisan/materials?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-mat-query',
+      template_id: template.payload.template_id,
+      sku_label: 'PBN-KIT-LG-01',
+      quantity: 1
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials?request_id=http-artisan-mat-query', {token: ownerToken})).response.status, 404);
+  const makerMaterialsStill = await call(env, '/api/app/artisan/materials', {token: maker.token});
+  assert.equal(makerMaterialsStill.response.status, 200);
+  assert.equal(makerMaterialsStill.payload.state, 'empty');
+  const ownerMaterialsStill = await call(env, '/api/app/artisan/materials', {token: ownerToken});
+  assert.equal(ownerMaterialsStill.response.status, 200);
+  assert.equal(ownerMaterialsStill.payload.items[0].reservation_id, reserved.payload.reservation_id);
   const emptyIncidents = await call(env, '/api/app/artisan/incidents', {token: maker.token});
   assert.equal(emptyIncidents.response.status, 200);
   assert.equal(emptyIncidents.payload.state, 'empty');

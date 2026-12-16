@@ -283,6 +283,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Earnings entry command read | Earnings entry command read | FamilyTies HTTP 1/1 |
 | Earnings approval command read | Earnings approval command read | FamilyTies HTTP 1/1 |
 | Assignment template command read | Assignment template command read | FamilyTies HTTP 1/1 |
+| Material reservation command read | Material reservation command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

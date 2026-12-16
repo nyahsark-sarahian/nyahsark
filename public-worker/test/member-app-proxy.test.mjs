@@ -1050,6 +1050,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /template-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/templates/);
   assert.match(artisan, /material-list/);
+  assert.match(artisan, /material-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/materials/);
   assert.match(artisan, /incident-list/);
   assert.match(artisan, /\/api\/app\/artisan\/incidents/);
@@ -2879,6 +2880,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(templatesPost.status, 200);
   const materialsList = await proxyPublicRequest(request('/api/app/artisan/materials'), env);
   assert.equal(materialsList.status, 200);
+  const materialCommand = await proxyPublicRequest(
+    request('/api/app/artisan/materials?request_id=http-artisan-mat-0001'),
+    env
+  );
+  assert.equal(materialCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/materials');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-mat-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/materials?request_id=http-artisan-mat-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/materials?foo=1'), env)).status, 404);
   const materialItem = await proxyPublicRequest(
     request('/api/app/artisan/material?reservation_id=artisan-mat-reserve-00000001'),
     env

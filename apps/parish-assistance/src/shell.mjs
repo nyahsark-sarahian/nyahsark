@@ -99,7 +99,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   }
 
   function rejectRecordedStatus(row, expected) {
-    if ((row?.status && row.status !== expected) || row?.autonomous === true) {
+    if ((row?.status && row.status !== expected) || row?.autonomous === true || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
       throw new Error('Parish assistance app refused automated aid.');
     }
     return row;
@@ -113,7 +113,7 @@ export function createParishAssistanceShell({session, client} = {}) {
   }
 
   function rejectTriageSubmit(row) {
-    if (row?.aid_promised || row?.emergency || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.safe_contact_preference && row.safe_contact_preference !== 'in-app') || (row?.risk_screen && row.risk_screen !== 'CLEAR')) {
+    if (row?.aid_promised || row?.emergency || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.safe_contact_preference && row.safe_contact_preference !== 'in-app') || (row?.risk_screen && row.risk_screen !== 'CLEAR') || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
       throw new Error('Parish assistance app refused automated aid.');
     }
     return row;
@@ -1224,8 +1224,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decision.aid_promised || decision.emergency || decision.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        const loaded = await client.getTriage(triage.triage_request_id);
+        if (loaded?.faith_scope && loaded.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         triage = {
-          ...await client.getTriage(triage.triage_request_id),
+          ...loaded,
           decision
         };
         if (triage.aid_promised || triage.emergency || triage.live_email) {

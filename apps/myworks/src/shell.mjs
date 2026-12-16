@@ -1742,6 +1742,9 @@ export function createMyWorksShell({
         }
         rejectLaySettings(settings);
         assertSettingsSaveClosed(settings);
+        if (saved.profile_id && settings?.profile_id && settings.profile_id !== saved.profile_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'settings';
         const kept = Boolean(settings?.profile_id);
         phase = kept ? 'success' : 'empty';

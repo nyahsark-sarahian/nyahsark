@@ -293,6 +293,14 @@
       </label>
       <button class="button" type="submit">Save draft</button>
     </form>
+    <form id="publication-command-read-form" class="panel">
+      <h2>Read a catalog draft</h2>
+      <p>Owner only. Reads a sandbox catalog draft that was already recorded. An artifact, a rights clearance, a content review, an approval, and a catalog approval stay off this read. The publication, artifact, and public title stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read draft</button>
+    </form>
     <form id="content-review-form" class="panel">
       <h2>Send a draft to content review</h2>
       <p>Owner only. Moves one Catholic draft into content review. It stays unpublished. No payment is taken.</p>

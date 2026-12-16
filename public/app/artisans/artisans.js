@@ -2175,6 +2175,27 @@ document.getElementById('rights-clear-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('publication-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/artifacts/publications?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catalog draft read. The publication, artifact, and public title stay hidden. The catalog stays unpublished. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The catalog draft could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publication-draft-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -77,6 +77,12 @@ function rejectPrayerShape(row, expected = {}) {
   if (expected.bead === 0 && row?.bead_index != null && Number(row.bead_index) !== 0) {
     throw new Error('Rosary app refused a hardware lighting claim.');
   }
+  if (expected.offline === true && row?.offline_checkpoint === false) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  if (expected.version === 1 && row?.content_version != null && Number(row.content_version) !== 1) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
   return row;
 }
 
@@ -597,8 +603,8 @@ export function createRosaryShell({session, client} = {}) {
         const started = rejectPrayerShape(rejectPrayerHardware(await client.startPrayer({
           requestId: newRequestId('ros'),
           mysterySet: MYSTERY_SET[mystery]
-        })), {status: 'ACTIVE', mystery: MYSTERY_SET[mystery], bead: 0});
-        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(started.session_id)), {status: 'ACTIVE', mystery: MYSTERY_SET[mystery], bead: 0});
+        })), {status: 'ACTIVE', mystery: MYSTERY_SET[mystery], bead: 0, offline: true, version: 1});
+        prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(started.session_id)), {status: 'ACTIVE', mystery: MYSTERY_SET[mystery], bead: 0, offline: true, version: 1});
         route = 'pray';
         phase = 'success';
         const startedGuide = describeBead(prayer.bead_index, mystery);

@@ -3165,6 +3165,81 @@ test('Rosary reminders screen shows loading then error on live email', async () 
   assert.match(done.error, /live reminder/i);
 });
 
+test('Rosary prayer start refuses a missing offline checkpoint', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: false,
+          content_version: 1
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, hardware: false, offline_checkpoint: true, content_version: 1};
+      }
+    }
+  });
+  const started = shell.startPray();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await started;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary prayer start reload refuses a later content version', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 2
+        };
+      }
+    }
+  });
+  const started = shell.startPray();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await started;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary prayer start refuses a session that is already completed', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -3339,6 +3339,29 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal('grand_total_cents' in openedContext.payload, false);
   assert.equal('monetary_execution_allowed' in openedContext.payload, false);
   assert.equal(JSON.stringify(openedContext.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts?request_id=http-cctx-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts?request_id=http-cctx-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts?request_id=http-cctx-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts?request_id=http-cctx-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readContext = await call(env, '/api/app/orders/checkout-contexts?request_id=http-cctx-0001', {token: ownerToken});
+  assert.equal(readContext.response.status, 200);
+  assert.equal(readContext.payload.found, true);
+  assert.equal(readContext.payload.status, 'OPEN');
+  assert.equal(readContext.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readContext.payload.cents_returned, false);
+  assert.equal(readContext.payload.monetary_execution_allowed, false);
+  assert.equal(readContext.payload.payment_executed, false);
+  assert.equal(readContext.payload.live_email_sent, false);
+  assert.equal(readContext.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readContext.payload).includes('6400'), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('merchandise_cents'), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('shipping_cents'), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('tax_cents'), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('grand_total_cents'), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('checkout_context_id'), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('c'.repeat(64)), false);
+  assert.equal(JSON.stringify(readContext.payload).includes('content_hash'), false);
   const contextReplay = await call(env, '/api/app/orders/checkout-contexts', {
     method: 'POST',
     token: ownerToken,

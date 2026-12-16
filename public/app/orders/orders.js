@@ -2441,6 +2441,27 @@ document.getElementById('checkout-context-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('checkout-context-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/checkout-contexts?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Checkout read. Merchandise, shipping, tax, and the total stay hidden. No payment was taken.'
+        : (result?.error || 'The checkout could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadQueue() {
   const panel = document.getElementById('queue-list');
   if (!panel) return;

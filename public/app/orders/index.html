@@ -940,6 +940,14 @@
       </label>
       <button class="button" type="submit">Open checkout</button>
     </form>
+    <form id="checkout-context-read-form" class="panel">
+      <h2>Read an opened checkout</h2>
+      <p>Owner only. Reads a sandbox checkout that was already recorded. Merchandise, shipping, tax, and the total stay hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read checkout</button>
+    </form>
 
     <form id="hold-form" class="panel">
       <h2>Hold made-to-order units</h2>

@@ -1841,7 +1841,8 @@ export function createOffertoryShell({client, session} = {}) {
           effectiveFrom: paused.effective_from,
           lastPaymentStatus: paused.last_payment_status,
           version: paused.version,
-          parishId: paused.parish_id
+          parishId: paused.parish_id,
+          donorSubject: paused.donor_subject
         });
       });
     },

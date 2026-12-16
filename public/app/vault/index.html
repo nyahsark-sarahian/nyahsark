@@ -175,6 +175,14 @@
       </label>
       <button class="button" type="submit">Record decision</button>
     </form>
+    <form id="decision-command-read-form" class="panel">
+      <h2>Read an approval decision</h2>
+      <p>Owner only. Reads a sandbox decision command that was already recorded. An open run stays off this read. The approval list stays a list. The run, decision, project, document, version, reason, and decider stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read decision command</button>
+    </form>
     <form id="search-form" class="panel" hidden>
       <h2>Search indexed titles</h2>
       <p>Title metadata only. No file is uploaded. Live storage is off.</p>

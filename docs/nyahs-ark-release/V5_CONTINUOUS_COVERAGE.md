@@ -286,6 +286,7 @@
 | Vault document command read | Vault document command read | LOCAL_TESTED |
 | Vault submit command read | Vault submit command read | LOCAL_TESTED |
 | Vault approval command read | Vault approval command read | LOCAL_TESTED |
+| Vault decision command read | Vault decision command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

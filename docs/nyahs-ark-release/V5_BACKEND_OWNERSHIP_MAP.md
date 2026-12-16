@@ -313,6 +313,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Vault document command read | Vault document command read | FamilyTies HTTP 1/1 |
 | Vault submit command read | Vault submit command read | FamilyTies HTTP 1/1 |
 | Vault approval command read | Vault approval command read | FamilyTies HTTP 1/1 |
+| Vault decision command read | Vault decision command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

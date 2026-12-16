@@ -15614,6 +15614,62 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       reason: 'Query decide'
     }
   })).response.status, 404);
+  const storedDecisionCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_approval_commands WHERE request_id=?'
+  ).bind('http-vault-decide-0001').first();
+  assert.equal(storedDecisionCommand.action, 'DECIDE_RUN');
+  assert.equal(JSON.parse(storedDecisionCommand.result_json).state, 'DECIDED');
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=missing-vault-decision-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals?request_id=http-vault-decide-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-approval-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readDecisionCommand = await call(env, '/api/app/vault/approvals/decide?request_id=http-vault-decide-0001', {token: ownerToken});
+  assert.equal(readDecisionCommand.response.status, 200);
+  assert.equal(readDecisionCommand.payload.found, true);
+  assert.equal(readDecisionCommand.payload.state, 'DECIDED');
+  assert.equal(readDecisionCommand.payload.file_uploaded, false);
+  assert.equal(readDecisionCommand.payload.live_storage, false);
+  assert.equal(readDecisionCommand.payload.emergency_dispatch, false);
+  assert.equal(readDecisionCommand.payload.identity_verified, false);
+  assert.equal(readDecisionCommand.payload.live_email_sent, false);
+  assert.equal(readDecisionCommand.payload.faith_inferred, false);
+  assert.equal(readDecisionCommand.payload.photo_attached, false);
+  assert.equal(readDecisionCommand.payload.payment_executed, false);
+  assert.equal(readDecisionCommand.payload.catalog_published, false);
+  assert.equal(readDecisionCommand.payload.mark_paid, false);
+  assert.equal(readDecisionCommand.payload.theology_decided, false);
+  assert.equal(readDecisionCommand.payload.run_id, undefined);
+  assert.equal(readDecisionCommand.payload.decision_id, undefined);
+  assert.equal(readDecisionCommand.payload.project_id, undefined);
+  assert.equal(readDecisionCommand.payload.document_id, undefined);
+  assert.equal(readDecisionCommand.payload.version_id, undefined);
+  assert.equal(readDecisionCommand.payload.decision, undefined);
+  assert.equal(readDecisionCommand.payload.reason, undefined);
+  assert.equal(readDecisionCommand.payload.decided_by_subject, undefined);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes(openedApproval.payload.run_id), false);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes(document.payload.document_id), false);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(readDecisionCommand.payload).includes('Sandbox decision'), false);
+  const approvalListAfterDecision = await call(env, '/api/app/vault/approvals', {token: contributor.token});
+  assert.equal(approvalListAfterDecision.response.status, 200);
+  assert.equal(approvalListAfterDecision.payload.state, 'ready');
+  const openCommandAfterDecision = await call(env, '/api/app/vault/approvals/command?request_id=http-vault-approval-0001', {token: ownerToken});
+  assert.equal(openCommandAfterDecision.response.status, 200);
+  assert.equal(openCommandAfterDecision.payload.state, 'OPEN');
   assert.equal((await call(env, '/api/app/vault/document/archive', {
     method: 'POST',
     token: contributor.token,

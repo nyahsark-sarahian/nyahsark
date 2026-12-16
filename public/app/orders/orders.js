@@ -2197,6 +2197,27 @@ document.getElementById('proof-price-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('proof-price-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/proofs/price?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Priced proof read. The amount stays hidden, checkout stays off, and no payment was taken.'
+        : (result?.error || 'The priced proof could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('proof-approve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

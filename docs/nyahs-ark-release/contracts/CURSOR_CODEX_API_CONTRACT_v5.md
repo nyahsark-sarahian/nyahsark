@@ -109,6 +109,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | FamilyTies TV room close | `POST /api/app/family/tv/rooms/close` | LOCAL_TESTED |
 | FamilyTies TV household removal | `POST /api/app/family/tv/rooms/remove` | LOCAL_TESTED |
 | FamilyTies TV room snapshot | `GET /api/app/family/tv/rooms/snapshot` | LOCAL_TESTED |
+| FamilyTies TV room privacy | `POST /api/app/family/tv/rooms/privacy` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |
 

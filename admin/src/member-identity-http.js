@@ -13,6 +13,7 @@ import {
   removeFamilyTvRoomHousehold,
   requestFamilyTvRoomJoin
 } from './familyties-tv-room-service.js';
+import {setFamilyTvRoomPrivacy} from './familyties-tv-privacy-service.js';
 import {
   createMyWorksEducationalResource,
   listMyWorksEducationalResources
@@ -1155,6 +1156,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms/lock',
   '/api/app/family/tv/rooms/close',
   '/api/app/family/tv/rooms/remove',
+  '/api/app/family/tv/rooms/privacy',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
@@ -5113,6 +5115,44 @@ async function dispatchMember(request, env, url) {
       seat_number: null,
       joins_accepted: false,
       live_sfu_bound: false,
+      photo_attached: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms/privacy') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV privacy body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'room_id', 'captions_enabled', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_recording', 'recording_active'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV privacy field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (body.live_recording === true || body.recording_active === true) {
+      throw new HttpError(400, 'Live recording stays off');
+    }
+    const result = await setFamilyTvRoomPrivacy(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      captionsEnabled: body.captions_enabled !== false
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      room_id: result.room_id,
+      captions_enabled: result.captions_enabled === true,
+      recording_consent_required: result.recording_consent_required === true,
+      recording_default_off: true,
+      recording_active: false,
+      live_recording_executed: false,
       photo_attached: false,
       live_email_sent: false,
       idempotent: result.idempotent === true

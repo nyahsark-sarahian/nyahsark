@@ -88,6 +88,7 @@
 | family tv close | FamilyTies TV room close | LOCAL_TESTED |
 | family tv remove | FamilyTies TV household removal | LOCAL_TESTED |
 | family tv snapshot | FamilyTies TV room snapshot | LOCAL_TESTED |
+| family tv privacy | FamilyTies TV room privacy | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

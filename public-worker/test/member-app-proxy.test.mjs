@@ -554,6 +554,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-close-form/);
   assert.match(family, /family-tv-remove-form/);
   assert.match(family, /family-tv-snapshot-form/);
+  assert.match(family, /family-tv-privacy-form/);
+  assert.match(family, /\/api\/app\/family\/tv\/rooms\/privacy/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/snapshot/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/lock/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/close/);
@@ -1577,6 +1579,16 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/snapshot?room_id=family-tv-room-000000000001'), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/snapshot?room_id=family-tv-room-000000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/snapshot'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/privacy?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const spaceRead = await proxyPublicRequest(
     request('/api/app/family/space?family_id=family-space-000000000001'),
     env

@@ -1167,6 +1167,33 @@ document.getElementById('family-tv-snapshot-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('family-tv-privacy-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Saving TV room privacy…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms/privacy', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-privacy'),
+        room_id: form.elements.room_id.value,
+        captions_enabled: true
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'TV room privacy could not be saved.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'TV room privacy saved. Captions stay available, recording stays off, and no email was sent.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

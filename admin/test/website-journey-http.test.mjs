@@ -2737,6 +2737,72 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(lockReplay.response.status, 200);
   assert.equal(lockReplay.payload.status, 'LOCKED');
   assert.equal(lockReplay.payload.idempotent, true);
+  const privacyBody = {
+    request_id: 'http-fam-tv-priv-0001',
+    room_id: openedRoom.payload.room_id,
+    captions_enabled: true
+  };
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: invitee.token,
+    body: privacyBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...privacyBody, request_id: 'http-fam-tv-priv-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...privacyBody, request_id: 'http-fam-tv-priv-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...privacyBody, request_id: 'http-fam-tv-priv-live', live_recording: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...privacyBody, request_id: 'http-fam-tv-priv-rec1', recording_active: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...privacyBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  const privacy = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: privacyBody
+  });
+  assert.equal(privacy.response.status, 201);
+  assert.equal(privacy.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(privacy.payload.captions_enabled, true);
+  assert.equal(privacy.payload.recording_consent_required, true);
+  assert.equal(privacy.payload.recording_default_off, true);
+  assert.equal(privacy.payload.recording_active, false);
+  assert.equal(privacy.payload.live_recording_executed, false);
+  assert.equal(privacy.payload.photo_attached, false);
+  assert.equal(privacy.payload.live_email_sent, false);
+  assert.equal(privacy.payload.idempotent, false);
+  assert.equal(JSON.stringify(privacy.payload).includes('price'), false);
+  assert.equal(JSON.stringify(privacy.payload).includes('content_hash'), false);
+  const privacyReplay = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: contributor.token,
+    body: privacyBody
+  });
+  assert.equal(privacyReplay.response.status, 200);
+  assert.equal(privacyReplay.payload.captions_enabled, true);
+  assert.equal(privacyReplay.payload.recording_active, false);
+  assert.equal(privacyReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: ownerToken,
+    body: privacyBody
+  })).response.status, 409);
   const closeBody = {
     request_id: 'http-fam-tv-close-001',
     room_id: openedRoom.payload.room_id

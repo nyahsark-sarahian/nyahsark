@@ -533,6 +533,10 @@ function publicRoute(pathname, method) {
       '/api/app/orders/product-kind': ['GET'],
       '/api/app/orders/variants': ['GET', 'POST'],
       '/api/app/orders/variant': ['GET'],
+      '/api/app/orders/boundaries': ['GET'],
+      '/api/app/orders/boundary': ['GET'],
+      '/api/app/orders/boundaries/catholic-only': ['POST'],
+      '/api/app/orders/boundaries/marketplace': ['POST'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2142,8 +2146,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?order_ref=${encodeURIComponent(orderRef)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds') {
+  if (url.pathname === '/api/app/orders/engraving' || url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/apparel' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only' || url.pathname === '/api/app/orders/boundaries/marketplace') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/boundary') {
+    const boundaryCode = params.get('boundary_code');
+    if (!boundaryCode || params.getAll('boundary_code').length !== 1 || [...params].length !== 1) return null;
+    return ['ARTISAN_CATALOG_BRIDGE', 'CATHOLIC_MARKETPLACE_NO7', 'OFFERTORY_NO1'].includes(boundaryCode)
+      ? `?boundary_code=${encodeURIComponent(boundaryCode)}`
+      : null;
   }
   if (url.pathname === '/api/app/orders/variants') {
     const kindCode = params.get('kind_code');

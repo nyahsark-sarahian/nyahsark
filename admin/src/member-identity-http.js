@@ -848,7 +848,11 @@ import {
   saveMemberProductKind,
   getMemberProductKindVariant,
   listMemberProductKindVariants,
-  saveMemberProductKindVariant
+  saveMemberProductKindVariant,
+  checkMemberMarketplaceGate,
+  checkMemberOffertoryBoundary,
+  getMemberModuleBoundary,
+  listMemberModuleBoundaries
 } from './website-journey-service.js';
 import {createMyWorksProfile, getMyWorksProfile} from './myworks-profile-service.js';
 import {
@@ -1004,6 +1008,10 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/product-kind',
   '/api/app/orders/variants',
   '/api/app/orders/variant',
+  '/api/app/orders/boundaries',
+  '/api/app/orders/boundary',
+  '/api/app/orders/boundaries/catholic-only',
+  '/api/app/orders/boundaries/marketplace',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/invitations',
@@ -1635,6 +1643,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/product-kind',
   '/api/app/orders/variants',
   '/api/app/orders/variant',
+  '/api/app/orders/boundary',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -3355,6 +3364,45 @@ async function dispatchMember(request, env, url) {
       paymentExecuted: body.payment_executed,
       price: body.price,
       photo: body.photo,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/boundaries') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberModuleBoundaries(env.DB, principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/boundary') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'boundary_code' || url.searchParams.getAll('boundary_code').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberModuleBoundary(
+      env.DB,
+      principal,
+      url.searchParams.get('boundary_code')
+    ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/boundaries/catholic-only') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await checkMemberOffertoryBoundary(env.DB, principal, {
+      requestId: body.request_id,
+      includeDonorData: body.include_donor_data,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/boundaries/marketplace') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    const result = await checkMemberMarketplaceGate(env.DB, principal, {
+      requestId: body.request_id,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});

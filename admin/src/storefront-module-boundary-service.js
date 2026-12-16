@@ -26,6 +26,26 @@ async function priorCommand(database, requestId, requestHash) {
   return {...JSON.parse(prior.result_json), idempotent: true};
 }
 
+const BOUNDARY_CODES = new Set(['ARTISAN_CATALOG_BRIDGE', 'CATHOLIC_MARKETPLACE_NO7', 'OFFERTORY_NO1']);
+
+export async function getModuleBoundary(database, boundaryCode) {
+  if (!database?.prepare) throw new HttpError(503, 'Module boundaries are temporarily unavailable');
+  if (!BOUNDARY_CODES.has(boundaryCode)) invalid('Boundary is invalid');
+  const row = await database.prepare(
+    `SELECT boundary_code,status,target_storefront_policy,donor_data_allowed,private_idd_allowed
+     FROM commerce_module_boundaries WHERE boundary_code=?`
+  ).bind(boundaryCode).first();
+  if (!row) throw new HttpError(404, 'Boundary not found');
+  return {
+    boundary_code: row.boundary_code,
+    status: row.status,
+    target_storefront_policy: row.target_storefront_policy,
+    donor_data_allowed: row.donor_data_allowed === 1,
+    private_idd_allowed: row.private_idd_allowed === 1,
+    listing_published: false
+  };
+}
+
 export async function listModuleBoundaries(database) {
   if (!database?.prepare) throw new HttpError(503, 'Module boundaries are temporarily unavailable');
   const rows = await database.prepare(

@@ -408,6 +408,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /variant-list/);
   assert.match(orders, /\/api\/app\/orders\/variants/);
   assert.match(orders, /No price is selected/);
+  assert.match(orders, /boundary-list/);
+  assert.match(orders, /\/api\/app\/orders\/boundaries/);
+  assert.match(orders, /Faith is not inferred/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4809,6 +4812,20 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(variantItem.status, 200);
   assert.equal(new URL(observed.url).search, '?variant_id=pkvar-0123456789abcdef0123456789abcd');
+  const boundaryList = await proxyPublicRequest(request('/api/app/orders/boundaries', {headers}), env);
+  assert.equal(boundaryList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/boundaries?foo=1', {headers}), env)).status, 404);
+  const boundaryItem = await proxyPublicRequest(
+    request('/api/app/orders/boundary?boundary_code=OFFERTORY_NO1', {headers}),
+    env
+  );
+  assert.equal(boundaryItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?boundary_code=OFFERTORY_NO1');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/boundaries/catholic-only', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
   const opened = await proxyPublicRequest(request('/api/app/orders/support-cases', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

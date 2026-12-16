@@ -475,6 +475,12 @@ import {
   listCatalogProductKindVariants,
   upsertCatalogProductKindVariant
 } from './catalog-product-kind-variant-service.js';
+import {
+  assertCatholicMarketplaceGate,
+  assertOffertoryBoundary,
+  getModuleBoundary,
+  listModuleBoundaries
+} from './storefront-module-boundary-service.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/;
@@ -877,6 +883,72 @@ export async function saveMemberProductKindVariant(database, principal, input) {
     enabled: input?.enabled
   }, memberActor(principal));
   return {...variantPayload(saved), idempotent: saved.idempotent};
+}
+
+function boundaryPayload(row) {
+  return {
+    boundary_code: row.boundary_code,
+    status: row.status,
+    target_storefront_policy: row.target_storefront_policy,
+    donor_data_allowed: row.donor_data_allowed === true,
+    private_idd_allowed: row.private_idd_allowed === true,
+    listing_published: false,
+    faith_inferred: false
+  };
+}
+
+export async function listMemberModuleBoundaries(database, principal) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  const listed = await listModuleBoundaries(database);
+  const items = (listed.items || []).map(boundaryPayload);
+  return {state: items.length ? 'ready' : 'empty', listing_published: false, faith_inferred: false, items};
+}
+
+export async function getMemberModuleBoundary(database, principal, boundaryCode) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return boundaryPayload(await getModuleBoundary(database, boundaryCode));
+}
+
+export async function checkMemberOffertoryBoundary(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.includeDonorData === true || input?.include_donor_data === true) {
+    fail(409, 'Offertory donor data must not enter commerce boundaries');
+  }
+  const checked = await assertOffertoryBoundary(database, {
+    requestId: requestId(input?.requestId),
+    includeDonorData: false,
+    storefrontKey: 'CATHOLIC_CHRISTIAN'
+  }, memberActor(principal));
+  return {
+    boundary_code: checked.boundary_code,
+    status: checked.status,
+    donor_data_exposed: false,
+    hebrew_storefront_allowed: false,
+    listing_published: false,
+    idempotent: checked.idempotent
+  };
+}
+
+export async function checkMemberMarketplaceGate(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const checked = await assertCatholicMarketplaceGate(database, {
+    requestId: requestId(input?.requestId)
+  }, memberActor(principal));
+  return {
+    boundary_code: checked.boundary_code,
+    status: checked.status,
+    executable: false,
+    seller_registration_allowed: false,
+    dependency_gated: checked.dependency_gated === true,
+    listing_published: false,
+    idempotent: checked.idempotent
+  };
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

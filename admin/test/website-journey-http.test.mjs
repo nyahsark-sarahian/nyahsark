@@ -871,6 +871,50 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(variantDetail.response.status, 200);
   assert.equal(variantDetail.payload.size_label, 'Standard');
   assert.equal(variantDetail.payload.material_label, 'Wood');
+  const boundaries = await call(env, '/api/app/orders/boundaries', {token: buyer.token});
+  assert.equal(boundaries.response.status, 200);
+  assert.equal(boundaries.payload.items.length, 3);
+  assert.equal(boundaries.payload.faith_inferred, false);
+  assert.equal(boundaries.payload.listing_published, false);
+  assert.equal((await call(env, '/api/app/orders/boundaries?foo=1', {token: buyer.token})).response.status, 404);
+  const offertoryBoundary = await call(env, '/api/app/orders/boundary?boundary_code=OFFERTORY_NO1', {token: buyer.token});
+  assert.equal(offertoryBoundary.response.status, 200);
+  assert.equal(offertoryBoundary.payload.status, 'CATHOLIC_ONLY');
+  assert.equal(offertoryBoundary.payload.donor_data_allowed, false);
+  assert.equal((await call(env, '/api/app/orders/boundaries/catholic-only', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-bound-buyer'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/boundaries/catholic-only', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-bound-donor', include_donor_data: true}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/boundaries/catholic-only', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-bound-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  const checkedOffertory = await call(env, '/api/app/orders/boundaries/catholic-only', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-bound-off-1'}
+  });
+  assert.equal(checkedOffertory.response.status, 201);
+  assert.equal(checkedOffertory.payload.donor_data_exposed, false);
+  assert.equal(checkedOffertory.payload.hebrew_storefront_allowed, false);
+  assert.equal(checkedOffertory.payload.listing_published, false);
+  const checkedMarket = await call(env, '/api/app/orders/boundaries/marketplace', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-bound-mkt-1'}
+  });
+  assert.equal(checkedMarket.response.status, 201);
+  assert.equal(checkedMarket.payload.executable, false);
+  assert.equal(checkedMarket.payload.seller_registration_allowed, false);
+  assert.equal(checkedMarket.payload.listing_published, false);
+  assert.equal((await call(env, '/api/app/orders/boundaries', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

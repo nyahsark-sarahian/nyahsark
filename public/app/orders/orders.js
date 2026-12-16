@@ -931,6 +931,69 @@ document.getElementById('variant-save-form')?.addEventListener('submit', async (
   }
 });
 
+async function loadBoundaries() {
+  const panel = document.getElementById('boundary-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading catalog boundaries…');
+  const listed = await authorizedJson('/api/app/orders/boundaries');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Catalog boundaries could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => item.boundary_code).join(', ')}. Faith is not inferred.`
+      : 'No catalog boundary is listed.'
+  );
+}
+
+document.getElementById('boundary-offertory-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/boundaries/catholic-only', {
+      method: 'POST',
+      body: JSON.stringify({request_id: requestId('offertory-boundary')})
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('boundary-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Offertory stays Catholic-only. Donor data stays out. No listing was published.'
+        : (result?.error || 'Offertory boundary could not be checked.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('boundary-market-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/boundaries/marketplace', {
+      method: 'POST',
+      body: JSON.stringify({request_id: requestId('marketplace-gate')})
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('boundary-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'The marketplace gate stays closed. No seller registration and no listing.'
+        : (result?.error || 'Marketplace gate could not be checked.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const engravingParams = new URLSearchParams(location.search);
 if (document.getElementById('engraving-list')) {
   void loadEngravingList();
@@ -946,3 +1009,4 @@ if (document.getElementById('lead-time-list')) {
 }
 if (document.getElementById('product-kind-list')) void loadProductKinds();
 if (document.getElementById('variant-list')) void loadVariants('ROSARY');
+if (document.getElementById('boundary-list')) void loadBoundaries();

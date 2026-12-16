@@ -1896,6 +1896,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
   '/api/app/orders/assessments/active',
+  '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
   '/api/app/orders/archive/preview',
@@ -2206,6 +2207,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
   '/api/app/orders/assessments/active',
+  '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
   '/api/app/orders/archive/preview',
@@ -4627,6 +4629,39 @@ async function dispatchMember(request, env, url) {
       effective_decision: row.effective_decision,
       source: row.source,
       active_policy: true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/assessments/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(400, 'Request is required');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT details_json FROM catalog_audit_events
+       WHERE action='member_assessment_review_command' AND json_extract(details_json,'$.request_id')=?
+       ORDER BY id DESC LIMIT 1`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.details_json ? JSON.parse(prior.details_json) : null; } catch { saved = null; }
+    if (!saved?.projection || typeof saved.projection !== 'object') throw new HttpError(404, 'Review not found');
+    return publicJson({
+      found: true,
+      decision: saved.projection.decision === 'review' ? 'review' : 'unavailable',
+      effective_decision: saved.projection.effective_decision === 'request_information' ? 'request_information' : 'unavailable',
       catalog_published: false,
       payment_executed: false,
       live_email_sent: false,

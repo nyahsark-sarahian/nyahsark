@@ -1075,6 +1075,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       note: 'A different note would change the request.'
     }
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/assessments/review?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/assessments/review', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/review?request_id=http-assess-review-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/assessments/review?request_id=http-assess-review-1&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/assessments/review?request_id=http-assess-review-1&photo=1', {token: ownerToken})).response.status, 400);
+  const readReview = await call(env, '/api/app/orders/assessments/review?request_id=http-assess-review-1', {token: ownerToken});
+  assert.equal(readReview.response.status, 200);
+  assert.equal(readReview.payload.found, true);
+  assert.equal(readReview.payload.decision, 'review');
+  assert.equal(readReview.payload.effective_decision, 'request_information');
+  assert.equal(readReview.payload.catalog_published, false);
+  assert.equal(readReview.payload.payment_executed, false);
+  assert.equal(readReview.payload.live_email_sent, false);
+  assert.equal(readReview.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readReview.payload).includes(reviewNote), false);
+  assert.equal(JSON.stringify(readReview.payload).includes('http-assess-escal1'), false);
+  assert.equal(JSON.stringify(readReview.payload).includes('assessment_id'), false);
+  assert.equal(JSON.stringify(readReview.payload).includes('revision_id'), false);
+  assert.equal(JSON.stringify(readReview.payload).includes('note'), false);
   const reviewedAssessment = await call(env, '/api/app/orders/assessments?revision_id=http-rev-escal1', {token: ownerToken});
   assert.equal(reviewedAssessment.response.status, 200);
   assert.equal(reviewedAssessment.payload.effective_decision, 'request_information');

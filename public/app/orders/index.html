@@ -268,6 +268,14 @@
       </label>
       <button class="button" type="submit">Ask for information</button>
     </form>
+    <form id="assessment-review-read-form" class="panel">
+      <h2>Read an information request</h2>
+      <p>Owner only. Reads a sandbox request for more information that was already recorded. This does not show the note, approve the listing, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read information request</button>
+    </form>
     <section id="disclosure-list" class="panel" data-state="empty">
       <h2>Seller disclosure</h2>
       <p id="disclosure-copy" data-surface-copy>No seller disclosure is recorded. This read does not decide a theological question or publish a listing.</p>

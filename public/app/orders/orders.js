@@ -767,6 +767,27 @@ document.getElementById('assessment-review-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('assessment-review-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/assessments/review?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('assessment-review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Information request opened. The note stays hidden and no payment was taken.'
+        : (result?.error || 'The information request could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('disclosure-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

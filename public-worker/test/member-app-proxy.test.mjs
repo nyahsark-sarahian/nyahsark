@@ -413,6 +413,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /review-escalation-form/);
   assert.match(orders, /\/api\/app\/orders\/review-escalations/);
   assert.match(orders, /assessment-review-form/);
+  assert.match(orders, /assessment-review-read-form/);
   assert.match(orders, /active-assessment-form/);
   assert.match(orders, /\/api\/app\/orders\/assessments\/active/);
   assert.match(orders, /\/api\/app\/orders\/assessments\/review/);
@@ -5456,6 +5457,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/assessments/review?foo=1', {headers}), env)).status, 404);
+  const reviewRead = await proxyPublicRequest(request('/api/app/orders/assessments/review?request_id=http-assess-review-1', {headers}), env);
+  assert.equal(reviewRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/assessments/review');
+  assert.equal(new URL(observed.url).search, '?request_id=http-assess-review-1');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/disclosures?foo=1', {headers}), env)).status, 404);
   const disclosureRead = await proxyPublicRequest(
     request('/api/app/orders/disclosures?revision_id=http-rev-escal1', {headers}),

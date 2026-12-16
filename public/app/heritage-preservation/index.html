@@ -155,6 +155,13 @@
       </label>
       <button class="button" type="submit">Record transition</button>
     </form>
+    <form id="transition-command-read-form" class="panel">
+      <label>Transition request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read transition command</button>
+      <p class="form-note">The transition, need, actor, and rationale stay hidden. The reported need command stays reported.</p>
+    </form>
     <section id="transition-result" class="panel" data-state="empty">
       <h2>Transition</h2>
       <p id="transition-result-copy" data-surface-copy>No transition is open.</p>

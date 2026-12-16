@@ -362,6 +362,27 @@ document.getElementById('need-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('transition-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const transitionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/transition/command?request_id=${encodeURIComponent(transitionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('transition-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Transition command read. The transition, need, actor, and rationale stay hidden. The reported need command stays reported.'
+        : (payload?.error || 'The transition command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('transition-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

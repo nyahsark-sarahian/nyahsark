@@ -33719,6 +33719,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       rationale: 'Buyer triage is refused.'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-trn-000000002').first(), null);
   const heritageTransitionHttp = await call(env, '/api/app/heritage-preservation/transition', {
     method: 'POST',
     token: ownerToken,
@@ -33738,6 +33741,91 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(needCommandAfterTransition.payload).includes('TRANSITION_NEED'), false);
   assert.equal(JSON.stringify(needCommandAfterTransition.payload).includes('TRIAGED'), false);
   assert.equal(JSON.stringify(needCommandAfterTransition.payload).includes('Assigned to a qualified conservator for assessment.'), false);
+  const heritageTransitionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-trn-000000001').first();
+  const heritageTransitionPrior = JSON.parse(heritageTransitionStored.result_json);
+  assert.equal(heritageTransitionStored.action, 'TRANSITION_NEED');
+  assert.equal(heritageTransitionPrior.from_status, 'REPORTED');
+  assert.equal(heritageTransitionPrior.to_status, 'TRIAGED');
+  assert.equal(heritageTransitionPrior.treatment_by_model, false);
+  assert.equal(heritageTransitionPrior.faith_scope, 'CATHOLIC');
+  assert.equal(heritageTransitionPrior.rationale, 'Assigned to a qualified conservator for assessment.');
+  assert.equal(heritageTransitionPrior.need_id, heritageNeedHttp.payload.need_id);
+  assert.equal(typeof heritageTransitionPrior.actor_subject, 'string');
+  assert.equal(heritageTransitionPrior.actor_subject.length > 0, true);
+  assert.equal(typeof heritageTransitionPrior.content_hash, 'string');
+  assert.equal(heritageTransitionPrior.confession_content, undefined);
+  assert.equal(heritageTransitionPrior.eligibility_implied, undefined);
+  assert.equal(heritageTransitionPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-need-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition?request_id=http-her-trn-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHeritageTransitionCommand = await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001', {token: ownerToken});
+  assert.equal(readHeritageTransitionCommand.response.status, 200);
+  assert.equal(readHeritageTransitionCommand.payload.found, true);
+  assert.equal(readHeritageTransitionCommand.payload.action, 'TRANSITION_NEED');
+  assert.equal(readHeritageTransitionCommand.payload.from_status, 'REPORTED');
+  assert.equal(readHeritageTransitionCommand.payload.to_status, 'TRIAGED');
+  assert.equal(readHeritageTransitionCommand.payload.treatment_by_model, false);
+  assert.equal(readHeritageTransitionCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHeritageTransitionCommand.payload.eligibility_implied, false);
+  assert.equal(readHeritageTransitionCommand.payload.confession_content, false);
+  assert.equal(readHeritageTransitionCommand.payload.autonomous, false);
+  assert.equal(readHeritageTransitionCommand.payload.autonomous_theology, false);
+  assert.equal(readHeritageTransitionCommand.payload.teaching_authority, false);
+  assert.equal(readHeritageTransitionCommand.payload.canonical_outcome, false);
+  assert.equal(readHeritageTransitionCommand.payload.live_email, false);
+  assert.equal(readHeritageTransitionCommand.payload.live_email_sent, false);
+  assert.equal(readHeritageTransitionCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHeritageTransitionCommand.payload.public, false);
+  assert.equal(readHeritageTransitionCommand.payload.faith_inferred, false);
+  assert.equal(readHeritageTransitionCommand.payload.photo_attached, false);
+  assert.equal(readHeritageTransitionCommand.payload.payment_executed, false);
+  assert.equal(readHeritageTransitionCommand.payload.catalog_published, false);
+  assert.equal(readHeritageTransitionCommand.payload.theology_decided, false);
+  assert.equal(readHeritageTransitionCommand.payload.mark_paid, false);
+  assert.equal(readHeritageTransitionCommand.payload.emergency_dispatch, false);
+  assert.equal(readHeritageTransitionCommand.payload.identity_verified, false);
+  assert.equal(readHeritageTransitionCommand.payload.kyc_live, false);
+  assert.equal(readHeritageTransitionCommand.payload.payments_enabled, false);
+  assert.equal(readHeritageTransitionCommand.payload.file_uploaded, false);
+  assert.equal(readHeritageTransitionCommand.payload.live_storage, false);
+  assert.equal(readHeritageTransitionCommand.payload.money_moved, false);
+  assert.equal(readHeritageTransitionCommand.payload.can_publish, false);
+  assert.equal(readHeritageTransitionCommand.payload.transition_id, undefined);
+  assert.equal(readHeritageTransitionCommand.payload.need_id, undefined);
+  assert.equal(readHeritageTransitionCommand.payload.actor_subject, undefined);
+  assert.equal(readHeritageTransitionCommand.payload.actor, undefined);
+  assert.equal(readHeritageTransitionCommand.payload.rationale, undefined);
+  assert.equal(readHeritageTransitionCommand.payload.content_hash, undefined);
+  assert.equal(readHeritageTransitionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHeritageTransition = JSON.stringify(readHeritageTransitionCommand.payload);
+  assert.equal(hiddenHeritageTransition.includes(heritageTransitionHttp.payload.transition_id), false);
+  assert.equal(hiddenHeritageTransition.includes(heritageNeedHttp.payload.need_id), false);
+  assert.equal(hiddenHeritageTransition.includes(heritageTransitionPrior.actor_subject), false);
+  assert.equal(hiddenHeritageTransition.includes('Assigned to a qualified conservator for assessment.'), false);
+  assert.equal(hiddenHeritageTransition.includes(heritageTransitionPrior.content_hash), false);
+  assert.equal(hiddenHeritageTransition.includes('REPORT_NEED'), false);
+  assert.equal(hiddenHeritageTransition.includes('CATALOG_APPROVED'), false);
+  assert.equal(readHeritageTransitionCommand.payload.to_status === 'REPORTED', false);
+  const needCommandAfterTransitionRead = await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001', {token: ownerToken});
+  assert.equal(needCommandAfterTransitionRead.response.status, 200);
+  assert.equal(needCommandAfterTransitionRead.payload.action, 'REPORT_NEED');
+  assert.equal(needCommandAfterTransitionRead.payload.status, 'REPORTED');
+  assert.equal(JSON.stringify(needCommandAfterTransitionRead.payload).includes('TRANSITION_NEED'), false);
+  assert.equal(JSON.stringify(needCommandAfterTransitionRead.payload).includes('TRIAGED'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/transition?transition_id=${heritageTransitionHttp.payload.transition_id}`,
@@ -33770,6 +33858,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(heritageRunHttp.response.status, 201);
   assert.equal(heritageRunHttp.payload.rewritten, false);
+  const transitionCommandAfterInventory = await call(env, '/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001', {token: ownerToken});
+  assert.equal(transitionCommandAfterInventory.response.status, 200);
+  assert.equal(transitionCommandAfterInventory.payload.action, 'TRANSITION_NEED');
+  assert.equal(transitionCommandAfterInventory.payload.from_status, 'REPORTED');
+  assert.equal(transitionCommandAfterInventory.payload.to_status, 'TRIAGED');
+  assert.equal(transitionCommandAfterInventory.payload.treatment_by_model, false);
+  assert.equal(JSON.stringify(transitionCommandAfterInventory.payload).includes('OPEN_INVENTORY'), false);
+  assert.equal(JSON.stringify(transitionCommandAfterInventory.payload).includes('2026 annual count'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/inventory?run_id=${heritageRunHttp.payload.run_id}`,

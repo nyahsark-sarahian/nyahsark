@@ -1740,6 +1740,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/heritage-preservation/needs/command',
   '/api/app/heritage-preservation/need',
   '/api/app/heritage-preservation/transition',
+  '/api/app/heritage-preservation/transition/command',
   '/api/app/heritage-preservation/inventories',
   '/api/app/heritage-preservation/inventory',
   '/api/app/heritage-preservation/entries',
@@ -2383,6 +2384,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/heritage-preservation/sites/command',
   '/api/app/heritage-preservation/artifacts/command',
   '/api/app/heritage-preservation/needs/command',
+  '/api/app/heritage-preservation/transition/command',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -28460,6 +28462,86 @@ async function dispatchMember(request, env, url) {
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/transition/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      'SELECT action, result_json FROM catholic_heritage_commands WHERE request_id=? ORDER BY created_at DESC LIMIT 1'
+    ).bind(requestId).first();
+    const prior = row?.result_json ? JSON.parse(row.result_json) : null;
+    const statuses = new Set(['REPORTED', 'TRIAGED', 'ASSESSED', 'PLANNED', 'APPROVED', 'IN_PROGRESS', 'CLOSED', 'BLOCKED']);
+    if (
+      row?.action !== 'TRANSITION_NEED'
+      || !statuses.has(prior?.from_status)
+      || !statuses.has(prior?.to_status)
+      || prior?.treatment_by_model !== false
+      || prior?.faith_scope !== 'CATHOLIC'
+      || typeof prior?.rationale !== 'string'
+      || typeof prior?.actor_subject !== 'string'
+      || typeof prior?.content_hash !== 'string'
+      || prior?.confession_content === true
+      || prior?.eligibility_implied === true
+      || prior?.emergency_dispatch === true
+      || prior?.file_uploaded === true
+      || prior?.autonomous_theology === true
+      || prior?.autonomous === true
+      || prior?.money_moved === true
+      || prior?.public === true
+      || prior?.live_storage === true
+      || prior?.live_email === true
+      || prior?.payment_executed === true
+    ) throw new HttpError(404, 'Not found');
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'TRANSITION_NEED',
+      from_status: prior.from_status,
+      to_status: prior.to_status,
+      treatment_by_model: false,
+      faith_scope: 'CATHOLIC',
+      eligibility_implied: false,
+      confession_content: false,
+      autonomous: false,
+      autonomous_theology: false,
+      teaching_authority: false,
+      canonical_outcome: false,
+      live_email: false,
+      live_email_sent: false,
+      internal_notes_exposed: false,
+      public: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      theology_decided: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false,
+      live_storage: false,
+      money_moved: false,
+      can_publish: false
+    }, 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/transition') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

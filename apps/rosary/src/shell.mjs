@@ -53,6 +53,16 @@ function rejectGroupWrite(row) {
   if (row?.live_email || items.some((item) => item?.live_email)) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if ((row?.status && row.status !== 'ACTIVE') || items.some((item) => item?.status && item.status !== 'ACTIVE')) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
+  return row;
+}
+
+function rejectGroupKind(row, expected) {
+  if (row?.group_kind && row.group_kind !== expected) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
   return row;
 }
 
@@ -657,15 +667,18 @@ export function createRosaryShell({session, client} = {}) {
         const name = String(groupName || '').trim();
         if (!name) throw new Error('Enter a group name.');
         route = 'group';
-        const created = await client.createGroup({
+        const created = rejectGroupKind(rejectGroupWrite(await client.createGroup({
           requestId: newRequestId('ros'),
           publicSlug: slugFromName(name),
           displayName: name
-        });
-        rejectGroupWrite(created);
+        })), 'PRIVATE');
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
-        selectedGroup = rejectGroupWrite(await client.getGroup(created.group_id));
+        rejectGroupKind(groups.find((item) => item?.group_id === created.group_id), 'PRIVATE');
+        selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PRIVATE');
+        if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Private group created. Hardware stays unavailable.';
@@ -675,16 +688,19 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         const name = String(groupName || '').trim() || 'Local organization circle';
         route = 'group';
-        const created = await client.createGroup({
+        const created = rejectGroupKind(rejectGroupWrite(await client.createGroup({
           requestId: newRequestId('ros'),
           publicSlug: `${slugFromName(name)}-org`,
           displayName: `${name} org`,
           groupKind: 'ORGANIZATION'
-        });
-        rejectGroupWrite(created);
+        })), 'ORGANIZATION');
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
-        selectedGroup = rejectGroupWrite(await client.getGroup(created.group_id));
+        rejectGroupKind(groups.find((item) => item?.group_id === created.group_id), 'ORGANIZATION');
+        selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'ORGANIZATION');
+        if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Organization group created. Hardware stays unavailable.';
@@ -694,18 +710,21 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         const name = String(groupName || '').trim() || 'Local parish circle';
         route = 'group';
-        const created = await client.createGroup({
+        const created = rejectGroupKind(rejectGroupWrite(await client.createGroup({
           requestId: newRequestId('ros'),
           publicSlug: `${slugFromName(name)}-parish`,
           displayName: `${name} parish`,
           groupKind: 'PARISH'
-        });
-        rejectGroupWrite(created);
+        })), 'PARISH');
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
+        rejectGroupKind(groups.find((item) => item?.group_id === created.group_id), 'PARISH');
         const open = rejectGroupWrite(await client.listOpenGroups());
         openGroups = Array.isArray(open.items) ? open.items : [];
-        selectedGroup = rejectGroupWrite(await client.getGroup(created.group_id));
+        selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PARISH');
+        if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Parish group created. Hardware stays unavailable.';
@@ -748,13 +767,19 @@ export function createRosaryShell({session, client} = {}) {
     async joinOpenGroup(groupId) {
       return run(async () => {
         route = 'group';
-        rejectGroupWrite(await client.joinGroup({
+        const joined = rejectGroupWrite(await client.joinGroup({
           requestId: newRequestId('ros'),
           groupId
         }));
+        if (joined?.role && joined.role !== 'MEMBER') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
         selectedGroup = rejectGroupWrite(await client.getGroup(groupId));
+        if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'MEMBER')) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Joined a parish prayer group. Hardware stays unavailable.';
@@ -772,9 +797,18 @@ export function createRosaryShell({session, client} = {}) {
           groupId: value
         });
         rejectGroupWrite(left);
+        if (left?.membership_status && left.membership_status !== 'LEFT') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
+        if (groups.some((item) => item?.group_id === value)) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         selectedGroup = rejectGroupWrite(await client.getGroup(value));
+        if (selectedGroup?.membership_status && selectedGroup.membership_status !== 'LEFT') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Left this prayer group. Hardware stays unavailable.';

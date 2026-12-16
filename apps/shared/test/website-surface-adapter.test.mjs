@@ -1976,7 +1976,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/catalog/tags',
     '/api/app/cart/retention',
     '/api/app/cart/retention/run',
-    '/api/app/cart/switch/checks'
+    '/api/app/cart/switch/checks',
+    '/api/app/myworks/resources'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

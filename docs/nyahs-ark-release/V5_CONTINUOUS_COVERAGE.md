@@ -160,6 +160,7 @@
 | Catholic draft restore read | Catholic draft restore read | LOCAL_TESTED |
 | Catholic assessment review read | Catholic assessment review read | LOCAL_TESTED |
 | Catholic draft save read | Catholic draft save read | LOCAL_TESTED |
+| Catholic draft archive read | Catholic draft archive read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

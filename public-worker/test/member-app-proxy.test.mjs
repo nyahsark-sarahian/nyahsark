@@ -420,6 +420,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /disclosure-form/);
   assert.match(orders, /\/api\/app\/orders\/disclosures/);
   assert.match(orders, /archive-form/);
+  assert.match(orders, /archive-read-form/);
   assert.match(orders, /\/api\/app\/orders\/archive/);
   assert.match(orders, /restore-form/);
   assert.match(orders, /\/api\/app\/orders\/archive\/restore/);
@@ -5477,6 +5478,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(archiveRead.status, 200);
   assert.equal(new URL(observed.url).search, '?artwork_id=http-art-arch1');
+  const archiveCommandRead = await proxyPublicRequest(request('/api/app/orders/archive?request_id=http-archive-0001', {headers}), env);
+  assert.equal(archiveCommandRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/archive');
+  assert.equal(new URL(observed.url).search, '?request_id=http-archive-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/archive?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

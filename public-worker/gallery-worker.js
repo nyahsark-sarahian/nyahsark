@@ -2767,6 +2767,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/archive') {
     if ([...params].length === 0) return '';
+    const requestId = params.get('request_id');
+    if (requestId) {
+      if (params.getAll('request_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+      if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+      return `?request_id=${encodeURIComponent(requestId)}`;
+    }
     const artworkId = params.get('artwork_id');
     if (!artworkId || params.getAll('artwork_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(artworkId)) return null;

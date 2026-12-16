@@ -1258,6 +1258,21 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-archive-0001', artwork_id: 'http-art-arch1', expected_version: 2}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/archive?request_id=http-archive-0001&artwork_id=http-art-arch1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive?request_id=http-archive-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive?request_id=http-archive-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive?request_id=http-archive-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readArchivedCommand = await call(env, '/api/app/orders/archive?request_id=http-archive-0001', {token: ownerToken});
+  assert.equal(readArchivedCommand.response.status, 200);
+  assert.equal(readArchivedCommand.payload.found, true);
+  assert.equal(readArchivedCommand.payload.state, 'archived');
+  assert.equal(readArchivedCommand.payload.catalog_published, false);
+  assert.equal(readArchivedCommand.payload.payment_executed, false);
+  assert.equal(readArchivedCommand.payload.live_email_sent, false);
+  assert.equal(readArchivedCommand.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readArchivedCommand.payload).includes('http-art-arch1'), false);
+  assert.equal(JSON.stringify(readArchivedCommand.payload).includes('artwork_id'), false);
+  assert.equal(JSON.stringify(readArchivedCommand.payload).includes('request_hash'), false);
   const archivedRead = await call(env, '/api/app/orders/archive?artwork_id=http-art-arch1', {token: ownerToken});
   assert.equal(archivedRead.response.status, 200);
   assert.equal(archivedRead.payload.state, 'archived');

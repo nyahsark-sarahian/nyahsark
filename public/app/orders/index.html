@@ -303,6 +303,14 @@
       </label>
       <button class="button" type="submit">Archive draft</button>
     </form>
+    <form id="archive-read-form" class="panel">
+      <h2>Read an archived draft</h2>
+      <p>Owner only. Reads a sandbox archive that was already recorded. This does not show the artwork id, publish the listing, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read archived draft</button>
+    </form>
     <form id="restore-form" class="panel">
       <h2>Restore an archived draft</h2>
       <p>Owner only. Returns one archived Catholic draft to draft. This does not publish the listing, take payment, or upload a photo.</p>

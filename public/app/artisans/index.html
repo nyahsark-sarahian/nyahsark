@@ -325,6 +325,14 @@
       </label>
       <button class="button" type="submit">Approve content</button>
     </form>
+    <form id="publication-approval-command-read-form" class="panel">
+      <h2>Read a content approval</h2>
+      <p>Owner only. Reads a sandbox content approval that was already recorded. A draft, a content review, and a catalog approval stay off this read. The publication, artifact, and public title stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read approval</button>
+    </form>
     <form id="catalog-approve-form" class="panel">
       <h2>Record catalog approval</h2>
       <p>Owner only. Records catalog approval for one Catholic row that is already approved. It stays unpublished. No payment is taken.</p>

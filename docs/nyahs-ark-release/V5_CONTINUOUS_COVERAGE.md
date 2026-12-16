@@ -280,6 +280,7 @@
 | Artifact command read | Artifact command read | LOCAL_TESTED |
 | Publication draft command read | Publication draft command read | LOCAL_TESTED |
 | Content review command read | Content review command read | LOCAL_TESTED |
+| Publication approval command read | Publication approval command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

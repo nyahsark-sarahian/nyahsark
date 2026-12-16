@@ -34135,6 +34135,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       jurisdiction_label: 'Demo diocese'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-mat-000000002').first(), null);
   const curialMatterHttp = await call(env, '/api/app/curial-drafting/matters', {
     method: 'POST',
     token: ownerToken,
@@ -34153,6 +34156,98 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(entryCommandAfterMatter.payload.custody_state, 'PRESENT');
   assert.equal(JSON.stringify(entryCommandAfterMatter.payload).includes('OPEN_MATTER'), false);
   assert.equal(JSON.stringify(entryCommandAfterMatter.payload).includes('HTTP rescript matter'), false);
+  const curialMatterStored = await env.DB.prepare(
+    'SELECT action, result_json FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-mat-000000001').first();
+  const curialMatterPrior = JSON.parse(curialMatterStored.result_json);
+  assert.equal(curialMatterStored.action, 'OPEN_MATTER');
+  assert.equal(curialMatterPrior.status, 'OPEN');
+  assert.equal(curialMatterPrior.faith_scope, 'CATHOLIC');
+  assert.equal(curialMatterPrior.public_slug, 'demo-rescript-http');
+  assert.equal(curialMatterPrior.title, 'HTTP rescript matter');
+  assert.equal(curialMatterPrior.jurisdiction_label, 'Demo diocese');
+  assert.equal(curialMatterPrior.represented_as_issued, undefined);
+  assert.equal(typeof curialMatterPrior.content_hash, 'string');
+  assert.equal(curialMatterPrior.confession_content, undefined);
+  assert.equal(curialMatterPrior.eligibility_implied, undefined);
+  assert.equal(curialMatterPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-her-ent-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/entries/command?request_id=http-cdw-mat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters?request_id=http-cdw-mat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matter?request_id=http-cdw-mat-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCurialMatterCommand = await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001', {token: ownerToken});
+  assert.equal(readCurialMatterCommand.response.status, 200);
+  assert.equal(readCurialMatterCommand.payload.found, true);
+  assert.equal(readCurialMatterCommand.payload.action, 'OPEN_MATTER');
+  assert.equal(readCurialMatterCommand.payload.status, 'OPEN');
+  assert.equal(readCurialMatterCommand.payload.represented_as_issued, false);
+  assert.equal(readCurialMatterCommand.payload.binding_determination, false);
+  assert.equal(readCurialMatterCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCurialMatterCommand.payload.eligibility_implied, false);
+  assert.equal(readCurialMatterCommand.payload.confession_content, false);
+  assert.equal(readCurialMatterCommand.payload.autonomous, false);
+  assert.equal(readCurialMatterCommand.payload.autonomous_theology, false);
+  assert.equal(readCurialMatterCommand.payload.teaching_authority, false);
+  assert.equal(readCurialMatterCommand.payload.canonical_outcome, false);
+  assert.equal(readCurialMatterCommand.payload.live_email, false);
+  assert.equal(readCurialMatterCommand.payload.live_email_sent, false);
+  assert.equal(readCurialMatterCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCurialMatterCommand.payload.public, false);
+  assert.equal(readCurialMatterCommand.payload.faith_inferred, false);
+  assert.equal(readCurialMatterCommand.payload.photo_attached, false);
+  assert.equal(readCurialMatterCommand.payload.payment_executed, false);
+  assert.equal(readCurialMatterCommand.payload.catalog_published, false);
+  assert.equal(readCurialMatterCommand.payload.theology_decided, false);
+  assert.equal(readCurialMatterCommand.payload.mark_paid, false);
+  assert.equal(readCurialMatterCommand.payload.emergency_dispatch, false);
+  assert.equal(readCurialMatterCommand.payload.identity_verified, false);
+  assert.equal(readCurialMatterCommand.payload.kyc_live, false);
+  assert.equal(readCurialMatterCommand.payload.payments_enabled, false);
+  assert.equal(readCurialMatterCommand.payload.file_uploaded, false);
+  assert.equal(readCurialMatterCommand.payload.live_storage, false);
+  assert.equal(readCurialMatterCommand.payload.money_moved, false);
+  assert.equal(readCurialMatterCommand.payload.can_publish, false);
+  assert.equal(readCurialMatterCommand.payload.matter_id, undefined);
+  assert.equal(readCurialMatterCommand.payload.public_slug, undefined);
+  assert.equal(readCurialMatterCommand.payload.title, undefined);
+  assert.equal(readCurialMatterCommand.payload.jurisdiction_label, undefined);
+  assert.equal(readCurialMatterCommand.payload.content_hash, undefined);
+  assert.equal(readCurialMatterCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenCurialMatter = JSON.stringify(readCurialMatterCommand.payload);
+  assert.equal(hiddenCurialMatter.includes(curialMatterHttp.payload.matter_id), false);
+  assert.equal(hiddenCurialMatter.includes('demo-rescript-http'), false);
+  assert.equal(hiddenCurialMatter.includes('HTTP rescript matter'), false);
+  assert.equal(hiddenCurialMatter.includes('Demo diocese'), false);
+  assert.equal(hiddenCurialMatter.includes(curialMatterPrior.content_hash), false);
+  assert.equal(hiddenCurialMatter.includes('OPEN_INVENTORY'), false);
+  assert.equal(hiddenCurialMatter.includes('ADD_INVENTORY_ENTRY'), false);
+  assert.equal(hiddenCurialMatter.includes('CATALOG_APPROVED'), false);
+  assert.equal(readCurialMatterCommand.payload.action === 'OPEN_INVENTORY', false);
+  const curialMatterList = await call(env, '/api/app/curial-drafting/matters', {token: ownerToken});
+  assert.equal(curialMatterList.response.status, 200);
+  assert.equal(JSON.stringify(curialMatterList.payload).includes('Demo diocese'), false);
+  const entryCommandAfterMatterRead = await call(env, '/api/app/heritage-preservation/entries/command?request_id=http-her-ent-000000001', {token: ownerToken});
+  assert.equal(entryCommandAfterMatterRead.response.status, 200);
+  assert.equal(entryCommandAfterMatterRead.payload.action, 'ADD_INVENTORY_ENTRY');
+  assert.equal(entryCommandAfterMatterRead.payload.custody_state, 'PRESENT');
+  assert.equal(JSON.stringify(entryCommandAfterMatterRead.payload).includes('OPEN_MATTER'), false);
+  const inventoryCommandAfterMatter = await call(env, '/api/app/heritage-preservation/inventories/command?request_id=http-her-inv-000000001', {token: ownerToken});
+  assert.equal(inventoryCommandAfterMatter.response.status, 200);
+  assert.equal(inventoryCommandAfterMatter.payload.action, 'OPEN_INVENTORY');
+  assert.equal(inventoryCommandAfterMatter.payload.status, 'OPEN');
+  assert.equal(inventoryCommandAfterMatter.payload.rewritten, false);
+  assert.equal(JSON.stringify(inventoryCommandAfterMatter.payload).includes('OPEN_MATTER'), false);
   const curialMatterGet = await call(
     env,
     `/api/app/curial-drafting/matter?matter_id=${curialMatterHttp.payload.matter_id}`,
@@ -34194,6 +34289,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(curialDraftHttp.response.status, 201);
+  const matterCommandAfterDraft = await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001', {token: ownerToken});
+  assert.equal(matterCommandAfterDraft.response.status, 200);
+  assert.equal(matterCommandAfterDraft.payload.action, 'OPEN_MATTER');
+  assert.equal(matterCommandAfterDraft.payload.status, 'OPEN');
+  assert.equal(matterCommandAfterDraft.payload.represented_as_issued, false);
+  assert.equal(JSON.stringify(matterCommandAfterDraft.payload).includes('CREATE_DRAFT'), false);
+  assert.equal(JSON.stringify(matterCommandAfterDraft.payload).includes('Working draft'), false);
+  assert.equal(JSON.stringify(matterCommandAfterDraft.payload).includes('OPEN_INVENTORY'), false);
   assert.equal((await call(
     env,
     `/api/app/curial-drafting/draft?draft_id=${curialDraftHttp.payload.draft_id}`,

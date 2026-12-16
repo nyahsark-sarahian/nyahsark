@@ -184,6 +184,27 @@ async function loadCurialDrafting() {
   await loadFindings();
 }
 
+document.getElementById('matter-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const matterRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/matters/command?request_id=${encodeURIComponent(matterRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('matter-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Matter command read. The matter, slug, title, and jurisdiction stay hidden. The present inventory entry stays present.'
+        : (payload?.error || 'The matter command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('matter-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

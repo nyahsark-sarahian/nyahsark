@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Open matter</button>
     </form>
+    <form id="matter-command-read-form" class="panel">
+      <label>Matter request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read matter command</button>
+      <p class="form-note">The matter, slug, title, and jurisdiction stay hidden. The present inventory entry stays present. This open matter is not the open inventory snapshot.</p>
+    </form>
     <section id="matter-list" class="panel" data-state="empty">
       <h2>Matters</h2>
       <p id="matter-list-copy" data-surface-copy>No curial matters are listed. Drafts are never represented as issued.</p>

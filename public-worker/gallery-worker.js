@@ -1145,6 +1145,7 @@ function publicRoute(pathname, method) {
       '/api/app/heritage-preservation/entries/command': ['GET'],
       '/api/app/heritage-preservation/entry': ['GET'],
       '/api/app/curial-drafting/matters': ['GET', 'POST'],
+      '/api/app/curial-drafting/matters/command': ['GET'],
       '/api/app/curial-drafting/matter': ['GET'],
       '/api/app/curial-drafting/drafts': ['GET', 'POST'],
       '/api/app/curial-drafting/draft': ['GET'],
@@ -2513,6 +2514,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/matters/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/heritage-preservation/entries/command') {

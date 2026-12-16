@@ -1563,6 +1563,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(heritage), false);
   assert.match(curia, /\/api\/app\/curial-drafting\/matters/);
+  assert.match(curia, /matter-command-read-form/);
   assert.match(curia, /\/api\/app\/curial-drafting\/matter/);
   assert.match(curia, /\/api\/app\/curial-drafting\/drafts/);
   assert.match(curia, /\/api\/app\/curial-drafting\/revisions/);
@@ -6564,6 +6565,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(hebrewHeritage.status, 200);
   assert.equal(new URL(observed.url).search, '?site_id=her-sit-site-000000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/site?foo=1'), env)).status, 404);
+  const curialMatterCommand = await proxyPublicRequest(request('/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001'), env);
+  assert.equal(curialMatterCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/matters/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cdw-mat-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters?request_id=http-cdw-mat-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matter?request_id=http-cdw-mat-000000001'), env)).status, 404);
   const curialMattersProxy = await proxyPublicRequest(request('/api/app/curial-drafting/matters'), env);
   assert.equal(curialMattersProxy.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters?foo=1', {

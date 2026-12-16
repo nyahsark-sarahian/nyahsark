@@ -377,6 +377,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Heritage transition command read | `GET /api/app/heritage-preservation/transition/command?request_id=` | LOCAL_TESTED |
 | Heritage inventory command read | `GET /api/app/heritage-preservation/inventories/command?request_id=` | LOCAL_TESTED |
 | Heritage entry command read | `GET /api/app/heritage-preservation/entries/command?request_id=` | LOCAL_TESTED |
+| Curial matter command read | `GET /api/app/curial-drafting/matters/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

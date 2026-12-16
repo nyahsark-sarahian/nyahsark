@@ -1963,6 +1963,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/ethics/projects/command',
     '/api/app/ethics/comparisons/command',
     '/api/app/sacramental-scheduling/offerings/command',
+    '/api/app/sacramental-scheduling/preparation/command',
+    '/api/app/sacramental-scheduling/requests/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

@@ -144,6 +144,9 @@ export function createParishAssistanceShell({session, client} = {}) {
     if (row?.availability_promised || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.preferred_contact && row.preferred_contact !== 'in-app') || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
       throw new Error('Parish assistance app refused an availability promise.');
     }
+    if (row?.consent_version && row.consent_version !== 'local-v1') {
+      throw new Error('Parish assistance app refused an availability promise.');
+    }
     return row;
   }
 

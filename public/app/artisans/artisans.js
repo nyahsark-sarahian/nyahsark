@@ -565,6 +565,72 @@ async function openBenefit(resourceId) {
   );
 }
 
+async function loadReferralList() {
+  const panel = document.getElementById('referral-list');
+  paintSurface(panel, 'loading', 'Loading counselor referrals…');
+  const listed = await authorizedJson('/api/app/artisan/benefits/referrals');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Counselor referrals could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No counselor referral is queued. Eligibility is not decided. Live email stays off.'
+      : `${listed.payload.items.map((item) => item.status).join(', ')}. Eligibility is not decided. Live email stays off.`
+  );
+  const form = document.getElementById('referral-form');
+  if (form) form.hidden = false;
+}
+
+async function openReferral(referralId) {
+  const panel = document.getElementById('referral-history');
+  paintSurface(panel, 'loading', 'Loading counselor referral…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/benefits/referral?referral_id=${encodeURIComponent(referralId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Counselor referral could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.status}. ${detail.payload.counselor_label}. Eligibility is not decided. Live email stays off.`
+  );
+}
+
+document.getElementById('referral-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const resourceId = form.elements.namedItem('resource_id').value;
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/benefits/referrals', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-referral'),
+        resource_id: resourceId || undefined,
+        counselor_label: form.elements.namedItem('counselor_label').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('referral-history'), 'error', result?.error || 'Counselor referral could not be queued.');
+      return;
+    }
+    await loadReferralList();
+    if (result.referral_id) await openReferral(result.referral_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadSupportGrantList() {
   const panel = document.getElementById('support-grant-list');
   paintSurface(panel, 'loading', 'Loading support grants…');
@@ -1415,6 +1481,7 @@ async function loadWorkspace() {
     await loadSkillsProgressList();
     await loadIndependentList();
     await loadBenefitsList();
+    await loadReferralList();
     await loadSupportGrantList();
     await loadSupportMessageList();
     await loadEarningsList();
@@ -1568,6 +1635,7 @@ async function loadWorkspace() {
   await loadSkillsProgressList();
   await loadIndependentList();
   await loadBenefitsList();
+  await loadReferralList();
   await loadSupportGrantList();
   await loadSupportMessageList();
   await loadEarningsList();
@@ -1597,6 +1665,7 @@ async function loadWorkspace() {
   if (params.get('recognition_id')) await openRecognition(params.get('recognition_id'));
   if (params.get('item_id')) await openPortfolio(params.get('item_id'));
   if (params.get('resource_id')) await openBenefit(params.get('resource_id'));
+  if (params.get('referral_id')) await openReferral(params.get('referral_id'));
   if (params.get('grant_id')) await openSupportGrant(params.get('grant_id'));
   if (params.get('message_id')) await openSupportMessage(params.get('message_id'));
   if (params.get('earnings_id')) await openEarnings(params.get('earnings_id'));

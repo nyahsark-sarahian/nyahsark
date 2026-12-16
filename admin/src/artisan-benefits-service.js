@@ -167,3 +167,71 @@ export async function createArtisanBenefitsReferral(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  return actor.subject;
+}
+
+function isOwner(actor) {
+  return Boolean(actor?.subject && actor.subject === actor.ownerSubject);
+}
+
+function refuseHebrew(storefrontKey) {
+  if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian' && storefrontKey !== 'UNASSIGNED') {
+    throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  }
+}
+
+function referralRow(row) {
+  return {
+    referral_id: row.id,
+    resource_id: row.resource_id,
+    counselor_label: row.counselor_label,
+    status: row.status,
+    live_email_sent: false,
+    eligibility_decided: false
+  };
+}
+
+export async function listArtisanBenefitsReferrals(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan benefits resources are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  if (input?.liveEmailSent === true || input?.eligibilityDecided === true) {
+    invalid('Live email and eligibility decisions stay off');
+  }
+  const listed = isOwner(actor)
+    ? await database.prepare(
+      `SELECT id,resource_id,counselor_label,status
+       FROM artisan_benefits_referrals
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT r.id,r.resource_id,r.counselor_label,r.status
+       FROM artisan_benefits_referrals r
+       JOIN artisan_participants p ON p.id=r.participant_id
+       WHERE p.account_subject=?
+       ORDER BY r.created_at DESC, r.id DESC LIMIT 20`
+    ).bind(actor.subject).all();
+  const items = (listed.results || []).map(referralRow);
+  return {state: items.length ? 'ready' : 'empty', live_email_sent: false, eligibility_decided: false, items};
+}
+
+export async function getArtisanBenefitsReferral(database, referralId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan benefits resources are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  if (typeof referralId !== 'string' || !ID_PATTERN.test(referralId)) invalid('Referral is invalid');
+  const row = await database.prepare(
+    `SELECT r.id,r.resource_id,r.counselor_label,r.status,p.account_subject
+     FROM artisan_benefits_referrals r
+     JOIN artisan_participants p ON p.id=r.participant_id
+     WHERE r.id=?`
+  ).bind(referralId).first();
+  if (!row) throw new HttpError(404, 'Benefits referral not found');
+  if (!isOwner(actor) && actor.subject !== row.account_subject) {
+    throw new HttpError(403, 'Benefits referral is not allowed');
+  }
+  return referralRow(row);
+}

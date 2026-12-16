@@ -65,6 +65,11 @@ import {
   setArtisanRecognitionConsent
 } from './artisan-support-surface-service.js';
 import {
+  createArtisanBenefitsReferral,
+  getArtisanBenefitsReferral,
+  listArtisanBenefitsReferrals
+} from './artisan-benefits-service.js';
+import {
   createArtisanAgreement,
   createArtisanEarningsEntry,
   getArtisanEarningsEntry,
@@ -3454,6 +3459,78 @@ export async function publishMemberArtisanBenefit(database, principal, input) {
   }, memberActor(principal));
   const detail = await getArtisanBenefitsResource(database, created.resource_id, memberActor(principal));
   return {...benefitsPayload(detail), idempotent: created.idempotent};
+}
+
+function referralPayload(row) {
+  return {
+    referral_id: row.referral_id,
+    resource_id: row.resource_id,
+    counselor_label: row.counselor_label,
+    status: row.status,
+    live_email_sent: false,
+    eligibility_decided: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanBenefitsReferrals(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const listed = await listArtisanBenefitsReferrals(database, memberActor(principal), input);
+  const items = (listed.items || []).map(referralPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_email_sent: false,
+    eligibility_decided: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanBenefitsReferral(database, principal, referralId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const detail = await getArtisanBenefitsReferral(
+    database,
+    idValue(referralId, 'Referral'),
+    memberActor(principal),
+    input
+  );
+  return referralPayload(detail);
+}
+
+export async function createMemberArtisanBenefitsReferral(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  if (input?.eligibilityDecided === true || input?.eligibility_decided === true) {
+    fail(409, 'Benefits referrals must not decide eligibility');
+  }
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Participant not found');
+  const actor = memberActor(principal);
+  const requested = input?.participantId || input?.participant_id;
+  const participantId = actor.subject === actor.ownerSubject
+    ? idValue(requested || workspace.participant.participant_id, 'Participant')
+    : workspace.participant.participant_id;
+  if (actor.subject !== actor.ownerSubject && requested && requested !== participantId) {
+    fail(403, 'Participant authorization required');
+  }
+  const created = await createArtisanBenefitsReferral(database, {
+    requestId: requestId(input?.requestId),
+    participantId,
+    resourceId: input?.resourceId || input?.resource_id || null,
+    counselorLabel: input?.counselorLabel || input?.counselor_label,
+    eligibilityDecided: input?.eligibilityDecided ?? input?.eligibility_decided
+  }, actor);
+  const detail = await getArtisanBenefitsReferral(database, created.referral_id, actor);
+  return {...referralPayload(detail), idempotent: created.idempotent};
 }
 
 function grantPayload(row) {

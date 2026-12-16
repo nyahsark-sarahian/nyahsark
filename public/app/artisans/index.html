@@ -493,6 +493,25 @@
       <h2>Benefits resource</h2>
       <p id="benefits-history-copy" data-surface-copy>No benefits resource is open. Counselor referral is required. Certainty claims stay off.</p>
     </section>
+    <section id="referral-list" class="panel" data-state="empty">
+      <h2>Counselor referrals</h2>
+      <p id="referral-list-copy" data-surface-copy>No counselor referral is queued. Eligibility is not decided. Live email stays off.</p>
+    </section>
+    <section id="referral-history" class="panel" data-state="empty">
+      <h2>Counselor referral</h2>
+      <p id="referral-history-copy" data-surface-copy>No counselor referral is open. Eligibility is not decided. Live email stays off.</p>
+    </section>
+    <form id="referral-form" class="panel" hidden>
+      <h2>Queue a counselor referral</h2>
+      <p>Asks a qualified counselor. This does not decide eligibility. Live email stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Resource
+        <input name="resource_id" type="text" minlength="8" maxlength="80">
+      </label>
+      <label>Counselor
+        <input name="counselor_label" type="text" required minlength="1" maxlength="200" value="Qualified disability benefits counselor">
+      </label>
+      <button class="button" type="submit">Queue referral</button>
+    </form>
     <section id="support-grant-list" class="panel" data-state="empty">
       <h2>Support grants</h2>
       <p id="support-grant-list-copy" data-surface-copy>No support grant is listed. Live email stays off. Identity verification stays disabled.</p>

@@ -192,6 +192,9 @@ import {
   recordMemberRollbackSmoke,
   getMemberRollbackSmoke,
   listMemberArtisanBenefits,
+  listMemberArtisanBenefitsReferrals,
+  getMemberArtisanBenefitsReferral,
+  createMemberArtisanBenefitsReferral,
   getMemberArtisanBenefit,
   publishMemberArtisanBenefit,
   listMemberArtisanSupportGrants,
@@ -1066,6 +1069,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/portfolio/consent',
   '/api/app/artisan/benefits',
   '/api/app/artisan/benefit',
+  '/api/app/artisan/benefits/referrals',
+  '/api/app/artisan/benefits/referral',
   '/api/app/artisan/support-grants',
   '/api/app/artisan/support-grants/revoke',
   '/api/app/artisan/support-grant',
@@ -1622,6 +1627,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/recognition',
   '/api/app/artisan/portfolio/item',
   '/api/app/artisan/benefit',
+  '/api/app/artisan/benefits/referral',
   '/api/app/artisan/support-grant',
   '/api/app/artisan/support-message',
   '/api/app/artisan/earnings/item',
@@ -4349,6 +4355,35 @@ async function dispatchMember(request, env, url) {
       summary: body.summary,
       counselorReferralLabel: body.counselor_referral_label,
       certaintyClaim: body.certainty_claim,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/benefits/referrals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanBenefitsReferrals(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/benefits/referral') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanBenefitsReferral(
+      env.DB,
+      principal,
+      url.searchParams.get('referral_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/benefits/referrals') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await createMemberArtisanBenefitsReferral(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      resourceId: body.resource_id,
+      counselorLabel: body.counselor_label,
+      eligibilityDecided: body.eligibility_decided,
       liveEmailSent: body.live_email_sent,
       storefrontKey: body.storefront_key || body.storefront
     });

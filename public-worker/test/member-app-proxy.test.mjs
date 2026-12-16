@@ -656,6 +656,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
   assert.match(artisan, /Files stay off/);
   assert.match(artisan, /benefits-list/);
+  assert.match(artisan, /referral-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/benefits\/referrals/);
+  assert.match(artisan, /Eligibility is not decided/);
   assert.match(artisan, /\/api\/app\/artisan\/benefits/);
   assert.match(artisan, /Certainty claims stay off/);
   assert.match(artisan, /support-grant-list/);
@@ -1762,6 +1765,20 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(benefitsPost.status, 200);
+  const referralList = await proxyPublicRequest(request('/api/app/artisan/benefits/referrals'), env);
+  assert.equal(referralList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits/referrals?foo=1'), env)).status, 404);
+  const referralItem = await proxyPublicRequest(
+    request('/api/app/artisan/benefits/referral?referral_id=artisan-benref-0000000000000001'),
+    env
+  );
+  assert.equal(referralItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?referral_id=artisan-benref-0000000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits/referrals', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
   const grantsList = await proxyPublicRequest(request('/api/app/artisan/support-grants'), env);
   assert.equal(grantsList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grants?foo=1'), env)).status, 404);

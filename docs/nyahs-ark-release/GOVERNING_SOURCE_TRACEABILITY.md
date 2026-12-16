@@ -87,7 +87,7 @@ The source locators are zero-based paragraph coordinates from the verified DOCX 
 | `SRC-06-F014` | Record working hours. | `p178` | `IDD-14` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F015` | Review compensation and earnings. | `p179` | `IDD-15` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F016` | Access individualized employment schedules. | `p180` | `IDD-16` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
-| `SRC-06-F017` | Receive information about potential effects of employment on disability benefits. | `p181` | `IDD-17` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
+| `SRC-06-F017` | Receive information about potential effects of employment on disability benefits. | `p181` | `IDD-17` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `TESTED` |
 | `SRC-06-F018` | Communicate with authorized support personnel. | `p182` | `IDD-18` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F019` | View completed product portfolios. | `p183` | `IDD-19` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F020` | Participate in appropriate independent-artisan selling arrangements, separate from employment. | `p184` | `IDD-20` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |

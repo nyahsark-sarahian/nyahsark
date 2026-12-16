@@ -647,6 +647,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/portfolio/consent': ['POST'],
       '/api/app/artisan/benefits': ['GET', 'POST'],
       '/api/app/artisan/benefit': ['GET'],
+      '/api/app/artisan/benefits/referrals': ['GET', 'POST'],
+      '/api/app/artisan/benefits/referral': ['GET'],
       '/api/app/artisan/support-grants': ['GET', 'POST'],
       '/api/app/artisan/support-grants/revoke': ['POST'],
       '/api/app/artisan/support-grant': ['GET'],
@@ -2241,6 +2243,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!resourceId || params.getAll('resource_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
     return `?resource_id=${encodeURIComponent(resourceId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/benefits/referral') {
+    const referralId = params.get('referral_id');
+    if (!referralId || params.getAll('referral_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(referralId)) return null;
+    return `?referral_id=${encodeURIComponent(referralId)}`;
   }
   if (url.pathname === '/api/app/artisan/support-grant') {
     const grantId = params.get('grant_id');

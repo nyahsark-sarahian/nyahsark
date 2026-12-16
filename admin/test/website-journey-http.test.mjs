@@ -2220,6 +2220,65 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(benefitDetail.response.status, 200);
   assert.equal(benefitDetail.payload.title, 'HTTP employment overview');
   assert.equal((await call(env, '/api/app/artisan/benefit', {token: maker.token})).response.status, 400);
+  const emptyReferrals = await call(env, '/api/app/artisan/benefits/referrals', {token: maker.token});
+  assert.equal(emptyReferrals.response.status, 200);
+  assert.equal(emptyReferrals.payload.state, 'empty');
+  assert.equal(emptyReferrals.payload.eligibility_decided, false);
+  assert.equal(emptyReferrals.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals?foo=1', {token: maker.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ref-elig',
+      resource_id: publishedBenefit.payload.resource_id,
+      counselor_label: 'Qualified disability benefits counselor',
+      eligibility_decided: true
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ref-mail',
+      resource_id: publishedBenefit.payload.resource_id,
+      counselor_label: 'Qualified disability benefits counselor',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ref-hebr',
+      resource_id: publishedBenefit.payload.resource_id,
+      counselor_label: 'Qualified disability benefits counselor',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  const queuedReferral = await call(env, '/api/app/artisan/benefits/referrals', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-ref-0001',
+      resource_id: publishedBenefit.payload.resource_id,
+      counselor_label: 'Qualified disability benefits counselor'
+    }
+  });
+  assert.equal(queuedReferral.response.status, 201);
+  assert.equal(queuedReferral.payload.status, 'QUEUED');
+  assert.equal(queuedReferral.payload.eligibility_decided, false);
+  assert.equal(queuedReferral.payload.live_email_sent, false);
+  const listedBenefitsReferrals = await call(env, '/api/app/artisan/benefits/referrals', {token: maker.token});
+  assert.equal(listedBenefitsReferrals.payload.items[0].referral_id, queuedReferral.payload.referral_id);
+  const benefitsReferralDetail = await call(
+    env,
+    `/api/app/artisan/benefits/referral?referral_id=${queuedReferral.payload.referral_id}`,
+    {token: maker.token}
+  );
+  assert.equal(benefitsReferralDetail.response.status, 200);
+  assert.equal(benefitsReferralDetail.payload.counselor_label, 'Qualified disability benefits counselor');
+  assert.equal((await call(env, '/api/app/artisan/benefits/referral', {token: maker.token})).response.status, 400);
   const emptyGrants = await call(env, '/api/app/artisan/support-grants', {token: maker.token});
   assert.equal(emptyGrants.response.status, 200);
   assert.equal(emptyGrants.payload.state, 'empty');

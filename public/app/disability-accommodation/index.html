@@ -162,6 +162,13 @@
       </label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded resource</button>
+      <p class="form-note">The resource, slug, and title stay hidden. Rights stay cleared. Faith is not inferred.</p>
+    </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Adapted resources</h2>
       <p id="resource-list-copy" data-surface-copy>No adapted resources are listed.</p>

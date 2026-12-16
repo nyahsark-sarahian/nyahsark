@@ -1606,6 +1606,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/disability-accommodation/appeals',
   '/api/app/disability-accommodation/appeals/command',
   '/api/app/disability-accommodation/resources',
+  '/api/app/disability-accommodation/resources/command',
   '/api/app/disability-accommodation/resource',
   '/api/app/financial-integrity/batches',
   '/api/app/financial-integrity/batch',
@@ -2291,6 +2292,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/disability-accommodation/requests/command',
   '/api/app/disability-accommodation/plans/command',
   '/api/app/disability-accommodation/appeals/command',
+  '/api/app/disability-accommodation/resources/command',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -23322,7 +23324,76 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/resources/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      'SELECT action, result_json FROM disability_accommodation_commands WHERE request_id=? ORDER BY created_at DESC LIMIT 1'
+    ).bind(requestId).first();
+    const prior = row?.result_json ? JSON.parse(row.result_json) : null;
+    if (
+      row?.action !== 'PUBLISH_RESOURCE'
+      || prior?.status !== 'PUBLISHED'
+      || prior?.rights_status !== 'CLEARED'
+      || prior?.faith_scope !== 'CATHOLIC'
+      || prior?.ai_decision === true
+      || prior?.diagnosis_captured === true
+      || prior?.public === true
+      || prior?.file_uploaded === true
+      || prior?.live_storage === true
+      || prior?.live_email === true
+      || prior?.emergency_dispatch === true
+    ) throw new HttpError(404, 'Not found');
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'PUBLISH_RESOURCE',
+      status: 'PUBLISHED',
+      rights_status: 'CLEARED',
+      ai_decision: false,
+      diagnosis_captured: false,
+      public: false,
+      faith_scope: 'CATHOLIC',
+      autonomous_theology: false,
+      teaching_authority: false,
+      canonical_outcome: false,
+      live_email: false,
+      live_email_sent: false,
+      internal_notes_exposed: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      theology_decided: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false,
+      live_storage: false,
+      can_publish: false
+    }, 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/disability-accommodation/resources') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberAccommodateResources(
       env.DB,

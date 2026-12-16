@@ -2063,6 +2063,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         rejectParishPreferences(preferences);
         assertSettingsSaveClosed(preferences);
+        if (saved?.account_subject && preferences?.account_subject && preferences.account_subject !== saved.account_subject) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'settings';
         const kept = Boolean(preferences?.account_subject);
         phase = kept ? 'success' : 'empty';

@@ -1369,6 +1369,56 @@ test('Parish assistance settings save refuses a non-English preference', async (
   assert.equal(reads, 0);
 });
 
+test('Parish assistance settings reload refuses a different account', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async savePreferences() {
+        return {
+          account_subject: 'ada',
+          language: 'en',
+          notification_channel: 'IN_APP_QUEUED',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          hebrew_yiddish_approved: false,
+          module_admin_grant: false,
+          other_parish: false
+        };
+      },
+      async getPreferences() {
+        reads += 1;
+        return {
+          account_subject: 'other',
+          language: 'en',
+          notification_channel: 'IN_APP_QUEUED',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          hebrew_yiddish_approved: false,
+          module_admin_grant: false,
+          other_parish: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance settings reload refuses a dropped large-text choice', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

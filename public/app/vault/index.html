@@ -48,6 +48,14 @@
       <label>Folder name<input name="display_name" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save folder</button>
     </form>
+    <form id="folder-command-read-form" class="panel">
+      <h2>Read a vault folder command</h2>
+      <p>Owner only. Reads a sandbox folder command that was already recorded. The folder list stays on the project. The folder, project, and folder name stay hidden. No file is uploaded. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read folder command</button>
+    </form>
     <section id="folder-result" class="panel" data-state="empty">
       <h2>Folder</h2>
       <p id="folder-result-copy" data-surface-copy>No folder is open. No file is uploaded.</p>

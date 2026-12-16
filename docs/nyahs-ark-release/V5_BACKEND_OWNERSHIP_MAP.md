@@ -309,6 +309,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Content review command read | Content review command read | FamilyTies HTTP 1/1 |
 | Publication approval command read | Publication approval command read | FamilyTies HTTP 1/1 |
 | Catalog approval command read | Catalog approval command read | FamilyTies HTTP 1/1 |
+| Vault folder command read | Vault folder command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

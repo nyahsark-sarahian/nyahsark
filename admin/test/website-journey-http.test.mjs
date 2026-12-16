@@ -15147,6 +15147,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(folder.response.status, 201);
   assert.equal(folder.payload.display_name, 'HTTP folder');
+  const storedFolderCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_folder_commands WHERE request_id=?'
+  ).bind('http-vault-folder-0001').first();
+  assert.equal(storedFolderCommand.action, 'CREATE');
+  assert.equal(JSON.parse(storedFolderCommand.result_json).status, 'ACTIVE');
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=missing-vault-folder-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/folders/command', {token: ownerToken})).response.status, 404);
+  const folderListByRequest = await call(env, '/api/app/vault/folders?request_id=http-vault-folder-0001', {token: ownerToken});
+  assert.equal(folderListByRequest.response.status, 400);
+  assert.equal(folderListByRequest.payload.found, undefined);
+  assert.equal(folderListByRequest.payload.status, undefined);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-create-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-artisan-catalog-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFolderCommand = await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001', {token: ownerToken});
+  assert.equal(readFolderCommand.response.status, 200);
+  assert.equal(readFolderCommand.payload.found, true);
+  assert.equal(readFolderCommand.payload.status, 'ACTIVE');
+  assert.equal(readFolderCommand.payload.file_uploaded, false);
+  assert.equal(readFolderCommand.payload.emergency_dispatch, false);
+  assert.equal(readFolderCommand.payload.identity_verified, false);
+  assert.equal(readFolderCommand.payload.live_email_sent, false);
+  assert.equal(readFolderCommand.payload.faith_inferred, false);
+  assert.equal(readFolderCommand.payload.photo_attached, false);
+  assert.equal(readFolderCommand.payload.payment_executed, false);
+  assert.equal(readFolderCommand.payload.catalog_published, false);
+  assert.equal(readFolderCommand.payload.mark_paid, false);
+  assert.equal(readFolderCommand.payload.theology_decided, false);
+  assert.equal(readFolderCommand.payload.folder_id, undefined);
+  assert.equal(readFolderCommand.payload.project_id, undefined);
+  assert.equal(readFolderCommand.payload.parent_id, undefined);
+  assert.equal(readFolderCommand.payload.display_name, undefined);
+  assert.equal(JSON.stringify(readFolderCommand.payload).includes(folder.payload.folder_id), false);
+  assert.equal(JSON.stringify(readFolderCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readFolderCommand.payload).includes('HTTP folder'), false);
+  const folderListStill = await call(
+    env,
+    `/api/app/vault/folders?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(folderListStill.response.status, 200);
+  assert.equal(folderListStill.payload.state, 'ready');
   const emptyFolder = await call(env, `/api/app/vault/folder?folder_id=${folder.payload.folder_id}`, {
     token: contributor.token
   });
@@ -15165,6 +15213,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(document.response.status, 201);
   assert.equal(document.payload.approval_state, 'DRAFT');
+  assert.equal((await call(env, '/api/app/vault/folders/command?request_id=http-vault-doc-000001', {token: ownerToken})).response.status, 404);
+  const folderCommandStill = await call(env, '/api/app/vault/folders/command?request_id=http-vault-folder-0001', {token: ownerToken});
+  assert.equal(folderCommandStill.response.status, 200);
+  assert.equal(folderCommandStill.payload.status, 'ACTIVE');
+  assert.equal(folderCommandStill.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(folderCommandStill.payload).includes('HTTP folder'), false);
+  assert.equal(JSON.stringify(folderCommandStill.payload).includes('HTTP notes'), false);
   const documentDetail = await call(env, `/api/app/vault/document?document_id=${document.payload.document_id}`, {
     token: contributor.token
   });

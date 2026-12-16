@@ -93,6 +93,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/catalog/list-shell',
   '/api/app/catalog/list-shell/withdraw',
   '/api/app/catalog/order',
+  '/api/app/catalog/seo',
   '/api/app/catalog/tags',
   '/api/app/cart',
   '/api/app/cart/lines/quantity',

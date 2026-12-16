@@ -156,6 +156,14 @@
       <input name="consent_version" type="hidden" value="sandbox-v1">
       <button class="button" type="submit" aria-describedby="accommodation-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
+    <form id="request-command-read-form" class="panel">
+      <h2>Read an accommodation command</h2>
+      <p>Owner only. Reads a sandbox accommodation request that was already recorded. A caption and a fact stay off this read. The request list stays a list. The request, parish, need, consent, and account stay hidden. Contact stays in the app. Availability is not promised. No file is uploaded. Live storage stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read accommodation command</button>
+    </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your accommodation requests</h2>
       <p id="request-list-copy" data-surface-copy>No accommodation requests are listed. Availability is not promised.</p>

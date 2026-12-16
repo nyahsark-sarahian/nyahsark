@@ -1153,6 +1153,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accessibility, /\/api\/app\/accessibility\/media/);
   assert.match(accessibility, /media-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/requests/);
+  assert.match(accessibility, /request-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/request/);
   assert.match(accessibility, /data-app-state="empty"/);
   assert.match(accessibility, /fact-result/);
@@ -3873,6 +3874,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(accessibilityRequestPost.status, 200);
+  const accessibilityRequestCommand = await proxyPublicRequest(
+    request('/api/app/accessibility/requests/command?request_id=http-acc-req-00000001'),
+    env
+  );
+  assert.equal(accessibilityRequestCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/requests/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-acc-req-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/requests/command?request_id=http-acc-req-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/requests/command'), env)).status, 404);
+  const accessibilityRequestsStill = await proxyPublicRequest(request('/api/app/accessibility/requests'), env);
+  assert.equal(accessibilityRequestsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/requests');
+  assert.equal(new URL(observed.url).search, '');
   const accessibilityRequest = await proxyPublicRequest(
     request('/api/app/accessibility/request?accommodation_id=acc-req-request-0000000001'),
     env

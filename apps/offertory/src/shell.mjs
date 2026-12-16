@@ -2011,15 +2011,19 @@ export function createOffertoryShell({client, session} = {}) {
         const category = PASTORAL_CATEGORY[pastoralKind];
         if (!category) throw new Error('Pastoral kind is invalid.');
         const sentSummary = text.normalize('NFKC').replace(/\s+/g, ' ');
+        const sentAuthority = 'Requesting for a household member with their consent. No payment. Not dispatched.';
         route = 'pastoral-request';
         const created = rejectPastoralClosed(await client.createPastoralRequest({
           requestId: newRequestId('ofr'),
           category,
           summary: text,
           forSelf: false,
-          authorityNote: 'Requesting for a household member with their consent. No payment. Not dispatched.'
+          authorityNote: sentAuthority
         }), {forSelf: false, category});
         if (created.summary && created.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (created.authority_note != null && created.authority_note !== sentAuthority) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         pastoralNotes = '';
@@ -2031,11 +2035,17 @@ export function createOffertoryShell({client, session} = {}) {
         if (matched?.summary && matched.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (matched?.authority_note != null && matched.authority_note !== sentAuthority) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: false, category});
         if (created.request_id && selectedPastoral?.request_id && selectedPastoral.request_id !== created.request_id) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (selectedPastoral?.summary && selectedPastoral.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (selectedPastoral?.authority_note != null && selectedPastoral.authority_note !== sentAuthority) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         route = 'pastoral-request';

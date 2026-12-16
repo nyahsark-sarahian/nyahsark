@@ -457,6 +457,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /ai-assist-capabilities-form/);
   assert.match(orders, /\/api\/app\/orders\/ai-assist\/capabilities/);
   assert.match(orders, /ai-budget-fail-form/);
+  assert.match(orders, /ai-budget-fail-read-form/);
   assert.match(orders, /\/api\/app\/orders\/ai-budget\/fail/);
   assert.match(orders, /\/api\/app\/orders\/engraving\/validate/);
   assert.match(orders, /\/api\/app\/orders\/engraving/);
@@ -5605,6 +5606,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/ai-budget/fail?foo=1', {headers}), env)).status, 404);
+  const failedBudgetRead = await proxyPublicRequest(request('/api/app/orders/ai-budget/fail?request_id=http-ai-fail-0001', {headers}), env);
+  assert.equal(failedBudgetRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/ai-budget/fail');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ai-fail-0001');
   const apparelList = await proxyPublicRequest(request('/api/app/orders/apparel', {headers}), env);
   assert.equal(apparelList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/apparel?foo=1', {headers}), env)).status, 404);

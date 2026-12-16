@@ -1934,8 +1934,27 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(replayedBudget.response.status, 200);
   assert.equal(replayedBudget.payload.idempotent, true);
   assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {
-    method: 'POST', token: ownerToken, body: {request_id: 'http-ai-fail-0001', reservation_id: 'ai-http-done-0001'}
+    method: 'POST', token: ownerToken,     body: {request_id: 'http-ai-fail-0001', reservation_id: 'ai-http-done-0001'}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail?request_id=http-ai-fail-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail?request_id=http-ai-fail-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget/fail?request_id=http-ai-fail-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readFailedBudget = await call(env, '/api/app/orders/ai-budget/fail?request_id=http-ai-fail-0001', {token: ownerToken});
+  assert.equal(readFailedBudget.response.status, 200);
+  assert.equal(readFailedBudget.payload.found, true);
+  assert.equal(readFailedBudget.payload.state, 'failed');
+  assert.equal(readFailedBudget.payload.model_called, false);
+  assert.equal(readFailedBudget.payload.file_uploaded, false);
+  assert.equal(readFailedBudget.payload.catalog_published, false);
+  assert.equal(readFailedBudget.payload.payment_executed, false);
+  assert.equal(readFailedBudget.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readFailedBudget.payload).includes('reservation_id'), false);
+  assert.equal(JSON.stringify(readFailedBudget.payload).includes('request_hash'), false);
+  assert.equal(JSON.stringify(readFailedBudget.payload).includes('cents'), false);
+  assert.equal(JSON.stringify(readFailedBudget.payload).includes('microusd'), false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

@@ -440,6 +440,14 @@
       </label>
       <button class="button" type="submit">Mark image request failed</button>
     </form>
+    <form id="ai-budget-fail-read-form" class="panel">
+      <h2>Read a closed image request</h2>
+      <p>Owner only. Reads a sandbox image request that was already closed as failed. This does not call a model, show a price, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read failed image request</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

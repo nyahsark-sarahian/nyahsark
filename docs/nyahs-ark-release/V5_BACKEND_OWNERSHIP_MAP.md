@@ -328,6 +328,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Verified check command read | Verified check command read | FamilyTies HTTP 1/1 |
 | Verified review command read | Verified review command read | FamilyTies HTTP 1/1 |
 | Verified announcement command read | Verified announcement command read | FamilyTies HTTP 1/1 |
+| Accessibility fact command read | Accessibility fact command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

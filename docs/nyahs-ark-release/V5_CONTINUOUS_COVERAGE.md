@@ -301,6 +301,7 @@
 | Verified check command read | Verified check command read | LOCAL_TESTED |
 | Verified review command read | Verified review command read | LOCAL_TESTED |
 | Verified announcement command read | Verified announcement command read | LOCAL_TESTED |
+| Accessibility fact command read | Accessibility fact command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

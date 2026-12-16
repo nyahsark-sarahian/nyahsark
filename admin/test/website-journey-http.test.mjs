@@ -17957,6 +17957,69 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       verified_on_date: '2026-11-01'
     }
   })).response.status, 404);
+  const storedFactCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM parish_accessibility_commands WHERE request_id=?'
+  ).bind('http-acc-fact-00000002').first();
+  assert.equal(storedFactCommand.action, 'PUBLISH_FACT');
+  assert.equal(JSON.parse(storedFactCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedFactCommand.result_json).feature_category, 'ENTRANCE');
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=missing-accessibility-fact', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts?request_id=http-acc-fact-00000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-vcc-reg-00000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000006', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFactCommand = await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002', {token: ownerToken});
+  assert.equal(readFactCommand.response.status, 200);
+  assert.equal(readFactCommand.payload.found, true);
+  assert.equal(readFactCommand.payload.status, 'PUBLISHED');
+  assert.equal(readFactCommand.payload.feature_category, 'ENTRANCE');
+  assert.equal(readFactCommand.payload.verified_on_date, '2026-11-01');
+  assert.equal(readFactCommand.payload.file_uploaded, false);
+  assert.equal(readFactCommand.payload.availability_promised, false);
+  assert.equal(readFactCommand.payload.kyc_live, false);
+  assert.equal(readFactCommand.payload.payments_enabled, false);
+  assert.equal(readFactCommand.payload.live_storage, false);
+  assert.equal(readFactCommand.payload.emergency_dispatch, false);
+  assert.equal(readFactCommand.payload.identity_verified, false);
+  assert.equal(readFactCommand.payload.live_email_sent, false);
+  assert.equal(readFactCommand.payload.faith_inferred, false);
+  assert.equal(readFactCommand.payload.photo_attached, false);
+  assert.equal(readFactCommand.payload.payment_executed, false);
+  assert.equal(readFactCommand.payload.catalog_published, false);
+  assert.equal(readFactCommand.payload.mark_paid, false);
+  assert.equal(readFactCommand.payload.theology_decided, false);
+  assert.equal(readFactCommand.payload.fact_id, undefined);
+  assert.equal(readFactCommand.payload.parish_public_id, undefined);
+  assert.equal(readFactCommand.payload.fact_summary, undefined);
+  assert.equal(readFactCommand.payload.limitations_note, undefined);
+  assert.equal(readFactCommand.payload.content_hash, undefined);
+  assert.equal(readFactCommand.payload.account_id, undefined);
+  assert.equal(readFactCommand.payload.account_subject, undefined);
+  assert.equal(readFactCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readFactCommand.payload).includes(fact.payload.fact_id), false);
+  assert.equal(JSON.stringify(readFactCommand.payload).includes('parish-demo-0001'), false);
+  assert.equal(JSON.stringify(readFactCommand.payload).includes(buyerSubject), false);
+  assert.equal(JSON.stringify(readFactCommand.payload).includes('Step-free entrance'), false);
+  assert.equal(JSON.stringify(readFactCommand.payload).includes('Temporary construction'), false);
+  assert.equal(JSON.stringify(readFactCommand.payload).includes('REGISTER_ANNOUNCEMENT'), false);
+  const factListStill = await call(env, '/api/app/accessibility/parish?parish_public_id=parish-demo-0001', {token: buyer.token});
+  assert.equal(factListStill.response.status, 200);
+  assert.equal(factListStill.payload.state, 'ready');
+  const announcementCommandStillFact = await call(env, '/api/app/verified/announcements/command?request_id=http-vcc-reg-00000002', {token: ownerToken});
+  assert.equal(announcementCommandStillFact.response.status, 200);
+  assert.equal(announcementCommandStillFact.payload.status, 'ACTIVE');
   const media = await call(env, '/api/app/accessibility/media', {
     method: 'POST',
     token: ownerToken,
@@ -17971,6 +18034,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(media.response.status, 201);
+  assert.equal((await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-media-0000001', {token: ownerToken})).response.status, 404);
+  const factCommandAfterMedia = await call(env, '/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002', {token: ownerToken});
+  assert.equal(factCommandAfterMedia.response.status, 200);
+  assert.equal(factCommandAfterMedia.payload.status, 'PUBLISHED');
+  assert.equal(factCommandAfterMedia.payload.feature_category, 'ENTRANCE');
+  assert.equal(factCommandAfterMedia.payload.file_uploaded, false);
+  assert.equal(factCommandAfterMedia.payload.availability_promised, false);
+  assert.equal(JSON.stringify(factCommandAfterMedia.payload).includes('Sunday homily'), false);
+  assert.equal(JSON.stringify(factCommandAfterMedia.payload).includes('Step-free entrance'), false);
+  assert.equal(JSON.stringify(factCommandAfterMedia.payload).includes('parish-demo-0001'), false);
   assert.equal(media.payload.file_uploaded, false);
   assert.equal(media.payload.live_storage, false);
   assert.equal('content_hash' in media.payload, false);

@@ -830,6 +830,7 @@ function publicRoute(pathname, method) {
       '/api/app/verified/announcement': ['GET'],
       '/api/app/accessibility/parish': ['GET'],
       '/api/app/accessibility/facts': ['POST'],
+      '/api/app/accessibility/facts/command': ['GET'],
       '/api/app/accessibility/fact': ['GET'],
       '/api/app/accessibility/media': ['GET', 'POST'],
       '/api/app/accessibility/requests': ['GET', 'POST'],
@@ -2401,6 +2402,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/vault/documents/command') {
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/accessibility/facts/command') {
     if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

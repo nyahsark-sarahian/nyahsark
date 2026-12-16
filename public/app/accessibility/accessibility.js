@@ -1,4 +1,9 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxAccommodationRequestClient} from './sandbox-accommodation-request.js';
+
+const REQUEST_RECOVERY_MESSAGE = 'The accommodation request could not be confirmed. Choose Submit request again with the same details on this open page to recover the original request safely.';
+const REQUEST_REFRESH_MESSAGE = 'The accommodation request was confirmed, but the request list could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxAccommodationRequestClient = createSandboxAccommodationRequestClient({request: authorizedJson});
 
 async function showFact(factId) {
   const panel = document.getElementById('fact-result');
@@ -38,20 +43,22 @@ async function showMedia(mediaPublicId) {
 
 async function showRequest(accommodationId) {
   const panel = document.getElementById('request-result');
+  if (!panel) return false;
   paintSurface(panel, 'loading', 'Loading accommodation request…');
   const {response, payload} = await authorizedJson(
     `/api/app/accessibility/request?accommodation_id=${encodeURIComponent(accommodationId)}`
   );
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     paintSurface(panel, 'error', payload?.error || 'That accommodation request could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     panel,
     'ready',
     `${payload.status} · ${payload.need_summary}. Preferred contact ${payload.preferred_contact}. Availability is not promised.`
   );
+  return true;
 }
 
 async function loadParish(parishPublicId) {
@@ -90,15 +97,15 @@ async function loadRequests() {
   const panel = document.getElementById('request-list');
   paintSurface(panel, 'loading', 'Loading accommodation requests…');
   const listed = await authorizedJson('/api/app/accessibility/requests');
-  if (!requireSession(listed.response, listed.payload)) return;
+  if (!requireSession(listed.response, listed.payload)) return false;
   if (!listed.response.ok) {
     paintSurface(panel, 'error', listed.payload?.error || 'Accommodation requests could not be loaded.');
-    return;
+    return false;
   }
   const items = listed.payload.items || [];
   if (!items.length) {
     paintSurface(panel, 'empty', 'No accommodation requests are listed. Availability is not promised.');
-    return;
+    return true;
   }
   paintSurface(
     panel,
@@ -107,6 +114,7 @@ async function loadRequests() {
       + '. Availability is not promised.'
   );
   if (items[0]?.accommodation_id) await showRequest(items[0].accommodation_id);
+  return true;
 }
 
 async function loadParishes() {
@@ -189,6 +197,27 @@ document.getElementById('parish-form')?.addEventListener('submit', async (event)
   await loadParish(form.elements.parish_public_id.value);
 });
 
+document.getElementById('fact-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/accessibility/facts/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('fact-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Accessibility fact command read. The fact, parish, summary, limitations, and content hash stay hidden. No file was uploaded. Availability is not promised. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The accessibility fact command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-fact-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -265,24 +294,38 @@ document.getElementById('request-form')?.addEventListener('submit', async (event
   button.disabled = true;
   paintSurface(panel, 'loading', 'Submitting accommodation request…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/accessibility/requests', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('access-req'),
-        parish_public_id: form.elements.parish_public_id.value,
-        need_summary: form.elements.need_summary.value,
-        preferred_contact: 'IN_APP',
-        consent_version: form.elements.consent_version.value || 'sandbox-v1'
-      })
-    });
-    if (!requireSession(response, payload)) return;
-    if (!response.ok) {
-      paintSurface(panel, 'error', payload?.error || 'The accommodation request could not be submitted.');
+    const outcome = await sandboxAccommodationRequestClient.submit(
+      form.elements.parish_public_id.value,
+      form.elements.need_summary.value
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(panel, 'error', 'Enter a valid Catholic parish public id and need summary of 400 characters or fewer.');
       return;
     }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      paintSurface(panel, 'error', outcome.payload?.error || 'The accommodation request could not be submitted.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(panel, 'error', REQUEST_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.status} for ${outcome.receipt.parish_public_id}. Preferred contact IN_APP. Availability is not promised. No file was uploaded and live storage is off.`;
+    paintSurface(panel, 'ready', confirmed);
     form.elements.need_summary.value = '';
-    await loadRequests();
-    if (payload.accommodation_id) await showRequest(payload.accommodation_id);
+    try {
+      let refreshed = await loadRequests();
+      if (refreshed) refreshed = await showRequest(outcome.receipt.accommodation_id);
+      paintSurface(panel, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', REQUEST_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(panel, 'ready', confirmed);
+      renderJourneyState('error', REQUEST_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(panel, 'error', REQUEST_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }

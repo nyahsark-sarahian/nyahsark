@@ -83,6 +83,14 @@
       </label>
       <button class="button" type="submit">Publish fact</button>
     </form>
+    <form id="fact-command-read-form" class="panel">
+      <h2>Read an accessibility fact command</h2>
+      <p>Owner only. Reads a sandbox accessibility fact that was already recorded. A caption and an announcement stay off this read. The parish fact list stays a list. The fact, parish, summary, limitations, and content hash stay hidden. No file is uploaded. Availability is not promised. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read fact command</button>
+    </form>
     <form id="media-form" class="panel">
       <h2>Captions and transcripts</h2>
       <p>Open published caption or transcript metadata by media public id. This is a text media_ref, not a photo upload.</p>
@@ -129,6 +137,7 @@
     <form id="request-form" class="panel">
       <h2>Request an accommodation</h2>
       <p>Submit an IN_APP Catholic parish request. Live email is off. Availability is not promised.</p>
+      <p id="accommodation-request-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Submit request again without changing any details. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
       <label>Parish public id
         <input name="parish_public_id" type="text" required minlength="8" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{7,79}" autocomplete="off">
       </label>
@@ -137,7 +146,7 @@
       </label>
       <input name="preferred_contact" type="hidden" value="IN_APP">
       <input name="consent_version" type="hidden" value="sandbox-v1">
-      <button class="button" type="submit">Submit request</button>
+      <button class="button" type="submit" aria-describedby="accommodation-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your accommodation requests</h2>

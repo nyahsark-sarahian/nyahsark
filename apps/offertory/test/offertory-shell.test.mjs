@@ -8546,6 +8546,127 @@ test('Offertory plan cancel reload refuses a different effective date', async ()
   assert.equal(reads, 1);
 });
 
+test('Offertory plan cancel list refuses a different last payment status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'FAILED',
+            status: 'CANCELLED',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          status: 'CANCELLED',
+          charged: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan cancel reload refuses a different last payment status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            status: 'CANCELLED',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'FAILED',
+          status: 'CANCELLED',
+          charged: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan amount change refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

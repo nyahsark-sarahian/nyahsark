@@ -921,6 +921,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Request coach help/);
   assert.match(artisan, /help-history/);
   assert.match(artisan, /help-list/);
+  assert.match(artisan, /help-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/helps/);
   assert.match(artisan, /\/api\/app\/artisan\/help/);
   assert.match(artisan, /schedule-form/);
@@ -2313,6 +2314,15 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(timesPost.status, 200);
   const helps = await proxyPublicRequest(request('/api/app/artisan/helps'), env);
   assert.equal(helps.status, 200);
+  const helpCommand = await proxyPublicRequest(
+    request('/api/app/artisan/helps?request_id=http-artisan-coach-00001'),
+    env
+  );
+  assert.equal(helpCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/helps');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-coach-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps?request_id=http-artisan-coach-00001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps?foo=1'), env)).status, 404);
   const help = await proxyPublicRequest(
     request('/api/app/artisan/help?help_id=artisan-help-help-000000000001'),
     env

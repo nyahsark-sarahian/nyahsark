@@ -233,6 +233,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Assignment acceptance command read | `GET /api/app/artisan/assignments/respond?request_id=` | LOCAL_TESTED |
 | Work progress command read | `GET /api/app/artisan/progress?request_id=` | LOCAL_TESTED |
 | Time entry command read | `GET /api/app/artisan/times?request_id=` | LOCAL_TESTED |
+| Help request command read | `GET /api/app/artisan/helps?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

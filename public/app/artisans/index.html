@@ -281,6 +281,14 @@
       <h2>Help-request list</h2>
       <p id="help-list-copy" data-surface-copy>No coach help requests are listed yet.</p>
     </section>
+    <form id="help-command-read-form" class="panel">
+      <h2>Read a help-request command</h2>
+      <p>Owner only. Reads a sandbox help request that was already recorded. An acknowledgement stays off this read. The help request, participant, assignment, and summary stay hidden. There is no emergency guarantee and no live dispatch. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred and no email is sent. The help list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read help request</button>
+    </form>
     <section id="help-history" class="panel" data-state="empty">
       <h2>Help request</h2>
       <p id="help-history-copy" data-surface-copy>No coach help request is open.</p>

@@ -264,6 +264,7 @@
 | Assignment acceptance command read | Assignment acceptance command read | LOCAL_TESTED |
 | Work progress command read | Work progress command read | LOCAL_TESTED |
 | Time entry command read | Time entry command read | LOCAL_TESTED |
+| Help request command read | Help request command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

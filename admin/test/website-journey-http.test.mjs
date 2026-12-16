@@ -12501,6 +12501,52 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       summary: 'Need a simpler step'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-time-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readHelp = await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001', {token: ownerToken});
+  assert.equal(readHelp.response.status, 200);
+  assert.equal(readHelp.payload.found, true);
+  assert.equal(readHelp.payload.status, 'REQUESTED');
+  assert.equal(readHelp.payload.emergency_guarantee, false);
+  assert.equal(readHelp.payload.emergency_dispatch, false);
+  assert.equal(readHelp.payload.identity_verified, false);
+  assert.equal(readHelp.payload.live_email_sent, false);
+  assert.equal(readHelp.payload.live_sms_sent, false);
+  assert.equal(readHelp.payload.faith_inferred, false);
+  assert.equal(readHelp.payload.photo_attached, false);
+  assert.equal(readHelp.payload.payment_executed, false);
+  assert.equal(readHelp.payload.catalog_published, false);
+  assert.equal(readHelp.payload.mark_paid, false);
+  assert.equal(readHelp.payload.theology_decided, false);
+  assert.equal('help_id' in readHelp.payload, false);
+  assert.equal('participant_id' in readHelp.payload, false);
+  assert.equal('assignment_id' in readHelp.payload, false);
+  assert.equal('summary' in readHelp.payload, false);
+  assert.equal(JSON.stringify(readHelp.payload).includes(coached.payload.help_id), false);
+  assert.equal(JSON.stringify(readHelp.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readHelp.payload).includes(assigned.payload.assignments[0].assignment_id), false);
+  assert.equal(JSON.stringify(readHelp.payload).includes('Need a simpler step'), false);
+  const helpsStill = await call(env, '/api/app/artisan/helps', {token: maker.token});
+  assert.equal(helpsStill.response.status, 200);
+  assert.equal(helpsStill.payload.items[0].help_id, coached.payload.help_id);
+  const helpStill = await call(
+    env,
+    `/api/app/artisan/help?help_id=${coached.payload.help_id}`,
+    {token: maker.token}
+  );
+  assert.equal(helpStill.response.status, 200);
+  assert.equal(helpStill.payload.summary, 'Need a simpler step');
   const helpAckBody = {
     request_id: 'http-help-ack-0001',
     help_id: coached.payload.help_id
@@ -12542,6 +12588,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(acknowledgedHelp.payload.live_sms_sent, false);
   assert.equal(acknowledgedHelp.payload.payment_executed, false);
   assert.equal(JSON.stringify(acknowledgedHelp.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-help-ack-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-help-ack-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-help-ack-emerg1', {token: ownerToken})).response.status, 404);
+  const helpAfterAck = await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001', {token: ownerToken});
+  assert.equal(helpAfterAck.response.status, 200);
+  assert.equal(helpAfterAck.payload.status, 'REQUESTED');
+  assert.equal(helpAfterAck.payload.emergency_guarantee, false);
+  assert.equal(helpAfterAck.payload.emergency_dispatch, false);
+  assert.equal(helpAfterAck.payload.catalog_published, false);
+  assert.equal(JSON.stringify(helpAfterAck.payload).includes('Need a simpler step'), false);
+  assert.equal(JSON.stringify(helpAfterAck.payload).includes(coached.payload.help_id), false);
   const helpAckReplay = await call(env, '/api/app/artisan/helps/acknowledge', {
     method: 'POST',
     token: ownerToken,

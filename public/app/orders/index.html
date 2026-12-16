@@ -456,6 +456,34 @@
       <button class="button" type="submit">Resolve case</button>
     </form>
 
+    <section id="staff-list" class="panel" data-state="empty">
+      <h2>Fulfillment queue</h2>
+      <p id="staff-list-copy" data-surface-copy>No Catholic fulfillment row is open. A status change does not email anyone or move money.</p>
+    </section>
+    <form id="staff-fulfillment-form" class="panel">
+      <h2>Record a fulfillment status</h2>
+      <p>Owner only. The Catholic order stays on this storefront. No email is sent and no refund is taken.</p>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Expected version
+        <input name="expected_version" type="number" required min="1" step="1" value="1">
+      </label>
+      <label>Status
+        <select name="fulfillment_state" required>
+          <option value="">Choose a status</option>
+          <option value="PROCESSING">Processing</option>
+          <option value="SHIPPED">Shipped</option>
+          <option value="DELIVERED">Delivered</option>
+          <option value="ON_HOLD">On hold</option>
+        </select>
+      </label>
+      <label>Note
+        <input name="note" type="text" maxlength="400">
+      </label>
+      <button class="button" type="submit">Record status</button>
+    </form>
+
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

@@ -1539,6 +1539,71 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       resolution_note: 'Already closed.'
     }
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/staff', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-staff-buyer', order_ref: 'HTTP-ORDER-0001', expected_version: 1, fulfillment_state: 'SHIPPED'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-staff-mail',
+      order_ref: 'HTTP-ORDER-0001',
+      expected_version: 1,
+      fulfillment_state: 'SHIPPED',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-staff-hebr',
+      order_ref: 'HTTP-ORDER-0001',
+      expected_version: 1,
+      fulfillment_state: 'SHIPPED',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-staff-move',
+      order_ref: 'HTTP-ORDER-0001',
+      expected_version: 1,
+      fulfillment_state: 'SHIPPED',
+      storefront_moved: true
+    }
+  })).response.status, 400);
+  const shipped = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-staff-ship-0001',
+      order_ref: 'HTTP-ORDER-0001',
+      expected_version: 1,
+      fulfillment_state: 'SHIPPED',
+      note: 'Packed in the app.',
+      staff_role: 'OWNER'
+    }
+  });
+  assert.equal(shipped.response.status, 201);
+  assert.equal(shipped.payload.fulfillment_state, 'SHIPPED');
+  assert.equal(shipped.payload.version, 2);
+  assert.equal(shipped.payload.live_email_sent, false);
+  assert.equal(shipped.payload.storefront_moved, false);
+  assert.equal('total_cents' in shipped.payload, false);
+  const staffList = await call(env, '/api/app/orders/staff', {token: ownerToken});
+  assert.equal(staffList.response.status, 200);
+  assert.equal(staffList.payload.items.some((item) => item.order_reference === 'HTTP-ORDER-0001' && item.fulfillment_state === 'SHIPPED'), true);
+  assert.equal('total_cents' in staffList.payload.items[0], false);
+  const staffAudit = await call(env, '/api/app/orders/staff/audit?order_ref=HTTP-ORDER-0001', {token: ownerToken});
+  assert.equal(staffAudit.response.status, 200);
+  assert.equal(staffAudit.payload.items.some((item) => item.to_fulfillment === 'SHIPPED'), true);
+  assert.equal((await call(env, '/api/app/orders/staff?foo=1', {token: ownerToken})).response.status, 404);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

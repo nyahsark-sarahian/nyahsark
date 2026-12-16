@@ -951,6 +951,12 @@ import {
   resolveCatholicSupportCase
 } from './storefront-order-support-service.js';
 import {listCatholicTechnologyOfferings} from './storefront-technology-offering-service.js';
+import {
+  getCatholicStaffOrder,
+  listCatholicStaffOrderAudit,
+  listCatholicStaffOrders,
+  updateCatholicStaffFulfillment
+} from './storefront-staff-order-admin-service.js';
 import {getCatholicMemberOrderConfirmation} from './storefront-snapshot-confirmation-service.js';
 import {getCatholicMemberOrderShipment} from './storefront-snapshot-shipment-service.js';
 
@@ -1031,6 +1037,10 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/support-cases/item',
   '/api/app/orders/support-cases/messages',
   '/api/app/orders/support-cases/resolve',
+  '/api/app/orders/staff',
+  '/api/app/orders/staff/item',
+  '/api/app/orders/staff/audit',
+  '/api/app/orders/staff/fulfillment',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
   '/api/app/orders/engraving',
@@ -1687,6 +1697,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/operation',
   '/api/app/orders/support-case',
   '/api/app/orders/support-cases/item',
+  '/api/app/orders/staff/item',
+  '/api/app/orders/staff/audit',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
   '/api/app/orders/engraving/profile',
@@ -3874,6 +3886,116 @@ async function dispatchMember(request, env, url) {
       faith_scope: 'CATHOLIC',
       live_email_sent: false,
       live_refund_executed: false,
+      idempotent: result.idempotent
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/staff') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listCatholicStaffOrders(env.DB, {}, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      state: listed.items.length ? 'ready' : 'empty',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      hebrew_orders_invented: false,
+      live_refund_executed: false,
+      live_email_sent: false,
+      items: listed.items.map((item) => ({
+        order_reference: item.order_reference,
+        version: item.version,
+        fulfillment_state: item.fulfillment_state,
+        pending_not_paid: item.pending_not_paid,
+        live_refund_executed: false,
+        live_email_sent: false,
+        storefront_moved: false
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/staff/item') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'order_ref' || url.searchParams.getAll('order_ref').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const detail = await getCatholicStaffOrder(env.DB, url.searchParams.get('order_ref'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      order_reference: detail.order_reference,
+      version: detail.version,
+      fulfillment_state: detail.fulfillment_state,
+      pending_not_paid: detail.pending_not_paid,
+      live_refund_executed: false,
+      live_email_sent: false,
+      storefront_moved: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/staff/audit') {
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== 'order_ref' || url.searchParams.getAll('order_ref').length !== 1) {
+      throw new HttpError(404, 'Not found');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const audit = await listCatholicStaffOrderAudit(env.DB, url.searchParams.get('order_ref'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      order_reference: audit.order_reference,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      live_refund_executed: false,
+      live_email_sent: false,
+      items: audit.items.map((item) => ({
+        audit_id: item.audit_id,
+        action: item.action,
+        from_fulfillment: item.from_fulfillment,
+        to_fulfillment: item.to_fulfillment,
+        staff_role: item.staff_role,
+        storefront_moved: false,
+        live_refund_executed: false,
+        live_email_sent: false
+      }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/staff/fulfillment') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Fulfillment body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'expected_version', 'fulfillment_state', 'note', 'staff_role',
+      'storefront_key', 'storefront', 'target_storefront_key', 'storefront_moved',
+      'live_email_sent', 'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Fulfillment field is not allowed');
+    const result = await updateCatholicStaffFulfillment(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      expectedVersion: body.expected_version,
+      fulfillmentState: body.fulfillment_state,
+      note: body.note,
+      staffRole: body.staff_role,
+      storefrontKey: body.storefront_key || body.storefront,
+      targetStorefrontKey: body.target_storefront_key,
+      storefrontMoved: body.storefront_moved,
+      liveEmailSent: body.live_email_sent,
+      liveRefundExecuted: body.live_refund_executed,
+      executeRefund: body.execute_refund
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      order_reference: result.order_reference,
+      version: result.version,
+      fulfillment_state: result.fulfillment_state,
+      previous_fulfillment_state: result.previous_fulfillment_state,
+      storefront_moved: false,
+      live_refund_executed: false,
+      live_email_sent: false,
       idempotent: result.idempotent
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

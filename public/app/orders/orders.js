@@ -1378,7 +1378,62 @@ document.getElementById('support-resolve-form')?.addEventListener('submit', asyn
 });
 
 if (document.getElementById('review-queue')) void loadReturnQueue();
+async function loadStaffOrders() {
+  const panel = document.getElementById('staff-list');
+  if (!panel) return;
+  paintSurface(panel, 'loading', 'Loading Catholic fulfillment…');
+  const listed = await authorizedJson('/api/app/orders/staff');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (listed.response.status === 403) {
+    paintSurface(panel, 'empty', 'The fulfillment queue is for the owner. No refund is taken.');
+    return;
+  }
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Fulfillment could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    listed.payload.items?.length ? 'ready' : 'empty',
+    listed.payload.items?.length
+      ? `${listed.payload.items.map((item) => `${item.order_reference} ${item.fulfillment_state}`).join(', ')}. Live email no. Live refund no.`
+      : 'No Catholic fulfillment row is open. A status change does not email anyone or move money.'
+  );
+}
+
+document.getElementById('staff-fulfillment-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/staff/fulfillment', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('staff-fulfillment'),
+        order_ref: form.elements.namedItem('order_ref').value,
+        expected_version: Number(form.elements.namedItem('expected_version').value),
+        fulfillment_state: form.elements.namedItem('fulfillment_state').value,
+        note: form.elements.namedItem('note').value,
+        staff_role: 'OWNER'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Fulfillment recorded. No email was sent and no refund was taken.'
+        : (result?.error || 'Fulfillment could not be recorded.')
+    );
+    if (response.ok) await loadStaffOrders();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 if (document.getElementById('support-queue')) void loadSupportQueue();
+if (document.getElementById('staff-list')) void loadStaffOrders();
 if (document.getElementById('target-list')) void loadPublicationTargets();
 if (document.getElementById('delay-list')) void loadDelays();
 if (document.getElementById('proof-list')) void loadProofs();

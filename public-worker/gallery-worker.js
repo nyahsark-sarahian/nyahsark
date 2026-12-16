@@ -526,6 +526,10 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-cases/item': ['GET'],
       '/api/app/orders/support-cases/messages': ['POST'],
       '/api/app/orders/support-cases/resolve': ['POST'],
+      '/api/app/orders/staff': ['GET'],
+      '/api/app/orders/staff/item': ['GET'],
+      '/api/app/orders/staff/audit': ['GET'],
+      '/api/app/orders/staff/fulfillment': ['POST'],
       '/api/app/orders/confirmation': ['GET'],
       '/api/app/orders/shipment': ['GET'],
       '/api/app/orders/engraving': ['GET', 'POST'],
@@ -1240,6 +1244,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/support-cases/messages' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/support-cases/resolve' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/staff/fulfillment' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2317,6 +2323,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!profileCode || params.getAll('profile_code').length !== 1 || [...params].length !== 1) return null;
     return /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(profileCode)
       ? `?profile_code=${encodeURIComponent(profileCode)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/staff' || url.pathname === '/api/app/orders/staff/fulfillment') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/staff/item' || url.pathname === '/api/app/orders/staff/audit') {
+    const orderRef = params.get('order_ref');
+    if (!orderRef || params.getAll('order_ref').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
+      ? `?order_ref=${encodeURIComponent(orderRef)}`
       : null;
   }
   if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages' || url.pathname === '/api/app/orders/support-cases/resolve') {

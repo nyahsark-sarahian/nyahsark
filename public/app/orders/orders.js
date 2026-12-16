@@ -1486,6 +1486,32 @@ document.getElementById('staff-export-form')?.addEventListener('submit', async (
 });
 
 if (document.getElementById('support-queue')) void loadSupportQueue();
+document.getElementById('shipment-list-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const orderRef = form.elements.namedItem('order_ref').value;
+    const {response, payload: result} = await authorizedJson(
+      `/api/app/orders/shipments?order_ref=${encodeURIComponent(orderRef)}`
+    );
+    if (!requireSession(response, result)) return;
+    const items = Array.isArray(result?.items) ? result.items : [];
+    paintSurface(
+      document.getElementById('shipment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? (items.length
+          ? items.map((item) => `${item.status}. ${item.carrier_code} ${item.tracking_reference_masked}`).join(' ')
+          : 'No recorded shipment is open for this order. Live carrier tracking is off.')
+        : (result?.error || 'Shipments could not be read.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('shipment-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

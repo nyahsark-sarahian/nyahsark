@@ -540,7 +540,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/confirmations': ['POST'],
       '/api/app/orders/confirmations/retry': ['POST'],
       '/api/app/orders/shipment': ['GET'],
-      '/api/app/orders/shipments': ['POST'],
+      '/api/app/orders/shipments': ['GET', 'POST'],
       '/api/app/orders/engraving': ['GET', 'POST'],
       '/api/app/orders/engraving/profile': ['GET'],
       '/api/app/orders/engraving/preview': ['POST'],
@@ -2381,7 +2381,20 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/shipments') {
-    return [...params].length === 0 ? '' : null;
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    if (params.has('storefront_key') && params.has('storefront')) return null;
+    const keys = [...params.keys()];
+    const allowed = new Set(['order_ref', 'storefront_key', 'storefront']);
+    if (keys.some((key) => !allowed.has(key) || params.getAll(key).length !== 1)) return null;
+    const orderRef = params.get('order_ref');
+    if (!orderRef || !/^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'HEBREW_JEWISH' && storefrontKey !== 'catholic-christian') {
+      return null;
+    }
+    const parts = [`order_ref=${encodeURIComponent(orderRef)}`];
+    if (storefrontKey) parts.push(`storefront_key=${encodeURIComponent(storefrontKey)}`);
+    return `?${parts.join('&')}`;
   }
   if (url.pathname === '/api/app/orders/staff' || url.pathname === '/api/app/orders/staff/fulfillment' || url.pathname === '/api/app/orders/staff/export') {
     return [...params].length === 0 ? '' : null;

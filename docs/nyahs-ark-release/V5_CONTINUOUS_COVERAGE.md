@@ -73,6 +73,7 @@
 | confirmation queue | Catholic confirmation queue and retry | LOCAL_TESTED |
 | catalog seo | Catholic catalog search text | LOCAL_TESTED |
 | catalog seo revision | Catholic catalog search revision | LOCAL_TESTED |
+| shipment list | Catholic recorded shipment list | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

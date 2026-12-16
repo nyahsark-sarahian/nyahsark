@@ -444,6 +444,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-export-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/export/);
   assert.match(orders, /shipment-form/);
+  assert.match(orders, /shipment-list-form/);
+  assert.match(orders, /\/api\/app\/orders\/shipments\?order_ref=/);
   assert.match(orders, /confirmation-queue-form/);
   assert.match(orders, /\/api\/app\/orders\/confirmations/);
   const technology = readFileSync(new URL('../../public/catholic/technology/index.html', import.meta.url), 'utf8')
@@ -5037,6 +5039,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const shipmentList = await proxyPublicRequest(request('/api/app/orders/shipments?order_ref=HTTP-ORDER-0001', {headers}), env);
+  assert.equal(shipmentList.status, 200);
+  assert.equal(new URL(observed.url).search, '?order_ref=HTTP-ORDER-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/shipments?order_ref=HTTP-ORDER-0001&foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order', {headers}), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?page=1', {headers}), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catalog/order?page=0', {headers}), env)).status, 404);

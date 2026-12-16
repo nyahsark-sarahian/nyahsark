@@ -1701,6 +1701,18 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(buyerShipment.response.status, 200);
   assert.equal(buyerShipment.payload.tracking_reference_masked, '••••3C4D');
   assert.equal(JSON.stringify(buyerShipment.payload).includes(trackingNumber), false);
+  assert.equal((await call(env, '/api/app/orders/shipments?order_ref=HTTP-ORDER-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments?order_ref=HTTP-ORDER-0001&storefront_key=HEBREW_JEWISH', {
+    token: ownerToken
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments?order_ref=HTTP-ORDER-0001&foo=1', {token: ownerToken})).response.status, 404);
+  const shipmentList = await call(env, '/api/app/orders/shipments?order_ref=HTTP-ORDER-0001', {token: ownerToken});
+  assert.equal(shipmentList.response.status, 200);
+  assert.equal(shipmentList.payload.items[0].tracking_reference_masked, '••••3C4D');
+  assert.equal(shipmentList.payload.carrier_api_called, false);
+  assert.equal(shipmentList.payload.live_carrier_tracking, false);
+  assert.equal(shipmentList.payload.payment_executed, false);
+  assert.equal(JSON.stringify(shipmentList.payload).includes(trackingNumber), false);
   await seedCatholicCustomerOrder(env.DB, {
     requestId: 'http-conf-seed-0001',
     orderRef: 'HTTP-ORDER-PAID1',

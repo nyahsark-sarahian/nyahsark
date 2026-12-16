@@ -108,6 +108,18 @@
       <p id="order-shipment-copy" class="help">No recorded Catholic shipment is open for this order. Tracking numbers are not invented. Live carrier tracking is off.</p>
     </section>
 
+    <form id="shipment-list-form" class="panel">
+      <h2>Read recorded Catholic shipments</h2>
+      <p>Owner only. Shows the last four characters of a tracking number that was already recorded. No carrier is called and no price is shown.</p>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read shipments</button>
+    </form>
+    <section id="shipment-list" class="panel" data-state="empty">
+      <h2>Recorded shipments</h2>
+      <p id="shipment-list-copy" data-surface-copy>No recorded Catholic shipments are open. Tracking numbers are not invented.</p>
+    </section>
     <form id="shipment-form" class="panel">
       <h2>Record a shipment</h2>
       <p>Owner only. Use a tracking number that was already issued. The page shows only the last four characters. Live carrier tracking stays off.</p>

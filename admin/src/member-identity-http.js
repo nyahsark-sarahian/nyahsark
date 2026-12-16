@@ -947,6 +947,7 @@ import {
   getCatholicAdminSupportCase,
   getCatholicMemberSupportCase,
   listCatholicSupportCases,
+  listCatholicOrderShipments,
   openCatholicMemberSupportCase,
   resolveCatholicSupportCase
 } from './storefront-order-support-service.js';
@@ -1733,6 +1734,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/staff/audit',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
+  '/api/app/orders/shipments',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
@@ -2038,6 +2040,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/order',
+  '/api/app/orders/shipments',
   '/api/app/contractor/application',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listing',
@@ -3714,6 +3717,41 @@ async function dispatchMember(request, env, url) {
     return publicJson(await getCatholicMemberOrderShipment(env.DB, url.searchParams.get('order_ref'), {
       subject: principal.subject
     }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/shipments') {
+    const keys = [...url.searchParams.keys()];
+    const allowed = new Set(['order_ref', 'storefront_key', 'storefront']);
+    if (
+      !url.searchParams.has('order_ref') ||
+      url.searchParams.getAll('order_ref').length !== 1 ||
+      keys.some((key) => !allowed.has(key) || url.searchParams.getAll(key).length !== 1) ||
+      (url.searchParams.has('storefront_key') && url.searchParams.has('storefront'))
+    ) throw new HttpError(404, 'Not found');
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish shipments are not available');
+    }
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listCatholicOrderShipments(env.DB, url.searchParams.get('order_ref'), {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      order_reference: listed.order_ref,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      carrier_api_called: false,
+      live_carrier_tracking: false,
+      payment_executed: false,
+      items: (listed.items || []).map((item) => {
+        const tail = Array.from(String(item.tracking_reference || '')).slice(-4).join('');
+        return {
+          shipment_id: item.shipment_id,
+          carrier_code: item.carrier_code,
+          status: item.status,
+          tracking_reference_masked: `••••${tail}`
+        };
+      })
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/shipments') {
     if (url.search) throw new HttpError(404, 'Not found');

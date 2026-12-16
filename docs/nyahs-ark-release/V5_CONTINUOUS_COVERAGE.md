@@ -235,6 +235,7 @@
 | Family ballot vote read | Family ballot vote read | LOCAL_TESTED |
 | Family archive command read | Family archive command read | LOCAL_TESTED |
 | Family media command read | Family media command read | LOCAL_TESTED |
+| Family occasion notice read | Family occasion notice read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

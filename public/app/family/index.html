@@ -843,6 +843,14 @@
       <label>YouTube id or URL<input name="youtube_video_id" type="text" maxlength="80" autocomplete="off"></label>
       <button class="button" type="submit">Save family media</button>
     </form>
+    <form id="family-occasion-command-read-form" class="panel">
+      <h2>Read a family occasion notice</h2>
+      <p>Owner only. Reads a sandbox in-app notice that was already saved. The notice, family, and person stay hidden. Live email and push stay off. Faith is not inferred and no payment runs. The occasion list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read occasion notice</button>
+    </form>
     <form id="occasion-form" class="panel" hidden>
       <h2>Queue a birthday or anniversary notice</h2>
       <p>In-app notice only. Live email and push stay off. Faith is never inferred.</p>

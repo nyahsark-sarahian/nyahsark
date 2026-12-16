@@ -2671,6 +2671,27 @@ mediaForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-occasion-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/occasions?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('occasion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Occasion notice read. The notice, family, and person stay hidden. Live email and push stayed off. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The occasion notice could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 occasionForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = occasionForm.querySelector('button[type="submit"]');

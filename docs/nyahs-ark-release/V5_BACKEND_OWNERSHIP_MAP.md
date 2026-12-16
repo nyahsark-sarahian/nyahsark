@@ -262,6 +262,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family ballot vote read | Family ballot vote read | FamilyTies HTTP 1/1 |
 | Family archive command read | Family archive command read | FamilyTies HTTP 1/1 |
 | Family media command read | Family media command read | FamilyTies HTTP 1/1 |
+| Family occasion notice read | Family occasion notice read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

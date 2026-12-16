@@ -9298,6 +9298,36 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(birthday.payload.live_email_sent, false);
   assert.equal(birthday.payload.live_push_sent, false);
   assert.equal((await call(env, '/api/app/family/media?request_id=http-family-occ-bday', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-bday', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-bday&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-media-photo', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-bday&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-bday&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-bday&photo=1', {token: ownerToken})).response.status, 400);
+  const readBirthday = await call(env, '/api/app/family/occasions?request_id=http-family-occ-bday', {token: ownerToken});
+  assert.equal(readBirthday.response.status, 200);
+  assert.equal(readBirthday.payload.found, true);
+  assert.equal(readBirthday.payload.occasion_kind, 'BIRTHDAY');
+  assert.equal(readBirthday.payload.occurs_on, '2026-04-12');
+  assert.equal(readBirthday.payload.channel, 'IN_APP');
+  assert.equal(readBirthday.payload.status, 'QUEUED');
+  assert.equal(readBirthday.payload.live_email_sent, false);
+  assert.equal(readBirthday.payload.live_push_sent, false);
+  assert.equal(readBirthday.payload.faith_inferred, false);
+  assert.equal(readBirthday.payload.photo_attached, false);
+  assert.equal(readBirthday.payload.payment_executed, false);
+  assert.equal(readBirthday.payload.catalog_published, false);
+  assert.equal(readBirthday.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes(birthday.payload.notice_id), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes(person.payload.person_id), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes('notice_id'), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes('person_id'), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes('created_by'), false);
+  assert.equal(JSON.stringify(readBirthday.payload).includes('content_hash'), false);
   const birthdayDetail = await call(
     env,
     `/api/app/family/occasions/item?notice_id=${birthday.payload.notice_id}`,
@@ -9317,6 +9347,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       live_email_sent: true
     }
   })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/occasions?request_id=http-family-occ-email', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/occasions', {token: contributor.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/occasions/item', {token: contributor.token})).response.status, 400);
   const emptyMemorials = await call(env, `/api/app/family/memorials?family_id=${family.family_id}`, {

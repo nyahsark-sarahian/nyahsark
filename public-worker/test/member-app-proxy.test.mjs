@@ -551,7 +551,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-join-form/);
   assert.match(family, /family-tv-admit-form/);
   assert.match(family, /family-tv-lock-form/);
+  assert.match(family, /family-tv-close-form/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/lock/);
+  assert.match(family, /\/api\/app\/family\/tv\/rooms\/close/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/admit/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/join/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/invite/);
@@ -1544,6 +1546,16 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/lock?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/close?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},
     body: '{}'

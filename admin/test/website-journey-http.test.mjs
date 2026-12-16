@@ -2737,6 +2737,63 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(lockReplay.response.status, 200);
   assert.equal(lockReplay.payload.status, 'LOCKED');
   assert.equal(lockReplay.payload.idempotent, true);
+  const closeBody = {
+    request_id: 'http-fam-tv-close-001',
+    room_id: openedRoom.payload.room_id
+  };
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: invitee.token,
+    body: closeBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...closeBody, request_id: 'http-fam-tv-close-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...closeBody, request_id: 'http-fam-tv-close-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...closeBody, request_id: 'http-fam-tv-close-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...closeBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  const closed = await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: contributor.token,
+    body: closeBody
+  });
+  assert.equal(closed.response.status, 201);
+  assert.equal(closed.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(closed.payload.status, 'CLOSED');
+  assert.equal(closed.payload.joins_accepted, false);
+  assert.equal(closed.payload.live_sfu_bound, false);
+  assert.equal(closed.payload.photo_attached, false);
+  assert.equal(closed.payload.live_email_sent, false);
+  assert.equal(closed.payload.idempotent, false);
+  assert.equal(JSON.stringify(closed.payload).includes('price'), false);
+  assert.equal(JSON.stringify(closed.payload).includes('content_hash'), false);
+  const closeReplay = await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: contributor.token,
+    body: closeBody
+  });
+  assert.equal(closeReplay.response.status, 200);
+  assert.equal(closeReplay.payload.status, 'CLOSED');
+  assert.equal(closeReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close', {
+    method: 'POST',
+    token: ownerToken,
+    body: closeBody
+  })).response.status, 409);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

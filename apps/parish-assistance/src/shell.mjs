@@ -1076,6 +1076,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           ? String(selectedAssignment?.assignment_id || '').trim()
           : String(assignmentId || '').trim();
         if (!value) throw new Error('Choose an assignment first.');
+        const expectedReason = selectedAssignment?.assignment_id === value
+          ? String(selectedAssignment.reason || '')
+          : '';
         const activated = await client.activateAssignment({
           requestId: newRequestId('pas'),
           assignmentId: value
@@ -1087,6 +1090,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (activated.assignment_id && activated.assignment_id !== value) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (expectedReason && activated.reason && activated.reason !== expectedReason) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedAssignment = await client.getAssignment(value);
         if (selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');
@@ -1096,6 +1102,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (activated.request_id && selectedAssignment?.request_id && selectedAssignment.request_id !== activated.request_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (activated.reason && selectedAssignment?.reason && selectedAssignment.reason !== activated.reason) {
           throw new Error('Parish assistance app refused live email.');
         }
         queue = assertQueueClosed(await client.ministerQueue());

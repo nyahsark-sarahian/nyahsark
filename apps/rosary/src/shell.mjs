@@ -939,11 +939,20 @@ export function createRosaryShell({session, client} = {}) {
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'PRIVATE');
         rejectGroupName(listed, name);
+        if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PRIVATE');
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         rejectGroupName(selectedGroup, name);
+        if (created.group_id && selectedGroup?.group_id && selectedGroup.group_id !== created.group_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (created.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Private group created. Hardware stays unavailable.';
@@ -965,11 +974,20 @@ export function createRosaryShell({session, client} = {}) {
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'ORGANIZATION');
         rejectGroupName(listed, `${name} org`);
+        if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'ORGANIZATION');
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         rejectGroupName(selectedGroup, `${name} org`);
+        if (created.group_id && selectedGroup?.group_id && selectedGroup.group_id !== created.group_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (created.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Organization group created. Hardware stays unavailable.';
@@ -991,6 +1009,9 @@ export function createRosaryShell({session, client} = {}) {
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'PARISH');
         rejectGroupName(listed, `${name} parish`);
+        if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const open = rejectGroupWrite(await client.listOpenGroups());
         openGroups = Array.isArray(open.items) ? open.items : [];
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PARISH');
@@ -998,6 +1019,12 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         rejectGroupName(selectedGroup, `${name} parish`);
+        if (created.group_id && selectedGroup?.group_id && selectedGroup.group_id !== created.group_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (created.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Parish group created. Hardware stays unavailable.';

@@ -116,6 +116,7 @@
 | stock policy | Catholic stock policy | LOCAL_TESTED |
 | earnings approval | Artisan earnings approval | LOCAL_TESTED |
 | shipment support message | Catholic shipment support message | LOCAL_TESTED |
+| shipment support case | Catholic shipment support case | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

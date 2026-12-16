@@ -985,6 +985,7 @@ import {
   listCatholicSupportCases,
   listCatholicOrderShipments,
   openCatholicMemberSupportCase,
+  openPublicSupportCase,
   openSupportCase,
   addPublicSupportCaseMessage,
   resolveCatholicSupportCase
@@ -1112,6 +1113,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/support-cases/staff-notes',
   '/api/app/orders/support-cases/open',
   '/api/app/orders/support-cases/shipment-messages',
+  '/api/app/orders/support-cases/shipment-cases',
   '/api/app/orders/support-cases/resolve',
   '/api/app/orders/staff',
   '/api/app/orders/staff/item',
@@ -4912,6 +4914,44 @@ async function dispatchMember(request, env, url) {
       case_id: result.case_id,
       author_role: 'CUSTOMER',
       body_summary: result.body_summary,
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      catalog_published: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases/shipment-cases') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Support case body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'tracking_reference', 'subject_summary',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent', 'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Support case field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish customer orders are not available');
+    }
+    if (body.payment_executed === true || body.live_refund_executed === true || body.execute_refund === true) {
+      throw new HttpError(400, 'Refund stays off');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (!principal.roles.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const result = await openPublicSupportCase(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      trackingReference: body.tracking_reference,
+      subjectSummary: body.subject_summary
+    });
+    return publicJson({
+      case_id: result.case_id,
+      order_ref: result.order_ref,
+      status: result.status,
+      subject_summary: result.subject_summary,
       faith_scope: 'CATHOLIC',
       live_email_sent: false,
       live_refund_executed: false,

@@ -533,6 +533,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-cases/staff-notes': ['POST'],
       '/api/app/orders/support-cases/open': ['POST'],
       '/api/app/orders/support-cases/shipment-messages': ['POST'],
+      '/api/app/orders/support-cases/shipment-cases': ['POST'],
       '/api/app/orders/support-cases/resolve': ['POST'],
       '/api/app/orders/staff': ['GET'],
       '/api/app/orders/staff/item': ['GET'],
@@ -1308,6 +1309,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/support-cases/open' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/support-cases/shipment-messages' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/support-cases/shipment-cases' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/support-cases/resolve' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
@@ -2585,7 +2588,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?order_ref=${encodeURIComponent(orderRef)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages' || url.pathname === '/api/app/orders/support-cases/staff-notes' || url.pathname === '/api/app/orders/support-cases/open' || url.pathname === '/api/app/orders/support-cases/shipment-messages' || url.pathname === '/api/app/orders/support-cases/resolve') {
+  if (url.pathname === '/api/app/orders/support-cases' || url.pathname === '/api/app/orders/support-cases/messages' || url.pathname === '/api/app/orders/support-cases/staff-notes' || url.pathname === '/api/app/orders/support-cases/open' || url.pathname === '/api/app/orders/support-cases/shipment-messages' || url.pathname === '/api/app/orders/support-cases/shipment-cases' || url.pathname === '/api/app/orders/support-cases/resolve') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/support-cases/item') {

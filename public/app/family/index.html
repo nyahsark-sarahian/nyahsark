@@ -705,6 +705,14 @@
       <label>Amount in cents<input name="amount_cents" type="number" required min="1" max="100000000" step="1"></label>
       <button class="button" type="submit">Save reunion expense</button>
     </form>
+    <form id="family-reunion-distribution-read-form" class="panel">
+      <h2>Read a reunion distribution command</h2>
+      <p>Owner only. Reads a sandbox distribution that was already saved. The expense, reunion, label, and accounts stay hidden. No payment runs.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read distribution command</button>
+    </form>
     <form id="expense-ledger-form" class="panel" hidden>
       <h2>Reunion expense ledger</h2>
       <p>Lists recorded labels for one reunion. Amounts stay hidden. No payment is taken or moved.</p>

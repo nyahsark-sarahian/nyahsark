@@ -8513,6 +8513,41 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(expenseCommandStill.payload.status, 'RECORDED');
   assert.equal(expenseCommandStill.payload.payment_executed, false);
   assert.equal(JSON.stringify(expenseCommandStill.payload).includes('HTTP picnic food'), false);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readDistribution = await call(env, '/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001', {token: ownerToken});
+  assert.equal(readDistribution.response.status, 200);
+  assert.equal(readDistribution.payload.found, true);
+  assert.equal(readDistribution.payload.status, 'DISTRIBUTED');
+  assert.equal(readDistribution.payload.share_count, 1);
+  assert.equal(readDistribution.payload.amount_cents, 1000);
+  assert.equal(readDistribution.payload.currency_code, 'USD');
+  assert.equal(readDistribution.payload.charged, false);
+  assert.equal(readDistribution.payload.faith_inferred, false);
+  assert.equal(readDistribution.payload.photo_attached, false);
+  assert.equal(readDistribution.payload.live_email_sent, false);
+  assert.equal(readDistribution.payload.payment_executed, false);
+  assert.equal(readDistribution.payload.payment_moved, false);
+  assert.equal(readDistribution.payload.catalog_published, false);
+  assert.equal(readDistribution.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes(expense.payload.expense_id), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes(reunion.payload.reunion_id), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('HTTP picnic food'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('expense_id'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('reunion_id'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('label'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('account_subject'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('shares'), false);
+  assert.equal(JSON.stringify(readDistribution.payload).includes('content_hash'), false);
   const distributedDetail = await call(
     env,
     `/api/app/family/reunions/expense?expense_id=${expense.payload.expense_id}`,

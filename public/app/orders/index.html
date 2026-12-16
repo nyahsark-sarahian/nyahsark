@@ -874,6 +874,14 @@
       </label>
       <button class="button" type="submit">Bind proof</button>
     </form>
+    <form id="proof-bind-read-form" class="panel">
+      <h2>Read a bound quote proof</h2>
+      <p>Owner only. Reads a sandbox binding that was already recorded. The proof and the checkout stay hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read bound proof</button>
+    </form>
     <form id="shipping-option-form" class="panel">
       <h2>Save a checkout shipping option</h2>
       <p>Owner only. Records one Catholic shipping option. The amount stays off the confirmation and no payment is taken.</p>

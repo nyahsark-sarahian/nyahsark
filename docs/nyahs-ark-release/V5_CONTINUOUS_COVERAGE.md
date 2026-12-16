@@ -173,6 +173,7 @@
 | Catholic quote proof read | Catholic quote proof read | LOCAL_TESTED |
 | Catholic quote price read | Catholic quote price read | LOCAL_TESTED |
 | Catholic quote approval read | Catholic quote approval read | LOCAL_TESTED |
+| Catholic quote bind read | Catholic quote bind read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

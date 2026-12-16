@@ -3060,6 +3060,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal('priced_cents' in boundProof.payload, false);
   assert.equal('grand_total_cents' in boundProof.payload, false);
   assert.equal(JSON.stringify(boundProof.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind?request_id=http-proof-bind-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind?request_id=http-proof-bind-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind?request_id=http-proof-bind-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/bind?request_id=http-proof-bind-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readBoundProof = await call(env, '/api/app/orders/proofs/bind?request_id=http-proof-bind-0001', {token: ownerToken});
+  assert.equal(readBoundProof.response.status, 200);
+  assert.equal(readBoundProof.payload.found, true);
+  assert.equal(readBoundProof.payload.status, 'BOUND');
+  assert.equal(readBoundProof.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readBoundProof.payload.payment_executed, false);
+  assert.equal(readBoundProof.payload.price_returned, false);
+  assert.equal(readBoundProof.payload.order_placed, false);
+  assert.equal(readBoundProof.payload.live_email_sent, false);
+  assert.equal(readBoundProof.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readBoundProof.payload).includes('bind_id'), false);
+  assert.equal(JSON.stringify(readBoundProof.payload).includes('proof_id'), false);
+  assert.equal(JSON.stringify(readBoundProof.payload).includes('checkout'), false);
+  assert.equal(JSON.stringify(readBoundProof.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(readBoundProof.payload).includes('cents'), false);
   const boundReplay = await call(env, '/api/app/orders/proofs/bind', {
     method: 'POST',
     token: ownerToken,

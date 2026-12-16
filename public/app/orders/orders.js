@@ -2294,6 +2294,27 @@ document.getElementById('proof-bind-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('proof-bind-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/proofs/bind?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Bound proof read. The proof and the checkout stay hidden and no payment was taken.'
+        : (result?.error || 'The bound proof could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('shipping-option-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

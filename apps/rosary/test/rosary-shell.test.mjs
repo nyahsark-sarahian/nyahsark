@@ -3987,6 +3987,68 @@ test('Rosary parish group create open list refuses a different kind', async () =
   assert.equal(reads, 0);
 });
 
+test('Rosary parish group create open list refuses a different role', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async listOpenGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            role: 'MEMBER',
+            status: 'ACTIVE',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          status: 'ACTIVE',
+          membership_status: 'ACTIVE',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createParishGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary parish group create reload refuses a different slug', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

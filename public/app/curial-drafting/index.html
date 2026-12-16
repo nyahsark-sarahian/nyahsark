@@ -137,6 +137,13 @@
       </label>
       <button class="button" type="submit">Publish precedent</button>
     </form>
+    <form id="precedent-command-read-form" class="panel">
+      <label>Precedent request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read precedent command</button>
+      <p class="form-note">The precedent, slug, title, issuer, jurisdiction, and snippet stay hidden. The recorded revision command stays recorded. A precedent is never a binding determination.</p>
+    </form>
     <section id="precedent-list" class="panel" data-state="empty">
       <h2>Precedents</h2>
       <p id="precedent-list-copy" data-surface-copy>No published precedents are listed. They are never a binding determination.</p>

@@ -334,6 +334,27 @@ document.getElementById('revision-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('precedent-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const precedentRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/precedents/command?request_id=${encodeURIComponent(precedentRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('precedent-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Precedent command read. The precedent, slug, title, issuer, jurisdiction, and snippet stay hidden. The recorded revision command stays recorded.'
+        : (payload?.error || 'The precedent command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('precedent-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

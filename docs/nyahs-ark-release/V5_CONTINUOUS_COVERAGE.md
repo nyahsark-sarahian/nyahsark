@@ -70,6 +70,7 @@
 | catalog order | Catholic catalog order read | LOCAL_TESTED |
 | catalog order | Catholic catalog order move | LOCAL_TESTED |
 | catalog lifecycle | Catholic catalog archive and restore | LOCAL_TESTED |
+| confirmation queue | Catholic confirmation queue and retry | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.
 

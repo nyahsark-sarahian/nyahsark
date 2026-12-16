@@ -1701,6 +1701,83 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(buyerShipment.response.status, 200);
   assert.equal(buyerShipment.payload.tracking_reference_masked, '••••3C4D');
   assert.equal(JSON.stringify(buyerShipment.payload).includes(trackingNumber), false);
+  await seedCatholicCustomerOrder(env.DB, {
+    requestId: 'http-conf-seed-0001',
+    orderRef: 'HTTP-ORDER-PAID1',
+    customerSubject: buyerSubject,
+    currency: 'USD',
+    financialState: 'PAID',
+    fulfillmentState: 'PROCESSING',
+    merchandiseSubtotalCents: 1000,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 1000,
+    lines: [{title: 'HTTP print', configuration_label: 'Plain', seller_display_name: 'Studio', quantity: 1, line_total_cents: 1000}]
+  }, {subject: ownerSubject, ownerSubject});
+  const queueBody = {request_id: 'http-conf-queue-0001', order_ref: 'HTTP-ORDER-PAID1'};
+  assert.equal((await call(env, '/api/app/orders/confirmations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...queueBody, request_id: 'http-conf-buyer-001'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/confirmations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...queueBody, request_id: 'http-conf-hebr-0001', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/confirmations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...queueBody, request_id: 'http-conf-mail-0001', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/confirmations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-conf-pend-0001', order_ref: 'HTTP-ORDER-0001'}
+  })).response.status, 400);
+  const queuedConfirmation = await call(env, '/api/app/orders/confirmations', {
+    method: 'POST',
+    token: ownerToken,
+    body: queueBody
+  });
+  assert.equal(queuedConfirmation.response.status, 201);
+  assert.equal(queuedConfirmation.payload.status, 'QUEUED');
+  assert.equal(queuedConfirmation.payload.live_email_sent, false);
+  assert.equal(queuedConfirmation.payload.payment_executed, false);
+  assert.equal(JSON.stringify(queuedConfirmation.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(queuedConfirmation.payload).includes('price'), false);
+  const queueReplay = await call(env, '/api/app/orders/confirmations', {
+    method: 'POST',
+    token: ownerToken,
+    body: queueBody
+  });
+  assert.equal(queueReplay.response.status, 200);
+  assert.equal(queueReplay.payload.idempotent, true);
+  const buyerConfirmation = await call(env, '/api/app/orders/confirmation?order_ref=HTTP-ORDER-PAID1', {token: buyer.token});
+  assert.equal(buyerConfirmation.response.status, 200);
+  assert.equal(buyerConfirmation.payload.status, 'QUEUED');
+  assert.equal(buyerConfirmation.payload.live_email_sent, false);
+  assert.equal(JSON.stringify(buyerConfirmation.payload).includes('total_cents'), false);
+  const retried = await call(env, '/api/app/orders/confirmations/retry', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-conf-retry-0001', order_ref: 'HTTP-ORDER-PAID1'}
+  });
+  assert.equal(retried.response.status, 201);
+  assert.equal(retried.payload.status, 'RETRY_QUEUED');
+  assert.equal(retried.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-conf-retry-buyer', order_ref: 'HTTP-ORDER-PAID1'}
+  })).response.status, 403);
+  const retryReplay = await call(env, '/api/app/orders/confirmations/retry', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-conf-retry-0001', order_ref: 'HTTP-ORDER-PAID1'}
+  });
+  assert.equal(retryReplay.response.status, 200);
+  assert.equal(retryReplay.payload.idempotent, true);
   const offeringBody = {
     request_id: 'http-tech-0001',
     slug: 'local-order-desk',

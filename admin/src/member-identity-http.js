@@ -971,7 +971,11 @@ import {
   listCatholicStaffOrders,
   updateCatholicStaffFulfillment
 } from './storefront-staff-order-admin-service.js';
-import {getCatholicMemberOrderConfirmation} from './storefront-snapshot-confirmation-service.js';
+import {
+  getCatholicMemberOrderConfirmation,
+  queueCatholicSnapshotConfirmation,
+  retryCatholicSnapshotConfirmation
+} from './storefront-snapshot-confirmation-service.js';
 import {
   createCatholicSnapshotShipment,
   getCatholicMemberOrderShipment
@@ -1064,6 +1068,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/staff/fulfillment',
   '/api/app/orders/staff/export',
   '/api/app/orders/confirmation',
+  '/api/app/orders/confirmations',
+  '/api/app/orders/confirmations/retry',
   '/api/app/orders/shipment',
   '/api/app/orders/shipments',
   '/api/app/orders/engraving',
@@ -3589,9 +3595,73 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/orders/confirmation') {
     if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('order_ref')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
-    return publicJson(await getCatholicMemberOrderConfirmation(env.DB, url.searchParams.get('order_ref'), {
+    const confirmation = await getCatholicMemberOrderConfirmation(env.DB, url.searchParams.get('order_ref'), {
       subject: principal.subject
-    }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    });
+    return publicJson({
+      status: confirmation.status,
+      order_reference: confirmation.order_reference,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      confirmation_id: confirmation.confirmation_id || null,
+      delivery_channel: confirmation.delivery_channel || null,
+      payload_summary: confirmation.payload_summary || null,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/confirmations') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Confirmation body must be a JSON object');
+    const allowed = new Set(['request_id', 'order_ref', 'storefront_key', 'storefront', 'live_email_sent']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Confirmation field is not allowed');
+    const result = await queueCatholicSnapshotConfirmation(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      storefrontKey: body.storefront_key || body.storefront,
+      liveEmailSent: body.live_email_sent
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      confirmation_id: result.confirmation_id,
+      order_reference: result.order_reference,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      delivery_channel: result.delivery_channel,
+      status: result.status,
+      live_email_sent: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/confirmations/retry') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Confirmation body must be a JSON object');
+    const allowed = new Set(['request_id', 'order_ref', 'storefront_key', 'storefront', 'live_email_sent']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Confirmation field is not allowed');
+    const result = await retryCatholicSnapshotConfirmation(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      storefrontKey: body.storefront_key || body.storefront,
+      liveEmailSent: body.live_email_sent
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      confirmation_id: result.confirmation_id,
+      order_reference: result.order_reference,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      delivery_channel: result.delivery_channel,
+      status: result.status,
+      live_email_sent: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/shipment') {
     if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has('order_ref')) throw new HttpError(404, 'Not found');

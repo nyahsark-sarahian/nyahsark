@@ -498,6 +498,14 @@
       </label>
       <button class="button" type="submit">Record status</button>
     </form>
+    <form id="confirmation-queue-form" class="panel">
+      <h2>Queue a Catholic confirmation</h2>
+      <p>Owner only. Records an email-outbox row for a paid Catholic order. No email is sent and no price is shown.</p>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Queue confirmation</button>
+    </form>
     <form id="staff-export-form" class="panel">
       <h2>Record a staff export</h2>
       <p>Owner only. This marks an in-app Catholic order list. It does not email a file, show a price, or move money.</p>

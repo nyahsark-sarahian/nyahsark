@@ -1432,6 +1432,33 @@ document.getElementById('staff-fulfillment-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('confirmation-queue-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/confirmations', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('confirmation'),
+        order_ref: form.elements.namedItem('order_ref').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    const panel = document.getElementById('order-confirmation');
+    const copy = document.getElementById('order-confirmation-copy');
+    if (panel) panel.hidden = false;
+    if (copy) {
+      copy.textContent = response.ok
+        ? `${result.status}. Queued in the email outbox. No email was sent and no price is shown.`
+        : (result?.error || 'Confirmation could not be queued.');
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('staff-export-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

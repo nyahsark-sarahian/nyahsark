@@ -11780,6 +11780,61 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(applicationDetail.response.status, 200);
   assert.equal(applicationDetail.payload.contact_encrypted, true);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-tpl-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-mat-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-prv-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readApplicationReview = await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-0001', {token: ownerToken});
+  assert.equal(readApplicationReview.response.status, 200);
+  assert.equal(readApplicationReview.payload.found, true);
+  assert.equal(readApplicationReview.payload.status, 'UNDER_REVIEW');
+  assert.equal(readApplicationReview.payload.contact_revealed, false);
+  assert.equal(readApplicationReview.payload.contact_encrypted, true);
+  assert.equal(readApplicationReview.payload.live_email_sent, false);
+  assert.equal(readApplicationReview.payload.faith_inferred, false);
+  assert.equal(readApplicationReview.payload.photo_attached, false);
+  assert.equal(readApplicationReview.payload.payment_executed, false);
+  assert.equal(readApplicationReview.payload.catalog_published, false);
+  assert.equal(readApplicationReview.payload.mark_paid, false);
+  assert.equal(readApplicationReview.payload.theology_decided, false);
+  assert.equal('application_id' in readApplicationReview.payload, false);
+  assert.equal('note' in readApplicationReview.payload, false);
+  assert.equal('contact_ciphertext' in readApplicationReview.payload, false);
+  assert.equal('accommodations_note' in readApplicationReview.payload, false);
+  assert.equal(JSON.stringify(readApplicationReview.payload).includes('artisan-app-http-review-0001'), false);
+  assert.equal(JSON.stringify(readApplicationReview.payload).includes('Owner recorded review'), false);
+  assert.equal(JSON.stringify(readApplicationReview.payload).includes('Large buttons help me'), false);
+  assert.equal((await call(env, '/api/app/artisan/applications?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-app-rev-query',
+      application_id: 'artisan-app-http-review-0001',
+      status: 'ACCEPTED',
+      note: 'Would record a queried review.'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-app-rev-query', {token: ownerToken})).response.status, 404);
+  const applicationsStill = await call(env, '/api/app/artisan/applications', {token: ownerToken});
+  assert.equal(applicationsStill.response.status, 200);
+  assert.equal(applicationsStill.payload.contact_revealed, false);
+  assert.equal(applicationsStill.payload.items[0].application_id, 'artisan-app-http-review-0001');
+  assert.equal(applicationsStill.payload.items[0].status, 'UNDER_REVIEW');
+  const applicationStill = await call(
+    env,
+    '/api/app/artisan/application?application_id=artisan-app-http-review-0001',
+    {token: ownerToken}
+  );
+  assert.equal(applicationStill.response.status, 200);
+  assert.equal(applicationStill.payload.contact_encrypted, true);
   assert.equal((await call(env, '/api/app/artisan/application', {token: ownerToken})).response.status, 400);
   env.ARTISAN_CONTACT_KEY = 'local-artisan-contact-key-32chars';
   const inquiryBody = {
@@ -11837,6 +11892,7 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(sentProgramInquiry.payload.theology_decided, false);
   assert.equal(JSON.stringify(sentProgramInquiry.payload).includes('desk-ref-http-01'), false);
   assert.equal(JSON.stringify(sentProgramInquiry.payload).includes('ciphertext'), false);
+  assert.equal((await call(env, '/api/app/artisan/applications?request_id=http-artisan-inq-0001', {token: ownerToken})).response.status, 404);
   const storedInquiry = sqlite.prepare('SELECT contact_ciphertext FROM artisan_applications WHERE request_id=?').get('http-artisan-inq-0001');
   assert.equal(Buffer.from(storedInquiry.contact_ciphertext).includes(Buffer.from('desk-ref-http-01')), false);
   const replayedProgramInquiry = await call(env, '/api/app/artisan/inquiry', {

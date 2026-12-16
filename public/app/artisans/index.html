@@ -814,6 +814,14 @@
       <h2>Program inquiries</h2>
       <p id="application-list-copy" data-surface-copy>No inquiry is listed. Owner review only. Contact stays encrypted. Live email stays off.</p>
     </section>
+    <form id="application-review-read-form" class="panel">
+      <h2>Read an application review</h2>
+      <p>Owner only. Reads a sandbox review that was already recorded. A received inquiry, a template approval, a material reservation, and a paid mark stay off this read. Contact stays encrypted. The application and the note stay hidden. The catalog stays unpublished. Nothing is marked paid. Faith is not inferred and no email is sent. The inquiry list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read review</button>
+    </form>
     <section id="application-history" class="panel" data-state="empty">
       <h2>Program inquiry</h2>
       <p id="application-history-copy" data-surface-copy>No inquiry is open. Contact stays encrypted. Live email stays off.</p>

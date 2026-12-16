@@ -1228,6 +1228,27 @@ document.getElementById('family-tv-close-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('family-tv-close-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/close?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'TV room close read. The room stays hidden. Media grants are revoked, no email was sent, and live video stays off.'
+        : (payload?.error || 'The TV room could not be closed.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-remove-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -6817,6 +6817,31 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(closed.payload.idempotent, false);
   assert.equal(JSON.stringify(closed.payload).includes('price'), false);
   assert.equal(JSON.stringify(closed.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-close-001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-close-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-lock-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-close-001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-close-001&photo=1', {token: ownerToken})).response.status, 400);
+  const readClose = await call(env, '/api/app/family/tv/rooms/close?request_id=http-fam-tv-close-001', {token: ownerToken});
+  assert.equal(readClose.response.status, 200);
+  assert.equal(readClose.payload.found, true);
+  assert.equal(readClose.payload.status, 'CLOSED');
+  assert.equal(readClose.payload.media_revoked, true);
+  assert.equal(readClose.payload.joins_accepted, false);
+  assert.equal(readClose.payload.live_sfu_bound, false);
+  assert.equal(readClose.payload.photo_attached, false);
+  assert.equal(readClose.payload.live_email_sent, false);
+  assert.equal(readClose.payload.payment_executed, false);
+  assert.equal(readClose.payload.faith_inferred, false);
+  assert.equal(readClose.payload.catalog_published, false);
+  assert.equal(readClose.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readClose.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readClose.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readClose.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readClose.payload).includes('content_hash'), false);
+  const stillLocked = await call(env, '/api/app/family/tv/rooms/lock?request_id=http-fam-tv-lock-0001', {token: ownerToken});
+  assert.equal(stillLocked.payload.status, 'LOCKED');
   const closeReplay = await call(env, '/api/app/family/tv/rooms/close', {
     method: 'POST',
     token: contributor.token,

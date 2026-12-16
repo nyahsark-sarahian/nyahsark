@@ -1487,6 +1487,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFundId && recordedWeekly?.fund_id && recordedWeekly.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.version != null && recordedWeekly?.version != null && Number(recordedWeekly.version) !== Number(created.version)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), weekly);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -1498,6 +1501,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (selectedPlan?.next_due_date != null && selectedPlan.next_due_date !== sentStart) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.version != null && selectedPlan?.version != null && Number(selectedPlan.version) !== Number(created.version)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'plan';

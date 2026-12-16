@@ -312,6 +312,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/institute-knowledge/institute',
   '/api/app/institute-knowledge/institutes/command',
   '/api/app/institute-knowledge/preservation',
+  '/api/app/institute-knowledge/preservation/command',
   '/api/app/institute-knowledge/record',
   '/api/app/institute-knowledge/records/command',
   '/api/app/institute-knowledge/records/restricted/command',

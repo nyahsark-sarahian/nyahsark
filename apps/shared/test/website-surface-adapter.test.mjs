@@ -1996,6 +1996,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/orders/delays',
     '/api/app/orders/delays/acknowledge',
     '/api/app/orders/disclosures',
+    '/api/app/orders/draft-check',
     '/api/app/orders/proof',
     '/api/app/orders/proofs',
     '/api/app/orders/proofs/approve',
@@ -2039,7 +2040,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/family/tv/rooms/remove',
     '/api/app/family/tv/rooms/snapshot',
     '/api/app/financial-integrity/fund/activity',
-    '/api/app/myworks/resources'
+    '/api/app/myworks/resources',
+    '/api/app/session/auth-readiness'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

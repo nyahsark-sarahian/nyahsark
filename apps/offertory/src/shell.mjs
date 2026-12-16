@@ -1984,7 +1984,10 @@ export function createOffertoryShell({client, session} = {}) {
         if (planId && cancelled?.plan_id && cancelled.plan_id !== planId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.', 'CANCELLED', {amountCents: cancelled.amount_cents});
+        await refreshPlanList(planId, 'Plan cancelled. Nothing was charged.', 'CANCELLED', {
+          amountCents: cancelled.amount_cents,
+          weekday: cancelled.weekday
+        });
       });
     },
     async openIntents() {

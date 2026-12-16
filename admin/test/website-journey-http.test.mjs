@@ -31565,6 +31565,84 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(programCommandAfterEnrollment.payload).includes('OPEN'), false);
   assert.equal((await call(env, '/api/app/seminary-formation/programs/command?request_id=http-sfc-enr-000000001', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/seminary-formation/programs/command?request_id=http-sfc-enr-000000002', {token: ownerToken})).response.status, 404);
+  const seminaryEnrollmentStored = await env.DB.prepare(
+    'SELECT action, result_json FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-enr-000000001').first();
+  const seminaryEnrollmentPrior = JSON.parse(seminaryEnrollmentStored.result_json);
+  assert.equal(seminaryEnrollmentStored.action, 'ENROLL_LEARNER');
+  assert.equal(seminaryEnrollmentPrior.status, 'ACTIVE');
+  assert.equal(seminaryEnrollmentPrior.vocation_score, null);
+  assert.equal(seminaryEnrollmentPrior.faith_scope, 'CATHOLIC');
+  assert.equal(seminaryEnrollmentPrior.learner_subject, seminaryBuyerSubject);
+  assert.equal(seminaryEnrollmentPrior.public_slug, undefined);
+  assert.equal(seminaryEnrollmentPrior.title, undefined);
+  assert.equal(seminaryEnrollmentPrior.confession_content, undefined);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-enr-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-prg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments?request_id=http-sfc-enr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollment?request_id=http-sfc-enr-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSeminaryEnrollmentCommand = await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001', {token: ownerToken});
+  assert.equal(readSeminaryEnrollmentCommand.response.status, 200);
+  assert.equal(readSeminaryEnrollmentCommand.payload.found, true);
+  assert.equal(readSeminaryEnrollmentCommand.payload.action, 'ENROLL_LEARNER');
+  assert.equal(readSeminaryEnrollmentCommand.payload.status, 'ACTIVE');
+  assert.equal(readSeminaryEnrollmentCommand.payload.vocation_score, null);
+  assert.equal(readSeminaryEnrollmentCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSeminaryEnrollmentCommand.payload.eligibility_implied, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.confession_content, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.autonomous, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.autonomous_theology, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.teaching_authority, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.canonical_outcome, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.live_email, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.live_email_sent, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.internal_notes_exposed, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.public, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.faith_inferred, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.photo_attached, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.payment_executed, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.catalog_published, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.theology_decided, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.mark_paid, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.emergency_dispatch, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.identity_verified, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.kyc_live, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.payments_enabled, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.file_uploaded, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.live_storage, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.money_moved, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.can_publish, false);
+  assert.equal(readSeminaryEnrollmentCommand.payload.enrollment_id, undefined);
+  assert.equal(readSeminaryEnrollmentCommand.payload.program_id, undefined);
+  assert.equal(readSeminaryEnrollmentCommand.payload.learner_subject, undefined);
+  assert.equal(readSeminaryEnrollmentCommand.payload.content_hash, undefined);
+  assert.equal(readSeminaryEnrollmentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenSeminaryEnrollment = JSON.stringify(readSeminaryEnrollmentCommand.payload);
+  assert.equal(hiddenSeminaryEnrollment.includes(seminaryEnrollment.payload.enrollment_id), false);
+  assert.equal(hiddenSeminaryEnrollment.includes(seminaryProgram.payload.program_id), false);
+  assert.equal(hiddenSeminaryEnrollment.includes(seminaryBuyerSubject), false);
+  assert.equal(hiddenSeminaryEnrollment.includes('PUBLISH_PROGRAM'), false);
+  assert.equal(hiddenSeminaryEnrollment.includes('OPEN'), false);
+  assert.equal(hiddenSeminaryEnrollment.includes('CATALOG_APPROVED'), false);
+  const seminaryEnrollmentList = await call(env, '/api/app/seminary-formation/enrollments', {token: ownerToken});
+  assert.equal(seminaryEnrollmentList.response.status, 200);
+  assert.equal(seminaryEnrollmentList.payload.items[0].status, 'ACTIVE');
+  assert.equal(seminaryEnrollmentList.payload.items[0].vocation_score, null);
+  assert.equal(seminaryEnrollmentList.payload.items[0].program_id, seminaryProgram.payload.program_id);
+  assert.equal(seminaryEnrollmentList.payload.items[0].learner_subject, undefined);
   const seminaryEnrollmentDetail = await call(
     env,
     `/api/app/seminary-formation/enrollment?enrollment_id=${seminaryEnrollment.payload.enrollment_id}`,
@@ -31583,6 +31661,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(seminaryModule.response.status, 201);
+  const enrollmentCommandAfterModule = await call(env, '/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001', {token: ownerToken});
+  assert.equal(enrollmentCommandAfterModule.response.status, 200);
+  assert.equal(enrollmentCommandAfterModule.payload.action, 'ENROLL_LEARNER');
+  assert.equal(enrollmentCommandAfterModule.payload.status, 'ACTIVE');
+  assert.equal(enrollmentCommandAfterModule.payload.vocation_score, null);
+  assert.equal(JSON.stringify(enrollmentCommandAfterModule.payload).includes('PUBLISH_MODULE'), false);
+  assert.equal(JSON.stringify(enrollmentCommandAfterModule.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(enrollmentCommandAfterModule.payload).includes('Introduction to the Catechism'), false);
   const seminaryModuleDetail = await call(
     env,
     `/api/app/seminary-formation/module?module_id=${seminaryModule.payload.module_id}`,

@@ -300,6 +300,27 @@ document.getElementById('program-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('enrollment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const enrollmentRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/enrollments/command?request_id=${encodeURIComponent(enrollmentRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('enrollment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Enrollment command read. The enrollment, program, and learner stay hidden. The vocation score stays unset.'
+        : (payload?.error || 'The enrollment command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('enroll-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

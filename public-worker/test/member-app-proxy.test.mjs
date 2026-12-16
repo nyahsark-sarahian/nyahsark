@@ -1503,6 +1503,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(clergy), false);
   assert.match(seminary, /\/api\/app\/seminary-formation\/programs/);
   assert.match(seminary, /program-command-read-form/);
+  assert.match(seminary, /enrollment-command-read-form/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
@@ -6166,6 +6167,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?program_id=sfc-prg-program-0000000001');
   const seminaryEnrollments = await proxyPublicRequest(request('/api/app/seminary-formation/enrollments'), env);
   assert.equal(seminaryEnrollments.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/enrollments');
+  assert.equal(new URL(observed.url).search, '');
+  const seminaryEnrollmentCommand = await proxyPublicRequest(request('/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001'), env);
+  assert.equal(seminaryEnrollmentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/enrollments/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sfc-enr-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/enrollments/command?request_id=http-sfc-enr-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/enrollments/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/enrollments?request_id=http-sfc-enr-000000001'), env)).status, 404);
+  const seminaryEnrollmentsStill = await proxyPublicRequest(request('/api/app/seminary-formation/enrollments'), env);
+  assert.equal(seminaryEnrollmentsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/enrollments');
+  assert.equal(new URL(observed.url).search, '');
   const seminaryEnrollmentRow = await proxyPublicRequest(
     request('/api/app/seminary-formation/enrollment?enrollment_id=sfc-enr-enroll-00000000001'),
     env

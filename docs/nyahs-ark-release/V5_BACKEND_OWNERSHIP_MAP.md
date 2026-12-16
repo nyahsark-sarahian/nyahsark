@@ -417,6 +417,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Draft command read | Draft command read | FamilyTies HTTP 1/1 |
 | Office task command read | Office task command read | FamilyTies HTTP 1/1 |
 | Program command read | Program command read | FamilyTies HTTP 1/1 |
+| Enrollment command read | Enrollment command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

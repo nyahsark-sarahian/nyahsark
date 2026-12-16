@@ -70,6 +70,13 @@
       </label>
       <button class="button" type="submit">Enroll learner</button>
     </form>
+    <form id="enrollment-command-read-form" class="panel">
+      <label>Enrollment request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read enrollment command</button>
+      <p class="form-note">The enrollment, program, and learner stay hidden. The vocation score stays unset. This enrollment is not the published program.</p>
+    </form>
     <section id="enrollment-list" class="panel" data-state="empty">
       <h2>Enrollments</h2>
       <p id="enrollment-list-copy" data-surface-copy>No enrollments are listed.</p>

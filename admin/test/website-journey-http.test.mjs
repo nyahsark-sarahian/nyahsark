@@ -3442,6 +3442,24 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(released.payload.money_moved, false);
   assert.equal(released.payload.payment_executed, false);
   assert.equal('material_units' in released.payload, false);
+  assert.equal((await call(env, '/api/app/orders/queue/release?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/queue/release?request_id=http-queue-rel-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/queue/release?request_id=http-queue-rel-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/queue/release?request_id=http-queue-rel-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/queue/release?request_id=http-queue-rel-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readRelease = await call(env, '/api/app/orders/queue/release?request_id=http-queue-rel-0001', {token: ownerToken});
+  assert.equal(readRelease.response.status, 200);
+  assert.equal(readRelease.payload.found, true);
+  assert.equal(readRelease.payload.status, 'RELEASED');
+  assert.equal(readRelease.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRelease.payload.counts_hidden, true);
+  assert.equal(readRelease.payload.money_moved, false);
+  assert.equal(readRelease.payload.payment_executed, false);
+  assert.equal(readRelease.payload.live_email_sent, false);
+  assert.equal(readRelease.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readRelease.payload).includes('reservation_id'), false);
+  assert.equal(JSON.stringify(readRelease.payload).includes('material_units'), false);
+  assert.equal(JSON.stringify(readRelease.payload).includes('content_hash'), false);
   const queueDetail = await call(
     env,
     `/api/app/orders/queue/item?reservation_id=${queueReservation.reservation_id}`,

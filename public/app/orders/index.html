@@ -994,6 +994,14 @@
       </label>
       <button class="button" type="submit">Release reservation</button>
     </form>
+    <form id="queue-release-read-form" class="panel">
+      <h2>Read a released reservation</h2>
+      <p>Owner only. Reads a sandbox release that was already recorded. No money moves and stock counts stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read release</button>
+    </form>
 
     <form id="queue-expire-form" class="panel">
       <h2>Expire a past hold</h2>

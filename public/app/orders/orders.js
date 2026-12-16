@@ -2560,6 +2560,27 @@ document.getElementById('queue-release-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('queue-release-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/queue/release?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('queue-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Release read. No money moved and stock counts stay hidden.'
+        : (result?.error || 'The release could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('queue-expire-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

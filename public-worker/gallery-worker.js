@@ -608,7 +608,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/proof': ['GET'],
       '/api/app/orders/queue': ['GET'],
       '/api/app/orders/queue/item': ['GET'],
-      '/api/app/orders/queue/release': ['POST'],
+      '/api/app/orders/queue/release': ['GET', 'POST'],
       '/api/app/orders/queue/expire': ['POST'],
       '/api/app/orders/materials': ['GET', 'POST'],
       '/api/app/orders/material': ['GET'],
@@ -2614,7 +2614,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       ? `?material_code=${encodeURIComponent(materialCode)}`
       : null;
   }
-  if (url.pathname === '/api/app/orders/queue' || url.pathname === '/api/app/orders/queue/release' || url.pathname === '/api/app/orders/queue/expire') {
+  if (url.pathname === '/api/app/orders/queue/release') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/queue' || url.pathname === '/api/app/orders/queue/expire') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/queue/item') {

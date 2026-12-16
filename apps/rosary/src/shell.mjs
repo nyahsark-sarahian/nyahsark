@@ -690,6 +690,7 @@ export function createRosaryShell({session, client} = {}) {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
         const prayerId = prayer.session_id;
+        const priorBead = Number(prayer.bead_index) || 0;
         const priorVersion = prayer.content_version;
         const expectedMystery = prayer.mystery_set;
         const completed = rejectPrayerShape(rejectPrayerHardware(await client.completePrayer({
@@ -702,6 +703,9 @@ export function createRosaryShell({session, client} = {}) {
         if (completed?.mystery_set && expectedMystery && completed.mystery_set !== expectedMystery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (completed?.bead_index != null && Number(completed.bead_index) !== priorBead) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (completed?.content_version != null && priorVersion != null && Number(completed.content_version) !== Number(priorVersion) + 1) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -710,6 +714,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer?.mystery_set && expectedMystery && prayer.mystery_set !== expectedMystery) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer?.bead_index != null && Number(prayer.bead_index) !== priorBead) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer?.content_version != null && priorVersion != null && Number(prayer.content_version) !== Number(priorVersion) + 1) {

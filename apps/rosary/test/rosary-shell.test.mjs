@@ -3934,6 +3934,64 @@ test('Rosary offline reconcile reload refuses a checkpoint that did not reconcil
   assert.equal(reads, 2);
 });
 
+test('Rosary prayer complete refuses a moved bead', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async completePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'COMPLETED', mystery_set: 'JOYFUL', bead_index: 10, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const completed = shell.completePray();
+  const done = await completed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer complete reload refuses a moved bead', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'COMPLETED', mystery_set: 'JOYFUL', bead_index: 10, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      },
+      async completePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'COMPLETED', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const completed = shell.completePray();
+  const done = await completed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary bead advance refuses a skipped content version', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

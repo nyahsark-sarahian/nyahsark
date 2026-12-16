@@ -13682,6 +13682,59 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       body_summary: 'Hold the large grip and press slowly'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skp-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-ske-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skg-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skg-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skg-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readModule = await call(env, '/api/app/artisan/skills/modules?request_id=http-artisan-skm-00001', {token: ownerToken});
+  assert.equal(readModule.response.status, 200);
+  assert.equal(readModule.payload.found, true);
+  assert.equal(readModule.payload.status, 'PUBLISHED');
+  assert.equal(readModule.payload.catalog_published, false);
+  assert.equal(readModule.payload.faith_inferred, false);
+  assert.equal(readModule.payload.emergency_dispatch, false);
+  assert.equal(readModule.payload.identity_verified, false);
+  assert.equal(readModule.payload.live_email_sent, false);
+  assert.equal(readModule.payload.photo_attached, false);
+  assert.equal(readModule.payload.payment_executed, false);
+  assert.equal(readModule.payload.mark_paid, false);
+  assert.equal(readModule.payload.theology_decided, false);
+  assert.equal('module_id' in readModule.payload, false);
+  assert.equal('program_id' in readModule.payload, false);
+  assert.equal('title' in readModule.payload, false);
+  assert.equal('body_summary' in readModule.payload, false);
+  assert.equal('optional_milestone_label' in readModule.payload, false);
+  assert.equal('step_order' in readModule.payload, false);
+  assert.equal('faith_scope' in readModule.payload, false);
+  assert.equal(JSON.stringify(readModule.payload).includes(addedModule.payload.module_id), false);
+  assert.equal(JSON.stringify(readModule.payload).includes(publishedProgram.payload.program_id), false);
+  assert.equal(JSON.stringify(readModule.payload).includes('Tape the first edge'), false);
+  assert.equal(JSON.stringify(readModule.payload).includes('Hold the large grip'), false);
+  assert.equal(JSON.stringify(readModule.payload).includes('First edge taped'), false);
+  assert.equal(JSON.stringify(readModule.payload).includes('CATHOLIC'), false);
+  const modulesStill = await call(env, '/api/app/artisan/skills/modules', {token: maker.token});
+  assert.equal(modulesStill.response.status, 200);
+  assert.equal(modulesStill.payload.state, 'ready');
+  const moduleStill = await call(
+    env,
+    `/api/app/artisan/skills/module?module_id=${addedModule.payload.module_id}`,
+    {token: maker.token}
+  );
+  assert.equal(moduleStill.response.status, 200);
+  assert.equal(moduleStill.payload.title, 'Tape the first edge');
   assert.equal((await call(env, '/api/app/artisan/skills/progress?foo=1', {
     method: 'POST',
     token: maker.token,

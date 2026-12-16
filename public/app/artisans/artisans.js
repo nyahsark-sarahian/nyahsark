@@ -636,6 +636,27 @@ async function loadSkillsEnrollmentList() {
   );
 }
 
+document.getElementById('skills-module-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/skills/modules?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('skills-module-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Skills module command read. The module, title, body, and milestone stay hidden. The catalog stays unpublished. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The skills module could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadSkillsModuleList() {
   const panel = document.getElementById('skills-module-list');
   paintSurface(panel, 'loading', 'Loading skills modules…');

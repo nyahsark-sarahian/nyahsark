@@ -599,6 +599,14 @@
       <h2>Skills module list</h2>
       <p id="skills-module-list-copy" data-surface-copy>No skills modules are listed yet.</p>
     </section>
+    <form id="skills-module-command-read-form" class="panel">
+      <h2>Read a skills module command</h2>
+      <p>Owner only. Reads a sandbox skills module that was already recorded. A program, an enrollment, and module progress stay off this read. A published module does not publish the catalog. The module, title, body, and milestone stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The module list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read module</button>
+    </form>
     <section id="skills-module-history" class="panel" data-state="empty">
       <h2>Skills module</h2>
       <p id="skills-module-history-copy" data-surface-copy>No skills module is open.</p>

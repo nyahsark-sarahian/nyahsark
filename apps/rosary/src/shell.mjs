@@ -1927,6 +1927,7 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         if (!prayer?.session_id) throw new Error('Start a prayer session first.');
         const prayerId = prayer.session_id;
+        const priorVersion = prayer.content_version;
         route = 'pray';
         const reconciled = await client.reconcilePrayer({
           requestId: newRequestId('ros'),
@@ -1939,6 +1940,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.session_id && reconciled.session_id !== prayerId) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.content_version != null && priorVersion != null && Number(reconciled.content_version) !== Number(priorVersion)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         const sessionId = prayerId;
@@ -1961,6 +1965,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer.session_id && prayer.session_id !== prayerId) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer.content_version != null && priorVersion != null && Number(prayer.content_version) !== Number(priorVersion)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'pray';

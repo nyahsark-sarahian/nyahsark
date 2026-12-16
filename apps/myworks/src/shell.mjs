@@ -1230,6 +1230,9 @@ export function createMyWorksShell({
           opportunityId
         });
         if (created.dispatch || created.live_email || created.served || created.human_confirmed) throw new Error('MyWorks app refused a dispatch promise.');
+        if ((created.status && created.status !== 'REQUESTED') || (created.faith_scope && created.faith_scope !== 'CATHOLIC')) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const payload = await client.listOpportunities({workCategory});
         if (payload.dispatch || payload.live_email || payload.served || payload.human_confirmed) throw new Error('MyWorks app refused a dispatch promise.');
         if (payload.volunteer_subjects_exposed || payload.accommodation_notes_exposed || payload.live_payment_executed || payload.ai_eligibility) {
@@ -1248,6 +1251,9 @@ export function createMyWorksShell({
         }
         selectedSignup = created.signup_id ? await client.getSignup(created.signup_id) : created;
         if (selectedSignup.dispatch || selectedSignup.live_email || selectedSignup.served || selectedSignup.human_confirmed) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if ((selectedSignup.status && selectedSignup.status !== 'REQUESTED') || (selectedSignup.faith_scope && selectedSignup.faith_scope !== 'CATHOLIC')) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'signup';

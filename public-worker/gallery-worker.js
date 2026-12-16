@@ -5783,6 +5783,17 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (pageSize != null) output.push(`page_size=${pageSize}`);
     return `?${output.join('&')}`;
   }
+  if (url.pathname === '/api/app/family/invitations') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    if (params.has('request_id')) {
+      const requestId = params.get('request_id');
+      if (!requestId || params.getAll('request_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+      if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+      return `?request_id=${encodeURIComponent(requestId)}`;
+    }
+    return [...params].length === 0 ? '' : null;
+  }
   if (url.pathname === '/api/app/family/invitations/accept') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;
     const requestId = params.get('request_id');

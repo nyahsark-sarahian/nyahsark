@@ -1891,6 +1891,27 @@ document.getElementById('accept-read-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('family-invitation-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/invitations?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('invitation-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Invitation command read. The invitation, family, handle, and token stay hidden. No email was sent and faith was not inferred.'
+        : (payload?.error || 'The invitation could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 inviteForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = inviteForm.querySelector('button[type="submit"]');

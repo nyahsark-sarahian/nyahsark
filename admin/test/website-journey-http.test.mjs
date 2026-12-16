@@ -7806,6 +7806,38 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(outgoingList.response.status, 200);
   assert.equal(outgoingList.payload.outgoing.some((item) => item.invitation_id === sent.payload.invitation_id), true);
   assert.equal(outgoingList.payload.invitation_only, true);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-invite-app-01', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-invite-app-01&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-invite-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-create-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-accept-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-invite-app-01&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-invite-app-01&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/invitations?request_id=http-family-invite-app-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readCreatedInvite = await call(env, '/api/app/family/invitations?request_id=http-family-invite-app-01', {token: ownerToken});
+  assert.equal(readCreatedInvite.response.status, 200);
+  assert.equal(readCreatedInvite.payload.found, true);
+  assert.equal(readCreatedInvite.payload.status, 'PENDING');
+  assert.equal(readCreatedInvite.payload.role, 'MEMBER');
+  assert.equal(readCreatedInvite.payload.invitation_only, true);
+  assert.equal(readCreatedInvite.payload.faith_inferred, false);
+  assert.equal(readCreatedInvite.payload.photo_attached, false);
+  assert.equal(readCreatedInvite.payload.live_email_sent, false);
+  assert.equal(readCreatedInvite.payload.payment_executed, false);
+  assert.equal(readCreatedInvite.payload.catalog_published, false);
+  assert.equal(readCreatedInvite.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes(sent.payload.invitation_id), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('http-invitee'), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('invtok-'), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('invitation_id'), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('invitee_handle'), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('invitation_token'), false);
+  assert.equal(JSON.stringify(readCreatedInvite.payload).includes('content_hash'), false);
+  const inviteListStill = await call(env, '/api/app/family/invitations', {token: ownerToken});
+  assert.equal(inviteListStill.response.status, 200);
+  assert.equal(inviteListStill.payload.outgoing.some((item) => item.invitation_id === sent.payload.invitation_id), true);
   const stealInvite = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: contributor.token,

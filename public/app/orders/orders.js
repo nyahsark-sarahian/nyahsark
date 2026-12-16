@@ -3319,6 +3319,27 @@ document.getElementById('shipment-record-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('shipment-record-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/shipment-records?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('order-shipment'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Support shipment read. Masked tracking ${result.tracking_reference_masked}. No carrier was called, no email was sent, and no refund was made.`
+        : (result?.error || 'The support shipment could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('shipment-status-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

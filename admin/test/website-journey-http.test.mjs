@@ -5029,6 +5029,31 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedSupportShipment.payload.idempotent, false);
   assert.equal(JSON.stringify(savedSupportShipment.payload).includes(supportTracking), false);
   assert.equal(JSON.stringify(savedSupportShipment.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/shipment-records?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipment-records?request_id=http-cship-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipment-records?request_id=http-cship-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipment-records?request_id=http-cship-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipment-records?request_id=http-cship-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSupportShipment = await call(env, '/api/app/orders/shipment-records?request_id=http-cship-0001', {token: ownerToken});
+  assert.equal(readSupportShipment.response.status, 200);
+  assert.equal(readSupportShipment.payload.found, true);
+  assert.equal(readSupportShipment.payload.status, 'CREATED');
+  assert.equal(readSupportShipment.payload.carrier_code, 'UPS');
+  assert.equal(readSupportShipment.payload.tracking_reference_masked, '••••6W54');
+  assert.equal(readSupportShipment.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSupportShipment.payload.carrier_api_called, false);
+  assert.equal(readSupportShipment.payload.live_carrier_tracking, false);
+  assert.equal(readSupportShipment.payload.live_email_sent, false);
+  assert.equal(readSupportShipment.payload.live_refund_executed, false);
+  assert.equal(readSupportShipment.payload.payment_executed, false);
+  assert.equal(readSupportShipment.payload.catalog_published, false);
+  assert.equal(readSupportShipment.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readSupportShipment.payload).includes(supportTracking), false);
+  assert.equal(JSON.stringify(readSupportShipment.payload).includes('"tracking_reference"'), false);
+  assert.equal(JSON.stringify(readSupportShipment.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readSupportShipment.payload).includes('order_ref'), false);
+  assert.equal(JSON.stringify(readSupportShipment.payload).includes('shipment_id'), false);
+  assert.equal(JSON.stringify(readSupportShipment.payload).includes('content_hash'), false);
   const supportShipmentReplay = await call(env, '/api/app/orders/shipment-records', {
     method: 'POST',
     token: ownerToken,

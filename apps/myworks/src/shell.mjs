@@ -1321,6 +1321,9 @@ export function createMyWorksShell({
         if ((created.status && created.status !== 'REQUESTED') || (created.faith_scope && created.faith_scope !== 'CATHOLIC')) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (opportunityId && created.opportunity_id != null && created.opportunity_id !== opportunityId) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const payload = await client.listOpportunities({workCategory});
         if (payload.dispatch || payload.live_email || payload.served || payload.human_confirmed) throw new Error('MyWorks app refused a dispatch promise.');
         if (payload.volunteer_subjects_exposed || payload.accommodation_notes_exposed || payload.live_payment_executed || payload.ai_eligibility) {

@@ -3303,6 +3303,95 @@ test('MyWorks signup refuses a served claim on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks signup refuses a different opportunity on the write', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          opportunity_id: 'opp-other',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'REQUESTED',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async listOpportunities() {
+        reads += 1;
+        return {dispatch: false, live_email: false, items: []};
+      },
+      async getOpportunity() {
+        reads += 1;
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED'};
+      }
+    }
+  });
+  const saved = shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks signup reload refuses a different saved opportunity', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          opportunity_id: 'opp-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'REQUESTED',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {
+          signup_id: 'signup-aaaaaaaa',
+          opportunity_id: 'opp-other',
+          dispatch: false,
+          live_email: false,
+          served: false,
+          human_confirmed: false,
+          status: 'REQUESTED',
+          faith_scope: 'CATHOLIC'
+        };
+      }
+    }
+  });
+  const saved = shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks signup reload refuses a premature human confirmation', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

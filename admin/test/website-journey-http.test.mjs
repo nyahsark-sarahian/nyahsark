@@ -28536,6 +28536,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-crs-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000002', {token: ownerToken})).response.status, 404);
   const literacyCourse = await call(env, '/api/app/ai-literacy/courses', {
     method: 'POST',
     token: ownerToken,
@@ -28570,6 +28574,82 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedLiteracyCourse.response.status, 200);
   assert.equal(replayedLiteracyCourse.payload.idempotent, true);
+  const literacyCourseStored = await env.DB.prepare(
+    'SELECT action, result_json FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-crs-000000001').first();
+  const literacyCoursePrior = JSON.parse(literacyCourseStored.result_json);
+  assert.equal(literacyCourseStored.action, 'PUBLISH_COURSE');
+  assert.equal(literacyCoursePrior.status, 'PUBLISHED');
+  assert.equal(literacyCoursePrior.faith_scope, 'CATHOLIC');
+  assert.equal(literacyCoursePrior.autonomous_theology, undefined);
+  assert.equal(literacyCoursePrior.autonomous, undefined);
+  assert.equal(literacyCoursePrior.public, undefined);
+  assert.equal(literacyCoursePrior.file_uploaded, undefined);
+  assert.equal(literacyCoursePrior.money_moved, undefined);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses?request_id=http-ail-crs-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/course?request_id=http-ail-crs-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ecu-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLiteracyCourseCommand = await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001', {token: ownerToken});
+  assert.equal(readLiteracyCourseCommand.response.status, 200);
+  assert.equal(readLiteracyCourseCommand.payload.found, true);
+  assert.equal(readLiteracyCourseCommand.payload.action, 'PUBLISH_COURSE');
+  assert.equal(readLiteracyCourseCommand.payload.status, 'PUBLISHED');
+  assert.equal(readLiteracyCourseCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readLiteracyCourseCommand.payload.autonomous, false);
+  assert.equal(readLiteracyCourseCommand.payload.autonomous_theology, false);
+  assert.equal(readLiteracyCourseCommand.payload.teaching_authority, false);
+  assert.equal(readLiteracyCourseCommand.payload.canonical_outcome, false);
+  assert.equal(readLiteracyCourseCommand.payload.live_email, false);
+  assert.equal(readLiteracyCourseCommand.payload.live_email_sent, false);
+  assert.equal(readLiteracyCourseCommand.payload.internal_notes_exposed, false);
+  assert.equal(readLiteracyCourseCommand.payload.public, false);
+  assert.equal(readLiteracyCourseCommand.payload.faith_inferred, false);
+  assert.equal(readLiteracyCourseCommand.payload.photo_attached, false);
+  assert.equal(readLiteracyCourseCommand.payload.payment_executed, false);
+  assert.equal(readLiteracyCourseCommand.payload.catalog_published, false);
+  assert.equal(readLiteracyCourseCommand.payload.theology_decided, false);
+  assert.equal(readLiteracyCourseCommand.payload.mark_paid, false);
+  assert.equal(readLiteracyCourseCommand.payload.emergency_dispatch, false);
+  assert.equal(readLiteracyCourseCommand.payload.identity_verified, false);
+  assert.equal(readLiteracyCourseCommand.payload.kyc_live, false);
+  assert.equal(readLiteracyCourseCommand.payload.payments_enabled, false);
+  assert.equal(readLiteracyCourseCommand.payload.file_uploaded, false);
+  assert.equal(readLiteracyCourseCommand.payload.live_storage, false);
+  assert.equal(readLiteracyCourseCommand.payload.money_moved, false);
+  assert.equal(readLiteracyCourseCommand.payload.can_publish, false);
+  assert.equal(readLiteracyCourseCommand.payload.course_id, undefined);
+  assert.equal(readLiteracyCourseCommand.payload.public_slug, undefined);
+  assert.equal(readLiteracyCourseCommand.payload.title, undefined);
+  assert.equal(readLiteracyCourseCommand.payload.objectives_summary, undefined);
+  assert.equal(readLiteracyCourseCommand.payload.sources_summary, undefined);
+  assert.equal(readLiteracyCourseCommand.payload.content_hash, undefined);
+  assert.equal(readLiteracyCourseCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes(literacyCourse.payload.course_id), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('ai-basics'), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('Catholic'), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('synthetic'), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('educational guidance'), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('RECORD_REVIEW'), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readLiteracyCourseCommand.payload).includes('PUBLISH_LESSON'), false);
+  const literacyCourseListCommand = await call(env, '/api/app/ai-literacy/courses', {token: buyer.token});
+  assert.equal(literacyCourseListCommand.response.status, 200);
+  assert.equal('objectives_summary' in literacyCourseListCommand.payload.items[0], false);
+  assert.equal('sources_summary' in literacyCourseListCommand.payload.items[0], false);
+  assert.equal(literacyCourseListCommand.payload.items[0].status, 'PUBLISHED');
+  assert.equal(literacyCourseListCommand.payload.items[0].title, 'Catholic AI basics');
+  assert.equal(literacyCourseListCommand.payload.items[0].public_slug, 'ai-basics-http');
+  assert.equal(literacyCourseListCommand.payload.items[0].course_id, literacyCourse.payload.course_id);
   assert.equal((await call(env, '/api/app/ai-literacy/courses', {
     method: 'POST',
     token: ownerToken,
@@ -28581,6 +28661,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-crs-000000004').first(), null);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000004', {token: ownerToken})).response.status, 404);
   const literacyLesson = await call(env, '/api/app/ai-literacy/lessons', {
     method: 'POST',
     token: ownerToken,
@@ -28595,6 +28679,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(literacyLesson.response.status, 201);
   assert.equal(literacyLesson.payload.conformity_score, null);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-lsn-000000001', {token: ownerToken})).response.status, 404);
+  const literacyCourseCommandAfterLesson = await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001', {token: ownerToken});
+  assert.equal(literacyCourseCommandAfterLesson.response.status, 200);
+  assert.equal(literacyCourseCommandAfterLesson.payload.action, 'PUBLISH_COURSE');
+  assert.equal(literacyCourseCommandAfterLesson.payload.status, 'PUBLISHED');
+  assert.equal(literacyCourseCommandAfterLesson.payload.autonomous_theology, false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterLesson.payload).includes('PUBLISH_LESSON'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterLesson.payload).includes('RECORD_REVIEW'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterLesson.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterLesson.payload).includes('Ethical limits'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterLesson.payload).includes(literacyCourse.payload.course_id), false);
   const literacyLessonDetail = await call(
     env,
     `/api/app/ai-literacy/lesson?lesson_id=${literacyLesson.payload.lesson_id}`,
@@ -28665,6 +28760,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       sources_summary: 'Reviewed Catholic educational guidance and privacy notes.'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-crs-000000005').first(), null);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ai_literacy_commands WHERE request_id=?'
+  ).bind('http-ail-crs-000000006').first(), null);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000006', {token: ownerToken})).response.status, 404);
+  const literacyCourseCommandAfterExtra = await call(env, '/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001', {token: ownerToken});
+  assert.equal(literacyCourseCommandAfterExtra.response.status, 200);
+  assert.equal(literacyCourseCommandAfterExtra.payload.action, 'PUBLISH_COURSE');
+  assert.equal(literacyCourseCommandAfterExtra.payload.status, 'PUBLISHED');
+  assert.equal(literacyCourseCommandAfterExtra.payload.autonomous_theology, false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterExtra.payload).includes('RECORD_REVIEW'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterExtra.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterExtra.payload).includes('synthetic'), false);
+  assert.equal(JSON.stringify(literacyCourseCommandAfterExtra.payload).includes(literacyCourse.payload.course_id), false);
   assert.equal((await call(env, '/api/app/ai-literacy/attempts?foo=1', {
     method: 'POST',
     token: buyer.token,

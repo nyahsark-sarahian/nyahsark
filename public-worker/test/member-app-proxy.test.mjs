@@ -1441,6 +1441,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /\/api\/app\/ai-literacy\/exercises/);
   assert.match(literacy, /\/api\/app\/ai-literacy\/attempts/);
   assert.match(literacy, /Synthetic data only/);
+  assert.match(literacy, /course-command-read-form/);
   assert.match(literacy, /This is not autonomous theology/);
   assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(literacy, /data-app-state="empty"/);
@@ -5659,6 +5660,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/review?foo=1'), env)).status, 404);
   const literacyCourses = await proxyPublicRequest(request('/api/app/ai-literacy/courses'), env);
   assert.equal(literacyCourses.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/courses');
+  assert.equal(new URL(observed.url).search, '');
+  const literacyCourseCommand = await proxyPublicRequest(request('/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001'), env);
+  assert.equal(literacyCourseCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/courses/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ail-crs-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/courses/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/courses?request_id=http-ail-crs-000000001'), env)).status, 404);
+  const literacyCoursesStill = await proxyPublicRequest(request('/api/app/ai-literacy/courses'), env);
+  assert.equal(literacyCoursesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/courses');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/courses?foo=1', {
     method: 'POST',
     body: '{}'

@@ -47,6 +47,13 @@
       </label>
       <button class="button" type="submit">Publish course</button>
     </form>
+    <form id="course-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded course</button>
+      <p class="form-note">The course, slug, title, objectives, and sources stay hidden. Faith is not inferred.</p>
+    </form>
     <section id="course-list" class="panel" data-state="empty">
       <h2>Courses</h2>
       <p id="course-list-copy" data-surface-copy>No Catholic AI literacy courses are listed. Synthetic data only.</p>

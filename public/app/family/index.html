@@ -316,6 +316,14 @@
       </label>
       <button class="button" type="submit">Issue grant</button>
     </form>
+    <form id="family-tv-media-grant-read-form" class="panel">
+      <h2>Read a media grant command</h2>
+      <p>Owner only. Reads a sandbox media grant that was already saved. The room, seat, and grant stay hidden. No media token is issued, no email is sent, and live video stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read media grant</button>
+    </form>
     <form id="family-tv-media-audio-form" class="panel">
       <h2>Set a TV audio route</h2>
       <p>Household member only. Changes the audio route on an active synthetic grant. No media token is issued, no email is sent, and live video stays off.</p>

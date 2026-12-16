@@ -7506,6 +7506,36 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(mediaGrant.payload).includes('token_material'), false);
   assert.equal(JSON.stringify(mediaGrant.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(mediaGrant.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001&token_material=secret', {token: ownerToken})).response.status, 400);
+  const readMedia = await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001', {token: ownerToken});
+  assert.equal(readMedia.response.status, 200);
+  assert.equal(readMedia.payload.found, true);
+  assert.equal(readMedia.payload.status, 'ACTIVE');
+  assert.equal(readMedia.payload.endpoint_role, 'TV_RECEIVER');
+  assert.equal(readMedia.payload.audio_route, 'AUDIO_ONLY');
+  assert.equal(readMedia.payload.live_sfu_bound, false);
+  assert.equal(readMedia.payload.token_issued, false);
+  assert.equal(readMedia.payload.unrestricted_admin, false);
+  assert.equal(readMedia.payload.photo_attached, false);
+  assert.equal(readMedia.payload.live_email_sent, false);
+  assert.equal(readMedia.payload.payment_executed, false);
+  assert.equal(readMedia.payload.faith_inferred, false);
+  assert.equal(readMedia.payload.catalog_published, false);
+  assert.equal(readMedia.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readMedia.payload).includes(mediaRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes(mediaSeat.membership_id), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes(mediaGrant.payload.grant_id), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes('grant_id'), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes('token_material'), false);
+  assert.equal(JSON.stringify(readMedia.payload).includes('content_hash'), false);
   const mediaReplay = await call(env, '/api/app/family/tv/media/grants', {
     method: 'POST',
     token: contributor.token,
@@ -7579,6 +7609,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(audioRoute.payload.grant_id, mediaGrant.payload.grant_id);
   assert.equal(audioRoute.payload.room_id, mediaRoom.payload.room_id);
   assert.equal(audioRoute.payload.audio_route, 'TV_OUTPUT');
+  assert.equal((await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-audio-0001', {token: ownerToken})).response.status, 404);
+  const mediaStillIssued = await call(env, '/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001', {token: ownerToken});
+  assert.equal(mediaStillIssued.payload.status, 'ACTIVE');
+  assert.equal(mediaStillIssued.payload.audio_route, 'AUDIO_ONLY');
+  assert.equal(mediaStillIssued.payload.live_sfu_bound, false);
   assert.equal(audioRoute.payload.live_sfu_bound, false);
   assert.equal(audioRoute.payload.token_issued, false);
   assert.equal(audioRoute.payload.unrestricted_admin, false);

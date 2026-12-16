@@ -715,6 +715,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-pairing-revoke-read-form/);
   assert.match(family, /family-tv-pairing-status-form/);
   assert.match(family, /family-tv-media-grant-form/);
+  assert.match(family, /family-tv-media-grant-read-form/);
   assert.match(family, /family-tv-media-audio-form/);
   assert.match(family, /family-tv-media-revoke-form/);
   assert.match(family, /\/api\/app\/family\/tv\/media\/revoke/);
@@ -2020,6 +2021,12 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const mediaGrantRead = await proxyPublicRequest(request('/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001'), env);
+  assert.equal(mediaGrantRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/media/grants');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-media-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/media/grants?request_id=http-fam-tv-media-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/media/grants'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/media/audio-route', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

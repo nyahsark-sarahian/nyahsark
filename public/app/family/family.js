@@ -1677,6 +1677,27 @@ document.getElementById('family-tv-media-grant-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('family-tv-media-grant-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/media/grants?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Media grant read. The room, seat, and grant stay hidden. No token was issued, no email was sent, and live video stays off.'
+        : (payload?.error || 'TV media grant could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-media-audio-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

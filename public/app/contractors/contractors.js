@@ -508,6 +508,27 @@ listingForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('customization-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/customizations/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('customization-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor customization command read. The customization, listing, account, and summary stay hidden. No photograph was uploaded. No price was set. No file was uploaded. Live KYC stays off. Payments stay off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The contractor customization command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 customizationForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(customizationForm);

@@ -296,6 +296,7 @@
 | Contractor application command read | Contractor application command read | LOCAL_TESTED |
 | Contractor storefront command read | Contractor storefront command read | LOCAL_TESTED |
 | Contractor listing command read | Contractor listing command read | LOCAL_TESTED |
+| Contractor customization command read | Contractor customization command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

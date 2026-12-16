@@ -323,6 +323,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Contractor application command read | Contractor application command read | FamilyTies HTTP 1/1 |
 | Contractor storefront command read | Contractor storefront command read | FamilyTies HTTP 1/1 |
 | Contractor listing command read | Contractor listing command read | FamilyTies HTTP 1/1 |
+| Contractor customization command read | Contractor customization command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

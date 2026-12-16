@@ -140,6 +140,14 @@
       </label>
       <button class="button" type="submit" aria-describedby="contractor-customization-recovery" aria-controls="customization-result">Save sandbox customization</button>
     </form>
+    <form id="customization-command-read-form" class="panel">
+      <h2>Read a customization command</h2>
+      <p>Owner only. Reads a sandbox customization that was already recorded. A listing, a storefront, and an application stay off this read. The customization list stays a list. The customization, listing, account, and summary stay hidden. No photograph is uploaded. No price is set. No file is uploaded. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read customization command</button>
+    </form>
     <section id="customization-result" class="panel" data-state="empty">
       <h2>Customization</h2>
       <p id="customization-result-copy" data-surface-copy>No customization offer is open. Photos and prices stay off. Live KYC is off. Live payment is off.</p>

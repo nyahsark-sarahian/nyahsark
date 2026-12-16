@@ -1514,6 +1514,9 @@ export function createMyWorksShell({
         if (selectedTestimony.consented_archive !== true || selectedTestimony.archived !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
+        if (selectedTestimony?.testimony_id && selectedTestimony.testimony_id !== value) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         const listed = await client.listArchives();
         if (listed.dispatch || listed.live_email || listed.published || listed.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
@@ -1534,6 +1537,12 @@ export function createMyWorksShell({
         }
         if (selectedArchive.consented_archive !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
+        }
+        if (archived.archive_id && selectedArchive?.archive_id && selectedArchive.archive_id !== archived.archive_id) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        if (value && selectedArchive?.testimony_id && selectedArchive.testimony_id !== value) {
+          throw new Error('MyWorks app refused a published archive.');
         }
         route = 'archive';
         phase = 'success';

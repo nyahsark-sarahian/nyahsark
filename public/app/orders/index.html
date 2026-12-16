@@ -260,6 +260,18 @@
       </label>
       <button class="button" type="submit">Ask for information</button>
     </form>
+    <section id="disclosure-list" class="panel" data-state="empty">
+      <h2>Seller disclosure</h2>
+      <p id="disclosure-copy" data-surface-copy>No seller disclosure is recorded. This read does not decide a theological question or publish a listing.</p>
+    </section>
+    <form id="disclosure-form" class="panel">
+      <h2>Open a seller disclosure</h2>
+      <p>Owner only. Reads the recorded seller attestation for one Catholic revision. It does not decide a theological question, publish the listing, or take payment.</p>
+      <label>Revision
+        <input name="revision_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Open disclosure</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

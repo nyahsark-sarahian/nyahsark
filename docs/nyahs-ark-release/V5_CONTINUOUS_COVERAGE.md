@@ -129,6 +129,7 @@
 | Catholic engraving text validation | Catholic engraving text validation | LOCAL_TESTED |
 | Catholic listing consultation | Catholic listing consultation | LOCAL_TESTED |
 | Catholic listing information request | Catholic listing information request | LOCAL_TESTED |
+| Catholic seller disclosure read | Catholic seller disclosure read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

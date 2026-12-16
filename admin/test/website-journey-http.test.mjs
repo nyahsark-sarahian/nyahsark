@@ -1065,6 +1065,35 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(reviewedAssessment.payload.effective_decision, 'request_information');
   assert.equal(reviewedAssessment.payload.catalog_published, false);
   assert.equal(JSON.stringify(reviewedAssessment.payload).includes(reviewNote), false);
+  sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
+    id,artwork_id,revision_number,title,snapshot_json,content_hash,actor
+  ) VALUES(?,?,2,'No disclosure','{}',?,'test')`).run('http-rev-nodisc1', 'http-art-escal', 'f'.repeat(64));
+  sqlite.prepare(`INSERT INTO catalog_revision_disclosures(
+    revision_id,object_kind,blessed_or_dedicated,purported_relic,relic_class_claim,
+    contains_human_material,provenance_known,ecclesiastical_owner,authenticity_document,
+    spiritual_benefit_priced,seller_attested,actor
+  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    'http-rev-escal1', 'ordinary_devotional', 'no', 'no', 'first-class claim',
+    'no', 'yes', 'no', 'no', 'no', 0, 'test'
+  );
+  assert.equal((await call(env, '/api/app/orders/disclosures?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/disclosures', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/disclosures?revision_id=short', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/disclosures?revision_id=http-rev-missing2', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/disclosures?revision_id=http-rev-nodisc1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/disclosures?revision_id=http-rev-escal1&storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/disclosures?revision_id=http-rev-escal1&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/disclosures?revision_id=http-rev-escal1&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const disclosure = await call(env, '/api/app/orders/disclosures?revision_id=http-rev-escal1', {token: ownerToken});
+  assert.equal(disclosure.response.status, 200);
+  assert.equal(disclosure.payload.object_kind, 'ordinary_devotional');
+  assert.equal(disclosure.payload.purported_relic, 'no');
+  assert.equal(disclosure.payload.seller_attested, false);
+  assert.equal(disclosure.payload.catalog_published, false);
+  assert.equal(disclosure.payload.faith_inferred, false);
+  assert.equal(disclosure.payload.theology_decided, false);
+  assert.equal('relic_class_claim' in disclosure.payload, false);
+  assert.equal(JSON.stringify(disclosure.payload).includes('first-class claim'), false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

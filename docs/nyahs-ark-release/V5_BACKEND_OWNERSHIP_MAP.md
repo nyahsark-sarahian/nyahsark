@@ -156,6 +156,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic engraving text validation | Catholic engraving text validation | persona HTTP 1/1 |
 | Catholic listing consultation | Catholic listing consultation | persona HTTP 1/1 |
 | Catholic listing information request | Catholic listing information request | persona HTTP 1/1 |
+| Catholic seller disclosure read | Catholic seller disclosure read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

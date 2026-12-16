@@ -746,6 +746,27 @@ document.getElementById('assessment-review-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('disclosure-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const revisionId = form.elements.namedItem('revision_id').value;
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/disclosures?revision_id=${encodeURIComponent(revisionId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('disclosure-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Seller disclosure opened. No theological question was decided and the listing stays unpublished.'
+        : (result?.error || 'The disclosure could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

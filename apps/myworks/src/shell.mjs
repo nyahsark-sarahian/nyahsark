@@ -975,6 +975,9 @@ export function createMyWorksShell({
         requests.forEach((item) => rejectPastoralWrite(item, {status: 'SUBMITTED'}));
         rejectPastoralWrite(requests.find((item) => item?.request_id === created.request_id), {status: 'SUBMITTED', forSelf: true});
         selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: true});
+        if (created.request_id && selectedRequest?.request_id && selectedRequest.request_id !== created.request_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,
@@ -1005,6 +1008,9 @@ export function createMyWorksShell({
         requests.forEach((item) => rejectPastoralWrite(item, {status: 'SUBMITTED'}));
         rejectPastoralWrite(requests.find((item) => item?.request_id === created.request_id), {status: 'SUBMITTED', forSelf: false});
         selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: false});
+        if (created.request_id && selectedRequest?.request_id && selectedRequest.request_id !== created.request_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,

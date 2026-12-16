@@ -2567,6 +2567,66 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: {...inviteBody, request_id: 'http-fam-tv-invite-02'}
   })).response.status, 409);
+  const joinBody = {
+    request_id: 'http-fam-tv-join-0001',
+    room_id: openedRoom.payload.room_id,
+    family_id: family.family_id
+  };
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: invitee.token,
+    body: joinBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...joinBody, request_id: 'http-fam-tv-join-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...joinBody, request_id: 'http-fam-tv-join-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...joinBody, request_id: 'http-fam-tv-join-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...joinBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...joinBody, request_id: 'http-fam-tv-join-host', family_id: startedSpace.payload.family_id}
+  })).response.status, 403);
+  const joined = await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: joinBody
+  });
+  assert.equal(joined.response.status, 201);
+  assert.equal(joined.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(joined.payload.family_id, family.family_id);
+  assert.equal(joined.payload.status, 'WAITING');
+  assert.equal(joined.payload.live_sfu_bound, false);
+  assert.equal(joined.payload.photo_attached, false);
+  assert.equal(joined.payload.live_email_sent, false);
+  assert.equal(joined.payload.idempotent, false);
+  assert.equal(JSON.stringify(joined.payload).includes('price'), false);
+  assert.equal(JSON.stringify(joined.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: joinBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/join', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...joinBody, request_id: 'http-fam-tv-join-0002'}
+  })).response.status, 403);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

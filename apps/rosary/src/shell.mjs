@@ -713,7 +713,13 @@ export function createRosaryShell({session, client} = {}) {
           channel: 'NONE'
         });
         rejectLiveReminder(saved);
+        if (saved?.cadence && saved.cadence !== 'CUSTOM_OFF') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminders = saved?.preference_id ? rejectLiveReminder(await client.getReminder(saved.preference_id)) : saved;
+        if (reminders?.cadence && reminders.cadence !== 'CUSTOM_OFF') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         route = 'reminder';
         phase = reminders?.preference_id ? 'success' : 'empty';
         status = 'Preferences saved with delivery off.';
@@ -736,11 +742,17 @@ export function createRosaryShell({session, client} = {}) {
         if (saved && 'quiet_hours_end' in saved && Number(saved.quiet_hours_end) !== 6) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (saved?.cadence && saved.cadence !== 'CUSTOM_OFF') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminders = saved?.preference_id ? rejectLiveReminder(await client.getReminder(saved.preference_id)) : saved;
         if (reminders && 'quiet_hours_start' in reminders && Number(reminders.quiet_hours_start) !== 22) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         if (reminders && 'quiet_hours_end' in reminders && Number(reminders.quiet_hours_end) !== 6) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (reminders?.cadence && reminders.cadence !== 'CUSTOM_OFF') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         route = 'reminder';

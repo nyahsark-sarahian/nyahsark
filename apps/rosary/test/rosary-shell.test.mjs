@@ -4033,6 +4033,84 @@ test('Rosary weekly reminder reload refuses a different cadence', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary reminder save refuses a weekly cadence while delivery is off', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {preference_id: 'rosary-rem-aaaaaaaa', channel: 'NONE', enabled: false, timezone: 'America/New_York', local_hour: 8, cadence: 'CUSTOM_OFF'};
+      }
+    }
+  });
+  const saved = shell.saveRemindersOff();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary reminder reload refuses a weekly cadence while delivery is off', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveRemindersOff();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary reminder save refuses a moved timezone', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -5826,6 +5826,64 @@ test('Offertory support save refuses a different category', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory support reload refuses a different case', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'PRIVACY',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        return {
+          charged: false,
+          live_email: false,
+          human_handling: true,
+          items: [{
+            case_id: 'support-aaaaaaaa',
+            category: 'PRIVACY',
+            state: 'OPEN',
+            charged: false,
+            live_email: false,
+            automated_resolution: false,
+            human_handling: true
+          }]
+        };
+      },
+      async getSupport() {
+        reads += 1;
+        return {
+          case_id: 'support-other',
+          category: 'PRIVACY',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      }
+    }
+  });
+  shell.setSupportCategory('PRIVACY');
+  shell.setSupportNotes('Need a privacy copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory support reload refuses a different category', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -2057,6 +2057,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedSupport?.category && selectedSupport.category !== category) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.case_id && selectedSupport?.case_id && selectedSupport.case_id !== created.case_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'support-case';
         phase = 'success';
         status = 'Donor support case opened for human handling. No stored card. No live email.';

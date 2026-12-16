@@ -697,12 +697,18 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (corrected.request_id && corrected.request_id !== value) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (corrected.faith_scope && corrected.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(value);
         assertRequestClosed(selected);
         if ((selected?.preferred_contact && selected.preferred_contact !== 'IN_APP') || selected?.contact_corrected === false) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.request_id && selected.request_id !== value) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selected?.faith_scope && selected.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = {...selected, public_directory: false, live_email: false};

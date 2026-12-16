@@ -82,6 +82,13 @@
       </label>
       <button class="button" type="submit">Publish source</button>
     </form>
+    <form id="source-command-read-form" class="panel">
+      <label>Recorded request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded source</button>
+      <p class="form-note">The source, slug, title, and locator stay hidden. Verification stays recorded. Faith is not inferred.</p>
+    </form>
     <section id="source-list" class="panel" data-state="empty">
       <h2>Verified sources</h2>
       <p id="source-list-copy" data-surface-copy>No verified sources are listed.</p>

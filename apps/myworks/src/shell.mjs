@@ -38,6 +38,23 @@ export const PASTORAL_CATEGORIES = [
 export const WORK_CATEGORIES = ['', 'CORPORAL', 'SPIRITUAL'];
 const PUBLIC_ROUTES = new Set(['welcome', 'sign-in', 'churches', 'church']);
 
+function rejectIntentionClosed(row) {
+  if (row?.dispatch || row?.live_email) throw new Error('MyWorks app refused a dispatch promise.');
+  if (row?.privacy_scope && row.privacy_scope !== 'PRIVATE') {
+    throw new Error('MyWorks app refused a public prayer intention.');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('MyWorks app refused a public prayer intention.');
+  }
+  if (row?.moderation_state && row.moderation_state !== 'PRIVATE_ONLY') {
+    throw new Error('MyWorks app refused a public prayer intention.');
+  }
+  if (row?.consent_recorded === false) {
+    throw new Error('MyWorks app refused a public prayer intention.');
+  }
+  return row;
+}
+
 function rejectPastoralWrite(row, expected = {}) {
   if (row?.dispatch || row?.live_email || row?.immediate_availability_promised) {
     throw new Error('MyWorks app refused a dispatch promise.');
@@ -1052,25 +1069,15 @@ export function createMyWorksShell({
       return run(async () => {
         const text = String(intentionText || '').trim();
         if (!text) throw new Error('Write an intention before saving.');
-        const created = await client.createIntention({
+        const created = rejectIntentionClosed(await client.createIntention({
           requestId: newRequestId('myw'),
           intentionText: text
-        });
-        if (created.dispatch || created.live_email) throw new Error('MyWorks app refused a dispatch promise.');
+        }));
         intentionText = '';
-        const payload = await client.listIntentions();
-        if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
+        const payload = rejectIntentionClosed(await client.listIntentions());
         intentions = Array.isArray(payload.items) ? payload.items : [];
-        if (intentions.some((item) => item?.dispatch || item?.live_email)) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        selectedIntention = await client.getIntention(created.intention_id);
-        if (selectedIntention.dispatch || selectedIntention.live_email) {
-          throw new Error('MyWorks app refused a dispatch promise.');
-        }
-        if (selectedIntention.privacy_scope && selectedIntention.privacy_scope !== 'PRIVATE') {
-          throw new Error('MyWorks app refused a public prayer intention.');
-        }
+        intentions.forEach((item) => rejectIntentionClosed(item));
+        selectedIntention = rejectIntentionClosed(await client.getIntention(created.intention_id));
         route = 'intention';
         phase = 'success';
         status = 'Private intention saved. Not dispatched.';

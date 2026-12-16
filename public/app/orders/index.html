@@ -134,6 +134,20 @@
       </label>
       <button class="button" type="submit">Record shipment</button>
     </form>
+    <form id="shipment-record-form" class="panel">
+      <h2>Record a support shipment</h2>
+      <p>Owner only. Records one Catholic shipment on the order-support ledger. The page shows only the last four characters. No carrier is called, no email is sent, and no refund is made.</p>
+      <label>Order
+        <input name="order_ref" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Carrier
+        <input name="carrier_code" type="text" required minlength="2" maxlength="40" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Tracking number
+        <input name="tracking_reference" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Record support shipment</button>
+    </form>
 
     <section id="order-confirmation" class="panel" hidden>
       <h2>Order confirmation</h2>

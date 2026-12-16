@@ -984,6 +984,7 @@ import {
   getCatholicMemberSupportCase,
   listCatholicSupportCases,
   listCatholicOrderShipments,
+  createOrderShipment,
   openCatholicMemberSupportCase,
   openPublicSupportCase,
   openPublicSupportCaseIntake,
@@ -1127,6 +1128,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/confirmations/retry',
   '/api/app/orders/shipment',
   '/api/app/orders/shipments',
+  '/api/app/orders/shipment-records',
   '/api/app/orders/snapshots',
   '/api/app/orders/engraving',
   '/api/app/orders/engraving/profile',
@@ -3933,6 +3935,62 @@ async function dispatchMember(request, env, url) {
       carrier_api_called: false,
       live_carrier_tracking: false,
       idempotent: result.idempotent
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/shipment-records') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Shipment record body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'order_ref', 'carrier_code', 'tracking_reference',
+      'storefront_key', 'storefront', 'live_carrier_tracking', 'carrier_api_called',
+      'payment_executed', 'live_email_sent', 'live_refund_executed', 'execute_refund'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Shipment record field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish shipments are not available');
+    }
+    if (body.live_carrier_tracking === true || body.carrier_api_called === true) {
+      throw new HttpError(400, 'Live carrier tracking stays off');
+    }
+    if (body.payment_executed === true || body.live_refund_executed === true || body.execute_refund === true) {
+      throw new HttpError(400, 'Refund stays off');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const invented = new Set(['UNKNOWN', 'TBD', 'N/A', 'NA', 'PENDING', 'PLACEHOLDER', 'TEST', '0000', 'NONE']);
+    if (typeof body.tracking_reference === 'string') {
+      const normalized = body.tracking_reference.trim().toUpperCase();
+      if (invented.has(normalized) || /^0+$/.test(normalized)) {
+        throw new HttpError(400, 'Tracking reference must be recorded, not invented');
+      }
+    }
+    if (!principal.roles.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const result = await createOrderShipment(env.DB, {
+      requestId: body.request_id,
+      orderRef: body.order_ref,
+      carrierCode: body.carrier_code,
+      trackingReference: body.tracking_reference
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const tracked = Array.from(String(result.tracking_reference || ''));
+    return publicJson({
+      shipment_id: result.shipment_id,
+      order_ref: result.order_ref,
+      carrier_code: result.carrier_code,
+      status: result.status,
+      tracking_reference_masked: tracked.length <= 4 ? '••••' : `••••${tracked.slice(-4).join('')}`,
+      faith_scope: 'CATHOLIC',
+      carrier_api_called: false,
+      live_carrier_tracking: false,
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      catalog_published: false,
+      idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/snapshots') {

@@ -439,6 +439,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Curial draft command read | Curial draft command read | FamilyTies HTTP 1/1 |
 | Curial revision command read | Curial revision command read | FamilyTies HTTP 1/1 |
 | Curial precedent command read | Curial precedent command read | FamilyTies HTTP 1/1 |
+| Curial finding command read | Curial finding command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

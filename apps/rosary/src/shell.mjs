@@ -612,6 +612,9 @@ export function createRosaryShell({session, client} = {}) {
           if (account.content_version != null && Number(account.content_version) !== 1) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
+          if (created.account_id && account?.account_id && account.account_id !== created.account_id) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
           route = account.account_id ? 'account' : 'home';
         } else {
           account = created;

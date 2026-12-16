@@ -1091,6 +1091,26 @@ document.getElementById('ai-budget-policy-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('ai-budget-month-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/ai-budget/month');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Image month opened for ${result.month_utc}. No model was called and no payment was taken.`
+        : (result?.error || 'The image month could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-fail-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

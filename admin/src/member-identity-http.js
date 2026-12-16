@@ -14,7 +14,7 @@ import {assertCommerceAllowed, assertPublicationAllowed} from './calibration.js'
 import {exactExecutableCommerceStorefront} from './storefront-commerce-authority.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
-import {aiBudgetPolicy, failAiInferenceBudget, getAiBudgetStatus} from './ai-budget.js';
+import {aiBudgetPolicy, failAiInferenceBudget, getAiBudgetStatus, utcBudgetMonth} from './ai-budget.js';
 import {archiveArtwork, getAdminArtwork, getNonPublicLegacyArtwork, listAdminArtworks, listNonPublicLegacyCatalog, previewDraft, restoreArtwork, saveDraftBatch, saveStoreOrder, validateDraftSnapshot} from './catalog.js';
 import {calibrationMode} from './calibration.js';
 import {
@@ -1174,6 +1174,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/draft-check',
   '/api/app/orders/ai-budget',
   '/api/app/orders/ai-budget/policy',
+  '/api/app/orders/ai-budget/month',
   '/api/app/orders/ai-budget/fail',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
@@ -5020,6 +5021,20 @@ async function dispatchMember(request, env, url) {
     return publicJson({
       monthly_image_cap: policy.monthlyImageCap,
       max_images_per_action: policy.maxImagesPerAction,
+      model_called: false,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/ai-budget/month') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    return publicJson({
+      month_utc: utcBudgetMonth(),
       model_called: false,
       catalog_published: false,
       payment_executed: false,

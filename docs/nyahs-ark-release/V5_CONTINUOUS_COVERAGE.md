@@ -149,6 +149,7 @@
 | Catholic image ceiling | Catholic image ceiling | LOCAL_TESTED |
 | Catholic private catalog row | Catholic private catalog row | LOCAL_TESTED |
 | Catholic commerce gate | Catholic commerce gate | LOCAL_TESTED |
+| Catholic image month | Catholic image month | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

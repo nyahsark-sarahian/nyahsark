@@ -176,6 +176,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic image ceiling | Catholic image ceiling | persona HTTP 1/1 |
 | Catholic private catalog row | Catholic private catalog row | persona HTTP 1/1 |
 | Catholic commerce gate | Catholic commerce gate | persona HTTP 1/1 |
+| Catholic image month | Catholic image month | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

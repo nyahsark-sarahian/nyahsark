@@ -1467,6 +1467,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(institute), false);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/reports/);
+  assert.match(crisis, /report-command-read-form/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/report/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/incidents/);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/alerts/);
@@ -5890,6 +5891,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/event?foo=1'), env)).status, 404);
   const reports = await proxyPublicRequest(request('/api/app/crisis-coordination/reports'), env);
   assert.equal(reports.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/reports');
+  assert.equal(new URL(observed.url).search, '');
+  const reportCommand = await proxyPublicRequest(request('/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001'), env);
+  assert.equal(reportCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/reports/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-crs-rpt-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/reports/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/reports?request_id=http-crs-rpt-000000001'), env)).status, 404);
+  const reportsStill = await proxyPublicRequest(request('/api/app/crisis-coordination/reports'), env);
+  assert.equal(reportsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/reports');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/reports?foo=1', {
     method: 'POST',
     body: '{}'

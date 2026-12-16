@@ -48,6 +48,13 @@
       </label>
       <button class="button" type="submit">Submit report</button>
     </form>
+    <form id="report-command-read-form" class="panel">
+      <label>Received request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read received report</button>
+      <p class="form-note">The report, organization, and factual summary stay hidden. This system does not dispatch responders. Faith is not inferred.</p>
+    </form>
     <section id="report-list" class="panel" data-state="empty">
       <h2>Reports</h2>
       <p id="report-list-copy" data-surface-copy>No crisis reports are listed. This system does not dispatch responders.</p>

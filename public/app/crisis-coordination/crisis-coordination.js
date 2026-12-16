@@ -148,6 +148,27 @@ async function loadCrisisCoordination() {
   await loadTasks();
 }
 
+document.getElementById('report-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const receivedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/crisis-coordination/reports/command?request_id=${encodeURIComponent(receivedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('report-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Crisis report command read. The report, organization, and factual summary stay hidden. This system does not dispatch responders.'
+        : (payload?.error || 'The crisis report command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('report-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

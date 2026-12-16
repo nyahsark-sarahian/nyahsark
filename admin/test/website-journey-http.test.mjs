@@ -29923,6 +29923,93 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(crisisReportDetail.response.status, 200);
   assert.equal(crisisReportDetail.payload.factual_summary.includes('evacuated'), true);
   assert.equal('factual_summary' in (await call(env, '/api/app/crisis-coordination/reports', {token: buyer.token})).payload.items[0], false);
+  const crisisReportStored = await env.DB.prepare(
+    'SELECT action, result_json FROM church_crisis_commands WHERE request_id=?'
+  ).bind('http-crs-rpt-000000001').first();
+  const crisisReportPrior = JSON.parse(crisisReportStored.result_json);
+  assert.equal(crisisReportStored.action, 'SUBMIT_REPORT');
+  assert.equal(crisisReportPrior.status, 'RECEIVED');
+  assert.equal(crisisReportPrior.declares_incident, false);
+  assert.equal(crisisReportPrior.imminent_danger, true);
+  assert.equal(crisisReportPrior.faith_scope, 'CATHOLIC');
+  assert.equal(crisisReportPrior.category, 'Weather');
+  assert.equal(crisisReportPrior.organization_label, 'Demo Parish HTTP');
+  assert.equal(crisisReportPrior.emergency_guidance, 'If anyone is in immediate danger, contact local emergency services first. This system does not dispatch responders.');
+  assert.equal(crisisReportPrior.emergency_dispatch, undefined);
+  assert.equal(crisisReportPrior.automation_dispatch, undefined);
+  assert.equal(crisisReportPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports?request_id=http-crs-rpt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/report?request_id=http-crs-rpt-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-rik-pre-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCrisisReportCommand = await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001', {token: ownerToken});
+  assert.equal(readCrisisReportCommand.response.status, 200);
+  assert.equal(readCrisisReportCommand.payload.found, true);
+  assert.equal(readCrisisReportCommand.payload.action, 'SUBMIT_REPORT');
+  assert.equal(readCrisisReportCommand.payload.status, 'RECEIVED');
+  assert.equal(readCrisisReportCommand.payload.category, 'Weather');
+  assert.equal(readCrisisReportCommand.payload.imminent_danger, true);
+  assert.equal(readCrisisReportCommand.payload.declares_incident, false);
+  assert.equal(readCrisisReportCommand.payload.emergency_guidance, 'If anyone is in immediate danger, contact local emergency services first. This system does not dispatch responders.');
+  assert.equal(readCrisisReportCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCrisisReportCommand.payload.autonomous, false);
+  assert.equal(readCrisisReportCommand.payload.autonomous_theology, false);
+  assert.equal(readCrisisReportCommand.payload.teaching_authority, false);
+  assert.equal(readCrisisReportCommand.payload.canonical_outcome, false);
+  assert.equal(readCrisisReportCommand.payload.live_email, false);
+  assert.equal(readCrisisReportCommand.payload.live_email_sent, false);
+  assert.equal(readCrisisReportCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCrisisReportCommand.payload.public, false);
+  assert.equal(readCrisisReportCommand.payload.faith_inferred, false);
+  assert.equal(readCrisisReportCommand.payload.photo_attached, false);
+  assert.equal(readCrisisReportCommand.payload.payment_executed, false);
+  assert.equal(readCrisisReportCommand.payload.catalog_published, false);
+  assert.equal(readCrisisReportCommand.payload.theology_decided, false);
+  assert.equal(readCrisisReportCommand.payload.mark_paid, false);
+  assert.equal(readCrisisReportCommand.payload.emergency_dispatch, false);
+  assert.equal(readCrisisReportCommand.payload.automation_dispatch, false);
+  assert.equal(readCrisisReportCommand.payload.identity_verified, false);
+  assert.equal(readCrisisReportCommand.payload.kyc_live, false);
+  assert.equal(readCrisisReportCommand.payload.payments_enabled, false);
+  assert.equal(readCrisisReportCommand.payload.file_uploaded, false);
+  assert.equal(readCrisisReportCommand.payload.live_storage, false);
+  assert.equal(readCrisisReportCommand.payload.money_moved, false);
+  assert.equal(readCrisisReportCommand.payload.can_publish, false);
+  assert.equal(readCrisisReportCommand.payload.report_id, undefined);
+  assert.equal(readCrisisReportCommand.payload.organization_label, undefined);
+  assert.equal(readCrisisReportCommand.payload.factual_summary, undefined);
+  assert.equal(readCrisisReportCommand.payload.content_hash, undefined);
+  assert.equal(readCrisisReportCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes(crisisReport.payload.report_id), false);
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes('Demo Parish'), false);
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes('Roof leak'), false);
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes('evacuated'), false);
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readCrisisReportCommand.payload).includes('DECLARE_INCIDENT'), false);
+  const crisisReportList = await call(env, '/api/app/crisis-coordination/reports', {token: buyer.token});
+  assert.equal(crisisReportList.response.status, 200);
+  assert.equal('factual_summary' in crisisReportList.payload.items[0], false);
+  assert.equal(crisisReportList.payload.items[0].organization_label, 'Demo Parish HTTP');
+  assert.equal(crisisReportList.payload.items[0].category, 'Weather');
+  assert.equal(crisisReportList.payload.items[0].status, 'RECEIVED');
+  assert.equal(crisisReportList.payload.items[0].imminent_danger, true);
+  assert.equal(crisisReportList.payload.items[0].declares_incident, false);
+  assert.equal(crisisReportList.payload.items[0].emergency_dispatch, false);
+  const preservationCommandAfterReport = await call(env, '/api/app/institute-knowledge/preservation/command?request_id=http-rik-pre-000000001', {token: ownerToken});
+  assert.equal(preservationCommandAfterReport.response.status, 200);
+  assert.equal(preservationCommandAfterReport.payload.action, 'RECORD_PRESERVATION');
+  assert.equal(preservationCommandAfterReport.payload.status, 'RECORDED');
+  assert.equal(preservationCommandAfterReport.payload.result, 'PASSED');
   const replayedCrisisReport = await call(env, '/api/app/crisis-coordination/reports', {
     method: 'POST',
     token: buyer.token,
@@ -30071,6 +30158,27 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       emergency_dispatch: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM church_crisis_commands WHERE request_id=?'
+  ).bind('http-crs-rpt-000000008').first(), null);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000008', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-inc-000000001', {token: ownerToken})).response.status, 404);
+  const reportCommandAfterIncident = await call(env, '/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001', {token: ownerToken});
+  assert.equal(reportCommandAfterIncident.response.status, 200);
+  assert.equal(reportCommandAfterIncident.payload.action, 'SUBMIT_REPORT');
+  assert.equal(reportCommandAfterIncident.payload.status, 'RECEIVED');
+  assert.equal(reportCommandAfterIncident.payload.declares_incident, false);
+  assert.equal(reportCommandAfterIncident.payload.imminent_danger, true);
+  assert.equal(reportCommandAfterIncident.payload.emergency_dispatch, false);
+  assert.equal(reportCommandAfterIncident.payload.automation_dispatch, false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('VERIFIED'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('DECLARED'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('DECLARE_INCIDENT'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('Dispatch refused'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('Emergency dispatch is refused'), false);
+  assert.equal(JSON.stringify(reportCommandAfterIncident.payload).includes('Demo Parish'), false);
   assert.equal((await call(env, '/api/app/crisis-coordination/report', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/crisis-coordination/report?report_id=crs-rpt-missing-report-000002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/crisis-coordination/reports?foo=1', {

@@ -226,6 +226,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/batch',
   '/api/app/financial-integrity/fund',
+  '/api/app/financial-integrity/fund/activity',
   '/api/app/financial-integrity/report',
   '/api/app/formation-journal/checkin',
   '/api/app/formation-journal/entry',

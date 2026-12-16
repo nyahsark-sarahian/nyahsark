@@ -1067,6 +1067,32 @@ document.getElementById('family-tv-admit-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('family-tv-lock-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Locking TV room…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms/lock', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-lock'),
+        room_id: form.elements.room_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The TV room could not be locked.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'TV room locked. New joins stay off, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

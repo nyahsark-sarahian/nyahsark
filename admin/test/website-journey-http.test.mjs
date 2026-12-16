@@ -2685,6 +2685,58 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: admitBody
   })).response.status, 409);
+  const lockBody = {
+    request_id: 'http-fam-tv-lock-0001',
+    room_id: openedRoom.payload.room_id
+  };
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: invitee.token,
+    body: lockBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...lockBody, request_id: 'http-fam-tv-lock-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...lockBody, request_id: 'http-fam-tv-lock-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...lockBody, request_id: 'http-fam-tv-lock-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...lockBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  const locked = await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: contributor.token,
+    body: lockBody
+  });
+  assert.equal(locked.response.status, 201);
+  assert.equal(locked.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(locked.payload.status, 'LOCKED');
+  assert.equal(locked.payload.joins_accepted, false);
+  assert.equal(locked.payload.live_sfu_bound, false);
+  assert.equal(locked.payload.photo_attached, false);
+  assert.equal(locked.payload.live_email_sent, false);
+  assert.equal(locked.payload.idempotent, false);
+  assert.equal(JSON.stringify(locked.payload).includes('price'), false);
+  assert.equal(JSON.stringify(locked.payload).includes('content_hash'), false);
+  const lockReplay = await call(env, '/api/app/family/tv/rooms/lock', {
+    method: 'POST',
+    token: contributor.token,
+    body: lockBody
+  });
+  assert.equal(lockReplay.response.status, 200);
+  assert.equal(lockReplay.payload.status, 'LOCKED');
+  assert.equal(lockReplay.payload.idempotent, true);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

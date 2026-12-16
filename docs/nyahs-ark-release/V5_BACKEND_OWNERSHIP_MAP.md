@@ -111,6 +111,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | family tv invite | FamilyTies TV room household invite | FamilyTies HTTP 1/1 |
 | family tv join | FamilyTies TV room waiting request | FamilyTies HTTP 1/1 |
 | family tv admit | FamilyTies TV room household admission | FamilyTies HTTP 1/1 |
+| family tv lock | FamilyTies TV room lock | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

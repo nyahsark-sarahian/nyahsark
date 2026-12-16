@@ -614,6 +614,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/rooms/invite': ['POST'],
       '/api/app/family/tv/rooms/join': ['POST'],
       '/api/app/family/tv/rooms/admit': ['POST'],
+      '/api/app/family/tv/rooms/lock': ['POST'],
       '/api/app/family/relationship': ['GET'],
       '/api/app/family/comment': ['GET'],
       '/api/app/family/people': ['POST'],
@@ -1293,6 +1294,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/family/tv/rooms/admit' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/family/tv/rooms/lock' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/myworks/resources' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/assignments' && method === 'POST'
@@ -1924,7 +1927,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/artisan/assignments' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
-  if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit') && method === 'POST') {
+  if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit' || url.pathname === '/api/app/family/tv/rooms/lock') && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
   if (!url.search) return '';

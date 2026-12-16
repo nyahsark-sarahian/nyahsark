@@ -105,6 +105,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | FamilyTies TV room invite | `POST /api/app/family/tv/rooms/invite` | LOCAL_TESTED |
 | FamilyTies TV room join | `POST /api/app/family/tv/rooms/join` | LOCAL_TESTED |
 | FamilyTies TV room admission | `POST /api/app/family/tv/rooms/admit` | LOCAL_TESTED |
+| FamilyTies TV room lock | `POST /api/app/family/tv/rooms/lock` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |
 

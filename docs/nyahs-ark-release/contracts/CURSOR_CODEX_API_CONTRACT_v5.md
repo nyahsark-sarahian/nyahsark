@@ -77,6 +77,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic reservation release | `GET /api/app/orders/queue`, `GET /api/app/orders/queue/item`, `POST /api/app/orders/queue/release` | LOCAL_TESTED (0113 map) |
 | Catholic reservation expiry | `POST /api/app/orders/queue/expire` | LOCAL_TESTED (0113 map) |
 | Catholic material codes | `GET /api/app/orders/materials`, `GET /api/app/orders/material` | LOCAL_TESTED (0113 map) |
+| Catholic material pool | `POST /api/app/orders/materials` | LOCAL_TESTED |
 | Catholic subject labels | `GET /api/app/catalog/tags`, `POST /api/app/catalog/tags` | LOCAL_TESTED (0017 map) |
 | Catholic work dates | `GET /api/app/orders/work-dates`, `GET /api/app/orders/work-date` | LOCAL_TESTED (0113 map) |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |

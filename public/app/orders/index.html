@@ -523,6 +523,17 @@
       </label>
       <button class="button" type="submit">Expire reservation</button>
     </form>
+    <form id="material-pool-form" class="panel">
+      <h2>Save a material code</h2>
+      <p>Owner only. Records one Catholic material code. Counts stay hidden. No payment is taken.</p>
+      <label>Code
+        <input name="material_code" type="text" required minlength="2" maxlength="40" autocomplete="off" spellcheck="false">
+      </label>
+      <label>On hand
+        <input name="on_hand_units" type="number" required min="0" max="1000000" step="1">
+      </label>
+      <button class="button" type="submit">Save material code</button>
+    </form>
 
     <section id="material-list" class="panel" data-state="empty">
       <h2>Material codes</h2>

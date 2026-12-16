@@ -577,7 +577,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/queue/item': ['GET'],
       '/api/app/orders/queue/release': ['POST'],
       '/api/app/orders/queue/expire': ['POST'],
-      '/api/app/orders/materials': ['GET'],
+      '/api/app/orders/materials': ['GET', 'POST'],
       '/api/app/orders/material': ['GET'],
       '/api/app/orders/work-dates': ['GET'],
       '/api/app/orders/work-date': ['GET'],
@@ -1277,6 +1277,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/checkout-contexts'
           || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/orders/queue/expire'
+          || pathname === '/api/app/orders/materials'
           || pathname === '/api/app/catalog/tags'
           || pathname === '/api/app/catalog/list-shell'
           || pathname === '/api/app/catalog/list-shell/withdraw'

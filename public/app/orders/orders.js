@@ -1459,6 +1459,34 @@ document.getElementById('queue-expire-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('material-pool-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/materials', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('material-pool'),
+        material_code: form.elements.namedItem('material_code').value,
+        on_hand_units: Number(form.elements.namedItem('on_hand_units').value)
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('material-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Material code saved. Counts stay hidden. No payment was taken.'
+        : (result?.error || 'Material code could not be saved.')
+    );
+    if (response.ok) await loadMaterials();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadMaterials() {
   const panel = document.getElementById('material-list');
   if (!panel) return;

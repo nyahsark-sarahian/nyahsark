@@ -110,6 +110,7 @@
 | artisan content review | Artisan content review | LOCAL_TESTED |
 | artisan content approval | Artisan content approval | LOCAL_TESTED |
 | artisan catalog approval | Artisan catalog approval | LOCAL_TESTED |
+| material pool | Catholic material pool | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

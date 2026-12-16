@@ -1813,6 +1813,80 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(materialDetail.payload.counts_hidden, true);
   assert.equal((await call(env, '/api/app/orders/material?material_code=missing-code', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/materials', {token: maker.token})).response.status, 403);
+  const materialBody = {
+    request_id: 'http-material-pool-0001',
+    material_code: 'http-oak',
+    on_hand_units: 4
+  };
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: buyer.token,
+    body: materialBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, request_id: 'http-material-pool-bad', material_code: ' '}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, request_id: 'http-material-pool-neg', on_hand_units: -1}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, request_id: 'http-material-pool-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, request_id: 'http-material-pool-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, photo: 'oak.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, request_id: 'http-material-pool-mail', live_email_sent: true}
+  })).response.status, 400);
+  const savedMaterial = await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: materialBody
+  });
+  assert.equal(savedMaterial.response.status, 201);
+  assert.equal(savedMaterial.payload.material_code, 'http-oak');
+  assert.equal(savedMaterial.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedMaterial.payload.counts_hidden, true);
+  assert.equal(savedMaterial.payload.catalog_published, false);
+  assert.equal(savedMaterial.payload.payment_executed, false);
+  assert.equal(savedMaterial.payload.live_email_sent, false);
+  assert.equal(savedMaterial.payload.idempotent, false);
+  assert.equal('on_hand_units' in savedMaterial.payload, false);
+  assert.equal('reserved_units' in savedMaterial.payload, false);
+  assert.equal('available_units' in savedMaterial.payload, false);
+  assert.equal(JSON.stringify(savedMaterial.payload).includes('content_hash'), false);
+  const materialReplay = await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: materialBody
+  });
+  assert.equal(materialReplay.response.status, 200);
+  assert.equal(materialReplay.payload.material_pool_id, savedMaterial.payload.material_pool_id);
+  assert.equal(materialReplay.payload.counts_hidden, true);
+  assert.equal(materialReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/materials', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...materialBody, on_hand_units: 5}
+  })).response.status, 409);
+  const materialsAfter = await call(env, '/api/app/orders/materials', {token: buyer.token});
+  assert.equal(materialsAfter.payload.items.some((item) => item.material_code === 'http-oak'), true);
+  assert.equal('on_hand_units' in materialsAfter.payload.items[0], false);
   const workDates = await call(env, '/api/app/orders/work-dates', {token: buyer.token});
   assert.equal(workDates.response.status, 200);
   assert.equal(workDates.payload.counts_hidden, true);

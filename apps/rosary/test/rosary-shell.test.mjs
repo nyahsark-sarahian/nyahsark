@@ -2620,6 +2620,78 @@ test('Rosary devices screen shows loading then error on hardware claim', async (
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary account create refuses a suspended member', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'SUSPENDED',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {account_id: 'rosary-acc-aaaaaaaa', status: 'ACTIVE', faith_scope: 'CATHOLIC', preferred_language: 'en', hardware: false};
+      }
+    }
+  });
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload refuses a non-Catholic scope', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          faith_scope: 'OTHER',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false
+        };
+      }
+    }
+  });
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary account reload shows loading then error on a hardware claim', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   const pending = deferred();

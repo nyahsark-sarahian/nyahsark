@@ -517,6 +517,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/legacy-count': ['GET'],
       '/api/app/catalog/legacy-item': ['GET'],
+      '/api/app/catalog/public-scope': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
@@ -2452,6 +2453,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const query = new URLSearchParams({stable_id: stableId});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/catalog/public-scope') {
+    const slug = params.get('slug');
+    if (!slug || params.getAll('slug').length !== 1) return null;
+    if ([...params.keys()].some((key) => key !== 'slug')) return null;
+    if (!/^[a-z][a-z-]{2,40}$/.test(slug)) return null;
+    return `?slug=${encodeURIComponent(slug)}`;
   }
   if (url.pathname === '/api/app/orders/commerce-storefront') {
     if (params.has('storefront') && params.has('storefront_key')) return null;

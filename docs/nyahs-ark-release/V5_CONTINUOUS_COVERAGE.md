@@ -151,6 +151,7 @@
 | Catholic commerce gate | Catholic commerce gate | LOCAL_TESTED |
 | Catholic image month | Catholic image month | LOCAL_TESTED |
 | Catholic listing assist readiness | Catholic listing assist readiness | LOCAL_TESTED |
+| Catholic catalog scope | Catholic catalog scope | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

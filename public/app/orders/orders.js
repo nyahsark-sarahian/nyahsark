@@ -1031,6 +1031,26 @@ document.getElementById('legacy-catalog-item-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('catalog-public-scope-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/public-scope?slug=catholic-christian');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic catalog scope opened. No goods were listed and no listing was published.'
+        : (result?.error || 'The Catholic catalog scope could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('commerce-storefront-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

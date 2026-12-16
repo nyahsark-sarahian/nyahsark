@@ -1683,6 +1683,23 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   } else {
     assert.equal(legacyCount.payload.item_count, 0);
   }
+  assert.equal((await call(env, '/api/app/catalog/public-scope?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/public-scope', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/public-scope', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/public-scope?slug=hebrew-jewish', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/public-scope?slug=not-a-scope', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/public-scope?slug=catholic-christian&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/public-scope?slug=catholic-christian&photo=1', {token: ownerToken})).response.status, 400);
+  const catalogScope = await call(env, '/api/app/catalog/public-scope?slug=catholic-christian', {token: ownerToken});
+  assert.equal(catalogScope.response.status, 200);
+  assert.equal(catalogScope.payload.slug, 'catholic-christian');
+  assert.equal(catalogScope.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(catalogScope.payload.recognized, true);
+  assert.equal(catalogScope.payload.catalog_published, false);
+  assert.equal(catalogScope.payload.payment_executed, false);
+  assert.equal(catalogScope.payload.theology_decided, false);
+  assert.equal(JSON.stringify(catalogScope.payload).includes('00000000'), false);
+  assert.equal(JSON.stringify(catalogScope.payload).includes('storefront_id'), false);
   assert.equal((await call(env, '/api/app/orders/commerce-storefront?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/commerce-storefront', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/orders/commerce-storefront', {token: ownerToken})).response.status, 400);

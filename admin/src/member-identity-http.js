@@ -13,6 +13,8 @@ import {readReconciliationReadiness} from './reconciliation-readiness.js';
 import {assertCommerceAllowed, assertPublicationAllowed} from './calibration.js';
 import {exactExecutableCommerceStorefront} from './storefront-commerce-authority.js';
 import {aiAssistCapabilities} from './ai-assist.js';
+import {publicCatalogScope} from './catalog-scope.js';
+import {CATHOLIC_STOREFRONT_ID} from './storefront.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {aiBudgetPolicy, failAiInferenceBudget, getAiBudgetStatus, utcBudgetMonth} from './ai-budget.js';
@@ -1118,6 +1120,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
+  '/api/app/catalog/public-scope',
   '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
@@ -1870,6 +1873,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
+  '/api/app/catalog/public-scope',
   '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
@@ -3475,6 +3479,36 @@ async function dispatchMember(request, env, url) {
       found: true,
       offered_for_sale: artwork.offered_for_sale === true,
       sale_ready: artwork.sale_ready === true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/public-scope') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['slug', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const slug = url.searchParams.get('slug');
+    if (!slug || url.searchParams.getAll('slug').length !== 1) throw new HttpError(400, 'Catalog scope is required');
+    if (!/^[a-z][a-z-]{2,40}$/.test(slug)) throw new HttpError(404, 'Not found');
+    const scope = publicCatalogScope(slug);
+    if (!scope) throw new HttpError(404, 'Not found');
+    if (scope.storefront_key !== 'CATHOLIC_CHRISTIAN' || scope.storefront_id !== CATHOLIC_STOREFRONT_ID) {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    return publicJson({
+      slug: 'catholic-christian',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      recognized: true,
       catalog_published: false,
       payment_executed: false,
       live_email_sent: false,

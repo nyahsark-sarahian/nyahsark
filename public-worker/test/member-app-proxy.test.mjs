@@ -438,6 +438,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/catalog\/legacy-count/);
   assert.match(orders, /legacy-catalog-item-form/);
   assert.match(orders, /\/api\/app\/catalog\/legacy-item/);
+  assert.match(orders, /catalog-public-scope-form/);
+  assert.match(orders, /\/api\/app\/catalog\/public-scope/);
   assert.match(orders, /commerce-storefront-form/);
   assert.match(orders, /\/api\/app\/orders\/commerce-storefront/);
   assert.match(orders, /ai-budget-form/);
@@ -5538,6 +5540,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(legacyItem.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/catalog/legacy-item');
   assert.equal(new URL(observed.url).search, '?stable_id=http-art-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/public-scope?foo=1', {headers}), env)).status, 404);
+  const catalogScope = await proxyPublicRequest(request('/api/app/catalog/public-scope?slug=catholic-christian', {headers}), env);
+  assert.equal(catalogScope.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/public-scope');
+  assert.equal(new URL(observed.url).search, '?slug=catholic-christian');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/commerce-storefront?foo=1', {headers}), env)).status, 404);
   const commerceGate = await proxyPublicRequest(request('/api/app/orders/commerce-storefront?storefront_key=CATHOLIC_CHRISTIAN', {headers}), env);
   assert.equal(commerceGate.status, 200);

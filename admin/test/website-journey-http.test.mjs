@@ -2941,6 +2941,28 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal('priced_cents' in approvedProof.payload, false);
   assert.equal(JSON.stringify(approvedProof.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(approvedProof.payload).includes('4600'), false);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve?request_id=http-proof-appr-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve?request_id=http-proof-appr-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve?request_id=http-proof-appr-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/proofs/approve?request_id=http-proof-appr-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readApprovedProof = await call(env, '/api/app/orders/proofs/approve?request_id=http-proof-appr-0001', {token: ownerToken});
+  assert.equal(readApprovedProof.response.status, 200);
+  assert.equal(readApprovedProof.payload.found, true);
+  assert.equal(readApprovedProof.payload.status, 'APPROVED');
+  assert.equal(readApprovedProof.payload.lead_time_days, 21);
+  assert.equal(readApprovedProof.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readApprovedProof.payload.checkout_allowed, true);
+  assert.equal(readApprovedProof.payload.price_returned, false);
+  assert.equal(readApprovedProof.payload.payment_executed, false);
+  assert.equal(readApprovedProof.payload.live_email_sent, false);
+  assert.equal(readApprovedProof.payload.order_placed, false);
+  assert.equal(readApprovedProof.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readApprovedProof.payload).includes('4600'), false);
+  assert.equal(JSON.stringify(readApprovedProof.payload).includes('priced'), false);
+  assert.equal(JSON.stringify(readApprovedProof.payload).includes('proof_id'), false);
+  assert.equal(JSON.stringify(readApprovedProof.payload).includes('expires_at'), false);
+  assert.equal(JSON.stringify(readApprovedProof.payload).includes('content_hash'), false);
   const approvedReplay = await call(env, '/api/app/orders/proofs/approve', {
     method: 'POST',
     token: ownerToken,

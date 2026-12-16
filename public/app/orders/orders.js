@@ -2245,6 +2245,27 @@ document.getElementById('proof-approve-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('proof-approve-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/proofs/approve?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Approved proof read. The amount stays hidden and no payment was taken.'
+        : (result?.error || 'The approved proof could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('proof-bind-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

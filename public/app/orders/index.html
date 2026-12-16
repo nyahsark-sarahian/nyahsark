@@ -855,6 +855,14 @@
       </label>
       <button class="button" type="submit">Approve proof</button>
     </form>
+    <form id="proof-approve-read-form" class="panel">
+      <h2>Read an approved quote proof</h2>
+      <p>Owner only. Reads a sandbox approval that was already recorded. The amount stays hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read approved proof</button>
+    </form>
     <form id="proof-bind-form" class="panel">
       <h2>Bind a quote proof to checkout</h2>
       <p>Owner only. Attaches an approved Catholic proof to an open checkout. The amount stays off this page and no payment is taken.</p>

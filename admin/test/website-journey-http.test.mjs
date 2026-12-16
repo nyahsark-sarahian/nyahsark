@@ -2342,6 +2342,45 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(spaceAfterAccept.response.status, 200);
   assert.equal(spaceAfterAccept.payload.invitation_only, true);
+  const spaceBody = {
+    request_id: 'http-fam-space-0001',
+    display_name: 'HTTP contributor family'
+  };
+  assert.equal((await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...spaceBody, request_id: 'http-fam-space-hebr1', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...spaceBody, request_id: 'http-fam-space-mail1', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...spaceBody, request_id: 'http-fam-space-faith1', faith_inferred: true}
+  })).response.status, 400);
+  const startedSpace = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: contributor.token,
+    body: spaceBody
+  });
+  assert.equal(startedSpace.response.status, 201);
+  assert.equal(startedSpace.payload.display_name, 'HTTP contributor family');
+  assert.equal(startedSpace.payload.status, 'ACTIVE');
+  assert.equal(startedSpace.payload.invitation_only, true);
+  assert.equal(startedSpace.payload.faith_inferred, false);
+  assert.equal(startedSpace.payload.live_email_sent, false);
+  assert.equal(startedSpace.payload.payment_executed, false);
+  assert.equal(JSON.stringify(startedSpace.payload).includes('price'), false);
+  const spaceReplay = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: contributor.token,
+    body: spaceBody
+  });
+  assert.equal(spaceReplay.response.status, 200);
+  assert.equal(spaceReplay.payload.idempotent, true);
   const invitee = await readyMember(env, ownerToken, {
     handle: 'http-invitee',
     role: 'BUYER',

@@ -608,7 +608,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/person': ['GET'],
       '/api/app/family/event': ['GET'],
       '/api/app/family/post': ['GET'],
-      '/api/app/family/space': ['GET'],
+      '/api/app/family/space': ['GET', 'POST'],
       '/api/app/family/relationship': ['GET'],
       '/api/app/family/comment': ['GET'],
       '/api/app/family/people': ['POST'],
@@ -1275,6 +1275,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/catalog/lifecycle' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/family/space' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/assignments' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/helps/acknowledge' && method === 'POST'
@@ -4847,6 +4849,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?${output.join('&')}`;
   }
   if (url.pathname === '/api/app/family/space') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
     if ([...params].length !== 1 || !params.has('family_id')) return null;
     const familyId = params.get('family_id');
     if (!familyId || params.getAll('family_id').length !== 1) return null;

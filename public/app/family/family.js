@@ -959,6 +959,32 @@ async function loadFamily() {
   if (params.get('ballot_vote_id')) await openFamilyRecord('ballotVote', params.get('ballot_vote_id'));
 }
 
+document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Starting family space…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/space', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-space'),
+        display_name: form.elements.display_name.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The family space could not be started.');
+      return;
+    }
+    paintSurface(panel, 'ready', `${payload.display_name} is invitation only. Faith was not inferred and no email was sent.`);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('accept-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

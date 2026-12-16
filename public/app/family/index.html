@@ -30,6 +30,14 @@
     <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
     <div id="app-error" class="state-panel" hidden data-app-state="error"></div>
     <div id="app-ready" class="state-panel" hidden data-app-state="ready"></div>
+    <form id="family-space-form" class="panel">
+      <h2>Start a family space</h2>
+      <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>
+      <label>Family name
+        <input name="display_name" type="text" required maxlength="160" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Start family space</button>
+    </form>
     <form id="family-picker" class="panel" hidden>
       <h2>Family space</h2>
       <label>Family<select name="family_id" required></select></label>

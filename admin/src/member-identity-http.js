@@ -2,6 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanAssignment} from './artisan-assignment-service.js';
+import {createFamilySpace} from './family-invitation-service.js';
 import {
   bootstrapOwner,
   changeMemberPassword,
@@ -4710,6 +4711,37 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family/space') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilySpace(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/space') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Family space body must be a JSON object');
+    const allowed = new Set(['request_id', 'display_name', 'storefront_key', 'storefront', 'live_email_sent']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Family space field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family spaces are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const result = await createFamilySpace(env.DB, {
+      requestId: body.request_id,
+      displayName: body.display_name,
+      creatorSubject: principal.subject
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      family_id: result.family_id,
+      display_name: result.display_name,
+      status: result.status,
+      invitation_only: true,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/households') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

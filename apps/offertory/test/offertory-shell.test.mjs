@@ -2584,6 +2584,33 @@ test('Offertory budget-record screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /uncharged budget first/i);
 });
 
+test('Offertory travel gift refuses a different country', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async refuseTravelGift() {
+        return {
+          country: 'US',
+          provider_supported: false,
+          giving_eligible: false,
+          blocked: true,
+          charged: false,
+          payment_attempted: false,
+          hosted_charge: false
+        };
+      }
+    }
+  });
+  shell.setCountry('fr');
+  const blocked = shell.refuseTravelGive();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await blocked;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
 test('Offertory statement refuses a different reference', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

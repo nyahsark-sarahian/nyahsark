@@ -1416,6 +1416,27 @@ document.getElementById('family-tv-caption-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('family-tv-caption-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/captions?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Caption command read. The room, track, and label stay hidden. No caption file was stored and no email was sent.'
+        : (payload?.error || 'TV caption could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-preview-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -704,6 +704,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-privacy-read-form/);
   assert.match(family, /family-tv-privacy-command-read-form/);
   assert.match(family, /family-tv-caption-form/);
+  assert.match(family, /family-tv-caption-read-form/);
   assert.match(family, /family-tv-preview-form/);
   assert.match(family, /family-tv-pairing-form/);
   assert.match(family, /family-tv-pairing-approve-form/);
@@ -1932,6 +1933,12 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const captionRead = await proxyPublicRequest(request('/api/app/family/tv/rooms/captions?request_id=http-fam-tv-cap-0001'), env);
+  assert.equal(captionRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/captions');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-cap-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/captions?request_id=http-fam-tv-cap-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/captions'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/recording-preview', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

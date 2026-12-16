@@ -206,6 +206,14 @@
       </label>
       <button class="button" type="submit">Publish caption</button>
     </form>
+    <form id="family-tv-caption-read-form" class="panel">
+      <h2>Read a caption command</h2>
+      <p>Owner only. Reads a sandbox caption command that was already saved. The room, track, label, and track reference stay hidden. No caption file is stored and no email is sent. This is not a catalog publish.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read caption command</button>
+    </form>
     <form id="family-tv-preview-form" class="panel">
       <h2>Mark a TV recording preview</h2>
       <p>Host only, while the room is open. Records a preview-only marker. Live recording stays off and no recording file is stored.</p>

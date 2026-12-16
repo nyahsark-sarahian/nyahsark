@@ -2609,6 +2609,148 @@ test('Offertory saved parish screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /saved parish first/i);
 });
 
+test('Offertory campaign gift refuses a non-dollar pledge', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        return {campaign_id: 'campaign-aaaaaaaa', payments_processed: false, received_cents: 0, charged: false, status: 'ACTIVE', accepting_gifts: true, received_basis: 'NO_PAYMENTS_PROCESSED'};
+      },
+      async createCampaignGift() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          charged: false,
+          payment_attempted: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'EUR',
+          accepting_gifts: true
+        };
+      },
+      async listIntents() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', charged: false};
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', charged: false, status: 'INTENT_RECORDED', visibility: 'NAMED', faith_scope: 'CATHOLIC', cadence: 'ONE_TIME', currency_code: 'USD'};
+      }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const pledged = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await pledged;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory campaign gift list refuses a non-dollar pledge', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        return {campaign_id: 'campaign-aaaaaaaa', payments_processed: false, received_cents: 0, charged: false, status: 'ACTIVE', accepting_gifts: true, received_basis: 'NO_PAYMENTS_PROCESSED'};
+      },
+      async createCampaignGift() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          charged: false,
+          payment_attempted: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          accepting_gifts: true
+        };
+      },
+      async listIntents() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            charged: false,
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'EUR'
+          }]
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', charged: false, status: 'INTENT_RECORDED', visibility: 'NAMED', faith_scope: 'CATHOLIC', cadence: 'ONE_TIME', currency_code: 'USD'};
+      }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const pledged = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await pledged;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory campaign gift reload refuses a processed receipt', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        reads += 1;
+        if (reads === 1) {
+          return {campaign_id: 'campaign-aaaaaaaa', payments_processed: false, received_cents: 0, charged: false, status: 'ACTIVE', accepting_gifts: true, received_basis: 'NO_PAYMENTS_PROCESSED'};
+        }
+        return {campaign_id: 'campaign-aaaaaaaa', payments_processed: false, received_cents: 0, charged: false, status: 'ACTIVE', accepting_gifts: true, received_basis: 'PAYMENTS_PROCESSED'};
+      },
+      async createCampaignGift() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          charged: false,
+          payment_attempted: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          accepting_gifts: true
+        };
+      },
+      async listIntents() {
+        return {items: [], faith_scope: 'CATHOLIC', charged: false};
+      },
+      async getIntent() {
+        return {intent_id: 'intent-aaaaaaaa', charged: false, status: 'INTENT_RECORDED', visibility: 'NAMED', faith_scope: 'CATHOLIC', cadence: 'ONE_TIME', currency_code: 'USD', accepting_gifts: true};
+      }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const pledged = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await pledged;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory campaign gift refuses an anonymous pledge', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -94,6 +94,9 @@ function rejectCampaignGift(row) {
   if (row?.accepting_gifts === false || (row?.cadence && row.cadence !== 'ONE_TIME')) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   return row;
 }
 
@@ -981,9 +984,11 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         intents = Array.isArray(listed.items) ? listed.items : [];
+        const pledged = intents.find((item) => item?.intent_id === created.intent_id);
+        if (pledged) rejectCampaignGift(pledged);
         selectedIntent = rejectCampaignGift(await client.getIntent(created.intent_id));
         selectedCampaign = rejectCharged(await client.getCampaign(selectedCampaign.campaign_id));
-        if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED') {
+        if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED' || (selectedCampaign.received_basis && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED')) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         route = 'intent';

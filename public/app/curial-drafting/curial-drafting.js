@@ -285,6 +285,27 @@ document.getElementById('draft-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('revision-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const revisionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/revisions/command?request_id=${encodeURIComponent(revisionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('revision-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Revision command read. The revision, draft, author, and body stay hidden. The draft command stays the first unissued revision.'
+        : (payload?.error || 'The revision command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('revision-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

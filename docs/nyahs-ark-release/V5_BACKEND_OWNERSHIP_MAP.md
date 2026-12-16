@@ -437,6 +437,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Heritage entry command read | Heritage entry command read | FamilyTies HTTP 1/1 |
 | Curial matter command read | Curial matter command read | FamilyTies HTTP 1/1 |
 | Curial draft command read | Curial draft command read | FamilyTies HTTP 1/1 |
+| Curial revision command read | Curial revision command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -99,6 +99,13 @@
       </label>
       <button class="button" type="submit">Add revision</button>
     </form>
+    <form id="revision-command-read-form" class="panel">
+      <label>Revision request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read revision command</button>
+      <p class="form-note">The revision, draft, author, and body stay hidden. The draft command stays the first unissued revision.</p>
+    </form>
     <section id="revision-list" class="panel" data-state="empty">
       <h2>Revisions</h2>
       <p id="revision-list-copy" data-surface-copy>No revisions are listed. Drafts are never represented as issued.</p>

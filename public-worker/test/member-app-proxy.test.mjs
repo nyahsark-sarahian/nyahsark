@@ -1370,6 +1370,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /\/api\/app\/ocia\/plans/);
   assert.match(ocia, /plan-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/inquiries/);
+  assert.match(ocia, /inquiry-command-read-form/);
   assert.match(ocia, /Faith is never inferred/);
   assert.match(ocia, /Enrollment is not automatic/);
   assert.match(ocia, /This is not autonomous theology/);
@@ -5239,6 +5240,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?plan_id=ocia-pln-plan-0000000000001');
   const ociaInquiries = await proxyPublicRequest(request('/api/app/ocia/inquiries'), env);
   assert.equal(ociaInquiries.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries?request_id=http-ocia-inq-00000001'), env)).status, 404);
+  const ociaInquiryCommand = await proxyPublicRequest(
+    request('/api/app/ocia/inquiries/command?request_id=http-ocia-inq-00000001'),
+    env
+  );
+  assert.equal(ociaInquiryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/inquiries/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ocia-inq-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries/command?request_id=http-ocia-inq-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries/command'), env)).status, 404);
+  const ociaInquiriesStill = await proxyPublicRequest(request('/api/app/ocia/inquiries'), env);
+  assert.equal(ociaInquiriesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/inquiries');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

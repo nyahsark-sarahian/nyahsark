@@ -341,6 +341,27 @@ document.getElementById('clear-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('inquiry-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/inquiries/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inquiry-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Inquiry command read. The inquiry and message summary stay hidden. Enrollment was not automatic. Faith was not inferred.'
+        : (payload?.error || 'The inquiry command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('inquiry-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

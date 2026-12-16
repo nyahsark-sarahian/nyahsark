@@ -902,6 +902,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /publication-approval-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/approve/);
   assert.match(artisan, /catalog-approve-form/);
+  assert.match(artisan, /catalog-approval-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/catalog-approve/);
   assert.match(artisan, /Photos stay off/);
   assert.match(artisan, /assignment-list/);
@@ -1875,6 +1876,15 @@ test('member listing, folder, and submission searches fail closed except exact T
     }),
     env
   )).status, 404);
+  const catalogApprovalCommand = await proxyPublicRequest(
+    request('/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001'),
+    env
+  );
+  assert.equal(catalogApprovalCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/publications/catalog-approve');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-catalog-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/catalog-approve'), env)).status, 404);
   assert.equal((await proxyPublicRequest(
     request('/api/app/artisan/artifacts/rights-clear', {
       method: 'POST',

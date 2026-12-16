@@ -15032,6 +15032,50 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...catalogGateBody, request_id: 'http-artisan-catalog-next'}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=missing-catalog-approval', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-miss', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-draft', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-pay', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-live', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-stat', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-next', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-pub-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-review-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-approve-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-artf-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-rights-clear-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCatalogApproval = await call(env, '/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001', {token: ownerToken});
+  assert.equal(readCatalogApproval.response.status, 200);
+  assert.equal(readCatalogApproval.payload.found, true);
+  assert.equal(readCatalogApproval.payload.status, 'CATALOG_APPROVED');
+  assert.equal(readCatalogApproval.payload.published, false);
+  assert.equal(readCatalogApproval.payload.emergency_dispatch, false);
+  assert.equal(readCatalogApproval.payload.identity_verified, false);
+  assert.equal(readCatalogApproval.payload.live_email_sent, false);
+  assert.equal(readCatalogApproval.payload.faith_inferred, false);
+  assert.equal(readCatalogApproval.payload.photo_attached, false);
+  assert.equal(readCatalogApproval.payload.payment_executed, false);
+  assert.equal(readCatalogApproval.payload.catalog_published, false);
+  assert.equal(readCatalogApproval.payload.mark_paid, false);
+  assert.equal(readCatalogApproval.payload.theology_decided, false);
+  assert.equal(readCatalogApproval.payload.publication_id, undefined);
+  assert.equal(readCatalogApproval.payload.artifact_id, undefined);
+  assert.equal(readCatalogApproval.payload.public_title, undefined);
+  assert.equal(JSON.stringify(readCatalogApproval.payload).includes(createdDraft.payload.publication_id), false);
+  assert.equal(JSON.stringify(readCatalogApproval.payload).includes(rightsArtifact.artifact_id), false);
+  assert.equal(JSON.stringify(readCatalogApproval.payload).includes('HTTP practice draft'), false);
+  assert.equal(JSON.stringify(readCatalogApproval.payload).includes('PUBLISHED'), false);
   assert.equal((await env.DB.prepare(
     'SELECT status FROM artisan_catalog_publications WHERE id=?'
   ).bind(createdDraft.payload.publication_id).first()).status, 'CATALOG_APPROVED');

@@ -341,6 +341,14 @@
       </label>
       <button class="button" type="submit">Record catalog approval</button>
     </form>
+    <form id="catalog-approval-command-read-form" class="panel">
+      <h2>Read a catalog approval</h2>
+      <p>Owner only. Reads a sandbox catalog approval that was already recorded. A draft, a content review, and a content approval stay off this read. This approval does not publish the catalog. The publication, artifact, and public title stay hidden. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read catalog approval</button>
+    </form>
     <section id="help-list" class="panel" data-state="empty">
       <h2>Help-request list</h2>
       <p id="help-list-copy" data-surface-copy>No coach help requests are listed yet.</p>

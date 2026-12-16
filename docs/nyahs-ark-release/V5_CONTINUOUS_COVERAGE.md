@@ -389,6 +389,7 @@
 | Correspondence command read | Correspondence command read | LOCAL_TESTED |
 | Draft command read | Draft command read | LOCAL_TESTED |
 | Office task command read | Office task command read | LOCAL_TESTED |
+| Program command read | Program command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

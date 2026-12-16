@@ -250,6 +250,27 @@ async function loadSeminaryFormation() {
   await loadResources();
 }
 
+document.getElementById('program-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const programRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/programs/command?request_id=${encodeURIComponent(programRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('program-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Program command read. The program, slug, title, and curriculum stay hidden. The vocation score stays unset.'
+        : (payload?.error || 'The program command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('program-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

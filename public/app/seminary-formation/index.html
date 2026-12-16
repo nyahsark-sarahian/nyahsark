@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Publish program</button>
     </form>
+    <form id="program-command-read-form" class="panel">
+      <label>Published request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read published program</button>
+      <p class="form-note">The program, slug, title, and curriculum stay hidden. The vocation score stays unset. This active program is not an open task.</p>
+    </form>
     <section id="program-list" class="panel" data-state="empty">
       <h2>Programs</h2>
       <p id="program-list-copy" data-surface-copy>No seminary programs are listed. Confession content is not collected.</p>

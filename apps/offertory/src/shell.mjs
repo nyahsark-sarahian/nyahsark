@@ -1843,7 +1843,8 @@ export function createOffertoryShell({client, session} = {}) {
           version: paused.version,
           parishId: paused.parish_id,
           donorSubject: paused.donor_subject,
-          fundId: paused.fund_id
+          fundId: paused.fund_id,
+          cadence: paused.cadence
         });
       });
     },

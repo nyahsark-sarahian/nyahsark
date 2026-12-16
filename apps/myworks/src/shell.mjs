@@ -1933,6 +1933,9 @@ export function createMyWorksShell({
           ? String(selectedQuestion?.question_id || selectedQuestion?.intention_id || '').trim()
           : String(questionId || '').trim();
         if (!value) throw new Error('Submit a safeguarded theological question first.');
+        const priorText = selectedQuestion?.question_id === value || selectedQuestion?.intention_id === value
+          ? selectedQuestion?.question_text
+          : undefined;
         const reviewed = await client.reviewQuestion({
           requestId: newRequestId('myw'),
           questionId: value
@@ -1947,6 +1950,9 @@ export function createMyWorksShell({
         if (reviewed.intention_id && reviewed.intention_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (priorText && reviewed.question_text && reviewed.question_text !== priorText) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedQuestion = await client.getQuestion(value);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -1956,6 +1962,12 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedQuestion?.intention_id && selectedQuestion.intention_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (priorText && selectedQuestion?.question_text && selectedQuestion.question_text !== priorText) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (reviewed.question_text && selectedQuestion?.question_text && selectedQuestion.question_text !== reviewed.question_text) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'question';

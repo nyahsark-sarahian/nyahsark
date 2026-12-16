@@ -1,5 +1,6 @@
 export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/accessibility/fact',
+  '/api/app/accessibility/facts/command',
   '/api/app/accessibility/request',
   '/api/app/adoration-scheduler/commitment',
   '/api/app/adoration-scheduler/offer',
@@ -452,6 +453,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/vault/search/hit',
   '/api/app/vault/search/index',
   '/api/app/verified/announcement',
+  '/api/app/verified/announcements/command',
   '/api/app/verified/check',
   '/api/app/verified/checks/command',
   '/api/app/verified/review',

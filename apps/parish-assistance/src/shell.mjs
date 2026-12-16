@@ -988,6 +988,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.request_id && created.request_id !== assistanceRequestId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        const sentAssignReason = 'Human coordinator assigned a verified priest. No availability promise.';
+        if (created.reason && created.reason !== sentAssignReason) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(created.assignment_id);
@@ -996,6 +1000,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         rejectAssignmentShape(selectedAssignment, {state: 'PROPOSED', phase: 'PROPOSED', scheduler: false});
         if (selectedAssignment?.request_id && selectedAssignment.request_id !== assistanceRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment?.reason && selectedAssignment.reason !== sentAssignReason) {
           throw new Error('Parish assistance app refused live email.');
         }
         returnRoute = 'queue';

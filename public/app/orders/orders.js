@@ -964,6 +964,26 @@ document.getElementById('store-order-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('ai-budget-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/orders/ai-budget');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Image budget opened. ${result.remaining_images} image requests remain. No model was called and no payment was taken.`
+        : (result?.error || 'The image budget could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

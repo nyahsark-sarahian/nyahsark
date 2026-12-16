@@ -1563,6 +1563,24 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-order-0001', expected_version: orderVersion + 1, ordered_artwork_ids: currentOrder}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/ai-budget?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/ai-budget', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/ai-budget?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/ai-budget?photo=1', {token: ownerToken})).response.status, 400);
+  const imageBudget = await call(env, '/api/app/orders/ai-budget', {token: ownerToken});
+  assert.equal(imageBudget.response.status, 200);
+  assert.match(imageBudget.payload.month_utc, /^\d{4}-\d{2}$/);
+  assert.equal(Number.isSafeInteger(imageBudget.payload.monthly_image_cap), true);
+  assert.equal(Number.isSafeInteger(imageBudget.payload.remaining_images), true);
+  assert.equal(imageBudget.payload.remaining_images, Math.max(0, imageBudget.payload.monthly_image_cap - imageBudget.payload.attempted_images));
+  assert.equal(typeof imageBudget.payload.exhausted, 'boolean');
+  assert.equal(imageBudget.payload.catalog_published, false);
+  assert.equal(imageBudget.payload.payment_executed, false);
+  assert.equal(imageBudget.payload.file_uploaded, false);
+  assert.equal(imageBudget.payload.theology_decided, false);
+  assert.equal(JSON.stringify(imageBudget.payload).includes('cents'), false);
+  assert.equal(JSON.stringify(imageBudget.payload).includes('microusd'), false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

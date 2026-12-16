@@ -8665,6 +8665,34 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(familyProposal.payload.faith_inferred, false);
   assert.equal(familyProposal.payload.self, true);
   assert.equal('submitted_by_subject' in familyProposal.payload, false);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-proposal-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-reu-exp-dist-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readProposal = await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001', {token: ownerToken});
+  assert.equal(readProposal.response.status, 200);
+  assert.equal(readProposal.payload.found, true);
+  assert.equal(readProposal.payload.status, 'OPEN');
+  assert.equal(readProposal.payload.faith_inferred, false);
+  assert.equal(readProposal.payload.photo_attached, false);
+  assert.equal(readProposal.payload.live_email_sent, false);
+  assert.equal(readProposal.payload.payment_executed, false);
+  assert.equal(readProposal.payload.catalog_published, false);
+  assert.equal(readProposal.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readProposal.payload).includes(familyProposal.payload.proposal_id), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('HTTP shared cookbook'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('Collect recipes'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('proposal_id'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('body_summary'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('submitted_by_subject'), false);
+  assert.equal(JSON.stringify(readProposal.payload).includes('content_hash'), false);
   const familyProposalDetail = await call(
     env,
     `/api/app/family/proposal?proposal_id=${familyProposal.payload.proposal_id}`,
@@ -9401,6 +9429,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(ballotVote.response.status, 201);
   assert.equal(ballotVote.payload.vote_value, 'FOR');
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-ballot-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/proposals?request_id=http-family-ballot-vote-0002', {token: ownerToken})).response.status, 404);
+  const proposalCommandStill = await call(env, '/api/app/family/proposals?request_id=http-family-proposal-0001', {token: ownerToken});
+  assert.equal(proposalCommandStill.response.status, 200);
+  assert.equal(proposalCommandStill.payload.status, 'OPEN');
+  assert.equal(JSON.stringify(proposalCommandStill.payload).includes('HTTP shared cookbook'), false);
+  assert.equal(JSON.stringify(proposalCommandStill.payload).includes('HTTP midyear ballot'), false);
   assert.equal(ballotVote.payload.self, true);
   assert.equal('voter_subject' in ballotVote.payload, false);
   const ballotVoteDetail = await call(

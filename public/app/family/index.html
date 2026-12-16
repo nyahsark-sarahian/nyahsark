@@ -719,6 +719,14 @@
       <label>Reunion<select name="reunion_id" required></select></label>
       <button class="button" type="submit">Show ledger</button>
     </form>
+    <form id="family-proposal-command-read-form" class="panel">
+      <h2>Read a family proposal command</h2>
+      <p>Owner only. Reads a sandbox proposal that was already saved. The proposal, family, and title stay hidden. Faith is not inferred and no payment runs. The proposal list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read proposal command</button>
+    </form>
     <form id="proposal-form" class="panel" hidden>
       <h2>Submit a family proposal</h2>
       <p>Sandbox consideration only. Faith is never inferred. No payment runs.</p>

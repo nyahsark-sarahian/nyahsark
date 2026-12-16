@@ -2395,6 +2395,27 @@ expenseLedgerForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-proposal-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/proposals?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('proposal-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Proposal command read. The proposal, family, and title stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The proposal could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 proposalForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = proposalForm.querySelector('button[type="submit"]');

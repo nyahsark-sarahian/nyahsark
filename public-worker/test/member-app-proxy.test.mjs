@@ -697,6 +697,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-reunion-rsvp-read-form/);
   assert.match(family, /family-reunion-expense-read-form/);
   assert.match(family, /family-reunion-distribution-read-form/);
+  assert.match(family, /family-proposal-command-read-form/);
   assert.match(family, /family-tv-room-form/);
   assert.match(family, /family-tv-room-read-form/);
   assert.match(family, /family-tv-invite-form/);
@@ -5245,6 +5246,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(familyProposals.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const proposalCommand = await proxyPublicRequest(
+    request('/api/app/family/proposals?request_id=http-family-proposal-0001'),
+    env
+  );
+  assert.equal(proposalCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/proposals');
+  assert.equal(new URL(observed.url).search, '?request_id=http-family-proposal-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/proposals?request_id=http-family-proposal-0001&foo=1'), env)).status, 404);
   const familyProposal = await proxyPublicRequest(
     request('/api/app/family/proposal?proposal_id=fam-prop-proposal-00000001'),
     env

@@ -642,6 +642,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.request_id && recorded.request_id !== assistanceRequestId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        const sentCancelNote = 'Requester cancelled before assignment. No availability promise.';
+        if (recorded.note && recorded.note !== sentCancelNote) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
@@ -664,6 +668,9 @@ export function createParishAssistanceShell({session, client} = {}) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.request_id && selectedStatusEvent.request_id !== assistanceRequestId) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.note && selectedStatusEvent.note !== sentCancelNote) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';

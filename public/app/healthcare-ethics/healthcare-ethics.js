@@ -122,6 +122,27 @@ async function loadHealth() {
   if (query.get('finding_id')) await showFinding(query.get('finding_id'));
 }
 
+document.getElementById('health-project-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/healthcare-ethics/projects/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('project-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Project command read. The project, title, and question summary stay hidden. This is not clinical advice. Faith was not inferred.'
+        : (payload?.error || 'The project command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('project-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

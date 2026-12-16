@@ -24526,6 +24526,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       question_summary: 'Please diagnose and prescribe dosage for my patient named Jane.'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-prj-00000002').first(), null);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000002', {token: ownerToken})).response.status, 404);
   const healthProject = await call(env, '/api/app/healthcare-ethics/projects', {
     method: 'POST',
     token: buyer.token,
@@ -24557,6 +24561,80 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(healthProject.payload.status, 'OPEN');
   assert.equal(healthProject.payload.deidentified, true);
   assert.equal(healthProject.payload.clinical_advice, false);
+  const storedHealthProjectCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-prj-00000001').first();
+  assert.equal(storedHealthProjectCommand.action, 'CREATE_PROJECT');
+  assert.equal(JSON.parse(storedHealthProjectCommand.result_json).status, 'OPEN');
+  assert.equal(JSON.parse(storedHealthProjectCommand.result_json).deidentified, true);
+  assert.equal(JSON.parse(storedHealthProjectCommand.result_json).clinical_advice, false);
+  assert.equal(JSON.parse(storedHealthProjectCommand.result_json).public, false);
+  assert.equal(JSON.parse(storedHealthProjectCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedHealthProjectCommand.result_json).live_storage, undefined);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=missing-hlth-prj-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects?request_id=http-hlth-prj-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/project?request_id=http-hlth-prj-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-trn-res-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-trn-iss-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHealthProjectCommand = await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001', {token: ownerToken});
+  assert.equal(readHealthProjectCommand.response.status, 200);
+  assert.equal(readHealthProjectCommand.payload.found, true);
+  assert.equal(readHealthProjectCommand.payload.status, 'OPEN');
+  assert.equal(readHealthProjectCommand.payload.deidentified, true);
+  assert.equal(readHealthProjectCommand.payload.clinical_advice, false);
+  assert.equal(readHealthProjectCommand.payload.public, false);
+  assert.equal(readHealthProjectCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHealthProjectCommand.payload.file_uploaded, false);
+  assert.equal(readHealthProjectCommand.payload.live_storage, false);
+  assert.equal(readHealthProjectCommand.payload.autonomous_theology, false);
+  assert.equal(readHealthProjectCommand.payload.teaching_authority, false);
+  assert.equal(readHealthProjectCommand.payload.can_publish, false);
+  assert.equal(readHealthProjectCommand.payload.canonical_outcome, false);
+  assert.equal(readHealthProjectCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHealthProjectCommand.payload.kyc_live, false);
+  assert.equal(readHealthProjectCommand.payload.payments_enabled, false);
+  assert.equal(readHealthProjectCommand.payload.emergency_dispatch, false);
+  assert.equal(readHealthProjectCommand.payload.identity_verified, false);
+  assert.equal(readHealthProjectCommand.payload.live_email, false);
+  assert.equal(readHealthProjectCommand.payload.live_email_sent, false);
+  assert.equal(readHealthProjectCommand.payload.faith_inferred, false);
+  assert.equal(readHealthProjectCommand.payload.photo_attached, false);
+  assert.equal(readHealthProjectCommand.payload.payment_executed, false);
+  assert.equal(readHealthProjectCommand.payload.catalog_published, false);
+  assert.equal(readHealthProjectCommand.payload.mark_paid, false);
+  assert.equal(readHealthProjectCommand.payload.theology_decided, false);
+  assert.equal(readHealthProjectCommand.payload.project_id, undefined);
+  assert.equal(readHealthProjectCommand.payload.title, undefined);
+  assert.equal(readHealthProjectCommand.payload.question_summary, undefined);
+  assert.equal(readHealthProjectCommand.payload.boundary_note, undefined);
+  assert.equal(readHealthProjectCommand.payload.owner_subject, undefined);
+  assert.equal(readHealthProjectCommand.payload.content_hash, undefined);
+  assert.equal(readHealthProjectCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes(healthProject.payload.project_id), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('end-of-life'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('ordinary versus extraordinary'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('Jane'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('RESOLVE_ISSUE'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('RESOLVED'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('PUBLISH_DIRECTIVE'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readHealthProjectCommand.payload).includes('CATALOG_APPROVED'), false);
+  const healthProjectListCommandStill = await call(env, '/api/app/healthcare-ethics/projects', {token: buyer.token});
+  assert.equal(healthProjectListCommandStill.response.status, 200);
+  assert.equal(healthProjectListCommandStill.payload.state, 'ready');
+  assert.equal(healthProjectListCommandStill.payload.clinical_advice, false);
+  assert.equal('question_summary' in healthProjectListCommandStill.payload.items[0], false);
+  assert.equal(healthProjectListCommandStill.payload.items[0].title, 'HTTP end-of-life ethics');
+  assert.equal(healthProjectListCommandStill.payload.items[0].project_id, healthProject.payload.project_id);
   const healthProjectDetail = await call(
     env,
     `/api/app/healthcare-ethics/project?project_id=${healthProject.payload.project_id}`,
@@ -24617,6 +24695,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(healthDirective.response.status, 201);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-dir-00000001', {token: ownerToken})).response.status, 404);
+  const healthProjectCommandAfterDirective = await call(env, '/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001', {token: ownerToken});
+  assert.equal(healthProjectCommandAfterDirective.response.status, 200);
+  assert.equal(healthProjectCommandAfterDirective.payload.status, 'OPEN');
+  assert.equal(healthProjectCommandAfterDirective.payload.deidentified, true);
+  assert.equal(healthProjectCommandAfterDirective.payload.clinical_advice, false);
+  assert.equal(healthProjectCommandAfterDirective.payload.file_uploaded, false);
+  assert.equal(healthProjectCommandAfterDirective.payload.live_storage, false);
+  assert.equal(healthProjectCommandAfterDirective.payload.catalog_published, false);
+  assert.equal(healthProjectCommandAfterDirective.payload.mark_paid, false);
+  assert.equal(healthProjectCommandAfterDirective.payload.emergency_dispatch, false);
+  assert.equal(healthProjectCommandAfterDirective.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes('PUBLISH_DIRECTIVE'), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes('RESOLVE_ISSUE'), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes('Ethical and Religious'), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes('erds-demo'), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes('end-of-life'), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes(healthChecksum), false);
+  assert.equal(JSON.stringify(healthProjectCommandAfterDirective.payload).includes(healthProject.payload.project_id), false);
   assert.equal(healthDirective.payload.status, 'PUBLISHED');
   assert.equal(healthDirective.payload.file_uploaded, false);
   const healthDirectiveDetail = await call(
@@ -24770,6 +24868,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       question_summary: 'What general Catholic ethical principles apply to ordinary versus extraordinary means in healthcare?'
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-prj-00000004').first(), null);
   assert.equal((await call(env, '/api/app/healthcare-ethics/findings?foo=1', {
     method: 'POST',
     token: buyer.token,

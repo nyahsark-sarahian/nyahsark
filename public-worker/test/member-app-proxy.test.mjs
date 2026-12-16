@@ -1347,6 +1347,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(translation), false);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/projects/);
+  assert.match(healthcare, /health-project-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/project/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directives/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directive/);
@@ -5079,6 +5080,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/translation/issue?foo=1'), env)).status, 404);
   const healthProjects = await proxyPublicRequest(request('/api/app/healthcare-ethics/projects'), env);
   assert.equal(healthProjects.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects?request_id=http-hlth-prj-00000001'), env)).status, 404);
+  const healthProjectCommand = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001'),
+    env
+  );
+  assert.equal(healthProjectCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/projects/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-hlth-prj-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects/command?request_id=http-hlth-prj-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects/command'), env)).status, 404);
+  const healthProjectsStill = await proxyPublicRequest(request('/api/app/healthcare-ethics/projects'), env);
+  assert.equal(healthProjectsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/projects');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

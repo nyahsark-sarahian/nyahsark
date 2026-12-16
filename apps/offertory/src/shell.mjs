@@ -1392,6 +1392,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (posted.one_time_pledged_cents != null && listed?.one_time_pledged_cents != null && Number(listed.one_time_pledged_cents) !== Number(posted.one_time_pledged_cents)) {
           throw new Error('Offertory app refused a charged budget.');
         }
+        if (posted.one_time_intent_count != null && listed?.one_time_intent_count != null && Number(listed.one_time_intent_count) !== Number(posted.one_time_intent_count)) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id), {year, annualBudgetCents});
         if (posted.budget_id && budget?.budget_id && budget.budget_id !== posted.budget_id) {
           throw new Error('Offertory app refused a charged budget.');
@@ -1412,6 +1415,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged budget.');
         }
         if (posted.one_time_pledged_cents != null && budget?.one_time_pledged_cents != null && Number(budget.one_time_pledged_cents) !== Number(posted.one_time_pledged_cents)) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
+        if (posted.one_time_intent_count != null && budget?.one_time_intent_count != null && Number(budget.one_time_intent_count) !== Number(posted.one_time_intent_count)) {
           throw new Error('Offertory app refused a charged budget.');
         }
         route = 'budget-record';

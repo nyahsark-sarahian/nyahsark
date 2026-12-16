@@ -8,7 +8,7 @@ import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
-import {archiveArtwork, getAdminArtwork} from './catalog.js';
+import {archiveArtwork, getAdminArtwork, restoreArtwork} from './catalog.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1151,6 +1151,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
+  '/api/app/orders/archive/restore',
   '/api/app/orders/apparel',
   '/api/app/orders/apparel/option',
   '/api/app/orders/apparel/check',
@@ -4528,6 +4529,63 @@ async function dispatchMember(request, env, url) {
       `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
        VALUES(?,?,'member_artwork_archive_command',?)`
     ).bind(archived.id, principal.subject, JSON.stringify({
+      request_id: body.request_id,
+      request_hash: requestHash,
+      projection
+    })).run();
+    return publicJson(projection, 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/orders/archive/restore') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Restore body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'artwork_id', 'expected_version',
+      'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Restore field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const restoreId = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    if (typeof body.request_id !== 'string' || !restoreId.test(body.request_id)) throw new HttpError(400, 'Request is invalid');
+    if (typeof body.artwork_id !== 'string' || !restoreId.test(body.artwork_id)) throw new HttpError(400, 'Artwork is invalid');
+    if (!Number.isSafeInteger(body.expected_version)) throw new HttpError(400, 'Expected version is invalid');
+    const requestHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({
+      request_id: body.request_id,
+      artwork_id: body.artwork_id,
+      expected_version: body.expected_version,
+      actor: principal.subject
+    }))))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const prior = await env.DB.prepare(
+      `SELECT details_json FROM catalog_audit_events
+       WHERE action='member_artwork_restore_command' AND json_extract(details_json,'$.request_id')=?
+       ORDER BY id DESC LIMIT 1`
+    ).bind(body.request_id).first();
+    if (prior?.details_json) {
+      const saved = JSON.parse(prior.details_json);
+      if (saved.request_hash !== requestHash) throw new HttpError(409, 'Restore retry conflicts with the original request');
+      return publicJson({...saved.projection, idempotent: true}, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+    }
+    const restored = await restoreArtwork(env.DB, body.artwork_id, body.expected_version, principal.subject);
+    const projection = {
+      artwork_id: restored.id,
+      state: restored.state,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      idempotent: false
+    };
+    await env.DB.prepare(
+      `INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
+       VALUES(?,?,'member_artwork_restore_command',?)`
+    ).bind(restored.id, principal.subject, JSON.stringify({
       request_id: body.request_id,
       request_hash: requestHash,
       projection

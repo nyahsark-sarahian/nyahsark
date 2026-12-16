@@ -287,6 +287,17 @@
       </label>
       <button class="button" type="submit">Archive draft</button>
     </form>
+    <form id="restore-form" class="panel">
+      <h2>Restore an archived draft</h2>
+      <p>Owner only. Returns one archived Catholic draft to draft. This does not publish the listing, take payment, or upload a photo.</p>
+      <label>Artwork
+        <input name="artwork_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Expected version
+        <input name="expected_version" type="number" required min="1" step="1" value="1">
+      </label>
+      <button class="button" type="submit">Restore draft</button>
+    </form>
     <form id="engraving-profile-form" class="panel">
       <h2>Save an engraving limit</h2>
       <p>Owner only. No payment and no photo.</p>

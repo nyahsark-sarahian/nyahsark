@@ -1202,6 +1202,97 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(archivedRead.response.status, 200);
   assert.equal(archivedRead.payload.state, 'archived');
   assert.equal(archivedRead.payload.catalog_published, false);
+  assert.equal((await call(env, '/api/app/orders/archive/restore?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-restore-query-1', artwork_id: 'http-art-arch1', expected_version: 1}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-restore-buyer-1', artwork_id: 'http-art-arch1', expected_version: 1}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'short', artwork_id: 'http-art-arch1', expected_version: 1}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-restore-miss-1', artwork_id: 'http-art-missing1', expected_version: 1}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-restore-hebr-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-restore-pay-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-restore-mail-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-restore-photo-1',
+      artwork_id: 'http-art-arch1',
+      expected_version: 1,
+      photo: 'draft.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-restore-stale-1', artwork_id: 'http-art-arch1', expected_version: 9}
+  })).response.status, 409);
+  const restoredDraft = await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-restore-0001', artwork_id: 'http-art-arch1', expected_version: 1}
+  });
+  assert.equal(restoredDraft.response.status, 201);
+  assert.equal(restoredDraft.payload.state, 'draft');
+  assert.equal(restoredDraft.payload.catalog_published, false);
+  assert.equal(restoredDraft.payload.payment_executed, false);
+  assert.equal(JSON.stringify(restoredDraft.payload).includes('content_hash'), false);
+  const replayedRestore = await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-restore-0001', artwork_id: 'http-art-arch1', expected_version: 1}
+  });
+  assert.equal(replayedRestore.response.status, 200);
+  assert.equal(replayedRestore.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/archive/restore', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-restore-0001', artwork_id: 'http-art-arch1', expected_version: 2}
+  })).response.status, 409);
+  const restoredRead = await call(env, '/api/app/orders/archive?artwork_id=http-art-arch1', {token: ownerToken});
+  assert.equal(restoredRead.response.status, 200);
+  assert.equal(restoredRead.payload.state, 'draft');
+  assert.equal(restoredRead.payload.catalog_published, false);
   assert.equal((await call(env, '/api/app/orders/engraving/profile', {token: buyer.token})).response.status, 400);
   const emptyApparel = await call(env, '/api/app/orders/apparel', {token: buyer.token});
   assert.equal(emptyApparel.response.status, 200);

@@ -558,6 +558,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/assessments': ['GET'],
       '/api/app/orders/disclosures': ['GET'],
       '/api/app/orders/archive': ['GET', 'POST'],
+      '/api/app/orders/archive/restore': ['POST'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
@@ -1414,6 +1415,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/assessments/review' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/archive' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/orders/archive/restore' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
@@ -2652,6 +2655,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const query = new URLSearchParams({artwork_id: artworkId});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/orders/archive/restore') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/orders/engraving/profile') {
     const profileCode = params.get('profile_code');

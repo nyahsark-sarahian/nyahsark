@@ -237,6 +237,14 @@
       </label>
       <button class="button" type="submit">Record consultation</button>
     </form>
+    <form id="review-escalation-read-form" class="panel">
+      <h2>Read a listing consultation</h2>
+      <p>Owner only. Reads a sandbox consultation that was already recorded. This does not show the note, decide a theological question, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read consultation</button>
+    </form>
     <section id="assessment-review-list" class="panel" data-state="empty">
       <h2>Listing assessment</h2>
       <p id="assessment-review-copy" data-surface-copy>No assessment is open. This does not approve or publish a listing.</p>

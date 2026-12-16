@@ -697,6 +697,27 @@ document.getElementById('review-escalation-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('review-escalation-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/review-escalations?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-escalation-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Consultation opened. The note stays hidden and no payment was taken.'
+        : (result?.error || 'The consultation could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('assessment-review-list-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

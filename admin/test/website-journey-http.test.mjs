@@ -923,6 +923,25 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       note: escalationNote
     }
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?request_id=http-escal-0001&assessment_id=http-assess-escal1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?request_id=http-escal-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?request_id=http-escal-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations?request_id=http-escal-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readEscalation = await call(env, '/api/app/orders/review-escalations?request_id=http-escal-0001', {token: ownerToken});
+  assert.equal(readEscalation.response.status, 200);
+  assert.equal(readEscalation.payload.found, true);
+  assert.equal(readEscalation.payload.stage, 'seller_clarification');
+  assert.equal(readEscalation.payload.outcome, 'requested');
+  assert.equal(readEscalation.payload.catalog_published, false);
+  assert.equal(readEscalation.payload.payment_executed, false);
+  assert.equal(readEscalation.payload.live_email_sent, false);
+  assert.equal(readEscalation.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readEscalation.payload).includes(escalationNote), false);
+  assert.equal(JSON.stringify(readEscalation.payload).includes('http-assess-escal1'), false);
+  assert.equal(JSON.stringify(readEscalation.payload).includes('assessment_id'), false);
+  assert.equal(JSON.stringify(readEscalation.payload).includes('escalation_id'), false);
+  assert.equal(JSON.stringify(readEscalation.payload).includes('note'), false);
+  assert.equal(JSON.stringify(readEscalation.payload).includes('Owner'), false);
   const escalationList = await call(env, '/api/app/orders/review-escalations?assessment_id=http-assess-escal1', {token: ownerToken});
   assert.equal(escalationList.response.status, 200);
   assert.equal(escalationList.payload.state, 'ready');

@@ -4495,7 +4495,7 @@ async function dispatchMember(request, env, url) {
       idempotent
     });
     if (request.method === 'GET') {
-      const allowed = new Set(['assessment_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+      const allowed = new Set(['assessment_id', 'request_id', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
       for (const key of url.searchParams.keys()) {
         if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
         if (!allowed.has(key)) throw new HttpError(404, 'Not found');
@@ -4503,6 +4503,29 @@ async function dispatchMember(request, env, url) {
       refuseReviewStorefront(url.searchParams.get('storefront_key') || url.searchParams.get('storefront'));
       if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
         throw new HttpError(400, 'Payment and live email stay off');
+      }
+      const requestId = url.searchParams.get('request_id');
+      if (requestId) {
+        if (url.searchParams.get('assessment_id') || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+        if (!reviewId.test(requestId)) throw new HttpError(404, 'Not found');
+        const prior = await env.DB.prepare(
+          `SELECT details_json FROM catalog_audit_events
+           WHERE action='member_review_escalation_command' AND json_extract(details_json,'$.request_id')=?
+           ORDER BY id DESC LIMIT 1`
+        ).bind(requestId).first();
+        let saved = null;
+        try { saved = prior?.details_json ? JSON.parse(prior.details_json) : null; } catch { saved = null; }
+        if (!saved?.projection || typeof saved.projection !== 'object') throw new HttpError(404, 'Consultation not found');
+        return publicJson({
+          found: true,
+          stage: saved.projection.stage === 'seller_clarification' ? 'seller_clarification' : 'unavailable',
+          outcome: saved.projection.outcome === 'requested' ? 'requested' : 'unavailable',
+          catalog_published: false,
+          payment_executed: false,
+          live_email_sent: false,
+          faith_inferred: false,
+          theology_decided: false
+        }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
       }
       const assessmentId = url.searchParams.get('assessment_id');
       if (!assessmentId) throw new HttpError(400, 'Assessment is required');

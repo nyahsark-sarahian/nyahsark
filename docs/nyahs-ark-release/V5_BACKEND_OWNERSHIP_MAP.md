@@ -188,6 +188,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic assessment review read | Catholic assessment review read | persona HTTP 1/1 |
 | Catholic draft save read | Catholic draft save read | persona HTTP 1/1 |
 | Catholic draft archive read | Catholic draft archive read | persona HTTP 1/1 |
+| Catholic consultation read | Catholic consultation read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

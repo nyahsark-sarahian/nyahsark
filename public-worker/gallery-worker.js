@@ -2707,6 +2707,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/review-escalations') {
     if ([...params].length === 0) return '';
+    const requestId = params.get('request_id');
+    if (requestId) {
+      if (params.getAll('request_id').length !== 1) return null;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+      if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+      return `?request_id=${encodeURIComponent(requestId)}`;
+    }
     const assessmentId = params.get('assessment_id');
     if (!assessmentId || params.getAll('assessment_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(assessmentId)) return null;

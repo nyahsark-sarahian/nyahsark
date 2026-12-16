@@ -645,6 +645,7 @@ export function createRosaryShell({session, client} = {}) {
         if (prayer.status === 'COMPLETED') throw new Error('This prayer session is already completed.');
         if (Number(prayer.bead_index) >= TOTAL_BEADS) throw new Error('Final bead reached. Complete this session.');
         const prayerId = prayer.session_id;
+        const priorBead = Number(prayer.bead_index) || 0;
         const advanced = rejectPrayerShape(rejectPrayerHardware(await client.advancePrayer({
           requestId: newRequestId('ros'),
           sessionId: prayerId
@@ -652,8 +653,14 @@ export function createRosaryShell({session, client} = {}) {
         if (advanced?.session_id && advanced.session_id !== prayerId) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (advanced?.bead_index != null && Number(advanced.bead_index) !== priorBead + 1) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(advanced.session_id || prayerId)), {status: 'ACTIVE', offline: true, advanced: true});
         if (prayer?.session_id && prayer.session_id !== prayerId) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer?.bead_index != null && Number(prayer.bead_index) !== priorBead + 1) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'pray';

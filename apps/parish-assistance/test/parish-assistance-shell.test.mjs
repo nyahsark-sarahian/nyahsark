@@ -2381,6 +2381,45 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
+test('Parish assistance completion refuses a status that is still submitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          status: 'SUBMITTED',
+          notices: [],
+          appointments: [],
+          status_events: []
+        };
+      },
+      async listMine() { return {items: []}; },
+      async recordStatus() {
+        return {event_id: 'status-event-bbbbbbbb', from_status: 'SUBMITTED', to_status: 'COMPLETED', faith_scope: 'CATHOLIC', live_email: false, emergency: false, aid_promised: false};
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {event_id: 'status-event-bbbbbbbb', from_status: 'ASSIGNED', to_status: 'COMPLETED', faith_scope: 'CATHOLIC', live_email: false, emergency: false, aid_promised: false};
+      }
+    }
+  });
+  await shell.openNotices('request-aaaaaaaa');
+  const completed = shell.completeRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await completed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
 test('Parish assistance completion refuses a non-Catholic status', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});
@@ -3578,6 +3617,34 @@ test('Parish assistance triage save refuses live email on the write', async () =
   const done = await saved;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance cancel refuses a status that cannot be cancelled', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {event_id: 'status-event-bbbbbbbb', from_status: 'COMPLETED', to_status: 'CANCELLED', faith_scope: 'CATHOLIC', live_email: false, emergency: false, aid_promised: false};
+      },
+      async listMine() {
+        reads += 1;
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'CANCELLED', live_email: false, emergency: false, aid_promised: false};
+      }
+    }
+  });
+  const cancelled = shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
   assert.equal(reads, 0);
 });
 

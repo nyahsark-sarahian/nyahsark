@@ -570,6 +570,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.faith_scope && recorded.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.from_status && !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(recorded.from_status)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
@@ -583,6 +586,9 @@ export function createParishAssistanceShell({session, client} = {}) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.faith_scope && selectedStatusEvent.faith_scope !== 'CATHOLIC') {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.from_status && !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(selectedStatusEvent.from_status)) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';
@@ -1108,6 +1114,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.faith_scope && recorded.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.from_status && recorded.from_status !== 'ASSIGNED' && recorded.from_status !== 'SCHEDULED') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(selected.request_id);
         assertRequestClosed(selected);
         const mine = assertRequestListClosed(await client.listMine());
@@ -1120,6 +1129,9 @@ export function createParishAssistanceShell({session, client} = {}) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.faith_scope && selectedStatusEvent.faith_scope !== 'CATHOLIC') {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.from_status && selectedStatusEvent.from_status !== 'ASSIGNED' && selectedStatusEvent.from_status !== 'SCHEDULED') {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';

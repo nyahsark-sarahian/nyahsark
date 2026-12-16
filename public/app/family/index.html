@@ -642,6 +642,14 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save reunion</button>
     </form>
+    <form id="family-reunion-location-read-form" class="panel">
+      <h2>Read a reunion location command</h2>
+      <p>Owner only. Reads a sandbox location proposal that was already saved. The proposal, reunion, family, and place stay hidden. Faith is not inferred and no payment runs.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read location command</button>
+    </form>
     <form id="location-form" class="panel" hidden>
       <h2>Propose a reunion location</h2>
       <input type="hidden" name="family_id">

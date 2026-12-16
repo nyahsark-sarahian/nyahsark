@@ -225,6 +225,7 @@
 | Family forum post read | Family forum post read | LOCAL_TESTED |
 | Family forum comment read | Family forum comment read | LOCAL_TESTED |
 | Family reunion command read | Family reunion command read | LOCAL_TESTED |
+| Family reunion location read | Family reunion location read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

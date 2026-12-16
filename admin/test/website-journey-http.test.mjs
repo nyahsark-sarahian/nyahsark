@@ -8274,6 +8274,34 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(proposal.response.status, 201);
   assert.equal(proposal.payload.location_label, 'HTTP lakeside');
+  assert.equal((await call(env, '/api/app/family/reunions/locations', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reunion-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readLocation = await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001', {token: ownerToken});
+  assert.equal(readLocation.response.status, 200);
+  assert.equal(readLocation.payload.found, true);
+  assert.equal(readLocation.payload.status, 'OPEN');
+  assert.equal(readLocation.payload.faith_inferred, false);
+  assert.equal(readLocation.payload.photo_attached, false);
+  assert.equal(readLocation.payload.live_email_sent, false);
+  assert.equal(readLocation.payload.payment_executed, false);
+  assert.equal(readLocation.payload.catalog_published, false);
+  assert.equal(readLocation.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readLocation.payload).includes(proposal.payload.proposal_id), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes(reunion.payload.reunion_id), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes('HTTP lakeside'), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes('proposal_id'), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes('reunion_id'), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes('location_label'), false);
+  assert.equal(JSON.stringify(readLocation.payload).includes('content_hash'), false);
   const proposalDetail = await call(
     env,
     `/api/app/family/reunions/location?proposal_id=${proposal.payload.proposal_id}`,
@@ -8314,6 +8342,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(reunionCommandStill.payload.status, 'PLANNING');
   assert.equal(JSON.stringify(reunionCommandStill.payload).includes('HTTP summer reunion'), false);
   assert.equal(JSON.stringify(reunionCommandStill.payload).includes('HTTP lakeside'), false);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-vote-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-rsvp-0001', {token: ownerToken})).response.status, 404);
+  const locationCommandStill = await call(env, '/api/app/family/reunions/locations?request_id=http-family-reu-loc-0001', {token: ownerToken});
+  assert.equal(locationCommandStill.response.status, 200);
+  assert.equal(locationCommandStill.payload.status, 'OPEN');
+  assert.equal(JSON.stringify(locationCommandStill.payload).includes('HTTP lakeside'), false);
   const reunionRsvpDetail = await call(
     env,
     `/api/app/family/reunions/rsvp?rsvp_id=${reunionRsvp.payload.rsvp_id}`,

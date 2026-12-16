@@ -2076,6 +2076,27 @@ document.getElementById('delay-ack-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('delay-ack-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/delays/acknowledge?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('delay-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Acknowledgement read. The notice stays hidden, no email was sent, and no money moved.'
+        : (result?.error || 'The acknowledgement could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadProofs() {
   const panel = document.getElementById('proof-list');
   if (!panel) return;

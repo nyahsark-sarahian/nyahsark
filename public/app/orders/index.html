@@ -781,6 +781,14 @@
       </label>
       <button class="button" type="submit">Acknowledge delay</button>
     </form>
+    <form id="delay-ack-read-form" class="panel">
+      <h2>Read a delay acknowledgement</h2>
+      <p>Owner only. Reads a sandbox acknowledgement that was already recorded. The notice stays hidden. No email is sent and no money moves.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read acknowledgement</button>
+    </form>
 
     <section id="proof-list" class="panel" data-state="empty">
       <h2>Quote proofs</h2>

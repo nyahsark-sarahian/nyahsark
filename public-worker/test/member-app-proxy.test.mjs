@@ -521,6 +521,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /apparel-option-read-form/);
   assert.match(orders, /engraving-profile-read-form/);
   assert.match(orders, /delay-read-form/);
+  assert.match(orders, /delay-ack-read-form/);
   assert.match(orders, /boundary-market-read-form/);
   assert.match(orders, /\/api\/app\/orders\/boundaries\/publication-target/);
   assert.match(orders, /Catholic target recorded/);
@@ -6163,6 +6164,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/delays/acknowledge?foo=1', {headers}), env)).status, 404);
+  const delayAckRead = await proxyPublicRequest(request('/api/app/orders/delays/acknowledge?request_id=http-delay-ack-0001', {headers}), env);
+  assert.equal(delayAckRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/delays/acknowledge');
+  assert.equal(new URL(observed.url).search, '?request_id=http-delay-ack-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/boundaries/catholic-only', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

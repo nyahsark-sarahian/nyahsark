@@ -597,7 +597,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/boundaries/publication-target': ['GET', 'POST'],
       '/api/app/orders/delays': ['GET', 'POST'],
       '/api/app/orders/delay': ['GET'],
-      '/api/app/orders/delays/acknowledge': ['POST'],
+      '/api/app/orders/delays/acknowledge': ['GET', 'POST'],
       '/api/app/orders/proofs': ['GET', 'POST'],
       '/api/app/orders/proofs/price': ['POST'],
       '/api/app/orders/proofs/approve': ['POST'],
@@ -2639,7 +2639,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/delays/acknowledge') {
-    return [...params].length === 0 ? '' : null;
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/delay') {
     const noticeId = params.get('notice_id');

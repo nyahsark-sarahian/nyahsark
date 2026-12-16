@@ -1562,19 +1562,19 @@ export function createMyWorksShell({
       return run(async () => {
         route = 'donation';
         const created = await client.createCharityIntent({requestId: newRequestId('myw')});
-        if (created.charged || created.payment_attempted || created.live_email || created.dispatch) {
+        if (created.charged || created.payment_attempted || created.commerce_checkout || created.live_email || created.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const listed = await client.listCharityIntents();
-        if (listed.charged || listed.payment_attempted || listed.live_email || listed.dispatch) {
+        if (listed.charged || listed.payment_attempted || listed.commerce_checkout || listed.live_email || listed.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         charityIntents = Array.isArray(listed.items) ? listed.items : [];
-        if (charityIntents.some((item) => item?.charged || item?.payment_attempted || item?.live_email || item?.dispatch)) {
+        if (charityIntents.some((item) => item?.charged || item?.payment_attempted || item?.commerce_checkout || item?.live_email || item?.dispatch)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedCharity = await client.getCharityIntent(created.charity_id || created.intent_id);
-        if (selectedCharity.charged || selectedCharity.payment_attempted || selectedCharity.live_email || selectedCharity.dispatch) {
+        if (selectedCharity.charged || selectedCharity.payment_attempted || selectedCharity.commerce_checkout || selectedCharity.live_email || selectedCharity.dispatch) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'donation';

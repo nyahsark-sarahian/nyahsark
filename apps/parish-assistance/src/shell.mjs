@@ -1539,13 +1539,20 @@ export function createParishAssistanceShell({session, client} = {}) {
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the accommodation need.');
         route = 'accommodation';
+        const sentNeed = text.normalize('NFKC').replace(/\s+/g, ' ');
         const created = rejectAccommodationWrite(await client.submitAccommodation({
           requestId: newRequestId('pas'),
           needSummary: text,
           preferredContact: 'in-app'
         }));
+        if (created.need_summary && created.need_summary !== sentNeed) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
         notes = '';
         accommodation = rejectAccommodationWrite(await client.getAccommodation(created.accommodation_id));
+        if (accommodation?.need_summary && accommodation.need_summary !== sentNeed) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
         route = 'accommodation';
         phase = 'success';
         status = 'Accommodation request submitted. Availability is not promised.';

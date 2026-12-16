@@ -218,6 +218,13 @@
       </label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <label>Resource request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read resource command</button>
+      <p class="form-note">The resource, public slug, title, and citation stay hidden. The license stays a license. A recorded review stays recorded.</p>
+    </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Research</h2>
       <p id="resource-list-copy" data-surface-copy>No public research citations are listed. Restricted research does not leak.</p>

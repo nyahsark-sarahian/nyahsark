@@ -32152,6 +32152,96 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(reviewCommandAfterResource.payload).includes('PUBLISH_RESOURCE'), false);
   assert.equal(JSON.stringify(reviewCommandAfterResource.payload).includes('PUBLISHED'), false);
   assert.equal(JSON.stringify(reviewCommandAfterResource.payload).includes('Catechism of the Catholic Church, nn. 50-73.'), false);
+  const seminaryResourceStored = await env.DB.prepare(
+    'SELECT action, result_json FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-res-000000001').first();
+  const seminaryResourcePrior = JSON.parse(seminaryResourceStored.result_json);
+  assert.equal(seminaryResourceStored.action, 'PUBLISH_RESOURCE');
+  assert.equal(seminaryResourcePrior.status, 'PUBLISHED');
+  assert.equal(seminaryResourcePrior.license_status, 'ACTIVE');
+  assert.equal(seminaryResourcePrior.access_class, 'PUBLIC');
+  assert.equal(seminaryResourcePrior.faith_scope, 'CATHOLIC');
+  assert.equal(seminaryResourcePrior.public_slug, 'ccc-excerpt-http');
+  assert.equal(seminaryResourcePrior.title, 'Catechism excerpt on revelation');
+  assert.equal(seminaryResourcePrior.citation, 'Catechism of the Catholic Church, nn. 50-73.');
+  assert.equal(seminaryResourcePrior.confession_content, undefined);
+  assert.equal(seminaryResourcePrior.eligibility_implied, undefined);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources?request_id=http-sfc-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resource?request_id=http-sfc-res-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSeminaryResourceCommand = await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001', {token: ownerToken});
+  assert.equal(readSeminaryResourceCommand.response.status, 200);
+  assert.equal(readSeminaryResourceCommand.payload.found, true);
+  assert.equal(readSeminaryResourceCommand.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(readSeminaryResourceCommand.payload.status, 'PUBLISHED');
+  assert.equal(readSeminaryResourceCommand.payload.license_status, 'ACTIVE');
+  assert.equal(readSeminaryResourceCommand.payload.access_class, 'PUBLIC');
+  assert.equal(readSeminaryResourceCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSeminaryResourceCommand.payload.eligibility_implied, false);
+  assert.equal(readSeminaryResourceCommand.payload.confession_content, false);
+  assert.equal(readSeminaryResourceCommand.payload.autonomous, false);
+  assert.equal(readSeminaryResourceCommand.payload.autonomous_theology, false);
+  assert.equal(readSeminaryResourceCommand.payload.teaching_authority, false);
+  assert.equal(readSeminaryResourceCommand.payload.canonical_outcome, false);
+  assert.equal(readSeminaryResourceCommand.payload.live_email, false);
+  assert.equal(readSeminaryResourceCommand.payload.live_email_sent, false);
+  assert.equal(readSeminaryResourceCommand.payload.internal_notes_exposed, false);
+  assert.equal(readSeminaryResourceCommand.payload.public, false);
+  assert.equal(readSeminaryResourceCommand.payload.faith_inferred, false);
+  assert.equal(readSeminaryResourceCommand.payload.photo_attached, false);
+  assert.equal(readSeminaryResourceCommand.payload.payment_executed, false);
+  assert.equal(readSeminaryResourceCommand.payload.catalog_published, false);
+  assert.equal(readSeminaryResourceCommand.payload.theology_decided, false);
+  assert.equal(readSeminaryResourceCommand.payload.mark_paid, false);
+  assert.equal(readSeminaryResourceCommand.payload.emergency_dispatch, false);
+  assert.equal(readSeminaryResourceCommand.payload.identity_verified, false);
+  assert.equal(readSeminaryResourceCommand.payload.kyc_live, false);
+  assert.equal(readSeminaryResourceCommand.payload.payments_enabled, false);
+  assert.equal(readSeminaryResourceCommand.payload.file_uploaded, false);
+  assert.equal(readSeminaryResourceCommand.payload.live_storage, false);
+  assert.equal(readSeminaryResourceCommand.payload.money_moved, false);
+  assert.equal(readSeminaryResourceCommand.payload.can_publish, false);
+  assert.equal(readSeminaryResourceCommand.payload.resource_id, undefined);
+  assert.equal(readSeminaryResourceCommand.payload.public_slug, undefined);
+  assert.equal(readSeminaryResourceCommand.payload.title, undefined);
+  assert.equal(readSeminaryResourceCommand.payload.citation, undefined);
+  assert.equal(readSeminaryResourceCommand.payload.content_hash, undefined);
+  assert.equal(readSeminaryResourceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenSeminaryResource = JSON.stringify(readSeminaryResourceCommand.payload);
+  assert.equal(hiddenSeminaryResource.includes(publicResource.payload.resource_id), false);
+  assert.equal(hiddenSeminaryResource.includes('ccc-excerpt-http'), false);
+  assert.equal(hiddenSeminaryResource.includes('Catechism excerpt on revelation'), false);
+  assert.equal(hiddenSeminaryResource.includes('Catechism of the Catholic Church, nn. 50-73.'), false);
+  assert.equal(hiddenSeminaryResource.includes('ENROLL_LEARNER'), false);
+  assert.equal(hiddenSeminaryResource.includes('RECORD_REVIEW'), false);
+  assert.equal(hiddenSeminaryResource.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenSeminaryResource.includes('"status":"ACTIVE"'), false);
+  const seminaryResourceList = await call(env, '/api/app/seminary-formation/resources', {token: buyer.token});
+  assert.equal(seminaryResourceList.response.status, 200);
+  const publicSeminaryResourceItem = seminaryResourceList.payload.items.find((item) => item.title === 'Catechism excerpt on revelation');
+  assert.equal(publicSeminaryResourceItem.public_slug, 'ccc-excerpt-http');
+  assert.equal(publicSeminaryResourceItem.license_status, 'ACTIVE');
+  assert.equal(publicSeminaryResourceItem.access_class, 'PUBLIC');
+  assert.equal(publicSeminaryResourceItem.status, 'PUBLISHED');
+  assert.equal('citation' in publicSeminaryResourceItem, false);
+  const reviewCommandAfterResourceRead = await call(env, '/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001', {token: ownerToken});
+  assert.equal(reviewCommandAfterResourceRead.response.status, 200);
+  assert.equal(reviewCommandAfterResourceRead.payload.action, 'RECORD_REVIEW');
+  assert.equal(reviewCommandAfterResourceRead.payload.status, 'RECORDED');
+  assert.equal(reviewCommandAfterResourceRead.payload.ai_completed, false);
+  assert.equal(JSON.stringify(reviewCommandAfterResourceRead.payload).includes('PUBLISH_RESOURCE'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterResourceRead.payload).includes('PUBLISHED'), false);
   const publicResourceDetail = await call(
     env,
     `/api/app/seminary-formation/resource?resource_id=${publicResource.payload.resource_id}`,
@@ -32178,6 +32268,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal((await call(env, '/api/app/seminary-formation/resources', {token: buyer.token})).payload.items.some(
     (item) => item.resource_id === restrictedResource.payload.resource_id
   ), false);
+  const readRestrictedSeminaryResource = await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000002', {token: ownerToken});
+  assert.equal(readRestrictedSeminaryResource.response.status, 200);
+  assert.equal(readRestrictedSeminaryResource.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(readRestrictedSeminaryResource.payload.status, 'PUBLISHED');
+  assert.equal(readRestrictedSeminaryResource.payload.license_status, 'ACTIVE');
+  assert.equal(readRestrictedSeminaryResource.payload.access_class, 'RESTRICTED');
+  const hiddenRestrictedSeminaryResource = JSON.stringify(readRestrictedSeminaryResource.payload);
+  assert.equal(hiddenRestrictedSeminaryResource.includes(restrictedResource.payload.resource_id), false);
+  assert.equal(hiddenRestrictedSeminaryResource.includes('restricted-archive-http'), false);
+  assert.equal(hiddenRestrictedSeminaryResource.includes('Restricted seminary archive note'), false);
+  assert.equal(hiddenRestrictedSeminaryResource.includes('Internal formation archive, unpublished.'), false);
+  assert.equal(hiddenRestrictedSeminaryResource.includes('ENROLL_LEARNER'), false);
+  assert.equal(hiddenRestrictedSeminaryResource.includes('"status":"ACTIVE"'), false);
   assert.equal((await call(env, '/api/app/seminary-formation/resources', {
     method: 'POST',
     token: buyer.token,
@@ -32190,6 +32293,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       access_class: 'PUBLIC'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seminary_formation_commands WHERE request_id=?'
+  ).bind('http-sfc-res-000000003').first(), null);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000003', {token: ownerToken})).response.status, 404);
   assert.equal((await call(
     env,
     `/api/app/seminary-formation/program?program_id=${seminaryProgram.payload.program_id}&storefront_key=HEBREW_JEWISH`,

@@ -550,6 +550,27 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const resourceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/resources/command?request_id=${encodeURIComponent(resourceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resource command read. The resource, public slug, title, and citation stay hidden. The license stays a license. A recorded review stays recorded.'
+        : (payload?.error || 'The resource command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1508,6 +1508,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /assignment-command-read-form/);
   assert.match(seminary, /submission-command-read-form/);
   assert.match(seminary, /review-command-read-form/);
+  assert.match(seminary, /resource-command-read-form/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/program/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/enrollments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
@@ -6276,6 +6277,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?review_id=sfc-rev-review-00000000001');
   const seminaryResources = await proxyPublicRequest(request('/api/app/seminary-formation/resources'), env);
   assert.equal(seminaryResources.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/resources');
+  assert.equal(new URL(observed.url).search, '');
+  const seminaryResourceCommand = await proxyPublicRequest(request('/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001'), env);
+  assert.equal(seminaryResourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/resources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sfc-res-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/resources/command?request_id=http-sfc-res-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/resources/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/resources?request_id=http-sfc-res-000000001'), env)).status, 404);
+  const seminaryResourcesStill = await proxyPublicRequest(request('/api/app/seminary-formation/resources'), env);
+  assert.equal(seminaryResourcesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/resources');
+  assert.equal(new URL(observed.url).search, '');
   const seminaryResourceSearch = await proxyPublicRequest(
     request('/api/app/seminary-formation/resources?q=Catechism'),
     env

@@ -31,6 +31,22 @@ const MYSTERY_SET = {
 };
 export const TOTAL_BEADS = 59;
 
+function rejectRosarySettings(row) {
+  if (row?.preferred_language && row.preferred_language !== 'en') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.reminders?.enabled === true) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  return row;
+}
+
 function rejectLiveReminder(saved) {
   if (saved?.live_email || saved?.enabled || saved?.delivery_guaranteed || saved?.hardware || (saved?.channel && saved.channel !== 'NONE')) {
     throw new Error('Rosary app refused a live reminder channel.');
@@ -1550,11 +1566,13 @@ export function createRosaryShell({session, client} = {}) {
         if (saved.live_email || saved.delivery_guaranteed || saved.hardware || saved.reminders?.channel !== 'NONE' || saved.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        rejectRosarySettings(saved);
         assertSettingsSaveClosed(saved);
         settings = await client.getSettings();
         if (settings.live_email || settings.delivery_guaranteed || settings.hardware || settings.reminders?.channel !== 'NONE' || settings.hebrew_yiddish_approved) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        rejectRosarySettings(settings);
         assertSettingsSaveClosed(settings);
         reminders = settings.reminders || reminders;
         route = 'settings';

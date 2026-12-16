@@ -4105,6 +4105,60 @@ test('Parish assistance referral reload refuses a different triage request', asy
   assert.equal(reads, 1);
 });
 
+test('Parish assistance referral reload refuses a different referral', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideTriage() {
+        return {decision_id: 'dec-aaaaaaaa', status: 'RECORDED', faith_scope: 'CATHOLIC', autonomous: false, aid_promised: false, emergency: false, live_email: false};
+      },
+      async createReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          triage_request_id: 'triage-aaaaaaaa',
+          status: 'PENDING_CONSENT',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async getReferral() {
+        reads += 1;
+        return {
+          referral_id: 'ref-other',
+          triage_request_id: 'triage-aaaaaaaa',
+          status: 'PENDING_CONSENT',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  await shell.decideTriage();
+  const created = shell.createReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance referral create refuses a different consent version', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

@@ -1883,7 +1883,10 @@ export function createOffertoryShell({client, session} = {}) {
         if (recorded?.plan_id && recorded.plan_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.', 'OPEN', {lastPaymentStatus: 'FAILED'});
+        await refreshPlanList(value, 'Last provider payment failed. Nothing extra was charged.', 'OPEN', {
+          lastPaymentStatus: 'FAILED',
+          amountCents: recorded.amount_cents
+        });
         if (selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== 'FAILED') {
           throw new Error('Offertory app refused a charged or emailed response');
         }

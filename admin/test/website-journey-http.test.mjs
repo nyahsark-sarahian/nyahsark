@@ -8740,6 +8740,39 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(archiveRecord.payload.live_storage, false);
   assert.equal(archiveRecord.payload.faith_inferred, false);
   assert.equal('object_key' in archiveRecord.payload, false);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-ballot-vote-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-0001&object_key=notes/marriage.txt', {token: ownerToken})).response.status, 400);
+  const readArchive = await call(env, '/api/app/family/archive?request_id=http-family-archive-0001', {token: ownerToken});
+  assert.equal(readArchive.response.status, 200);
+  assert.equal(readArchive.payload.found, true);
+  assert.equal(readArchive.payload.record_type, 'MARRIAGE');
+  assert.equal(readArchive.payload.status, 'ACTIVE');
+  assert.equal(readArchive.payload.file_uploaded, false);
+  assert.equal(readArchive.payload.live_storage, false);
+  assert.equal(readArchive.payload.faith_inferred, false);
+  assert.equal(readArchive.payload.photo_attached, false);
+  assert.equal(readArchive.payload.live_email_sent, false);
+  assert.equal(readArchive.payload.payment_executed, false);
+  assert.equal(readArchive.payload.catalog_published, false);
+  assert.equal(readArchive.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readArchive.payload).includes(archiveRecord.payload.record_id), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('HTTP marriage note'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('Recorded from family memory'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('record_id'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('note'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('object_key'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('uploaded_by_subject'), false);
+  assert.equal(JSON.stringify(readArchive.payload).includes('content_hash'), false);
   const archiveDetail = await call(
     env,
     `/api/app/family/archive/record?record_id=${archiveRecord.payload.record_id}`,
@@ -8778,6 +8811,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(diploma.response.status, 201);
   assert.equal(diploma.payload.record_type, 'DIPLOMA');
+  const readDiploma = await call(env, '/api/app/family/archive?request_id=http-family-archive-diploma', {token: ownerToken});
+  assert.equal(readDiploma.response.status, 200);
+  assert.equal(readDiploma.payload.record_type, 'DIPLOMA');
+  assert.equal(readDiploma.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(readDiploma.payload).includes('HTTP diploma note'), false);
+  const marriageStill = await call(env, '/api/app/family/archive?request_id=http-family-archive-0001', {token: ownerToken});
+  assert.equal(marriageStill.response.status, 200);
+  assert.equal(marriageStill.payload.record_type, 'MARRIAGE');
+  assert.equal((await call(env, '/api/app/family/archive?request_id=http-family-archive-photo', {token: ownerToken})).response.status, 404);
   assert.equal(diploma.payload.file_uploaded, false);
   assert.equal(diploma.payload.live_storage, false);
   assert.equal('object_key' in diploma.payload, false);

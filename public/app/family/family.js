@@ -2539,6 +2539,27 @@ ballotVoteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-archive-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/archive?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('archive-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Archive command read. The record, family, and title stay hidden. No file was uploaded. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The archive record could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 archiveForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = archiveForm.querySelector('button[type="submit"]');

@@ -1860,6 +1860,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         rejectQuestionShape(created, {review: 'SUBMITTED', delivered: false});
+        if (created.question_text && created.question_text !== text) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         questionText = '';
         const listed = await client.listQuestions();
         if (listed.autonomous_answer || listed.dispatch || listed.live_email || !listed.human_review) {
@@ -1888,6 +1891,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (created.intention_id && selectedQuestion?.intention_id && selectedQuestion.intention_id !== created.intention_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedQuestion?.question_text && selectedQuestion.question_text !== text) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'question';

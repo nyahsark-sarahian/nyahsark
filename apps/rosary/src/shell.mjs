@@ -930,18 +930,25 @@ export function createRosaryShell({session, client} = {}) {
       return run(async () => {
         const name = String(groupName || '').trim();
         if (!name) throw new Error('Enter a group name.');
+        const slug = slugFromName(name);
         route = 'group';
         const created = rejectGroupKind(rejectGroupWrite(await client.createGroup({
           requestId: newRequestId('ros'),
-          publicSlug: slugFromName(name),
+          publicSlug: slug,
           displayName: name
         })), 'PRIVATE');
         rejectGroupName(created, name);
+        if (created.public_slug && created.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'PRIVATE');
         rejectGroupName(listed, name);
+        if (listed?.public_slug && listed.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
@@ -956,6 +963,9 @@ export function createRosaryShell({session, client} = {}) {
         if (created.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== created.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (selectedGroup?.public_slug && selectedGroup.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Private group created. Hardware stays unavailable.';
@@ -964,19 +974,26 @@ export function createRosaryShell({session, client} = {}) {
     async createOrganizationGroup() {
       return run(async () => {
         const name = String(groupName || '').trim() || 'Local organization circle';
+        const slug = `${slugFromName(name)}-org`;
         route = 'group';
         const created = rejectGroupKind(rejectGroupWrite(await client.createGroup({
           requestId: newRequestId('ros'),
-          publicSlug: `${slugFromName(name)}-org`,
+          publicSlug: slug,
           displayName: `${name} org`,
           groupKind: 'ORGANIZATION'
         })), 'ORGANIZATION');
         rejectGroupName(created, `${name} org`);
+        if (created.public_slug && created.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'ORGANIZATION');
         rejectGroupName(listed, `${name} org`);
+        if (listed?.public_slug && listed.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
@@ -991,6 +1008,9 @@ export function createRosaryShell({session, client} = {}) {
         if (created.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== created.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (selectedGroup?.public_slug && selectedGroup.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Organization group created. Hardware stays unavailable.';
@@ -999,19 +1019,26 @@ export function createRosaryShell({session, client} = {}) {
     async createParishGroup() {
       return run(async () => {
         const name = String(groupName || '').trim() || 'Local parish circle';
+        const slug = `${slugFromName(name)}-parish`;
         route = 'group';
         const created = rejectGroupKind(rejectGroupWrite(await client.createGroup({
           requestId: newRequestId('ros'),
-          publicSlug: `${slugFromName(name)}-parish`,
+          publicSlug: slug,
           displayName: `${name} parish`,
           groupKind: 'PARISH'
         })), 'PARISH');
         rejectGroupName(created, `${name} parish`);
+        if (created.public_slug && created.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'PARISH');
         rejectGroupName(listed, `${name} parish`);
+        if (listed?.public_slug && listed.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
@@ -1026,6 +1053,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         if (created.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== created.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (selectedGroup?.public_slug && selectedGroup.public_slug !== slug) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         route = 'group';

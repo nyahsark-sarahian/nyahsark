@@ -107,6 +107,14 @@
       </label>
       <button class="button" type="submit">Submit request</button>
     </form>
+    <form id="request-command-read-form" class="panel">
+      <h2>Read a request command</h2>
+      <p>Owner only. Reads a sandbox sacramental appointment request that was already recorded. An offering stays off this read. The request list stays a list. The request, offering, candidate names, and preference window stay hidden. This submitted request is not published and it is not an offering. Appointment is not implied. Eligibility is not implied. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read request command</button>
+    </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your requests</h2>
       <p id="request-list-copy" data-surface-copy>No sacramental appointment requests are listed. Appointment is not implied.</p>

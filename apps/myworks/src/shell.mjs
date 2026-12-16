@@ -1017,17 +1017,21 @@ export function createMyWorksShell({
         const text = String(notes || '').trim();
         if (!text) throw new Error('Describe the request before submitting.');
         const sentSummary = text.normalize('NFKC').replace(/\s+/g, ' ');
+        const sentAuthority = 'Requesting for a household member with their consent. No dispatch.';
         const created = rejectPastoralWrite(await client.createRequest({
           requestId: newRequestId('myw'),
           category: 'HOMEBOUND_COMMUNION',
           summary: text,
           forSelf: false,
-          authorityNote: 'Requesting for a household member with their consent. No dispatch.'
+          authorityNote: sentAuthority
         }), {status: 'SUBMITTED', forSelf: false});
         if (created.summary && created.summary !== sentSummary) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (created.category && created.category !== 'HOMEBOUND_COMMUNION') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.authority_note && created.authority_note !== sentAuthority) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         notes = '';
@@ -1042,6 +1046,9 @@ export function createMyWorksShell({
         if (matched?.category && matched.category !== 'HOMEBOUND_COMMUNION') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (matched?.authority_note && matched.authority_note !== sentAuthority) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: false});
         if (created.request_id && selectedRequest?.request_id && selectedRequest.request_id !== created.request_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -1050,6 +1057,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedRequest?.category && selectedRequest.category !== 'HOMEBOUND_COMMUNION') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedRequest?.authority_note && selectedRequest.authority_note !== sentAuthority) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedRequest = {

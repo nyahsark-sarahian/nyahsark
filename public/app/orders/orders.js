@@ -2391,6 +2391,27 @@ document.getElementById('tax-profile-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('tax-profile-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/tax-profiles?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('proof-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Tax profile read. The rate stays hidden and no payment was taken.'
+        : (result?.error || 'The tax profile could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('checkout-context-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -3240,6 +3240,24 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedTax.payload.idempotent, false);
   assert.equal('rate_bps' in savedTax.payload, false);
   assert.equal(JSON.stringify(savedTax.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles?request_id=http-tax-prof-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles?request_id=http-tax-prof-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles?request_id=http-tax-prof-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/tax-profiles?request_id=http-tax-prof-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readTax = await call(env, '/api/app/orders/tax-profiles?request_id=http-tax-prof-0001', {token: ownerToken});
+  assert.equal(readTax.response.status, 200);
+  assert.equal(readTax.payload.found, true);
+  assert.equal(readTax.payload.region_code, 'US-PA');
+  assert.equal(readTax.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readTax.payload.rate_returned, false);
+  assert.equal(readTax.payload.payment_executed, false);
+  assert.equal(readTax.payload.live_email_sent, false);
+  assert.equal(readTax.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readTax.payload).includes('600'), false);
+  assert.equal(JSON.stringify(readTax.payload).includes('rate_bps'), false);
+  assert.equal(JSON.stringify(readTax.payload).includes('tax_profile_id'), false);
+  assert.equal(JSON.stringify(readTax.payload).includes('content_hash'), false);
   const taxReplay = await call(env, '/api/app/orders/tax-profiles', {
     method: 'POST',
     token: ownerToken,

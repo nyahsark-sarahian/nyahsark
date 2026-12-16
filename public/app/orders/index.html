@@ -915,6 +915,14 @@
       </label>
       <button class="button" type="submit">Save tax profile</button>
     </form>
+    <form id="tax-profile-read-form" class="panel">
+      <h2>Read a saved tax profile</h2>
+      <p>Owner only. Reads a sandbox profile that was already recorded. The rate stays hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read tax profile</button>
+    </form>
     <form id="checkout-context-form" class="panel">
       <h2>Open a checkout context</h2>
       <p>Owner only. Opens one Catholic checkout from a saved shipping option and tax profile. Merchandise, shipping, tax, and the total stay off the confirmation. No payment is taken.</p>

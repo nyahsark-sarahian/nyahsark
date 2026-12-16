@@ -144,6 +144,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic quote approval read | `GET /api/app/orders/proofs/approve?request_id=` | LOCAL_TESTED |
 | Catholic quote bind read | `GET /api/app/orders/proofs/bind?request_id=` | LOCAL_TESTED |
 | Catholic shipping option read | `GET /api/app/orders/shipping-options?request_id=` | LOCAL_TESTED |
+| Catholic tax profile read | `GET /api/app/orders/tax-profiles?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

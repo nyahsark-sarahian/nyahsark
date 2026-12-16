@@ -13401,6 +13401,50 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       program_id: publishedProgram.payload.program_id
     }
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-skp-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ipack-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readEnrollment = await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001', {token: ownerToken});
+  assert.equal(readEnrollment.response.status, 200);
+  assert.equal(readEnrollment.payload.found, true);
+  assert.equal(readEnrollment.payload.status, 'ENROLLED');
+  assert.equal(readEnrollment.payload.faith_inferred, false);
+  assert.equal(readEnrollment.payload.catalog_published, false);
+  assert.equal(readEnrollment.payload.emergency_dispatch, false);
+  assert.equal(readEnrollment.payload.identity_verified, false);
+  assert.equal(readEnrollment.payload.live_email_sent, false);
+  assert.equal(readEnrollment.payload.photo_attached, false);
+  assert.equal(readEnrollment.payload.payment_executed, false);
+  assert.equal(readEnrollment.payload.mark_paid, false);
+  assert.equal(readEnrollment.payload.theology_decided, false);
+  assert.equal('enrollment_id' in readEnrollment.payload, false);
+  assert.equal('program_id' in readEnrollment.payload, false);
+  assert.equal('participant_id' in readEnrollment.payload, false);
+  assert.equal('faith_scope' in readEnrollment.payload, false);
+  assert.equal(JSON.stringify(readEnrollment.payload).includes(enrolled.payload.enrollment_id), false);
+  assert.equal(JSON.stringify(readEnrollment.payload).includes(publishedProgram.payload.program_id), false);
+  assert.equal(JSON.stringify(readEnrollment.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readEnrollment.payload).includes('CATHOLIC'), false);
+  const enrollmentsStill = await call(env, '/api/app/artisan/skills/enrollments', {token: maker.token});
+  assert.equal(enrollmentsStill.response.status, 200);
+  assert.equal(enrollmentsStill.payload.state, 'ready');
+  const enrollmentStill = await call(
+    env,
+    `/api/app/artisan/skills/enrollment?enrollment_id=${enrolled.payload.enrollment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(enrollmentStill.response.status, 200);
+  assert.equal(enrollmentStill.payload.program_id, publishedProgram.payload.program_id);
   assert.equal((await call(env, '/api/app/artisan/skills/program', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/skills/program?program_id=artisan-skp-missing-program-01', {token: maker.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/skills/enrollment', {token: maker.token})).response.status, 400);
@@ -13576,6 +13620,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(recordedProgress.response.status, 201);
   assert.equal(recordedProgress.payload.status, 'STARTED');
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-skg-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-skm-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-skg-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-skg-00003', {token: ownerToken})).response.status, 404);
+  const enrollmentAfterProgress = await call(env, '/api/app/artisan/skills/enrollments?request_id=http-artisan-ske-00001', {token: ownerToken});
+  assert.equal(enrollmentAfterProgress.response.status, 200);
+  assert.equal(enrollmentAfterProgress.payload.status, 'ENROLLED');
+  assert.equal(enrollmentAfterProgress.payload.catalog_published, false);
+  assert.equal(enrollmentAfterProgress.payload.faith_inferred, false);
+  assert.equal(JSON.stringify(enrollmentAfterProgress.payload).includes(enrolled.payload.enrollment_id), false);
+  assert.equal(JSON.stringify(enrollmentAfterProgress.payload).includes(recordedProgress.payload.progress_id), false);
+  assert.equal(JSON.stringify(enrollmentAfterProgress.payload).includes(addedModule.payload.module_id), false);
   assert.equal(recordedProgress.payload.punitive_grading, false);
   assert.equal(recordedProgress.payload.self, true);
   assert.equal('grade_score' in recordedProgress.payload, false);

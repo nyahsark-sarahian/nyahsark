@@ -573,6 +573,14 @@
       <h2>Skills enrollment list</h2>
       <p id="skills-enrollment-list-copy" data-surface-copy>No skills enrollments are listed yet.</p>
     </section>
+    <form id="skills-enrollment-command-read-form" class="panel">
+      <h2>Read a skills enrollment command</h2>
+      <p>Owner only. Reads a sandbox skills enrollment that was already recorded. A program, a module, and module progress stay off this read. The enrollment, program, and participant stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The enrollment list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read enrollment</button>
+    </form>
     <section id="skills-enrollment-history" class="panel" data-state="empty">
       <h2>Skills enrollment</h2>
       <p id="skills-enrollment-history-copy" data-surface-copy>No skills enrollment is open.</p>

@@ -1227,6 +1227,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /resource-command-read-form/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/resource/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guides/);
+  assert.match(toolkit, /guide-command-read-form/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guide/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/requests/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/request/);
@@ -4343,6 +4344,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?resource_id=pct-res-resource-000000001');
   const toolkitGuides = await proxyPublicRequest(request('/api/app/support-toolkit/guides'), env);
   assert.equal(toolkitGuides.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/guides?request_id=http-pct-gde-0000001'), env)).status, 404);
+  const toolkitGuideCommand = await proxyPublicRequest(
+    request('/api/app/support-toolkit/guides/command?request_id=http-pct-gde-0000001'),
+    env
+  );
+  assert.equal(toolkitGuideCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/guides/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-pct-gde-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/guides/command?request_id=http-pct-gde-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/guides/command'), env)).status, 404);
+  const toolkitGuidesStill = await proxyPublicRequest(request('/api/app/support-toolkit/guides'), env);
+  assert.equal(toolkitGuidesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/guides');
+  assert.equal(new URL(observed.url).search, '');
   const toolkitGuide = await proxyPublicRequest(
     request('/api/app/support-toolkit/guide?guide_id=pct-gde-guidance-000000001'),
     env

@@ -317,6 +317,7 @@
 | Cyber coach guidance command read | Cyber coach guidance command read | LOCAL_TESTED |
 | Cyber coach check command read | Cyber coach check command read | LOCAL_TESTED |
 | Support toolkit resource command read | Support toolkit resource command read | LOCAL_TESTED |
+| Support toolkit guide command read | Support toolkit guide command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

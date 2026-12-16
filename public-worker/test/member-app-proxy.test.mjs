@@ -1266,6 +1266,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /source-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/source/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/reviews/);
+  assert.match(factChecker, /review-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/review/);
   assert.match(factChecker, /This is not autonomous theology/);
   assert.match(factChecker, /Software has no teaching authority/);
@@ -4578,6 +4579,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?authority_source_id=fac-src-source-000000000001');
   const factReviews = await proxyPublicRequest(request('/api/app/fact-checker/reviews'), env);
   assert.equal(factReviews.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews?request_id=http-fac-rev-0000001'), env)).status, 404);
+  const factReviewCommand = await proxyPublicRequest(
+    request('/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001'),
+    env
+  );
+  assert.equal(factReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/reviews/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fac-rev-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews/command'), env)).status, 404);
+  const factReviewsStill = await proxyPublicRequest(request('/api/app/fact-checker/reviews'), env);
+  assert.equal(factReviewsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/reviews');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

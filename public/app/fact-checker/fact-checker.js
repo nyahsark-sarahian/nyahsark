@@ -258,6 +258,27 @@ document.getElementById('publish-source-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/fact-checker/reviews/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Review command read. The review, claim, reviewer, source, and decision summary stay hidden. This recorded review is not published. AI is not authorized. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The review command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

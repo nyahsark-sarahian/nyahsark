@@ -21621,6 +21621,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       decision_summary: 'Human-recorded supporting locator. Autonomous theology is off.'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM fact_checker_commands WHERE request_id=?'
+  ).bind('http-fac-rev-0000001').first(), null);
   const factReview = await call(env, '/api/app/fact-checker/reviews', {
     method: 'POST',
     token: ownerToken,
@@ -21651,6 +21654,76 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(factReview.payload.status, 'RECORDED');
   assert.equal(factReview.payload.ai_authorized, false);
   assert.equal(factReview.payload.autonomous_theology, false);
+  const storedReviewCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM fact_checker_commands WHERE request_id=?'
+  ).bind('http-fac-rev-0000001').first();
+  assert.equal(storedReviewCommand.action, 'RECORD_REVIEW');
+  assert.equal(JSON.parse(storedReviewCommand.result_json).status, 'RECORDED');
+  assert.equal(JSON.parse(storedReviewCommand.result_json).evidence_stance, 'SUPPORTING');
+  assert.equal(JSON.parse(storedReviewCommand.result_json).ai_authorized, false);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=missing-fac-rev-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews?request_id=http-fac-rev-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/review?request_id=http-fac-rev-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-src-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-clm-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readReviewCommand = await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001', {token: ownerToken});
+  assert.equal(readReviewCommand.response.status, 200);
+  assert.equal(readReviewCommand.payload.found, true);
+  assert.equal(readReviewCommand.payload.status, 'RECORDED');
+  assert.equal(readReviewCommand.payload.evidence_stance, 'SUPPORTING');
+  assert.equal(readReviewCommand.payload.ai_authorized, false);
+  assert.equal(readReviewCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readReviewCommand.payload.autonomous_theology, false);
+  assert.equal(readReviewCommand.payload.teaching_authority, false);
+  assert.equal(readReviewCommand.payload.can_publish, false);
+  assert.equal(readReviewCommand.payload.file_uploaded, false);
+  assert.equal(readReviewCommand.payload.live_storage, false);
+  assert.equal(readReviewCommand.payload.kyc_live, false);
+  assert.equal(readReviewCommand.payload.payments_enabled, false);
+  assert.equal(readReviewCommand.payload.emergency_dispatch, false);
+  assert.equal(readReviewCommand.payload.identity_verified, false);
+  assert.equal(readReviewCommand.payload.live_email_sent, false);
+  assert.equal(readReviewCommand.payload.faith_inferred, false);
+  assert.equal(readReviewCommand.payload.photo_attached, false);
+  assert.equal(readReviewCommand.payload.payment_executed, false);
+  assert.equal(readReviewCommand.payload.catalog_published, false);
+  assert.equal(readReviewCommand.payload.mark_paid, false);
+  assert.equal(readReviewCommand.payload.theology_decided, false);
+  assert.equal(readReviewCommand.payload.review_id, undefined);
+  assert.equal(readReviewCommand.payload.claim_id, undefined);
+  assert.equal(readReviewCommand.payload.reviewer_subject, undefined);
+  assert.equal(readReviewCommand.payload.authority_source_id, undefined);
+  assert.equal(readReviewCommand.payload.decision_summary, undefined);
+  assert.equal(readReviewCommand.payload.uncertainty_note, undefined);
+  assert.equal(readReviewCommand.payload.content_hash, undefined);
+  assert.equal(readReviewCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes(factReview.payload.review_id), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes(factClaim.payload.claim_id), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes(factSource.payload.authority_source_id), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes('Human-recorded'), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes('SUBMIT_CLAIM'), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes('PUBLISH_SOURCE'), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes('CATALOG_APPROVED'), false);
+  assert.equal(JSON.stringify(readReviewCommand.payload).includes('IN_REVIEW'), false);
+  const factReviewListCommandStill = await call(env, '/api/app/fact-checker/reviews', {token: ownerToken});
+  assert.equal(factReviewListCommandStill.response.status, 200);
+  assert.equal(factReviewListCommandStill.payload.state, 'ready');
+  assert.equal('decision_summary' in factReviewListCommandStill.payload.items[0], false);
+  const claimCommandAfterReview = await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001', {token: ownerToken});
+  assert.equal(claimCommandAfterReview.response.status, 200);
+  assert.equal(claimCommandAfterReview.payload.status, 'SUBMITTED');
+  assert.equal(claimCommandAfterReview.payload.public, false);
+  assert.equal(claimCommandAfterReview.payload.ai_authorized, false);
   const factReviewDetail = await call(
     env,
     `/api/app/fact-checker/review?review_id=${factReview.payload.review_id}`,
@@ -21711,6 +21784,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       decision_summary: 'Extra query is refused.'
     }
   })).response.status, 404);
+  for (const missedReview of ['http-fac-rev-0000002', 'http-fac-rev-0000003', 'http-fac-rev-0000004']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM fact_checker_commands WHERE request_id=?'
+    ).bind(missedReview).first(), null);
+  }
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000004', {token: ownerToken})).response.status, 404);
   const vacantEthicsProjects = await call(env, '/api/app/ethics/projects', {token: buyer.token});
   assert.equal(vacantEthicsProjects.response.status, 200);
   assert.equal(vacantEthicsProjects.payload.state, 'empty');
@@ -21735,6 +21816,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(ethicsProject.response.status, 201);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/command?request_id=http-eth-prj-0000001', {token: ownerToken})).response.status, 404);
+  const reviewCommandAfterProject = await call(env, '/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001', {token: ownerToken});
+  assert.equal(reviewCommandAfterProject.response.status, 200);
+  assert.equal(reviewCommandAfterProject.payload.status, 'RECORDED');
+  assert.equal(reviewCommandAfterProject.payload.evidence_stance, 'SUPPORTING');
+  assert.equal(reviewCommandAfterProject.payload.ai_authorized, false);
+  assert.equal(reviewCommandAfterProject.payload.catalog_published, false);
+  assert.equal(reviewCommandAfterProject.payload.mark_paid, false);
+  assert.equal(reviewCommandAfterProject.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(reviewCommandAfterProject.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterProject.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterProject.payload).includes('Human-recorded'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterProject.payload).includes('Dignity of work'), false);
+  assert.equal(JSON.stringify(reviewCommandAfterProject.payload).includes(factReview.payload.review_id), false);
   assert.equal(ethicsProject.payload.status, 'OPEN');
   assert.equal(ethicsProject.payload.personalized_advice, false);
   const ethicsProjectDetail = await call(

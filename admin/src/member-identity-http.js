@@ -1838,6 +1838,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/event',
   '/api/app/family/post',
   '/api/app/family/space',
+  '/api/app/family/tv/rooms',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/pairing/status',
@@ -8539,6 +8540,56 @@ async function dispatchMember(request, env, url) {
         status: row.status,
         seat_number: row.seat_number
       }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms') {
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'live_sfu_bound']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('live_sfu_bound') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and live video stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM family_tv_room_commands
+       WHERE action='CREATE_ROOM' AND request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior.action !== 'CREATE_ROOM'
+      || saved.status !== 'OPEN'
+      || saved.synthetic_media !== true
+      || saved.live_sfu_bound === true
+      || saved.public_discovery === true
+    ) {
+      throw new HttpError(404, 'TV room not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'OPEN',
+      synthetic_media: true,
+      live_sfu_bound: false,
+      public_discovery: false,
+      photo_attached: false,
+      live_email_sent: false,
+      payment_executed: false,
+      faith_inferred: false,
+      catalog_published: false,
+      theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms') {

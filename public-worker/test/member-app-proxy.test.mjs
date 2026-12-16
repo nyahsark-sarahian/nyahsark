@@ -686,6 +686,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-space-read-form/);
   assert.match(family, /accept-read-form/);
   assert.match(family, /family-tv-room-form/);
+  assert.match(family, /family-tv-room-read-form/);
   assert.match(family, /family-tv-invite-form/);
   assert.match(family, /family-tv-join-form/);
   assert.match(family, /family-tv-admit-form/);
@@ -1800,6 +1801,10 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const roomRead = await proxyPublicRequest(request('/api/app/family/tv/rooms?request_id=http-fam-tv-0001'), env);
+  assert.equal(roomRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

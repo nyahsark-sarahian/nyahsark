@@ -990,6 +990,27 @@ document.getElementById('family-tv-room-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('family-tv-room-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'TV room read. The title and family stay hidden. Media stays synthetic, live video stays off, and no email was sent.'
+        : (payload?.error || 'The TV room could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-invite-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

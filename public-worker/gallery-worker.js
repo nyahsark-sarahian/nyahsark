@@ -651,7 +651,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/event': ['GET'],
       '/api/app/family/post': ['GET'],
       '/api/app/family/space': ['GET', 'POST'],
-      '/api/app/family/tv/rooms': ['POST'],
+      '/api/app/family/tv/rooms': ['GET', 'POST'],
       '/api/app/family/tv/rooms/snapshot': ['GET'],
       '/api/app/family/tv/rooms/invite': ['POST'],
       '/api/app/family/tv/rooms/join': ['POST'],
@@ -2076,6 +2076,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/artisan/inquiry' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/family/tv/rooms' && method !== 'POST') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit' || url.pathname === '/api/app/family/tv/rooms/lock' || url.pathname === '/api/app/family/tv/rooms/close' || url.pathname === '/api/app/family/tv/rooms/remove' || url.pathname === '/api/app/family/tv/rooms/privacy' || url.pathname === '/api/app/family/tv/rooms/captions' || url.pathname === '/api/app/family/tv/rooms/recording-preview' || url.pathname === '/api/app/family/tv/pairing' || url.pathname === '/api/app/family/tv/pairing/approve' || url.pathname === '/api/app/family/tv/pairing/revoke' || url.pathname === '/api/app/family/tv/media/grants' || url.pathname === '/api/app/family/tv/media/audio-route' || url.pathname === '/api/app/family/tv/media/revoke') && method === 'POST') {
     return [...params].length === 0 ? '' : null;

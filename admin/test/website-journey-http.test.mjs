@@ -24897,6 +24897,91 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(healthFinding.payload.status, 'BLOCKED');
   assert.equal(healthFinding.payload.publication_allowed, false);
   assert.equal(healthFinding.payload.diagnosis_or_treatment, false);
+  const storedHealthFindingCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-fnd-00000001').first();
+  assert.equal(storedHealthFindingCommand.action, 'RECORD_FINDING');
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).status, 'BLOCKED');
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).unresolved_review, true);
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).publication_allowed, false);
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).clinical_advice, false);
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).diagnosis_or_treatment, false);
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).live_storage, undefined);
+  assert.equal(JSON.parse(storedHealthFindingCommand.result_json).public, undefined);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=missing-hlth-fnd-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings?request_id=http-hlth-fnd-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/finding?request_id=http-hlth-fnd-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-dir-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-prj-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHealthFindingCommand = await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001', {token: ownerToken});
+  assert.equal(readHealthFindingCommand.response.status, 200);
+  assert.equal(readHealthFindingCommand.payload.found, true);
+  assert.equal(readHealthFindingCommand.payload.status, 'BLOCKED');
+  assert.equal(readHealthFindingCommand.payload.unresolved_review, true);
+  assert.equal(readHealthFindingCommand.payload.publication_allowed, false);
+  assert.equal(readHealthFindingCommand.payload.clinical_advice, false);
+  assert.equal(readHealthFindingCommand.payload.diagnosis_or_treatment, false);
+  assert.equal(readHealthFindingCommand.payload.public, false);
+  assert.equal(readHealthFindingCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHealthFindingCommand.payload.file_uploaded, false);
+  assert.equal(readHealthFindingCommand.payload.live_storage, false);
+  assert.equal(readHealthFindingCommand.payload.autonomous_theology, false);
+  assert.equal(readHealthFindingCommand.payload.teaching_authority, false);
+  assert.equal(readHealthFindingCommand.payload.can_publish, false);
+  assert.equal(readHealthFindingCommand.payload.canonical_outcome, false);
+  assert.equal(readHealthFindingCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHealthFindingCommand.payload.kyc_live, false);
+  assert.equal(readHealthFindingCommand.payload.payments_enabled, false);
+  assert.equal(readHealthFindingCommand.payload.emergency_dispatch, false);
+  assert.equal(readHealthFindingCommand.payload.identity_verified, false);
+  assert.equal(readHealthFindingCommand.payload.live_email, false);
+  assert.equal(readHealthFindingCommand.payload.live_email_sent, false);
+  assert.equal(readHealthFindingCommand.payload.faith_inferred, false);
+  assert.equal(readHealthFindingCommand.payload.photo_attached, false);
+  assert.equal(readHealthFindingCommand.payload.payment_executed, false);
+  assert.equal(readHealthFindingCommand.payload.catalog_published, false);
+  assert.equal(readHealthFindingCommand.payload.mark_paid, false);
+  assert.equal(readHealthFindingCommand.payload.theology_decided, false);
+  assert.equal(readHealthFindingCommand.payload.finding_id, undefined);
+  assert.equal(readHealthFindingCommand.payload.project_id, undefined);
+  assert.equal(readHealthFindingCommand.payload.directive_id, undefined);
+  assert.equal(readHealthFindingCommand.payload.teaching_citation, undefined);
+  assert.equal(readHealthFindingCommand.payload.finding_summary, undefined);
+  assert.equal(readHealthFindingCommand.payload.uncertainty_note, undefined);
+  assert.equal(readHealthFindingCommand.payload.content_hash, undefined);
+  assert.equal(readHealthFindingCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes(healthFinding.payload.finding_id), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes(healthProject.payload.project_id), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes(healthDirective.payload.directive_id), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('Ordinary and extraordinary'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('case facts'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('ERDs HTTP'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('PUBLISH_DIRECTIVE'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('CREATE_PROJECT'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(readHealthFindingCommand.payload).includes('CATALOG_APPROVED'), false);
+  const healthFindingListCommandStill = await call(env, '/api/app/healthcare-ethics/findings', {token: buyer.token});
+  assert.equal(healthFindingListCommandStill.response.status, 200);
+  assert.equal(healthFindingListCommandStill.payload.state, 'ready');
+  assert.equal(healthFindingListCommandStill.payload.clinical_advice, false);
+  assert.equal(healthFindingListCommandStill.payload.diagnosis_or_treatment, false);
+  assert.equal('finding_summary' in healthFindingListCommandStill.payload.items[0], false);
+  assert.equal(healthFindingListCommandStill.payload.items[0].teaching_citation, 'ERDs HTTP §1');
+  assert.equal(healthFindingListCommandStill.payload.items[0].status, 'BLOCKED');
+  assert.equal(healthFindingListCommandStill.payload.items[0].publication_allowed, false);
+  assert.equal(healthFindingListCommandStill.payload.items[0].finding_id, healthFinding.payload.finding_id);
   const healthFindingDetail = await call(
     env,
     `/api/app/healthcare-ethics/finding?finding_id=${healthFinding.payload.finding_id}`,
@@ -24935,6 +25020,24 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(recordedHealthFinding.response.status, 201);
   assert.equal(recordedHealthFinding.payload.status, 'RECORDED');
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000002', {token: ownerToken})).response.status, 404);
+  const healthFindingCommandAfterRecorded = await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001', {token: ownerToken});
+  assert.equal(healthFindingCommandAfterRecorded.response.status, 200);
+  assert.equal(healthFindingCommandAfterRecorded.payload.status, 'BLOCKED');
+  assert.equal(healthFindingCommandAfterRecorded.payload.unresolved_review, true);
+  assert.equal(healthFindingCommandAfterRecorded.payload.publication_allowed, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.clinical_advice, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.diagnosis_or_treatment, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.file_uploaded, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.catalog_published, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.mark_paid, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.emergency_dispatch, false);
+  assert.equal(healthFindingCommandAfterRecorded.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(healthFindingCommandAfterRecorded.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(healthFindingCommandAfterRecorded.payload).includes('PUBLISH_DIRECTIVE'), false);
+  assert.equal(JSON.stringify(healthFindingCommandAfterRecorded.payload).includes('Cited directive'), false);
+  assert.equal(JSON.stringify(healthFindingCommandAfterRecorded.payload).includes('ERDs HTTP §2'), false);
+  assert.equal(JSON.stringify(healthFindingCommandAfterRecorded.payload).includes(healthFinding.payload.finding_id), false);
   assert.equal((await call(env, '/api/app/healthcare-ethics/findings', {
     method: 'POST',
     token: buyer.token,
@@ -24949,6 +25052,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       storefront_key: 'HEBREW_JEWISH'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-fnd-00000003').first(), null);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000003', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/healthcare-ethics/findings', {
     method: 'POST',
     token: buyer.token,
@@ -24963,6 +25070,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'finding.png'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-fnd-00000004').first(), null);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000004', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/healthcare-ethics/finding', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/healthcare-ethics/finding?finding_id=hlth-fnd-missing-finding-00002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/healthcare-ethics/projects?foo=1', {
@@ -24990,6 +25101,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       unresolved_review: false
     }
   })).response.status, 404);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM health_ethics_commands WHERE request_id=?'
+  ).bind('http-hlth-fnd-00000005').first(), null);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000005', {token: ownerToken})).response.status, 404);
   const vacantOciaTopics = await call(env, '/api/app/ocia/topics', {token: buyer.token});
   assert.equal(vacantOciaTopics.response.status, 200);
   assert.equal(vacantOciaTopics.payload.state, 'empty');

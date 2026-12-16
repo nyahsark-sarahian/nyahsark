@@ -372,6 +372,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Translation resolve command read | Translation resolve command read | FamilyTies HTTP 1/1 |
 | Healthcare project command read | Healthcare project command read | FamilyTies HTTP 1/1 |
 | Healthcare directive command read | Healthcare directive command read | FamilyTies HTTP 1/1 |
+| Healthcare finding command read | Healthcare finding command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

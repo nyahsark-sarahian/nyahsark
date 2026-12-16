@@ -225,6 +225,27 @@ document.getElementById('directive-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('finding-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/healthcare-ethics/findings/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('finding-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Finding command read. The finding, citation, and summary stay hidden. This is not clinical advice. Faith was not inferred.'
+        : (payload?.error || 'The finding command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('finding-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1353,6 +1353,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(healthcare, /directive-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directive/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/findings/);
+  assert.match(healthcare, /finding-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/finding/);
   assert.match(healthcare, /This is not clinical advice/);
   assert.match(healthcare, /This is not autonomous theology/);
@@ -5130,6 +5131,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?directive_id=hlth-dir-directive-00000001');
   const healthFindings = await proxyPublicRequest(request('/api/app/healthcare-ethics/findings'), env);
   assert.equal(healthFindings.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings?request_id=http-hlth-fnd-00000001'), env)).status, 404);
+  const healthFindingCommand = await proxyPublicRequest(
+    request('/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001'),
+    env
+  );
+  assert.equal(healthFindingCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/findings/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-hlth-fnd-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings/command'), env)).status, 404);
+  const healthFindingsStill = await proxyPublicRequest(request('/api/app/healthcare-ethics/findings'), env);
+  assert.equal(healthFindingsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/findings');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

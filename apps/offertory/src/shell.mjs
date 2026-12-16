@@ -231,6 +231,15 @@ function rejectPastoralClosed(row, expected = {}) {
   if (expected.forSelf === false && row?.for_self) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
+  if (expected.category && row?.category && row.category !== expected.category) {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (row?.urgency && row.urgency !== 'ROUTINE') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (row?.emergency_guidance_shown === true) {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
   return row;
 }
 
@@ -1736,14 +1745,14 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           category,
           summary: text
-        }), {forSelf: true});
+        }), {forSelf: true, category});
         pastoralNotes = '';
         const listed = rejectPastoralPromise(await client.listPastoralRequests());
         pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
         pastoralRequests.forEach((item) => rejectPastoralPromise(item));
         const matched = pastoralRequests.find((item) => item?.request_id === created.request_id);
-        if (matched) rejectPastoralClosed(matched, {forSelf: true});
-        selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: true});
+        if (matched) rejectPastoralClosed(matched, {forSelf: true, category});
+        selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: true, category});
         route = 'pastoral-request';
         phase = 'success';
         status = 'Pastoral request submitted for human routing. No payment. Not dispatched.';
@@ -1762,14 +1771,14 @@ export function createOffertoryShell({client, session} = {}) {
           summary: text,
           forSelf: false,
           authorityNote: 'Requesting for a household member with their consent. No payment. Not dispatched.'
-        }), {forSelf: false});
+        }), {forSelf: false, category});
         pastoralNotes = '';
         const listed = rejectPastoralPromise(await client.listPastoralRequests());
         pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
         pastoralRequests.forEach((item) => rejectPastoralPromise(item));
         const matched = pastoralRequests.find((item) => item?.request_id === created.request_id);
-        if (matched) rejectPastoralClosed(matched, {forSelf: false});
-        selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: false});
+        if (matched) rejectPastoralClosed(matched, {forSelf: false, category});
+        selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: false, category});
         route = 'pastoral-request';
         phase = 'success';
         status = 'Pastoral request for another person submitted for human routing. No payment. Not dispatched.';

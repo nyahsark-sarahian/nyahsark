@@ -4121,6 +4121,169 @@ test('Offertory named intent reload refuses a failed label', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory pastoral save refuses a different category', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          category: 'HOMEBOUND_COMMUNION',
+          status: 'SUBMITTED',
+          for_self: true,
+          faith_scope: 'CATHOLIC',
+          urgency: 'ROUTINE',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async listPastoralRequests() {
+        reads += 1;
+        return {items: [], routing: 'HUMAN', dispatch: false, live_email: false, charged: false};
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return {request_id: 'pastoral-aaaaaaaa', category: 'PRIEST_ASSISTANCE', status: 'SUBMITTED', for_self: true, routing: 'HUMAN'};
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory pastoral list refuses an urgent routine request', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          category: 'PRIEST_ASSISTANCE',
+          status: 'SUBMITTED',
+          for_self: true,
+          faith_scope: 'CATHOLIC',
+          urgency: 'ROUTINE',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async listPastoralRequests() {
+        return {
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false,
+          items: [{
+            request_id: 'pastoral-aaaaaaaa',
+            category: 'PRIEST_ASSISTANCE',
+            status: 'SUBMITTED',
+            for_self: true,
+            urgency: 'URGENT',
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            charged: false
+          }]
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return {request_id: 'pastoral-aaaaaaaa', category: 'PRIEST_ASSISTANCE', status: 'SUBMITTED', for_self: true, urgency: 'ROUTINE', routing: 'HUMAN'};
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory pastoral reload refuses emergency guidance', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          category: 'PRIEST_ASSISTANCE',
+          status: 'SUBMITTED',
+          for_self: true,
+          faith_scope: 'CATHOLIC',
+          urgency: 'ROUTINE',
+          emergency_guidance_shown: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async listPastoralRequests() {
+        return {
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false,
+          items: [{
+            request_id: 'pastoral-aaaaaaaa',
+            category: 'PRIEST_ASSISTANCE',
+            status: 'SUBMITTED',
+            for_self: true,
+            urgency: 'ROUTINE',
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            charged: false
+          }]
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return {
+          request_id: 'pastoral-aaaaaaaa',
+          category: 'PRIEST_ASSISTANCE',
+          status: 'SUBMITTED',
+          for_self: true,
+          faith_scope: 'CATHOLIC',
+          urgency: 'ROUTINE',
+          emergency_guidance_shown: true,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory pastoral save refuses a request that is not still submitted', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

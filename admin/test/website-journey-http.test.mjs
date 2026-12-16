@@ -10408,6 +10408,50 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(recognitionStill.response.status, 200);
   assert.equal(recognitionStill.payload.state, 'ready');
   assert.equal(recognitionStill.payload.items[0].title, 'HTTP steady progress');
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readConsent = await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001', {token: ownerToken});
+  assert.equal(readConsent.response.status, 200);
+  assert.equal(readConsent.payload.found, true);
+  assert.equal(readConsent.payload.status, 'DECLINED_PUBLIC');
+  assert.equal(readConsent.payload.public_share_consent, false);
+  assert.equal(readConsent.payload.punitive_comparison, false);
+  assert.equal(readConsent.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readConsent.payload.live_email_sent, false);
+  assert.equal(readConsent.payload.faith_inferred, false);
+  assert.equal(readConsent.payload.photo_attached, false);
+  assert.equal(readConsent.payload.payment_executed, false);
+  assert.equal(readConsent.payload.catalog_published, false);
+  assert.equal(readConsent.payload.theology_decided, false);
+  assert.equal('recognition_id' in readConsent.payload, false);
+  assert.equal('content_hash' in readConsent.payload, false);
+  assert.equal(JSON.stringify(readConsent.payload).includes(offeredRecognition.payload.recognition_id), false);
+  assert.equal(JSON.stringify(readConsent.payload).includes(createdProfile.payload.participant_id), false);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-rec-c-query',
+      recognition_id: offeredRecognition.payload.recognition_id,
+      public_share_consent: false
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-query', {token: ownerToken})).response.status, 404);
+  const consentDetail = await call(
+    env,
+    `/api/app/artisan/recognition?recognition_id=${offeredRecognition.payload.recognition_id}`,
+    {token: maker.token}
+  );
+  assert.equal(consentDetail.response.status, 200);
+  assert.equal(consentDetail.payload.status, 'DECLINED_PUBLIC');
+  assert.equal(consentDetail.payload.title, 'HTTP steady progress');
   const emptyPortfolio = await call(env, '/api/app/artisan/portfolio', {token: maker.token});
   assert.equal(emptyPortfolio.response.status, 200);
   assert.equal(emptyPortfolio.payload.state, 'empty');

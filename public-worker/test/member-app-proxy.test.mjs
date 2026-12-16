@@ -1010,6 +1010,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/independent-agreements/);
   assert.match(artisan, /Separate from employment/);
   assert.match(artisan, /recognition-consent-form/);
+  assert.match(artisan, /recognition-consent-command-read-form/);
   assert.match(artisan, /recognition-list/);
   assert.match(artisan, /recognition-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/recognitions/);
@@ -2594,6 +2595,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(recognitionConsentPost.status, 200);
+  const recognitionConsentCommand = await proxyPublicRequest(
+    request('/api/app/artisan/recognitions/consent?request_id=http-artisan-rec-c-0001'),
+    env
+  );
+  assert.equal(recognitionConsentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/recognitions/consent');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-rec-c-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/recognitions/consent?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/recognitions/consent?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const portfolioList = await proxyPublicRequest(request('/api/app/artisan/portfolio'), env);
   assert.equal(portfolioList.status, 200);
   const portfolioItem = await proxyPublicRequest(

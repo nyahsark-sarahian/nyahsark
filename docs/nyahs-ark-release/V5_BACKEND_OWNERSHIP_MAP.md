@@ -365,6 +365,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Tribunal grant command read | Tribunal grant command read | FamilyTies HTTP 1/1 |
 | Tribunal document command read | Tribunal document command read | FamilyTies HTTP 1/1 |
 | Tribunal status command read | Tribunal status command read | FamilyTies HTTP 1/1 |
+| Translation source command read | Translation source command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -1329,6 +1329,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(tribunal), false);
   assert.match(translation, /\/api\/app\/translation\/sources/);
+  assert.match(translation, /source-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/source/);
   assert.match(translation, /\/api\/app\/translation\/projects/);
   assert.match(translation, /\/api\/app\/translation\/project/);
@@ -4950,6 +4951,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/event?foo=1'), env)).status, 404);
   const translationSources = await proxyPublicRequest(request('/api/app/translation/sources'), env);
   assert.equal(translationSources.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/sources?request_id=http-trn-src-00000001'), env)).status, 404);
+  const translationSourceCommand = await proxyPublicRequest(
+    request('/api/app/translation/sources/command?request_id=http-trn-src-00000001'),
+    env
+  );
+  assert.equal(translationSourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/sources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-trn-src-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/sources/command?request_id=http-trn-src-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/sources/command'), env)).status, 404);
+  const translationSourcesStill = await proxyPublicRequest(request('/api/app/translation/sources'), env);
+  assert.equal(translationSourcesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/sources');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/translation/projects?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -160,6 +160,27 @@ async function loadTranslation() {
   if (query.get('issue_id')) await showIssue(query.get('issue_id'));
 }
 
+document.getElementById('source-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/translation/sources/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Source command read. The source, slug, title, and checksum stay hidden. No file was uploaded. Machine output was not approved. Faith was not inferred.'
+        : (payload?.error || 'The source command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('register-source-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

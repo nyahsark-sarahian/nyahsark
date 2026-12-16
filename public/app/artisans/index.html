@@ -710,6 +710,24 @@
       <h2>Program inquiry</h2>
       <p id="application-history-copy" data-surface-copy>No inquiry is open. Contact stays encrypted. Live email stays off.</p>
     </section>
+    <form id="application-inquiry-form" class="panel">
+      <h2>Send a program inquiry</h2>
+      <p>Signed-in members. Contact is encrypted. Live email stays off. This does not publish a listing, take payment, or verify identity.</p>
+      <label>Contact reference
+        <input name="contact" type="text" required minlength="3" maxlength="320" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Preferred language
+        <input name="preferred_language" type="text" required minlength="2" maxlength="16" value="en" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Later follow-up
+        <select name="communication_preference" required>
+          <option value="assisted">Assisted, in the app</option>
+          <option value="phone">Phone</option>
+          <option value="email">Email, not sent now</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Send inquiry</button>
+    </form>
     <form id="application-review-form" class="panel" hidden>
       <h2>Record inquiry review</h2>
       <p>Owner review only. Contact stays encrypted and is never decrypted here. Live email stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>

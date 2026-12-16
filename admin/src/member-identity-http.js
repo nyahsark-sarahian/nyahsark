@@ -1,6 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
+import {enforceArtisanApplicationAbuse, submitArtisanApplication} from './artisan-application-service.js';
 import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
@@ -1340,6 +1341,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/incident',
   '/api/app/artisan/applications',
   '/api/app/artisan/application',
+  '/api/app/artisan/inquiry',
   '/api/app/artisan/settlements',
   '/api/app/artisan/settlement',
   '/api/app/artisan/progress',
@@ -9060,6 +9062,58 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/inquiry') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Inquiry body must be a JSON object');
+    for (const key of ['photo', 'file', 'object_key', 'accommodations_note', 'base_price_cents']) {
+      if (key in body) throw new HttpError(400, 'Inquiry notes, prices, and photos stay off');
+    }
+    const allowed = new Set([
+      'request_id', 'contact', 'preferred_language', 'communication_preference', 'interests',
+      'consent_version', 'website', 'storefront_key', 'storefront', 'payment_executed', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Inquiry field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (body.payment_executed === true) throw new HttpError(400, 'Payment stays off');
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    const inquiryId = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+    if (typeof body.request_id !== 'string' || !inquiryId.test(body.request_id)) throw new HttpError(400, 'Request is invalid');
+    if (typeof body.contact !== 'string' || body.contact.trim().length < 3 || body.contact.trim().length > 320) {
+      throw new HttpError(400, 'Contact is invalid');
+    }
+    if (body.preferred_language != null && (typeof body.preferred_language !== 'string' || body.preferred_language.length > 16)) {
+      throw new HttpError(400, 'Preferred language is invalid');
+    }
+    if (!['email', 'phone', 'assisted'].includes(body.communication_preference)) {
+      throw new HttpError(400, 'Communication preference is invalid');
+    }
+    if (body.consent_version !== 'artisan-inquiry-consent-v1') throw new HttpError(400, 'Consent version is invalid');
+    if (body.interests != null && (!Array.isArray(body.interests) || body.interests.length > 12 || body.interests.some((item) => typeof item !== 'string' || item.length > 80))) {
+      throw new HttpError(400, 'Interests are invalid');
+    }
+    if (body.website != null && typeof body.website !== 'string') throw new HttpError(400, 'Inquiry field is not allowed');
+    const silenced = await enforceArtisanApplicationAbuse(request, env, env.DB, body);
+    const received = silenced || await submitArtisanApplication(env.DB, body, env);
+    const projection = {
+      application_id: received.application_id,
+      status: received.status,
+      created_at: received.created_at,
+      idempotent: received.idempotent === true,
+      contact_revealed: false,
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      identity_verified: false,
+      faith_inferred: false,
+      theology_decided: false
+    };
+    return publicJson(projection, projection.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/applications') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

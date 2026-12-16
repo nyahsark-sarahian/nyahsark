@@ -2572,6 +2572,35 @@ document.getElementById('settlement-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('application-inquiry-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/inquiry', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-inquiry'),
+        contact: form.elements.namedItem('contact').value,
+        preferred_language: form.elements.namedItem('preferred_language').value,
+        communication_preference: form.elements.namedItem('communication_preference').value,
+        interests: [],
+        consent_version: 'artisan-inquiry-consent-v1'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('application-history'), 'error', result?.error || 'The inquiry could not be sent.');
+      return;
+    }
+    await loadApplicationList();
+    if (result.application_id) await openApplication(result.application_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('application-review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

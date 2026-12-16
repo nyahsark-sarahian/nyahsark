@@ -8300,6 +8300,75 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(applicationDetail.response.status, 200);
   assert.equal(applicationDetail.payload.contact_encrypted, true);
   assert.equal((await call(env, '/api/app/artisan/application', {token: ownerToken})).response.status, 400);
+  env.ARTISAN_CONTACT_KEY = 'local-artisan-contact-key-32chars';
+  const inquiryBody = {
+    request_id: 'http-artisan-inq-0001',
+    contact: 'desk-ref-http-01',
+    preferred_language: 'en',
+    communication_preference: 'assisted',
+    interests: [],
+    consent_version: 'artisan-inquiry-consent-v1'
+  };
+  assert.equal((await call(env, '/api/app/artisan/inquiry?foo=1', {
+    method: 'POST', token: maker.token, body: inquiryBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', body: inquiryBody
+  })).response.status, 401);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: {...inquiryBody, request_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: {...inquiryBody, request_id: 'http-artisan-inq-consent', consent_version: 'other'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: {...inquiryBody, request_id: 'http-artisan-inq-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: {...inquiryBody, request_id: 'http-artisan-inq-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: {...inquiryBody, request_id: 'http-artisan-inq-photo', photo: 'face.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: {...inquiryBody, request_id: 'http-artisan-inq-note', accommodations_note: 'A private note'}
+  })).response.status, 400);
+  const honeypotProgramInquiry = await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST',
+    token: maker.token,
+    body: {...inquiryBody, request_id: 'http-artisan-inq-honey', website: 'https://example.invalid'}
+  });
+  assert.equal(honeypotProgramInquiry.response.status, 200);
+  assert.equal(honeypotProgramInquiry.payload.idempotent, true);
+  assert.equal(honeypotProgramInquiry.payload.contact_revealed, false);
+  assert.equal(sqlite.prepare('SELECT id FROM artisan_applications WHERE request_id=?').get('http-artisan-inq-honey'), undefined);
+  const sentProgramInquiry = await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: inquiryBody
+  });
+  assert.equal(sentProgramInquiry.response.status, 201);
+  assert.equal(sentProgramInquiry.payload.status, 'RECEIVED');
+  assert.equal(sentProgramInquiry.payload.idempotent, false);
+  assert.equal(sentProgramInquiry.payload.contact_revealed, false);
+  assert.equal(sentProgramInquiry.payload.live_email_sent, false);
+  assert.equal(sentProgramInquiry.payload.payment_executed, false);
+  assert.equal(sentProgramInquiry.payload.catalog_published, false);
+  assert.equal(sentProgramInquiry.payload.identity_verified, false);
+  assert.equal(sentProgramInquiry.payload.theology_decided, false);
+  assert.equal(JSON.stringify(sentProgramInquiry.payload).includes('desk-ref-http-01'), false);
+  assert.equal(JSON.stringify(sentProgramInquiry.payload).includes('ciphertext'), false);
+  const storedInquiry = sqlite.prepare('SELECT contact_ciphertext FROM artisan_applications WHERE request_id=?').get('http-artisan-inq-0001');
+  assert.equal(Buffer.from(storedInquiry.contact_ciphertext).includes(Buffer.from('desk-ref-http-01')), false);
+  const replayedProgramInquiry = await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST', token: maker.token, body: inquiryBody
+  });
+  assert.equal(replayedProgramInquiry.response.status, 200);
+  assert.equal(replayedProgramInquiry.payload.idempotent, true);
+  assert.equal(replayedProgramInquiry.payload.application_id, sentProgramInquiry.payload.application_id);
+  assert.equal((await call(env, '/api/app/artisan/inquiry', {
+    method: 'POST',
+    token: maker.token,
+    body: {...inquiryBody, contact: 'desk-ref-http-02'}
+  })).response.status, 409);
   const emptySettlements = await call(env, '/api/app/artisan/settlements', {token: maker.token});
   assert.equal(emptySettlements.response.status, 200);
   assert.equal(emptySettlements.payload.state, 'empty');

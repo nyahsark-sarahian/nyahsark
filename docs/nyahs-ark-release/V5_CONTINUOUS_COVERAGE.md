@@ -139,6 +139,7 @@
 | Catholic reconciliation readiness | Catholic reconciliation readiness | LOCAL_TESTED |
 | Catholic store order | Catholic store order | LOCAL_TESTED |
 | Catholic image budget | Catholic image budget | LOCAL_TESTED |
+| Catholic artisan inquiry | Catholic artisan inquiry | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

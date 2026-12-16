@@ -897,6 +897,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Human appeal stays available/);
   assert.match(artisan, /application-list/);
   assert.match(artisan, /\/api\/app\/artisan\/applications/);
+  assert.match(artisan, /application-inquiry-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/inquiry/);
   assert.match(artisan, /Contact stays encrypted/);
   assert.match(artisan, /settlement-list/);
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
@@ -2467,6 +2469,16 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(applicationsPost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/inquiry?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/inquiry', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
   const settlementsList = await proxyPublicRequest(request('/api/app/artisan/settlements'), env);
   assert.equal(settlementsList.status, 200);
   const settlementItem = await proxyPublicRequest(

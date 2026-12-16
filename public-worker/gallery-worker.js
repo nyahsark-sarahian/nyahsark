@@ -779,6 +779,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/incident': ['GET'],
       '/api/app/artisan/applications': ['GET', 'POST'],
       '/api/app/artisan/application': ['GET'],
+      '/api/app/artisan/inquiry': ['POST'],
       '/api/app/artisan/settlements': ['GET', 'POST'],
       '/api/app/artisan/settlement': ['GET'],
       '/api/app/artisan/progress': ['GET', 'POST'],
@@ -1429,6 +1430,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/store-order' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/artisan/inquiry' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')
         || pathname.startsWith('/api/app/myworks/')
@@ -2051,6 +2054,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/artisan/assignments/owner-decision' && method === 'POST') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/artisan/inquiry' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
   if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit' || url.pathname === '/api/app/family/tv/rooms/lock' || url.pathname === '/api/app/family/tv/rooms/close' || url.pathname === '/api/app/family/tv/rooms/remove' || url.pathname === '/api/app/family/tv/rooms/privacy' || url.pathname === '/api/app/family/tv/rooms/captions' || url.pathname === '/api/app/family/tv/rooms/recording-preview' || url.pathname === '/api/app/family/tv/pairing' || url.pathname === '/api/app/family/tv/pairing/approve' || url.pathname === '/api/app/family/tv/pairing/revoke' || url.pathname === '/api/app/family/tv/media/grants' || url.pathname === '/api/app/family/tv/media/audio-route' || url.pathname === '/api/app/family/tv/media/revoke') && method === 'POST') {

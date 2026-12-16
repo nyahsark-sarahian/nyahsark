@@ -15964,6 +15964,56 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       object_count: 0
     }
   })).response.status, 404);
+  const storedBackupCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_archive_commands WHERE request_id=?'
+  ).bind('http-vault-backup-0001').first();
+  assert.equal(storedBackupCommand.action, 'RECORD_BACKUP');
+  assert.equal(JSON.parse(storedBackupCommand.result_json).verification_state, 'RECORDED');
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=missing-vault-backup-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups?request_id=http-vault-backup-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-archive-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-restore-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-verify-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readBackupCommand = await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001', {token: ownerToken});
+  assert.equal(readBackupCommand.response.status, 200);
+  assert.equal(readBackupCommand.payload.found, true);
+  assert.equal(readBackupCommand.payload.verification_state, 'RECORDED');
+  assert.equal(readBackupCommand.payload.file_uploaded, false);
+  assert.equal(readBackupCommand.payload.live_storage, false);
+  assert.equal(readBackupCommand.payload.emergency_dispatch, false);
+  assert.equal(readBackupCommand.payload.identity_verified, false);
+  assert.equal(readBackupCommand.payload.live_email_sent, false);
+  assert.equal(readBackupCommand.payload.faith_inferred, false);
+  assert.equal(readBackupCommand.payload.photo_attached, false);
+  assert.equal(readBackupCommand.payload.payment_executed, false);
+  assert.equal(readBackupCommand.payload.catalog_published, false);
+  assert.equal(readBackupCommand.payload.mark_paid, false);
+  assert.equal(readBackupCommand.payload.theology_decided, false);
+  assert.equal(readBackupCommand.payload.backup_id, undefined);
+  assert.equal(readBackupCommand.payload.project_id, undefined);
+  assert.equal(readBackupCommand.payload.manifest_ref, undefined);
+  assert.equal(readBackupCommand.payload.object_count, undefined);
+  assert.equal(readBackupCommand.payload.content_hash, undefined);
+  assert.equal(readBackupCommand.payload.actor, undefined);
+  assert.equal(readBackupCommand.payload.authority_subject, undefined);
+  assert.equal(JSON.stringify(readBackupCommand.payload).includes(backup.payload.backup_id), false);
+  assert.equal(JSON.stringify(readBackupCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readBackupCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readBackupCommand.payload).includes('sandbox-manifest-0001'), false);
+  assert.equal(JSON.stringify(readBackupCommand.payload).includes('VERIFIED'), false);
+  const backupListStill = await call(env, '/api/app/vault/backups', {token: contributor.token});
+  assert.equal(backupListStill.response.status, 200);
+  assert.equal(backupListStill.payload.state, 'ready');
   const vaultVerified = await call(env, '/api/app/vault/backups/verify', {
     method: 'POST',
     token: contributor.token,
@@ -15976,6 +16026,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vaultVerified.payload.verification_state, 'VERIFIED');
   assert.equal(vaultVerified.payload.file_uploaded, false);
   assert.equal(vaultVerified.payload.live_storage, false);
+  assert.equal((await call(env, '/api/app/vault/backups/command?request_id=http-vault-verify-0001', {token: ownerToken})).response.status, 404);
+  const backupCommandAfterVerify = await call(env, '/api/app/vault/backups/command?request_id=http-vault-backup-0001', {token: ownerToken});
+  assert.equal(backupCommandAfterVerify.response.status, 200);
+  assert.equal(backupCommandAfterVerify.payload.verification_state, 'RECORDED');
+  assert.equal(backupCommandAfterVerify.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(backupCommandAfterVerify.payload).includes('VERIFIED'), false);
+  assert.equal(JSON.stringify(backupCommandAfterVerify.payload).includes('sandbox-manifest-0001'), false);
   const vaultVerifiedDetail = await call(
     env,
     `/api/app/vault/backup?backup_id=${vaultVerified.payload.backup_id}`,

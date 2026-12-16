@@ -289,6 +289,7 @@
 | Vault decision command read | Vault decision command read | LOCAL_TESTED |
 | Vault archive command read | Vault archive command read | LOCAL_TESTED |
 | Vault restore command read | Vault restore command read | LOCAL_TESTED |
+| Vault backup command read | Vault backup command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -316,6 +316,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Vault decision command read | Vault decision command read | FamilyTies HTTP 1/1 |
 | Vault archive command read | Vault archive command read | FamilyTies HTTP 1/1 |
 | Vault restore command read | Vault restore command read | FamilyTies HTTP 1/1 |
+| Vault backup command read | Vault backup command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

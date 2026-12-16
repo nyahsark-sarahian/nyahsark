@@ -1674,6 +1674,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /Restore metadata/);
   assert.match(vault, /\/api\/app\/vault\/document\/restore/);
   assert.match(vault, /backup-form/);
+  assert.match(vault, /backup-command-read-form/);
   assert.match(vault, /Record manifest/);
   assert.match(vault, /\/api\/app\/vault\/backups/);
   assert.match(vault, /\/api\/app\/vault\/backup/);
@@ -6089,6 +6090,18 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultBackupPost.status, 200);
+  const vaultBackupCommand = await proxyPublicRequest(
+    request('/api/app/vault/backups/command?request_id=http-vault-backup-0001'),
+    env
+  );
+  assert.equal(vaultBackupCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/backups/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-backup-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backups/command?request_id=http-vault-backup-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/backups/command'), env)).status, 404);
+  const vaultBackupsStill = await proxyPublicRequest(request('/api/app/vault/backups'), env);
+  assert.equal(vaultBackupsStill.status, 200);
+  assert.equal(new URL(observed.url).search, '');
   const approvals = await proxyPublicRequest(request('/api/app/vault/approvals'), env);
   assert.equal(approvals.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals');

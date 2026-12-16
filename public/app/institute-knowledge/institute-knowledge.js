@@ -282,6 +282,27 @@ document.getElementById('collection-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('restricted-record-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/records/restricted/command?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('record-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Restricted record command read. The record, collection, institute, title, public identifier, and provenance stay hidden.'
+        : (payload?.error || 'The restricted record command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('record-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

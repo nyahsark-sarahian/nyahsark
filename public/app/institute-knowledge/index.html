@@ -133,6 +133,13 @@
       <button class="button" type="submit">Read recorded record</button>
       <p class="form-note">The record, collection, institute, title, public identifier, and provenance stay hidden. A restricted record stays separate. Faith is not inferred.</p>
     </form>
+    <form id="restricted-record-command-read-form" class="panel">
+      <label>Recorded restricted request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read recorded restricted record</button>
+      <p class="form-note">The record, collection, institute, title, public identifier, and provenance stay hidden. This is not the public record. Faith is not inferred.</p>
+    </form>
     <section id="record-list" class="panel" data-state="empty">
       <h2>Approved public records</h2>
       <p id="record-list-copy" data-surface-copy>No approved public records are listed. Restricted records do not leak.</p>

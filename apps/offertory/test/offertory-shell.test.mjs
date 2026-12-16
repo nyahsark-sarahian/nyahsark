@@ -7977,6 +7977,124 @@ test('Offertory memorial reload refuses a different amount', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory memorial save refuses a different fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          fund_id: 'fund-other',
+          amount_cents: 2500,
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {charged: false, live_email: false, dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, items: []};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {memorial_id: 'intent-aaaaaaaa', fund_id: 'fund-aaaaaaaa', amount_cents: 2500, charged: false, live_email: false, dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, currency_code: 'USD', cadence: 'ONE_TIME', memorial_handoff: true, memorial_dedication: true};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory memorial reload refuses a different fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      },
+      async listMemorials() {
+        return {
+          charged: false,
+          live_email: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          items: [{
+            memorial_id: 'intent-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            amount_cents: 2500,
+            charged: false,
+            live_email: false,
+            dedication_visibility: 'PRIVATE',
+            dedication_consent_recorded: true,
+            currency_code: 'USD',
+            cadence: 'ONE_TIME',
+            memorial_handoff: true,
+            memorial_dedication: true
+          }]
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'intent-aaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          fund_id: 'fund-other',
+          amount_cents: 2500,
+          charged: false,
+          live_email: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory memorial reload refuses a different memorial', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

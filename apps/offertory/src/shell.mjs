@@ -2465,6 +2465,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.amount_cents != null && Number(created.amount_cents) !== sentAmount) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedFundId && created.fund_id && created.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listMemorials());
         if ((listed.dedication_visibility && listed.dedication_visibility !== 'PRIVATE') || listed.dedication_consent_recorded === false) {
           throw new Error('Offertory app refused a public memorial dedication.');
@@ -2477,6 +2480,10 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
         memorials.forEach((item) => rejectMemorialShape(item));
+        const listedMemorial = memorials.find((item) => (item?.memorial_id || item?.intent_id) === (created.memorial_id || created.intent_id));
+        if (selectedFundId && listedMemorial?.fund_id && listedMemorial.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
         if (selectedMemorial.charged || selectedMemorial.live_email || (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE')) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -2491,6 +2498,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (selectedMemorial?.amount_cents != null && Number(selectedMemorial.amount_cents) !== sentAmount) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedFundId && selectedMemorial?.fund_id && selectedMemorial.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'memorial';

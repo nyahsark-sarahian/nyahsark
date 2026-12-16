@@ -227,6 +227,14 @@
       </label>
       <button class="button" type="submit">Set audio route</button>
     </form>
+    <form id="family-tv-media-revoke-form" class="panel">
+      <h2>Revoke a TV media grant</h2>
+      <p>Household member only. Ends that synthetic grant. No media token is issued, no email is sent, and live video stays off.</p>
+      <label>Grant
+        <input name="grant_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Revoke media grant</button>
+    </form>
     <form id="family-space-form" class="panel">
       <h2>Start a family space</h2>
       <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>

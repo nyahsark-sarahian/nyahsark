@@ -119,6 +119,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | FamilyTies TV pairing status | `GET /api/app/family/tv/pairing/status` | LOCAL_TESTED |
 | FamilyTies TV media grant | `POST /api/app/family/tv/media/grants` | LOCAL_TESTED |
 | FamilyTies TV audio route | `POST /api/app/family/tv/media/audio-route` | LOCAL_TESTED |
+| FamilyTies TV media grant revocation | `POST /api/app/family/tv/media/revoke` | LOCAL_TESTED |
 | Catholic educational guide | `POST /api/app/myworks/resources` | LOCAL_TESTED |
 | Catholic educational guide list | `GET /api/app/myworks/resources` | LOCAL_TESTED |
 

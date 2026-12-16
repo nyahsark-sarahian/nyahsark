@@ -1427,6 +1427,32 @@ document.getElementById('family-tv-media-audio-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('family-tv-media-revoke-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Revoking TV media grant…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/media/revoke', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-media-revoke'),
+        grant_id: form.elements.grant_id.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The media grant could not be revoked.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Media grant revoked. No token was issued, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

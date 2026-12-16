@@ -3530,6 +3530,88 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(audioAgain.payload.audio_route, 'PHONE_HEADSET');
   assert.equal(audioAgain.payload.live_sfu_bound, false);
   assert.equal(audioAgain.payload.token_issued, false);
+  const mediaRevokeBody = {
+    request_id: 'http-fam-tv-mrev-0001',
+    grant_id: mediaGrant.payload.grant_id
+  };
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: invitee.token,
+    body: mediaRevokeBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, request_id: 'http-fam-tv-mrev-miss', grant_id: 'fttvmed-missing-000000000000002'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, request_id: 'http-fam-tv-mrev-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, request_id: 'http-fam-tv-mrev-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, request_id: 'http-fam-tv-mrev-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, token_material: 'secret-token'}
+  })).response.status, 400);
+  const mediaRevoked = await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: mediaRevokeBody
+  });
+  assert.equal(mediaRevoked.response.status, 201);
+  assert.equal(mediaRevoked.payload.grant_id, mediaGrant.payload.grant_id);
+  assert.equal(mediaRevoked.payload.room_id, mediaRoom.payload.room_id);
+  assert.equal(mediaRevoked.payload.status, 'REVOKED');
+  assert.equal(mediaRevoked.payload.publisher_stopped, true);
+  assert.equal(mediaRevoked.payload.live_sfu_bound, false);
+  assert.equal(mediaRevoked.payload.token_issued, false);
+  assert.equal(mediaRevoked.payload.unrestricted_admin, false);
+  assert.equal(mediaRevoked.payload.photo_attached, false);
+  assert.equal(mediaRevoked.payload.live_email_sent, false);
+  assert.equal(mediaRevoked.payload.idempotent, false);
+  assert.equal(JSON.stringify(mediaRevoked.payload).includes('token_material'), false);
+  assert.equal(JSON.stringify(mediaRevoked.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(mediaRevoked.payload).includes('price'), false);
+  const mediaRevokeReplay = await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: mediaRevokeBody
+  });
+  assert.equal(mediaRevokeReplay.response.status, 200);
+  assert.equal(mediaRevokeReplay.payload.grant_id, mediaGrant.payload.grant_id);
+  assert.equal(mediaRevokeReplay.payload.status, 'REVOKED');
+  assert.equal(mediaRevokeReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: mediaRevokeBody
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/media/revoke', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaRevokeBody, request_id: 'http-fam-tv-mrev-0002'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/media/audio-route', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...audioBody, request_id: 'http-fam-tv-audio-0003', audio_route: 'AUDIO_ONLY'}
+  })).response.status, 409);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

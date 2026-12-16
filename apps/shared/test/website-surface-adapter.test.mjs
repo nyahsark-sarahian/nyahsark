@@ -1961,6 +1961,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/orders/delays/acknowledge',
     '/api/app/orders/proof',
     '/api/app/orders/proofs',
+    '/api/app/orders/proofs/price',
     '/api/app/orders/queue',
     '/api/app/orders/queue/expire',
     '/api/app/orders/queue/item',

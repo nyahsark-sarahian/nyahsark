@@ -1990,7 +1990,8 @@ export function createOffertoryShell({client, session} = {}) {
           monthDay: cancelled.month_day,
           effectiveFrom: cancelled.effective_from,
           lastPaymentStatus: cancelled.last_payment_status,
-          version: cancelled.version
+          version: cancelled.version,
+          parishId: cancelled.parish_id
         });
       });
     },

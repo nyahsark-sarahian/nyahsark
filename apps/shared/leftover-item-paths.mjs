@@ -1,7 +1,9 @@
 export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/accessibility/fact',
   '/api/app/accessibility/facts/command',
+  '/api/app/accessibility/media/command',
   '/api/app/accessibility/request',
+  '/api/app/accessibility/requests/command',
   '/api/app/adoration-scheduler/commitment',
   '/api/app/adoration-scheduler/offer',
   '/api/app/adoration-scheduler/preference',
@@ -404,6 +406,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/sacred-music/work',
   '/api/app/safeguarding/referral',
   '/api/app/safeguarding/report',
+  '/api/app/safeguarding/reports/command',
   '/api/app/safeguarding/resource',
   '/api/app/seminary-formation/assignment',
   '/api/app/seminary-formation/enrollment',

@@ -2035,6 +2035,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/incident',
   '/api/app/artisan/applications',
   '/api/app/artisan/application',
+  '/api/app/artisan/inquiry',
   '/api/app/artisan/settlement',
   '/api/app/artisan/progress/item',
   '/api/app/vault/folder',
@@ -14269,6 +14270,65 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/inquiry') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const application = await env.DB.prepare(
+      `SELECT id, status FROM artisan_applications WHERE request_id=?`
+    ).bind(requestId).first();
+    const received = application ? await env.DB.prepare(
+      `SELECT action, details_json FROM artisan_application_events
+       WHERE application_id=? AND action='RECEIVED' LIMIT 1`
+    ).bind(application.id).first() : null;
+    const review = application ? await env.DB.prepare(
+      `SELECT action FROM artisan_application_events
+       WHERE application_id=? AND action='REVIEW' LIMIT 1`
+    ).bind(application.id).first() : null;
+    let saved = null;
+    try { saved = received?.details_json ? JSON.parse(received.details_json) : null; } catch { saved = null; }
+    if (
+      !application
+      || application.status !== 'RECEIVED'
+      || received?.action !== 'RECEIVED'
+      || review
+      || !saved
+      || typeof saved !== 'object'
+      || saved.consent_version !== 'artisan-inquiry-consent-v1'
+      || typeof saved.interest_count !== 'number'
+    ) {
+      throw new HttpError(404, 'Artisan inquiry not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'RECEIVED',
+      contact_revealed: false,
+      contact_encrypted: true,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      identity_verified: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/inquiry') {
     if (url.search) throw new HttpError(404, 'Not found');

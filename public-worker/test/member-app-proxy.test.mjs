@@ -1060,6 +1060,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /application-review-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/applications/);
   assert.match(artisan, /application-inquiry-form/);
+  assert.match(artisan, /application-inquiry-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/inquiry/);
   assert.match(artisan, /Contact stays encrypted/);
   assert.match(artisan, /settlement-list/);
@@ -2954,6 +2955,15 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const inquiryCommand = await proxyPublicRequest(
+    request('/api/app/artisan/inquiry?request_id=http-artisan-inq-0001'),
+    env
+  );
+  assert.equal(inquiryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/inquiry');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-inq-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/inquiry?request_id=http-artisan-inq-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/inquiry'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/inquiry', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

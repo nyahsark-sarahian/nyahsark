@@ -792,7 +792,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/incident': ['GET'],
       '/api/app/artisan/applications': ['GET', 'POST'],
       '/api/app/artisan/application': ['GET'],
-      '/api/app/artisan/inquiry': ['POST'],
+      '/api/app/artisan/inquiry': ['GET', 'POST'],
       '/api/app/artisan/settlements': ['GET', 'POST'],
       '/api/app/artisan/settlement': ['GET'],
       '/api/app/artisan/progress': ['GET', 'POST'],
@@ -2082,8 +2082,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/artisan/assignments/owner-decision' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
-  if (url.pathname === '/api/app/artisan/inquiry' && method === 'POST') {
-    return [...params].length === 0 ? '' : null;
+  if (url.pathname === '/api/app/artisan/inquiry') {
+    if (method === 'POST') return [...params].length === 0 ? '' : null;
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/tv/rooms/remove' && method !== 'POST') {
     const requestId = params.get('request_id');

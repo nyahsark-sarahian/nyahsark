@@ -1267,9 +1267,15 @@ export function createParishAssistanceShell({session, client} = {}) {
           appointmentId
         });
         rejectAppointmentState(assertAppointmentClosed(confirmed), 'CONFIRMED');
+        if (confirmed.appointment_id && confirmed.appointment_id !== appointmentId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CONFIRMED');
+        if (appointment?.appointment_id && appointment.appointment_id !== appointmentId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';

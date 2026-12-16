@@ -1,4 +1,9 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxSacramentalRecordRequestClient} from './sandbox-sacramental-record-request.js';
+
+const REQUEST_RECOVERY_MESSAGE = 'The certificate request could not be confirmed. Choose Submit request again with the same details on this open page to recover the original request safely.';
+const REQUEST_REFRESH_MESSAGE = 'The certificate request was confirmed, but the request list could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxSacramentalRecordRequestClient = createSandboxSacramentalRecordRequestClient({request: authorizedJson});
 
 async function showCustodian(custodianId) {
   const panel = document.getElementById('custodian-result');
@@ -22,20 +27,22 @@ async function showCustodian(custodianId) {
 
 async function showRequest(recordRequestId) {
   const panel = document.getElementById('request-result');
+  if (!panel) return false;
   paintSurface(panel, 'loading', 'Loading certificate request…');
   const {response, payload} = await authorizedJson(
     `/api/app/sacramental-records/request?record_request_id=${encodeURIComponent(recordRequestId)}`
   );
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     paintSurface(panel, 'error', payload?.error || 'That certificate request could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     panel,
     'ready',
     `${payload.certificate_type} · ${payload.status} · ${payload.event_year}. Dispatch is not promised. Live KYC is off.`
   );
+  return true;
 }
 
 async function loadCustodians() {
@@ -67,15 +74,15 @@ async function loadRequests() {
   const panel = document.getElementById('request-list');
   paintSurface(panel, 'loading', 'Loading certificate requests…');
   const listed = await authorizedJson('/api/app/sacramental-records/requests');
-  if (!requireSession(listed.response, listed.payload)) return;
+  if (!requireSession(listed.response, listed.payload)) return false;
   if (!listed.response.ok) {
     paintSurface(panel, 'error', listed.payload?.error || 'Certificate requests could not be loaded.');
-    return;
+    return false;
   }
   const items = listed.payload.items || [];
   if (!items.length) {
     paintSurface(panel, 'empty', 'No certificate requests are listed. Dispatch is not promised.');
-    return;
+    return true;
   }
   paintSurface(
     panel,
@@ -84,6 +91,7 @@ async function loadRequests() {
       + '. Dispatch is not promised. Live KYC is off.'
   );
   if (items[0]?.record_request_id) await showRequest(items[0].record_request_id);
+  return true;
 }
 
 async function loadSacramentalRecords() {
@@ -107,6 +115,27 @@ async function loadSacramentalRecords() {
   if (query.get('custodian_id')) await showCustodian(query.get('custodian_id'));
   if (query.get('record_request_id')) await showRequest(query.get('record_request_id'));
 }
+
+document.getElementById('custodian-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-records/custodians/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('custodian-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Custodian command read. The custodian, slug, name, diocese, contact, and account stay hidden. Person match is not returned. Dispatch is not promised. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The custodian command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.getElementById('publish-custodian-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -148,28 +177,43 @@ document.getElementById('request-form')?.addEventListener('submit', async (event
   button.disabled = true;
   paintSurface(panel, 'loading', 'Submitting certificate request…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/sacramental-records/requests', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('sac-request'),
-        custodian_id: form.elements.custodian_id.value || undefined,
-        certificate_type: form.elements.certificate_type.value,
-        subject_given_name: form.elements.subject_given_name.value,
-        subject_family_name: form.elements.subject_family_name.value,
-        event_year: Number(form.elements.event_year.value),
-        purpose_summary: form.elements.purpose_summary.value,
-        authority_basis: form.elements.authority_basis.value,
-        consent_version: form.elements.consent_version.value || 'sandbox-v1'
-      })
+    const outcome = await sandboxSacramentalRecordRequestClient.submit({
+      custodianId: form.elements.custodian_id.value,
+      certificateType: form.elements.certificate_type.value,
+      subjectGivenName: form.elements.subject_given_name.value,
+      subjectFamilyName: form.elements.subject_family_name.value,
+      eventYear: form.elements.event_year.value,
+      purposeSummary: form.elements.purpose_summary.value,
+      authorityBasis: form.elements.authority_basis.value
     });
-    if (!requireSession(response, payload)) return;
-    if (!response.ok) {
-      paintSurface(panel, 'error', payload?.error || 'The certificate request could not be submitted.');
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(panel, 'error', 'Enter valid certificate details, names, event year, authority, and purpose before submitting.');
       return;
     }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      paintSurface(panel, 'error', outcome.payload?.error || 'The certificate request could not be submitted.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(panel, 'error', REQUEST_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.certificate_type} certificate request ${outcome.receipt.status} for event year ${outcome.receipt.event_year}. Dispatch is not promised. Live KYC and identity verification remain off.`;
+    paintSurface(panel, 'ready', confirmed);
     form.elements.purpose_summary.value = '';
-    await loadSacramentalRecords();
-    if (payload.record_request_id) await showRequest(payload.record_request_id);
+    try {
+      let refreshed = await loadRequests();
+      if (refreshed) refreshed = await showRequest(outcome.receipt.record_request_id);
+      paintSurface(panel, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', REQUEST_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(panel, 'ready', confirmed);
+      renderJourneyState('error', REQUEST_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(panel, 'error', REQUEST_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }

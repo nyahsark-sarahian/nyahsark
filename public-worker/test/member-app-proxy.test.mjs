@@ -1181,6 +1181,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /This is not the Parish assistance mobile app/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(safeguarding), false);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/custodians/);
+  assert.match(sacramental, /custodian-command-read-form/);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/custodian/);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/requests/);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/request/);
@@ -4020,6 +4021,23 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(sacramentalCustodiansNy.status, 200);
   assert.equal(new URL(observed.url).search, '?region_code=US-NY&register_coverage=BAPTISM');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/custodians?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/custodians?request_id=http-sac-cus-0000002'), env)).status, 404);
+  const sacramentalCustodianCommand = await proxyPublicRequest(
+    request('/api/app/sacramental-records/custodians/command?request_id=http-sac-cus-0000002'),
+    env
+  );
+  assert.equal(sacramentalCustodianCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-records/custodians/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sac-cus-0000002');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/custodians/command?request_id=http-sac-cus-0000002&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/custodians/command'), env)).status, 404);
+  const sacramentalCustodiansStill = await proxyPublicRequest(
+    request('/api/app/sacramental-records/custodians?region_code=US-NY&register_coverage=BAPTISM'),
+    env
+  );
+  assert.equal(sacramentalCustodiansStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-records/custodians');
+  assert.equal(new URL(observed.url).search, '?region_code=US-NY&register_coverage=BAPTISM');
   const sacramentalCustodian = await proxyPublicRequest(
     request('/api/app/sacramental-records/custodian?custodian_id=sac-cus-custodian-000000001'),
     env

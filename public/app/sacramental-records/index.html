@@ -67,9 +67,18 @@
       </label>
       <button class="button" type="submit">Publish custodian</button>
     </form>
+    <form id="custodian-command-read-form" class="panel">
+      <h2>Read a custodian command</h2>
+      <p>Owner only. Reads a sandbox custodian that was already recorded. A certificate request stays off this read. The custodian list stays a list. The custodian, slug, name, diocese, contact, and account stay hidden. This published custodian is not an artisan catalog approval. Person match is not returned. Dispatch is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read custodian command</button>
+    </form>
     <form id="request-form" class="panel">
       <h2>Request a certificate</h2>
       <p>Identified sandbox intake only. Live identity proof is off. Certificate dispatch is not promised. Photos are refused.</p>
+      <p id="sacramental-request-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Submit request again without changing any details. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
       <input name="custodian_id" type="hidden">
       <label>Certificate type
         <select name="certificate_type" required>
@@ -103,7 +112,7 @@
         </select>
       </label>
       <input name="consent_version" type="hidden" value="sandbox-v1">
-      <button class="button" type="submit">Submit request</button>
+      <button class="button" type="submit" aria-describedby="sacramental-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
     <section id="request-list" class="panel" data-state="empty">
       <h2>Your certificate requests</h2>

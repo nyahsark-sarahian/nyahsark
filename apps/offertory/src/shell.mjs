@@ -582,6 +582,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.monthDay != null && listedPlan?.month_day != null && listedPlan.month_day !== expected.monthDay) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.effectiveFrom != null && listedPlan?.effective_from != null && listedPlan.effective_from !== expected.effectiveFrom) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -594,6 +597,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.monthDay != null && selectedPlan?.month_day != null && selectedPlan.month_day !== expected.monthDay) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.effectiveFrom != null && selectedPlan?.effective_from != null && selectedPlan.effective_from !== expected.effectiveFrom) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -1822,7 +1828,10 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.month_day != null && changed.month_day !== monthDay) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan schedule changed. Nothing was charged.', 'OPEN', {monthDay});
+        if (changed?.effective_from != null && changed.effective_from !== effectiveFrom) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        await refreshPlanList(planId, 'Plan schedule changed. Nothing was charged.', 'OPEN', {monthDay, effectiveFrom});
       });
     },
     async changePlanWeekday(planId, expectedVersion, weekday, effectiveFrom = '2026-12-15') {
@@ -1841,7 +1850,10 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.weekday != null && changed.weekday !== weekday) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.', 'OPEN', {weekday});
+        if (changed?.effective_from != null && changed.effective_from !== effectiveFrom) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        await refreshPlanList(planId, 'Weekly plan weekday changed. Nothing was charged.', 'OPEN', {weekday, effectiveFrom});
       });
     },
     async cancelPlan(planId, expectedVersion) {

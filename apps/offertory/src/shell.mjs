@@ -1305,11 +1305,17 @@ export function createOffertoryShell({client, session} = {}) {
           fundId: selectedFundId,
           amountCents
         }), {status: 'INTENT_RECORDED'});
+        if (created.amount_cents != null && Number(created.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         confirmation = rejectAnonymousGive(await client.getConfirmation(created.donor_reference), {status: 'RECORDED'});
         if (created.donor_reference && confirmation?.donor_reference && confirmation.donor_reference !== created.donor_reference) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.intent_id && confirmation?.intent_id && confirmation.intent_id !== created.intent_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (confirmation?.amount_cents != null && Number(confirmation.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         phase = 'success';

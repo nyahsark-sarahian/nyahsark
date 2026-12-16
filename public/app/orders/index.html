@@ -1100,6 +1100,14 @@
       </label>
       <button class="button" type="submit">Resolve case</button>
     </form>
+    <form id="support-resolve-read-form" class="panel">
+      <h2>Read a resolved support case</h2>
+      <p>Owner only. Reads a sandbox resolution that was already recorded. The note and the order stay hidden. No email is sent and no refund is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read resolution</button>
+    </form>
 
     <section id="staff-list" class="panel" data-state="empty">
       <h2>Fulfillment queue</h2>

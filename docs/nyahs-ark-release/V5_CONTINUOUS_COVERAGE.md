@@ -185,6 +185,7 @@
 | Catholic stock policy read | Catholic stock policy read | LOCAL_TESTED |
 | Catholic return decision read | Catholic return decision read | LOCAL_TESTED |
 | Catholic support case read | Catholic support case read | LOCAL_TESTED |
+| Catholic support resolve read | Catholic support resolve read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

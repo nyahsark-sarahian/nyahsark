@@ -2785,6 +2785,27 @@ document.getElementById('support-resolve-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('support-resolve-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/support-cases/resolve?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('support-queue'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resolution read. The note stays hidden. No email was sent and no refund was taken.'
+        : (result?.error || 'The resolution could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 if (document.getElementById('review-queue')) void loadReturnQueue();
 async function loadStaffOrders() {
   const panel = document.getElementById('staff-list');

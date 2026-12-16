@@ -1936,6 +1936,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/stock-policies',
   '/api/app/orders/return-reviews/decision',
   '/api/app/orders/support-cases',
+  '/api/app/orders/support-cases/resolve',
   '/api/app/orders/proof',
   '/api/app/orders/queue/item',
   '/api/app/orders/material',
@@ -7449,6 +7450,40 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       live_refund_executed: false,
       messages: detail.messages
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/support-cases/resolve') {
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT result_json FROM commerce_order_support_commands
+       WHERE action='RESOLVE_SUPPORT_CASE' AND request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (!saved || typeof saved !== 'object') throw new HttpError(404, 'Support resolution not found');
+    return publicJson({
+      found: true,
+      status: saved.status === 'RESOLVED' ? 'RESOLVED' : 'unavailable',
+      faith_scope: saved.faith_scope === 'CATHOLIC' ? 'CATHOLIC' : 'unavailable',
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      catalog_published: false,
+      faith_inferred: false,
+      theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/support-cases/resolve') {

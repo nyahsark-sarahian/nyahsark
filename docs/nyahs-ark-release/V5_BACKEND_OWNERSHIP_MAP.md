@@ -338,6 +338,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Sacramental certificate request command read | Sacramental certificate request command read | FamilyTies HTTP 1/1 |
 | Catholic charity command read | Catholic charity command read | FamilyTies HTTP 1/1 |
 | Catholic charity program command read | Catholic charity program command read | FamilyTies HTTP 1/1 |
+| Catholic charity comparison command read | Catholic charity comparison command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

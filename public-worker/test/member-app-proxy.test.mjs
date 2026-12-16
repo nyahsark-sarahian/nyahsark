@@ -1198,6 +1198,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /program-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/program/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparisons/);
+  assert.match(charities, /comparison-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparison/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiries/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiry/);
@@ -4147,6 +4148,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?program_id=chn-prg-program-0000000001');
   const charityComparisons = await proxyPublicRequest(request('/api/app/catholic-charities/comparisons'), env);
   assert.equal(charityComparisons.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons?request_id=http-chn-cmp-0000001'), env)).status, 404);
+  const charityComparisonCommand = await proxyPublicRequest(
+    request('/api/app/catholic-charities/comparisons/command?request_id=http-chn-cmp-0000001'),
+    env
+  );
+  assert.equal(charityComparisonCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/comparisons/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-chn-cmp-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons/command?request_id=http-chn-cmp-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons/command'), env)).status, 404);
+  const charityComparisonsStill = await proxyPublicRequest(request('/api/app/catholic-charities/comparisons'), env);
+  assert.equal(charityComparisonsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/comparisons');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

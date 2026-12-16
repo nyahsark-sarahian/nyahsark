@@ -280,6 +280,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Sacramental certificate request command read | `GET /api/app/sacramental-records/requests/command?request_id=` | LOCAL_TESTED |
 | Catholic charity command read | `GET /api/app/catholic-charities/command?request_id=` | LOCAL_TESTED |
 | Catholic charity program command read | `GET /api/app/catholic-charities/programs/command?request_id=` | LOCAL_TESTED |
+| Catholic charity comparison command read | `GET /api/app/catholic-charities/comparisons/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

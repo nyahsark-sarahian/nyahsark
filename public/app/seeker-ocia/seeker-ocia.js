@@ -158,6 +158,27 @@ async function loadOcia() {
   if (query.get('inquiry_id')) await showInquiry(query.get('inquiry_id'));
 }
 
+document.getElementById('topic-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/topics/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('topic-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Topic command read. The topic, slug, title, and summary stay hidden. Faith was not inferred.'
+        : (payload?.error || 'The topic command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('topic-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

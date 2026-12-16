@@ -25121,6 +25121,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       accessibility_formats: 'text, large-text'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seeker_ocia_commands WHERE request_id=?'
+  ).bind('http-ocia-top-00000001').first(), null);
   const ociaTopic = await call(env, '/api/app/ocia/topics', {
     method: 'POST',
     token: ownerToken,
@@ -25136,6 +25139,80 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(ociaTopic.response.status, 201);
   assert.equal(ociaTopic.payload.status, 'PUBLISHED');
   assert.equal(ociaTopic.payload.faith_inference, false);
+  const storedOciaTopicCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM seeker_ocia_commands WHERE request_id=?'
+  ).bind('http-ocia-top-00000001').first();
+  assert.equal(storedOciaTopicCommand.action, 'PUBLISH_TOPIC');
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).status, 'PUBLISHED');
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).account_required, false);
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).faith_inference, false);
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).faith_scope, 'CATHOLIC');
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).file_uploaded, undefined);
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).live_storage, undefined);
+  assert.equal(JSON.parse(storedOciaTopicCommand.result_json).public, undefined);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=missing-ocia-top-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/topics/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/topics?request_id=http-ocia-top-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/topic?request_id=http-ocia-top-00000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-hlth-fnd-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readOciaTopicCommand = await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001', {token: ownerToken});
+  assert.equal(readOciaTopicCommand.response.status, 200);
+  assert.equal(readOciaTopicCommand.payload.found, true);
+  assert.equal(readOciaTopicCommand.payload.status, 'PUBLISHED');
+  assert.equal(readOciaTopicCommand.payload.account_required, false);
+  assert.equal(readOciaTopicCommand.payload.faith_inference, false);
+  assert.equal(readOciaTopicCommand.payload.public, false);
+  assert.equal(readOciaTopicCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readOciaTopicCommand.payload.file_uploaded, false);
+  assert.equal(readOciaTopicCommand.payload.live_storage, false);
+  assert.equal(readOciaTopicCommand.payload.autonomous_theology, false);
+  assert.equal(readOciaTopicCommand.payload.teaching_authority, false);
+  assert.equal(readOciaTopicCommand.payload.can_publish, false);
+  assert.equal(readOciaTopicCommand.payload.canonical_outcome, false);
+  assert.equal(readOciaTopicCommand.payload.internal_notes_exposed, false);
+  assert.equal(readOciaTopicCommand.payload.kyc_live, false);
+  assert.equal(readOciaTopicCommand.payload.payments_enabled, false);
+  assert.equal(readOciaTopicCommand.payload.emergency_dispatch, false);
+  assert.equal(readOciaTopicCommand.payload.identity_verified, false);
+  assert.equal(readOciaTopicCommand.payload.live_email, false);
+  assert.equal(readOciaTopicCommand.payload.live_email_sent, false);
+  assert.equal(readOciaTopicCommand.payload.faith_inferred, false);
+  assert.equal(readOciaTopicCommand.payload.photo_attached, false);
+  assert.equal(readOciaTopicCommand.payload.payment_executed, false);
+  assert.equal(readOciaTopicCommand.payload.catalog_published, false);
+  assert.equal(readOciaTopicCommand.payload.mark_paid, false);
+  assert.equal(readOciaTopicCommand.payload.theology_decided, false);
+  assert.equal(readOciaTopicCommand.payload.topic_id, undefined);
+  assert.equal(readOciaTopicCommand.payload.public_slug, undefined);
+  assert.equal(readOciaTopicCommand.payload.title, undefined);
+  assert.equal(readOciaTopicCommand.payload.summary, undefined);
+  assert.equal(readOciaTopicCommand.payload.sources_summary, undefined);
+  assert.equal(readOciaTopicCommand.payload.content_hash, undefined);
+  assert.equal(readOciaTopicCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes(ociaTopic.payload.topic_id), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('What is the Mass'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('what-is-the-mass'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('Catechism excerpts'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('PUBLISH_PROGRAM'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('PUBLISH_DIRECTIVE'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('RECORD_FINDING'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('BLOCKED'), false);
+  assert.equal(JSON.stringify(readOciaTopicCommand.payload).includes('CATALOG_APPROVED'), false);
+  const ociaTopicListCommandStill = await call(env, '/api/app/ocia/topics', {token: buyer.token});
+  assert.equal(ociaTopicListCommandStill.response.status, 200);
+  assert.equal(ociaTopicListCommandStill.payload.state, 'ready');
+  assert.equal(ociaTopicListCommandStill.payload.faith_inference, false);
+  assert.equal(ociaTopicListCommandStill.payload.account_required, false);
+  assert.equal(ociaTopicListCommandStill.payload.items[0].title, 'What is the Mass?');
+  assert.equal(ociaTopicListCommandStill.payload.items[0].topic_id, ociaTopic.payload.topic_id);
   const ociaTopicDetail = await call(
     env,
     `/api/app/ocia/topic?topic_id=${ociaTopic.payload.topic_id}`,
@@ -25169,6 +25246,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       accessibility_formats: 'text, large-text'
     }
   })).response.status, 409);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seeker_ocia_commands WHERE request_id=?'
+  ).bind('http-ocia-top-00000003').first(), null);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000003', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/ocia/topics', {
     method: 'POST',
     token: ownerToken,
@@ -25182,6 +25263,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'topic.png'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM seeker_ocia_commands WHERE request_id=?'
+  ).bind('http-ocia-top-00000004').first(), null);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000004', {token: ownerToken})).response.status, 404);
   assert.equal((await call(
     env,
     `/api/app/ocia/topic?topic_id=${ociaTopic.payload.topic_id}&storefront_key=HEBREW_JEWISH`,
@@ -25220,6 +25305,22 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(ociaProgram.response.status, 201);
+  assert.equal((await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-prg-00000001', {token: ownerToken})).response.status, 404);
+  const ociaTopicCommandAfterProgram = await call(env, '/api/app/ocia/topics/command?request_id=http-ocia-top-00000001', {token: ownerToken});
+  assert.equal(ociaTopicCommandAfterProgram.response.status, 200);
+  assert.equal(ociaTopicCommandAfterProgram.payload.status, 'PUBLISHED');
+  assert.equal(ociaTopicCommandAfterProgram.payload.account_required, false);
+  assert.equal(ociaTopicCommandAfterProgram.payload.faith_inference, false);
+  assert.equal(ociaTopicCommandAfterProgram.payload.file_uploaded, false);
+  assert.equal(ociaTopicCommandAfterProgram.payload.catalog_published, false);
+  assert.equal(ociaTopicCommandAfterProgram.payload.mark_paid, false);
+  assert.equal(ociaTopicCommandAfterProgram.payload.emergency_dispatch, false);
+  assert.equal(ociaTopicCommandAfterProgram.payload.teaching_authority, false);
+  assert.equal(JSON.stringify(ociaTopicCommandAfterProgram.payload).includes('PUBLISH_PROGRAM'), false);
+  assert.equal(JSON.stringify(ociaTopicCommandAfterProgram.payload).includes('HTTP Parish'), false);
+  assert.equal(JSON.stringify(ociaTopicCommandAfterProgram.payload).includes('demo-parish'), false);
+  assert.equal(JSON.stringify(ociaTopicCommandAfterProgram.payload).includes('What is the Mass'), false);
+  assert.equal(JSON.stringify(ociaTopicCommandAfterProgram.payload).includes(ociaTopic.payload.topic_id), false);
   assert.equal(ociaProgram.payload.status, 'PUBLISHED');
   const ociaProgramDetail = await call(
     env,

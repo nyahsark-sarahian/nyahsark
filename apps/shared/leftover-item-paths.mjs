@@ -102,6 +102,8 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/contractor/availability',
   '/api/app/contractor/catalog',
   '/api/app/contractor/catalog/item',
+  '/api/app/contractor/community-merchandise',
+  '/api/app/contractor/community-merchandise/item',
   '/api/app/contractor/customization',
   '/api/app/contractor/listing',
   '/api/app/contractor/seller',

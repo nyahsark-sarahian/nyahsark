@@ -14043,6 +14043,50 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...ownerDecisionBody, action: 'DECLINE'}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=missing-owner-decision', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-offer-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-artisan-acc-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-artisan-dec-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-artisan-help-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-again', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-act', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-miss', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-pay', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-mail', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAssignmentDecision = await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001', {token: ownerToken});
+  assert.equal(readAssignmentDecision.response.status, 200);
+  assert.equal(readAssignmentDecision.payload.found, true);
+  assert.equal(readAssignmentDecision.payload.status, 'ACCEPTED');
+  assert.equal(readAssignmentDecision.payload.support_needed, false);
+  assert.equal(readAssignmentDecision.payload.emergency_dispatch, false);
+  assert.equal(readAssignmentDecision.payload.identity_verified, false);
+  assert.equal(readAssignmentDecision.payload.live_email_sent, false);
+  assert.equal(readAssignmentDecision.payload.faith_inferred, false);
+  assert.equal(readAssignmentDecision.payload.photo_attached, false);
+  assert.equal(readAssignmentDecision.payload.payment_executed, false);
+  assert.equal(readAssignmentDecision.payload.catalog_published, false);
+  assert.equal(readAssignmentDecision.payload.mark_paid, false);
+  assert.equal(readAssignmentDecision.payload.theology_decided, false);
+  assert.equal(readAssignmentDecision.payload.assignment_id, undefined);
+  assert.equal(readAssignmentDecision.payload.participant_id, undefined);
+  assert.equal(readAssignmentDecision.payload.title, undefined);
+  assert.equal(JSON.stringify(readAssignmentDecision.payload).includes(offeredAssignment.payload.assignment_id), false);
+  assert.equal(JSON.stringify(readAssignmentDecision.payload).includes(profiled.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readAssignmentDecision.payload).includes('HTTP offered task'), false);
+  assert.equal(JSON.stringify(readAssignmentDecision.payload).includes('CATHOLIC'), false);
+  assert.equal(JSON.stringify(readAssignmentDecision.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/artisan/assignments/respond?request_id=http-asg-decide-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments?request_id=http-asg-decide-0001', {token: ownerToken})).response.status, 404);
   const ownerDecisionDetail = await call(
     env,
     `/api/app/artisan/assignment?assignment_id=${offeredAssignment.payload.assignment_id}`,

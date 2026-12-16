@@ -903,6 +903,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /assignment-offer-form/);
   assert.match(artisan, /assignment-offer-command-read-form/);
   assert.match(artisan, /assignment-decision-form/);
+  assert.match(artisan, /assignment-decision-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/owner-decision/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments/);
   assert.match(artisan, /time-list/);
@@ -2293,6 +2294,16 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const assignmentDecisionCommand = await proxyPublicRequest(
+    request('/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001'),
+    env
+  );
+  assert.equal(assignmentDecisionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/assignments/owner-decision');
+  assert.equal(new URL(observed.url).search, '?request_id=http-asg-decide-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/owner-decision'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/owner-decision?foo=1'), env)).status, 404);
   const assignmentAcceptance = await proxyPublicRequest(
     request('/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001'),
     env

@@ -106,6 +106,14 @@
       </label>
       <button class="button" type="submit">Read acceptance</button>
     </form>
+    <form id="assignment-decision-command-read-form" class="panel">
+      <h2>Read an assignment decision</h2>
+      <p>Owner only. Reads a sandbox owner acceptance that was already recorded. An offer, a maker acceptance, a decline, and a help request stay off this read. The assignment, participant, and title stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The assignment list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read decision</button>
+    </form>
     <section id="time-list" class="panel" data-state="empty">
       <h2>Time-entry list</h2>
       <p id="time-list-copy" data-surface-copy>No time entries are listed yet.</p>

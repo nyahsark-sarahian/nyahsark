@@ -1862,8 +1862,12 @@ export function createMyWorksShell({
         const listed = rejectCharityHandoff(await client.listCharityIntents());
         charityIntents = Array.isArray(listed.items) ? listed.items : [];
         charityIntents.forEach((item) => rejectCharityHandoff(item));
-        selectedCharity = rejectCharityHandoff(await client.getCharityIntent(created.charity_id || created.intent_id));
         const charityId = created.charity_id || created.intent_id;
+        const listedCharity = charityIntents.find((item) => (item?.charity_id || item?.intent_id) === charityId);
+        if (created.amount_cents != null && listedCharity?.amount_cents != null && Number(listedCharity.amount_cents) !== Number(created.amount_cents)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        selectedCharity = rejectCharityHandoff(await client.getCharityIntent(charityId));
         const loadedCharityId = selectedCharity?.charity_id || selectedCharity?.intent_id;
         if (charityId && loadedCharityId && loadedCharityId !== charityId) {
           throw new Error('MyWorks app refused a dispatch promise.');

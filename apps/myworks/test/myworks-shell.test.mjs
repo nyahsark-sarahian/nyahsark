@@ -4910,6 +4910,79 @@ test('MyWorks charity save refuses an anonymous handoff', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks charity list refuses a different amount', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createCharityIntent() {
+        return {
+          charity_id: 'charity-aaaaaaaa',
+          intent_id: 'charity-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charity_handoff: true,
+          charged: false,
+          payment_attempted: false,
+          commerce_checkout: false,
+          live_email: false,
+          dispatch: false
+        };
+      },
+      async listCharityIntents() {
+        return {
+          charity_handoff: true,
+          charged: false,
+          live_email: false,
+          dispatch: false,
+          items: [{
+            charity_id: 'charity-aaaaaaaa',
+            intent_id: 'charity-aaaaaaaa',
+            amount_cents: 250,
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'USD',
+            charity_handoff: true,
+            charged: false,
+            payment_attempted: false,
+            commerce_checkout: false,
+            live_email: false,
+            dispatch: false
+          }]
+        };
+      },
+      async getCharityIntent() {
+        reads += 1;
+        return {
+          charity_id: 'charity-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charity_handoff: true,
+          charged: false
+        };
+      }
+    }
+  });
+  const saved = shell.submitCharityIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
 test('MyWorks charity reload refuses a different amount', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

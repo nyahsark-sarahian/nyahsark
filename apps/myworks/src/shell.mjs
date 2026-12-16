@@ -887,6 +887,9 @@ export function createMyWorksShell({
         if (profile.content_version != null && Number(profile.content_version) !== 1) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.profile_id && profile?.profile_id && profile.profile_id !== created.profile_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         workspaceState = workspaceAccess.startSession({subject: session.getSession()?.subject});
         route = profile.profile_id ? 'profile' : 'home';
         phase = 'success';

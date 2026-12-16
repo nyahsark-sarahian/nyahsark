@@ -32919,6 +32919,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       presented_as_fact: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-inc-000000005').first(), null);
   const archiveInconsistencyHttp = await call(env, '/api/app/archive-verification/inconsistencies', {
     method: 'POST',
     token: ownerToken,
@@ -32940,6 +32943,99 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(verifyCommandAfterInconsistency.payload.version, 2);
   assert.equal(JSON.stringify(verifyCommandAfterInconsistency.payload).includes('CREATE_INCONSISTENCY'), false);
   assert.equal(JSON.stringify(verifyCommandAfterInconsistency.payload).includes('The charter names one donor.'), false);
+  const eavInconsistencyStored = await env.DB.prepare(
+    'SELECT action, result_json FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
+  ).bind('http-eav-inc-000000001').first();
+  const eavInconsistencyPrior = JSON.parse(eavInconsistencyStored.result_json);
+  assert.equal(eavInconsistencyStored.action, 'CREATE_INCONSISTENCY');
+  assert.equal(eavInconsistencyPrior.status, 'CANDIDATE');
+  assert.equal(eavInconsistencyPrior.presented_as_fact, false);
+  assert.equal(eavInconsistencyPrior.faith_scope, 'CATHOLIC');
+  assert.equal(eavInconsistencyPrior.uncertainty_note, 'Copy date is uncertain.');
+  assert.equal(typeof eavInconsistencyPrior.left_assertion_id, 'string');
+  assert.equal(typeof eavInconsistencyPrior.right_assertion_id, 'string');
+  assert.equal(typeof eavInconsistencyPrior.content_hash, 'string');
+  assert.equal(eavInconsistencyPrior.confession_content, undefined);
+  assert.equal(eavInconsistencyPrior.eligibility_implied, undefined);
+  assert.equal(eavInconsistencyPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-inc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies?request_id=http-eav-inc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistency?request_id=http-eav-inc-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEavInconsistencyCommand = await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001', {token: ownerToken});
+  assert.equal(readEavInconsistencyCommand.response.status, 200);
+  assert.equal(readEavInconsistencyCommand.payload.found, true);
+  assert.equal(readEavInconsistencyCommand.payload.action, 'CREATE_INCONSISTENCY');
+  assert.equal(readEavInconsistencyCommand.payload.status, 'CANDIDATE');
+  assert.equal(readEavInconsistencyCommand.payload.presented_as_fact, false);
+  assert.equal(readEavInconsistencyCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEavInconsistencyCommand.payload.eligibility_implied, false);
+  assert.equal(readEavInconsistencyCommand.payload.confession_content, false);
+  assert.equal(readEavInconsistencyCommand.payload.autonomous, false);
+  assert.equal(readEavInconsistencyCommand.payload.autonomous_theology, false);
+  assert.equal(readEavInconsistencyCommand.payload.teaching_authority, false);
+  assert.equal(readEavInconsistencyCommand.payload.canonical_outcome, false);
+  assert.equal(readEavInconsistencyCommand.payload.live_email, false);
+  assert.equal(readEavInconsistencyCommand.payload.live_email_sent, false);
+  assert.equal(readEavInconsistencyCommand.payload.internal_notes_exposed, false);
+  assert.equal(readEavInconsistencyCommand.payload.public, false);
+  assert.equal(readEavInconsistencyCommand.payload.faith_inferred, false);
+  assert.equal(readEavInconsistencyCommand.payload.photo_attached, false);
+  assert.equal(readEavInconsistencyCommand.payload.payment_executed, false);
+  assert.equal(readEavInconsistencyCommand.payload.catalog_published, false);
+  assert.equal(readEavInconsistencyCommand.payload.theology_decided, false);
+  assert.equal(readEavInconsistencyCommand.payload.mark_paid, false);
+  assert.equal(readEavInconsistencyCommand.payload.emergency_dispatch, false);
+  assert.equal(readEavInconsistencyCommand.payload.identity_verified, false);
+  assert.equal(readEavInconsistencyCommand.payload.kyc_live, false);
+  assert.equal(readEavInconsistencyCommand.payload.payments_enabled, false);
+  assert.equal(readEavInconsistencyCommand.payload.file_uploaded, false);
+  assert.equal(readEavInconsistencyCommand.payload.live_storage, false);
+  assert.equal(readEavInconsistencyCommand.payload.money_moved, false);
+  assert.equal(readEavInconsistencyCommand.payload.can_publish, false);
+  assert.equal(readEavInconsistencyCommand.payload.inconsistency_id, undefined);
+  assert.equal(readEavInconsistencyCommand.payload.document_id, undefined);
+  assert.equal(readEavInconsistencyCommand.payload.left_assertion_id, undefined);
+  assert.equal(readEavInconsistencyCommand.payload.right_assertion_id, undefined);
+  assert.equal(readEavInconsistencyCommand.payload.uncertainty_note, undefined);
+  assert.equal(readEavInconsistencyCommand.payload.content_hash, undefined);
+  assert.equal(readEavInconsistencyCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenEavInconsistency = JSON.stringify(readEavInconsistencyCommand.payload);
+  assert.equal(hiddenEavInconsistency.includes(archiveInconsistencyHttp.payload.inconsistency_id), false);
+  assert.equal(hiddenEavInconsistency.includes(publicDocHttp.payload.document_id), false);
+  assert.equal(hiddenEavInconsistency.includes(eavInconsistencyPrior.left_assertion_id), false);
+  assert.equal(hiddenEavInconsistency.includes(eavInconsistencyPrior.right_assertion_id), false);
+  assert.equal(hiddenEavInconsistency.includes('Copy date is uncertain.'), false);
+  assert.equal(hiddenEavInconsistency.includes('The charter names one donor.'), false);
+  assert.equal(hiddenEavInconsistency.includes('A later copy names a second donor.'), false);
+  assert.equal(hiddenEavInconsistency.includes(eavInconsistencyPrior.content_hash), false);
+  assert.equal(hiddenEavInconsistency.includes('CLASSIFIED'), false);
+  assert.equal(hiddenEavInconsistency.includes('HUMAN_VERIFIED'), false);
+  assert.equal(hiddenEavInconsistency.includes('VERIFY_SEGMENT'), false);
+  assert.equal(hiddenEavInconsistency.includes('CATALOG_APPROVED'), false);
+  const eavInconsistencyList = await call(env, '/api/app/archive-verification/inconsistencies', {token: buyer.token});
+  assert.equal(eavInconsistencyList.response.status, 200);
+  const publicEavInconsistencyItem = eavInconsistencyList.payload.items.find((item) => item.inconsistency_id === archiveInconsistencyHttp.payload.inconsistency_id);
+  assert.equal(publicEavInconsistencyItem.status, 'CANDIDATE');
+  assert.equal(publicEavInconsistencyItem.presented_as_fact, false);
+  assert.equal('uncertainty_note' in publicEavInconsistencyItem, false);
+  const verifyCommandAfterInconsistencyRead = await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001', {token: ownerToken});
+  assert.equal(verifyCommandAfterInconsistencyRead.response.status, 200);
+  assert.equal(verifyCommandAfterInconsistencyRead.payload.action, 'VERIFY_SEGMENT');
+  assert.equal(verifyCommandAfterInconsistencyRead.payload.status, 'HUMAN_VERIFIED');
+  assert.equal(JSON.stringify(verifyCommandAfterInconsistencyRead.payload).includes('CREATE_INCONSISTENCY'), false);
+  assert.equal(JSON.stringify(verifyCommandAfterInconsistencyRead.payload).includes('CANDIDATE'), false);
   const inconsistencyHttpDetail = await call(
     env,
     `/api/app/archive-verification/inconsistency?inconsistency_id=${archiveInconsistencyHttp.payload.inconsistency_id}`,
@@ -32958,6 +33054,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(classifiedHttp.response.status, 201);
   assert.equal(classifiedHttp.payload.presented_as_fact, false);
+  const inconsistencyCommandAfterClassify = await call(env, '/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001', {token: ownerToken});
+  assert.equal(inconsistencyCommandAfterClassify.response.status, 200);
+  assert.equal(inconsistencyCommandAfterClassify.payload.action, 'CREATE_INCONSISTENCY');
+  assert.equal(inconsistencyCommandAfterClassify.payload.status, 'CANDIDATE');
+  assert.equal(inconsistencyCommandAfterClassify.payload.presented_as_fact, false);
+  assert.equal(JSON.stringify(inconsistencyCommandAfterClassify.payload).includes('CLASSIFY_INCONSISTENCY'), false);
+  assert.equal(JSON.stringify(inconsistencyCommandAfterClassify.payload).includes('CLASSIFIED'), false);
+  assert.equal(JSON.stringify(inconsistencyCommandAfterClassify.payload).includes('The later copy is a scribal variant, not a second donation.'), false);
   assert.equal((await call(
     env,
     `/api/app/archive-verification/archive?archive_id=${archiveHttp.payload.archive_id}&storefront_key=HEBREW_JEWISH`,

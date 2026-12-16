@@ -1527,6 +1527,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /document-command-read-form/);
   assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /verify-command-read-form/);
+  assert.match(archive, /inconsistency-command-read-form/);
   assert.match(archive, /\/api\/app\/archive-verification\/archive/);
   assert.match(archive, /\/api\/app\/archive-verification\/documents/);
   assert.match(archive, /\/api\/app\/archive-verification\/segments/);
@@ -6402,6 +6403,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?review_id=eav-rev-review-00000000001');
   const archiveInconsistencies = await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies'), env);
   assert.equal(archiveInconsistencies.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/inconsistencies');
+  assert.equal(new URL(observed.url).search, '');
+  const eavInconsistencyCommand = await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001'), env);
+  assert.equal(eavInconsistencyCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/inconsistencies/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eav-inc-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies?request_id=http-eav-inc-000000001'), env)).status, 404);
+  const archiveInconsistenciesStill = await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies'), env);
+  assert.equal(archiveInconsistenciesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/inconsistencies');
+  assert.equal(new URL(observed.url).search, '');
   const archiveInconsistencyRow = await proxyPublicRequest(
     request('/api/app/archive-verification/inconsistency?inconsistency_id=eav-inc-inconsist-000000001'),
     env

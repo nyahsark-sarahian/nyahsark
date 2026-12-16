@@ -177,6 +177,13 @@
       </label>
       <button class="button" type="submit">Record candidate</button>
     </form>
+    <form id="inconsistency-command-read-form" class="panel">
+      <label>Inconsistency request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read inconsistency command</button>
+      <p class="form-note">The inconsistency, document, assertions, and uncertainty note stay hidden. A later classification does not change this command.</p>
+    </form>
     <section id="inconsistency-list" class="panel" data-state="empty">
       <h2>Inconsistencies</h2>
       <p id="inconsistency-list-copy" data-surface-copy>No inconsistency candidates are listed. They are never presented as fact before review.</p>

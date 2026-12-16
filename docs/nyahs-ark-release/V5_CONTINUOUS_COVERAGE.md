@@ -413,6 +413,7 @@
 | Curial revision command read | Curial revision command read | LOCAL_TESTED |
 | Curial precedent command read | Curial precedent command read | LOCAL_TESTED |
 | Curial finding command read | Curial finding command read | LOCAL_TESTED |
+| Curial resolution command read | Curial resolution command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

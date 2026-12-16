@@ -34846,6 +34846,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       status: 'DISMISSED'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-res-000000002').first(), null);
   const curialResolvedHttp = await call(env, '/api/app/curial-drafting/resolve', {
     method: 'POST',
     token: ownerToken,
@@ -34864,6 +34867,84 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(findingCommandAfterResolve.payload.finding_type, 'CITATION');
   assert.equal(JSON.stringify(findingCommandAfterResolve.payload).includes('RESOLVE_FINDING'), false);
   assert.equal(JSON.stringify(findingCommandAfterResolve.payload).includes('DISMISSED'), false);
+  const curialResolveStored = await env.DB.prepare(
+    'SELECT action, result_json FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-res-000000001').first();
+  const curialResolvePrior = JSON.parse(curialResolveStored.result_json);
+  assert.equal(curialResolveStored.action, 'RESOLVE_FINDING');
+  assert.equal(curialResolvePrior.status, 'DISMISSED');
+  assert.equal(curialResolvePrior.faith_scope, 'CATHOLIC');
+  assert.equal(curialResolvePrior.finding_id, curialFindingHttp.payload.finding_id);
+  assert.equal(typeof curialResolvePrior.content_hash, 'string');
+  assert.equal(curialResolvePrior.represented_as_issued, undefined);
+  assert.equal(curialResolvePrior.binding_determination, undefined);
+  assert.equal(curialResolvePrior.confession_content, undefined);
+  assert.equal(curialResolvePrior.eligibility_implied, undefined);
+  assert.equal(curialResolvePrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-fnd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/findings/command?request_id=http-cdw-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCurialResolveCommand = await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001', {token: ownerToken});
+  assert.equal(readCurialResolveCommand.response.status, 200);
+  assert.equal(readCurialResolveCommand.payload.found, true);
+  assert.equal(readCurialResolveCommand.payload.action, 'RESOLVE_FINDING');
+  assert.equal(readCurialResolveCommand.payload.status, 'DISMISSED');
+  assert.equal(readCurialResolveCommand.payload.binding_determination, false);
+  assert.equal(readCurialResolveCommand.payload.represented_as_issued, false);
+  assert.equal(readCurialResolveCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCurialResolveCommand.payload.eligibility_implied, false);
+  assert.equal(readCurialResolveCommand.payload.confession_content, false);
+  assert.equal(readCurialResolveCommand.payload.autonomous, false);
+  assert.equal(readCurialResolveCommand.payload.autonomous_theology, false);
+  assert.equal(readCurialResolveCommand.payload.teaching_authority, false);
+  assert.equal(readCurialResolveCommand.payload.canonical_outcome, false);
+  assert.equal(readCurialResolveCommand.payload.live_email, false);
+  assert.equal(readCurialResolveCommand.payload.live_email_sent, false);
+  assert.equal(readCurialResolveCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCurialResolveCommand.payload.public, false);
+  assert.equal(readCurialResolveCommand.payload.faith_inferred, false);
+  assert.equal(readCurialResolveCommand.payload.photo_attached, false);
+  assert.equal(readCurialResolveCommand.payload.payment_executed, false);
+  assert.equal(readCurialResolveCommand.payload.catalog_published, false);
+  assert.equal(readCurialResolveCommand.payload.theology_decided, false);
+  assert.equal(readCurialResolveCommand.payload.mark_paid, false);
+  assert.equal(readCurialResolveCommand.payload.emergency_dispatch, false);
+  assert.equal(readCurialResolveCommand.payload.identity_verified, false);
+  assert.equal(readCurialResolveCommand.payload.kyc_live, false);
+  assert.equal(readCurialResolveCommand.payload.payments_enabled, false);
+  assert.equal(readCurialResolveCommand.payload.file_uploaded, false);
+  assert.equal(readCurialResolveCommand.payload.live_storage, false);
+  assert.equal(readCurialResolveCommand.payload.money_moved, false);
+  assert.equal(readCurialResolveCommand.payload.can_publish, false);
+  assert.equal(readCurialResolveCommand.payload.finding_id, undefined);
+  assert.equal(readCurialResolveCommand.payload.content_hash, undefined);
+  assert.equal(readCurialResolveCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenCurialResolve = JSON.stringify(readCurialResolveCommand.payload);
+  assert.equal(typeof curialResolvePrior.finding_id, 'string');
+  assert.equal(hiddenCurialResolve.includes(curialResolvePrior.finding_id), false);
+  assert.equal(hiddenCurialResolve.includes(curialResolvePrior.content_hash), false);
+  assert.equal(hiddenCurialResolve.includes('OPEN'), false);
+  assert.equal(hiddenCurialResolve.includes('CREATE_FINDING'), false);
+  assert.equal(hiddenCurialResolve.includes('CITATION'), false);
+  assert.equal(hiddenCurialResolve.includes('CATALOG_APPROVED'), false);
+  assert.equal(readCurialResolveCommand.payload.status === 'OPEN', false);
+  const findingCommandAfterResolveRead = await call(env, '/api/app/curial-drafting/findings/command?request_id=http-cdw-fnd-000000001', {token: ownerToken});
+  assert.equal(findingCommandAfterResolveRead.response.status, 200);
+  assert.equal(findingCommandAfterResolveRead.payload.action, 'CREATE_FINDING');
+  assert.equal(findingCommandAfterResolveRead.payload.status, 'OPEN');
+  assert.equal(findingCommandAfterResolveRead.payload.finding_type, 'CITATION');
+  assert.equal(JSON.stringify(findingCommandAfterResolveRead.payload).includes('RESOLVE_FINDING'), false);
+  assert.equal(JSON.stringify(findingCommandAfterResolveRead.payload).includes('DISMISSED'), false);
   assert.equal((await call(
     env,
     `/api/app/curial-drafting/matter?matter_id=${curialMatterHttp.payload.matter_id}&storefront_key=HEBREW_JEWISH`,
@@ -34880,6 +34961,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'matter.png'
     }
   })).response.status, 400);
+  const resolveCommandAfterPhoto = await call(env, '/api/app/curial-drafting/resolve/command?request_id=http-cdw-res-000000001', {token: ownerToken});
+  assert.equal(resolveCommandAfterPhoto.response.status, 200);
+  assert.equal(resolveCommandAfterPhoto.payload.action, 'RESOLVE_FINDING');
+  assert.equal(resolveCommandAfterPhoto.payload.status, 'DISMISSED');
+  assert.equal(JSON.stringify(resolveCommandAfterPhoto.payload).includes('OPEN'), false);
+  assert.equal(JSON.stringify(resolveCommandAfterPhoto.payload).includes('CREATE_FINDING'), false);
+  const findingCommandAfterPhoto = await call(env, '/api/app/curial-drafting/findings/command?request_id=http-cdw-fnd-000000001', {token: ownerToken});
+  assert.equal(findingCommandAfterPhoto.response.status, 200);
+  assert.equal(findingCommandAfterPhoto.payload.action, 'CREATE_FINDING');
+  assert.equal(findingCommandAfterPhoto.payload.status, 'OPEN');
+  assert.equal(findingCommandAfterPhoto.payload.finding_type, 'CITATION');
   assert.equal((await call(env, '/api/app/curial-drafting/matter', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/curial-drafting/matter?matter_id=cdw-mat-missing-matter-00002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/curial-drafting/matters?foo=1', {

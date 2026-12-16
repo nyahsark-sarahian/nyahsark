@@ -195,6 +195,13 @@
       </label>
       <button class="button" type="submit">Resolve finding</button>
     </form>
+    <form id="resolve-command-read-form" class="panel">
+      <label>Resolution request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read resolution command</button>
+      <p class="form-note">The finding stays hidden. This dismissed resolution is not the open finding command and it is not an artisan catalog approval. The open finding command stays open.</p>
+    </form>
   </main>
   <script type="module" src="/app/curial-drafting/curial-drafting.js"></script>
 </body>

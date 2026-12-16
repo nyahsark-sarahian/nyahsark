@@ -438,6 +438,27 @@ document.getElementById('finding-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('resolve-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const resolveRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/resolve/command?request_id=${encodeURIComponent(resolveRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('finding-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resolution command read. The finding stays hidden. The open finding command stays open.'
+        : (payload?.error || 'The resolution command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resolve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

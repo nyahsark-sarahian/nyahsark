@@ -1998,6 +1998,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/financial-integrity/reports/command',
     '/api/app/financial-integrity/anomalies/command',
     '/api/app/financial-integrity/anomalies/resolve/command',
+    '/api/app/ecumenical-research/projects/command',
+    '/api/app/ecumenical-research/sources/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

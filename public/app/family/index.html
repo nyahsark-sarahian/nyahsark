@@ -98,6 +98,14 @@
       </label>
       <button class="button" type="submit">Admit household</button>
     </form>
+    <form id="family-tv-admit-read-form" class="panel">
+      <h2>Read a household admission</h2>
+      <p>Owner only. Reads a sandbox admission that was already recorded. The room, household, and seat stay hidden. No media token is issued, no email is sent, and live video stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read household admission</button>
+    </form>
     <form id="family-tv-lock-form" class="panel">
       <h2>Lock a TV room</h2>
       <p>Host only. Stops new joins. No email is sent and live video stays off.</p>

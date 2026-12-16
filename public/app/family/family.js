@@ -1134,6 +1134,27 @@ document.getElementById('family-tv-admit-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('family-tv-admit-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/admit?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Household admission read. The room, household, and seat stay hidden. No media token was issued, no email was sent, and live video stays off.'
+        : (payload?.error || 'The household could not be admitted.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-lock-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

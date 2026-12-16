@@ -6467,6 +6467,36 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(admitted.payload.idempotent, false);
   assert.equal(JSON.stringify(admitted.payload).includes('price'), false);
   assert.equal(JSON.stringify(admitted.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/admit?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-admit-001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-admit-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-join-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-admit-001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-admit-001&photo=1', {token: ownerToken})).response.status, 400);
+  const readAdmit = await call(env, '/api/app/family/tv/rooms/admit?request_id=http-fam-tv-admit-001', {token: ownerToken});
+  assert.equal(readAdmit.response.status, 200);
+  assert.equal(readAdmit.payload.found, true);
+  assert.equal(readAdmit.payload.status, 'ADMITTED');
+  assert.equal(readAdmit.payload.media_token_issued, false);
+  assert.equal(readAdmit.payload.live_sfu_bound, false);
+  assert.equal(readAdmit.payload.photo_attached, false);
+  assert.equal(readAdmit.payload.live_email_sent, false);
+  assert.equal(readAdmit.payload.payment_executed, false);
+  assert.equal(readAdmit.payload.faith_inferred, false);
+  assert.equal(readAdmit.payload.catalog_published, false);
+  assert.equal(readAdmit.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes(openedRoom.payload.room_id), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes(admitted.payload.family_id), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes(admitted.payload.membership_id), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes('room_id'), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes('seat_number'), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes('admitted_count'), false);
+  assert.equal(JSON.stringify(readAdmit.payload).includes('content_hash'), false);
+  const stillWaiting = await call(env, '/api/app/family/tv/rooms/join?request_id=http-fam-tv-join-0001', {token: ownerToken});
+  assert.equal(stillWaiting.payload.status, 'WAITING');
   assert.equal((await call(env, '/api/app/family/tv/rooms/admit', {
     method: 'POST',
     token: contributor.token,

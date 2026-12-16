@@ -1936,6 +1936,10 @@ export function createMyWorksShell({
           const matches = item?.question_id === createdId || item?.intention_id === createdId;
           rejectQuestionShape(item, matches ? {review: 'SUBMITTED', delivered: false} : {});
         });
+        const listedQuestion = questions.find((item) => item?.question_id === createdId || item?.intention_id === createdId);
+        if (listedQuestion?.question_text && listedQuestion.question_text !== text) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedQuestion = await client.getQuestion(createdId);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');

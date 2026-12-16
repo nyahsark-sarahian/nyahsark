@@ -2318,6 +2318,88 @@ test('MyWorks question save refuses a different question text', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks question list refuses a different question text', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createQuestion() {
+        return {
+          question_id: 'question-aaaaaaaa',
+          intention_id: 'question-aaaaaaaa',
+          question_text: 'What does the parish teach?',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED',
+          moderation_state: 'PENDING_REVIEW',
+          review_state: 'SUBMITTED',
+          delivered: false,
+          consent_recorded: true
+        };
+      },
+      async listQuestions() {
+        return {
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          items: [{
+            question_id: 'question-aaaaaaaa',
+            intention_id: 'question-aaaaaaaa',
+            question_text: 'A different question.',
+            autonomous_answer: false,
+            dispatch: false,
+            live_email: false,
+            human_review: true,
+            faith_scope: 'CATHOLIC',
+            theological_question: true,
+            safety_review: true,
+            privacy_scope: 'PARISH_MODERATED',
+            moderation_state: 'PENDING_REVIEW',
+            review_state: 'SUBMITTED',
+            delivered: false,
+            consent_recorded: true
+          }]
+        };
+      },
+      async getQuestion() {
+        reads += 1;
+        return {
+          question_id: 'question-aaaaaaaa',
+          intention_id: 'question-aaaaaaaa',
+          question_text: 'What does the parish teach?',
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          faith_scope: 'CATHOLIC',
+          theological_question: true,
+          safety_review: true,
+          privacy_scope: 'PARISH_MODERATED',
+          moderation_state: 'PENDING_REVIEW',
+          review_state: 'SUBMITTED',
+          delivered: false,
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setQuestionText('What does the parish teach?');
+  const saved = shell.submitQuestion();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
 test('MyWorks question reload refuses a different question text', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

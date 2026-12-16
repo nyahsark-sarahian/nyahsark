@@ -1348,6 +1348,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         const completedEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'COMPLETED');
+        if (recorded.event_id && completedEvent?.event_id && completedEvent.event_id !== recorded.event_id) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         const eventId = String(recorded.event_id || completedEvent?.event_id || '').trim();
         if (eventId && typeof client.getStatusEvent === 'function') {
           selectedStatusEvent = await client.getStatusEvent(eventId);
@@ -1364,6 +1367,9 @@ export function createParishAssistanceShell({session, client} = {}) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.note && selectedStatusEvent.note !== sentCompleteNote) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (recorded.event_id && selectedStatusEvent.event_id && selectedStatusEvent.event_id !== recorded.event_id) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';

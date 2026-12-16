@@ -21375,6 +21375,77 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   })).response.status, 400);
   assert.equal((await call(env, '/api/app/fact-checker/claim', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/fact-checker/claim?claim_id=fac-clm-missing-claim-0000002', {token: buyer.token})).response.status, 404);
+  for (const missedRequest of ['http-fac-clm-0000002', 'http-fac-clm-0000003']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM fact_checker_commands WHERE request_id=?'
+    ).bind(missedRequest).first(), null);
+  }
+  const storedClaimCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM fact_checker_commands WHERE request_id=?'
+  ).bind('http-fac-clm-0000001').first();
+  assert.equal(storedClaimCommand.action, 'SUBMIT_CLAIM');
+  assert.equal(JSON.parse(storedClaimCommand.result_json).status, 'SUBMITTED');
+  assert.equal(JSON.parse(storedClaimCommand.result_json).public, false);
+  assert.equal(JSON.parse(storedClaimCommand.result_json).ai_authorized, false);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=missing-fac-clm-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims?request_id=http-fac-clm-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claim?request_id=http-fac-clm-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-vol-ntf-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readClaimCommand = await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001', {token: ownerToken});
+  assert.equal(readClaimCommand.response.status, 200);
+  assert.equal(readClaimCommand.payload.found, true);
+  assert.equal(readClaimCommand.payload.status, 'SUBMITTED');
+  assert.equal(readClaimCommand.payload.public, false);
+  assert.equal(readClaimCommand.payload.ai_authorized, false);
+  assert.equal(readClaimCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readClaimCommand.payload.autonomous_theology, false);
+  assert.equal(readClaimCommand.payload.teaching_authority, false);
+  assert.equal(readClaimCommand.payload.can_publish, false);
+  assert.equal(readClaimCommand.payload.file_uploaded, false);
+  assert.equal(readClaimCommand.payload.live_storage, false);
+  assert.equal(readClaimCommand.payload.kyc_live, false);
+  assert.equal(readClaimCommand.payload.payments_enabled, false);
+  assert.equal(readClaimCommand.payload.emergency_dispatch, false);
+  assert.equal(readClaimCommand.payload.identity_verified, false);
+  assert.equal(readClaimCommand.payload.live_email_sent, false);
+  assert.equal(readClaimCommand.payload.faith_inferred, false);
+  assert.equal(readClaimCommand.payload.photo_attached, false);
+  assert.equal(readClaimCommand.payload.payment_executed, false);
+  assert.equal(readClaimCommand.payload.catalog_published, false);
+  assert.equal(readClaimCommand.payload.mark_paid, false);
+  assert.equal(readClaimCommand.payload.theology_decided, false);
+  assert.equal(readClaimCommand.payload.claim_id, undefined);
+  assert.equal(readClaimCommand.payload.submitter_subject, undefined);
+  assert.equal(readClaimCommand.payload.claim_text, undefined);
+  assert.equal(readClaimCommand.payload.context_note, undefined);
+  assert.equal(readClaimCommand.payload.content_hash, undefined);
+  assert.equal(readClaimCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes(factClaim.payload.claim_id), false);
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes('Catechism'), false);
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes('dignity'), false);
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes('Private sandbox'), false);
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes('PUBLISH_SOURCE'), false);
+  assert.equal(JSON.stringify(readClaimCommand.payload).includes('CATALOG_APPROVED'), false);
+  const factClaimListStill = await call(env, '/api/app/fact-checker/claims', {token: buyer.token});
+  assert.equal(factClaimListStill.response.status, 200);
+  assert.equal(factClaimListStill.payload.state, 'ready');
+  assert.equal('claim_text' in factClaimListStill.payload.items[0], false);
+  const noticeCommandStillClaim = await call(env, '/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001', {token: ownerToken});
+  assert.equal(noticeCommandStillClaim.response.status, 200);
+  assert.equal(noticeCommandStillClaim.payload.status, 'QUEUED');
+  assert.equal(noticeCommandStillClaim.payload.email_sent, false);
   const vacantFactSources = await call(env, '/api/app/fact-checker/sources', {token: buyer.token});
   assert.equal(vacantFactSources.response.status, 200);
   assert.equal(vacantFactSources.payload.state, 'empty');
@@ -21404,6 +21475,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(factSource.response.status, 201);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-src-0000001', {token: ownerToken})).response.status, 404);
+  const claimCommandAfterSource = await call(env, '/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001', {token: ownerToken});
+  assert.equal(claimCommandAfterSource.response.status, 200);
+  assert.equal(claimCommandAfterSource.payload.status, 'SUBMITTED');
+  assert.equal(claimCommandAfterSource.payload.public, false);
+  assert.equal(claimCommandAfterSource.payload.ai_authorized, false);
+  assert.equal(claimCommandAfterSource.payload.catalog_published, false);
+  assert.equal(claimCommandAfterSource.payload.mark_paid, false);
+  assert.equal(claimCommandAfterSource.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes('PUBLISH_SOURCE'), false);
+  assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes('catechism-excerpt'), false);
+  assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes('Catechism'), false);
+  assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes(factClaim.payload.claim_id), false);
+  assert.equal(JSON.stringify(claimCommandAfterSource.payload).includes(factSource.payload.authority_source_id), false);
   assert.equal(factSource.payload.status, 'PUBLISHED');
   assert.equal(factSource.payload.teaching_authority, false);
   const factSourceDetail = await call(

@@ -1260,6 +1260,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteer, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(volunteer), false);
   assert.match(factChecker, /\/api\/app\/fact-checker\/claims/);
+  assert.match(factChecker, /claim-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/claim/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/sources/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/source/);
@@ -4520,6 +4521,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notification?foo=1'), env)).status, 404);
   const factClaims = await proxyPublicRequest(request('/api/app/fact-checker/claims'), env);
   assert.equal(factClaims.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/claims?request_id=http-fac-clm-0000001'), env)).status, 404);
+  const factClaimCommand = await proxyPublicRequest(
+    request('/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001'),
+    env
+  );
+  assert.equal(factClaimCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/claims/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fac-clm-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/claims/command?request_id=http-fac-clm-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/claims/command'), env)).status, 404);
+  const factClaimsStill = await proxyPublicRequest(request('/api/app/fact-checker/claims'), env);
+  assert.equal(factClaimsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/claims');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/claims?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

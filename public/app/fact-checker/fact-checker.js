@@ -155,6 +155,27 @@ async function loadFactChecker() {
   if (query.get('review_id')) await showReview(query.get('review_id'));
 }
 
+document.getElementById('claim-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/fact-checker/claims/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('claim-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Claim command read. The claim, submitter, claim text, and context note stay hidden. This submitted claim is not published. AI is not authorized. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The claim command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('claim-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

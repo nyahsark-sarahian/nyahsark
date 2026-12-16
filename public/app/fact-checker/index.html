@@ -41,6 +41,14 @@
       </label>
       <button class="button" type="submit">Submit claim</button>
     </form>
+    <form id="claim-command-read-form" class="panel">
+      <h2>Read a claim command</h2>
+      <p>Owner only. Reads a sandbox fact claim that was already recorded. A source stays off this read. The claim list stays a list. The claim, submitter, claim text, and context note stay hidden. This submitted claim is not published and it is not catalog approval. The claim stays private. AI is not authorized. This is not autonomous theology. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read claim command</button>
+    </form>
     <section id="claim-list" class="panel" data-state="empty">
       <h2>Your claims</h2>
       <p id="claim-list-copy" data-surface-copy>No fact claims are listed. Claims stay private.</p>

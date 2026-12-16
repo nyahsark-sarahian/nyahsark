@@ -14,6 +14,7 @@ import {listReviewEscalations, saveReviewEscalation} from './listing-governance.
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {failAiInferenceBudget, getAiBudgetStatus} from './ai-budget.js';
 import {archiveArtwork, getAdminArtwork, listAdminArtworks, listNonPublicLegacyCatalog, previewDraft, restoreArtwork, saveDraftBatch, saveStoreOrder, validateDraftSnapshot} from './catalog.js';
+import {calibrationMode} from './calibration.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1106,6 +1107,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/privacy/preferences/revoke',
   '/api/app/privacy/accessibility',
   '/api/app/ops-health/status',
+  '/api/app/ops-health/calibration',
   '/api/app/ops-health/snapshots',
   '/api/app/ops-health/alerts',
   '/api/app/ops-health/alert',
@@ -7914,6 +7916,27 @@ async function dispatchMember(request, env, url) {
     return publicJson(await getMemberOpsHealthStatus(env.DB, principal), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ops-health/calibration') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    let enabled = false;
+    try {
+      enabled = calibrationMode(env) === true;
+    } catch {
+      throw new HttpError(400, 'Calibration mode is invalid');
+    }
+    return publicJson({
+      calibration_mode: enabled,
+      publication_blocked_by_calibration: enabled,
+      checkout_blocked_by_calibration: enabled,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/ops-health/snapshots') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -1657,6 +1657,18 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(JSON.stringify(legacyCount.payload).includes('currency'), false);
   assert.equal(JSON.stringify(legacyCount.payload).includes('cents'), false);
   assert.equal(JSON.stringify(legacyCount.payload).includes('stable_id'), false);
+  assert.equal((await call(env, '/api/app/ops-health/calibration?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/calibration', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/calibration?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/calibration?photo=1', {token: ownerToken})).response.status, 404);
+  const calibration = await call(env, '/api/app/ops-health/calibration', {token: ownerToken});
+  assert.equal(calibration.response.status, 200);
+  assert.equal(calibration.payload.calibration_mode, false);
+  assert.equal(calibration.payload.publication_blocked_by_calibration, false);
+  assert.equal(calibration.payload.checkout_blocked_by_calibration, false);
+  assert.equal(calibration.payload.catalog_published, false);
+  assert.equal(calibration.payload.payment_executed, false);
+  assert.equal(calibration.payload.theology_decided, false);
   assert.equal((await call(env, '/api/app/orders/ai-budget?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/ai-budget', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/orders/ai-budget?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);

@@ -76,6 +76,11 @@
       <label>Summary <input name="summary" maxlength="240" required value="Unauthorized cross-store access is refused."></label>
       <button class="button light" type="submit">Record alert</button>
     </form>
+    <form id="calibration-form" class="panel">
+      <h2>Check calibration mode</h2>
+      <p>Owner only. Reads whether isolated calibration is on. This does not publish a listing, take payment, or change the mode.</p>
+      <button class="button" type="submit">Check calibration mode</button>
+    </form>
     <form id="rollback-form" class="panel" hidden>
       <h2>Record rollback smoke</h2>
       <p>Owner only. Dual entry is retained. Catholic-only root is refused.</p>

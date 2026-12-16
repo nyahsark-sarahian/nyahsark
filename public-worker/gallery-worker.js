@@ -509,6 +509,7 @@ function publicRoute(pathname, method) {
       '/api/app/privacy/preferences/revoke': ['POST'],
       '/api/app/privacy/accessibility': ['GET'],
       '/api/app/ops-health/status': ['GET'],
+      '/api/app/ops-health/calibration': ['GET'],
       '/api/app/ops-health/snapshots': ['POST'],
       '/api/app/ops-health/alerts': ['GET', 'POST'],
       '/api/app/ops-health/alert': ['GET'],
@@ -3022,6 +3023,9 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!controlId || params.getAll('control_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(controlId)) return null;
     return `?control_id=${encodeURIComponent(controlId)}`;
+  }
+  if (url.pathname === '/api/app/ops-health/calibration') {
+    return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/ops-health/alert') {
     const alertId = params.get('alert_id');

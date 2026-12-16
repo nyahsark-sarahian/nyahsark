@@ -131,4 +131,26 @@ if (rollbackForm) {
   });
 }
 
+document.getElementById('calibration-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/ops-health/calibration');
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('health-status'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? (payload.calibration_mode
+          ? 'Calibration mode is on. Publication and checkout stay blocked by calibration. No payment was taken.'
+          : 'Calibration mode is off. No listing was published and no payment was taken.')
+        : (payload?.error || 'Calibration mode could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadWorkspace();

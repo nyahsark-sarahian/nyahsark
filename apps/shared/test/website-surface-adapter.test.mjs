@@ -2022,6 +2022,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/clergy-office/correspondence/command',
     '/api/app/clergy-office/drafts/command',
     '/api/app/clergy-office/tasks/command',
+    '/api/app/seminary-formation/programs/command',
+    '/api/app/seminary-formation/enrollments/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

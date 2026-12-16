@@ -205,3 +205,80 @@ export async function listArtisanSubmissions(database, {status} = {}) {
     }))
   };
 }
+
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  return actor.subject;
+}
+
+function isOwner(actor) {
+  return Boolean(actor?.subject && actor.subject === actor.ownerSubject);
+}
+
+function refuseHebrew(storefrontKey) {
+  if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian' && storefrontKey !== 'UNASSIGNED') {
+    throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  }
+}
+
+function refuseMedia(input) {
+  if (input?.mediaObjectKey || input?.media_object_key || input?.photo || input?.file) {
+    invalid('Photos and files stay off');
+  }
+}
+
+function reviewRow(row) {
+  return {
+    review_id: row.id,
+    submission_id: row.submission_id,
+    decision: row.decision,
+    feedback: row.feedback,
+    rubric_version: row.rubric_version,
+    status: row.submission_status,
+    file_uploaded: false
+  };
+}
+
+export async function listArtisanQcReviews(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan submissions are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseMedia(input);
+  const listed = isOwner(actor)
+    ? await database.prepare(
+      `SELECT r.id,r.submission_id,r.decision,r.feedback,r.rubric_version,s.status AS submission_status
+       FROM artisan_qc_reviews r
+       JOIN artisan_submissions s ON s.id=r.submission_id
+       ORDER BY r.created_at DESC, r.id DESC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT r.id,r.submission_id,r.decision,r.feedback,r.rubric_version,s.status AS submission_status
+       FROM artisan_qc_reviews r
+       JOIN artisan_submissions s ON s.id=r.submission_id
+       JOIN artisan_participants p ON p.id=s.participant_id
+       WHERE p.account_subject=?
+       ORDER BY r.created_at DESC, r.id DESC LIMIT 20`
+    ).bind(actor.subject).all();
+  const items = (listed.results || []).map(reviewRow);
+  return {state: items.length ? 'ready' : 'empty', file_uploaded: false, items};
+}
+
+export async function getArtisanQcReview(database, reviewId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan submissions are temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseMedia(input);
+  if (typeof reviewId !== 'string' || !ID_PATTERN.test(reviewId)) invalid('Review is invalid');
+  const row = await database.prepare(
+    `SELECT r.id,r.submission_id,r.decision,r.feedback,r.rubric_version,s.status AS submission_status,p.account_subject
+     FROM artisan_qc_reviews r
+     JOIN artisan_submissions s ON s.id=r.submission_id
+     JOIN artisan_participants p ON p.id=s.participant_id
+     WHERE r.id=?`
+  ).bind(reviewId).first();
+  if (!row) throw new HttpError(404, 'QC review not found');
+  if (!isOwner(actor) && actor.subject !== row.account_subject) {
+    throw new HttpError(403, 'QC review is not allowed');
+  }
+  return reviewRow(row);
+}

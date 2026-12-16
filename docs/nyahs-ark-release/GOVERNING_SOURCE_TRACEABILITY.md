@@ -81,7 +81,7 @@ The source locators are zero-based paragraph coordinates from the verified DOCX 
 | `SRC-06-F008` | Access appropriate instructional videos. | `p172` | `IDD-08` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F009` | Track personal work progress. | `p173` | `IDD-09` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F010` | Submit completed artwork for review. | `p174` | `IDD-10` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
-| `SRC-06-F011` | Receive accessible quality-control feedback. | `p175` | `IDD-11` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
+| `SRC-06-F011` | Receive accessible quality-control feedback. | `p175` | `IDD-11` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `TESTED` |
 | `SRC-06-F012` | Request assistance from an employment coach. | `p176` | `IDD-12` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F013` | Participate in progressive skills-development programs. | `p177` | `IDD-13` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |
 | `SRC-06-F014` | Record working hours. | `p178` | `IDD-14` | `docs/nyahs-ark-release/source/06_Inclusive_Artisan_IDD_PRD.md` | `NOT_STARTED_OR_UNVERIFIED` |

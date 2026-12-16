@@ -542,6 +542,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time_entries/);
   assert.match(artisan, /submission-history/);
   assert.match(artisan, /submission-list/);
+  assert.match(artisan, /review-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/reviews/);
+  assert.match(artisan, /Photos stay off/);
   assert.match(artisan, /assignment-list/);
   assert.match(artisan, /time-list/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments/);
@@ -1333,6 +1336,24 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(submission.status, 200);
   assert.equal(new URL(observed.url).search, '?submission_id=artisan-sub-00000000000001');
+  const qcReview = await proxyPublicRequest(
+    request('/api/app/artisan/review?review_id=artisan-qc-0000000000000001'),
+    env
+  );
+  assert.equal(qcReview.status, 200);
+  assert.equal(new URL(observed.url).search, '?review_id=artisan-qc-0000000000000001');
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/artisan/reviews', {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: '{}'
+    }),
+    env
+  )).status, 200);
+  assert.equal((await proxyPublicRequest(
+    request('/api/app/artisan/reviews?foo=1'),
+    env
+  )).status, 404);
   const person = await proxyPublicRequest(
     request('/api/app/family/person?person_id=family-person-0000000001'),
     env

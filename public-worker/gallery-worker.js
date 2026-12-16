@@ -609,6 +609,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/times': ['GET', 'POST'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
       '/api/app/artisan/submission': ['GET'],
+      '/api/app/artisan/reviews': ['GET', 'POST'],
+      '/api/app/artisan/review': ['GET'],
       '/api/app/artisan/assignment': ['GET'],
       '/api/app/artisan/time': ['GET'],
       '/api/app/artisan/helps': ['GET', 'POST'],
@@ -2149,6 +2151,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!submissionId || params.getAll('submission_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(submissionId)) return null;
     return `?submission_id=${encodeURIComponent(submissionId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/review') {
+    const reviewId = params.get('review_id');
+    if (!reviewId || params.getAll('review_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reviewId)) return null;
+    return `?review_id=${encodeURIComponent(reviewId)}`;
   }
   if (url.pathname === '/api/app/artisan/assignment') {
     const assignmentId = params.get('assignment_id');

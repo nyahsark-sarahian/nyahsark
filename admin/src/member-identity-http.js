@@ -143,6 +143,9 @@ import {
   listMemberArtisanSkillsPrograms,
   listMemberArtisanSkillsProgress,
   listMemberArtisanSubmissions,
+  listMemberArtisanReviews,
+  getMemberArtisanReview,
+  reviewMemberArtisanSubmission,
   listMemberArtisanTimeEntries,
   listMemberFamilyArchiveRecords,
   listMemberFamilyHouseholdCalendar,
@@ -1025,6 +1028,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/times',
   '/api/app/artisan/submissions',
   '/api/app/artisan/submission',
+  '/api/app/artisan/reviews',
+  '/api/app/artisan/review',
   '/api/app/artisan/assignment',
   '/api/app/artisan/time',
   '/api/app/artisan/helps',
@@ -1597,6 +1602,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/controls/item',
   '/api/app/ops-health/alert',
   '/api/app/artisan/submission',
+  '/api/app/artisan/review',
   '/api/app/artisan/assignment',
   '/api/app/artisan/assignments',
   '/api/app/artisan/time',
@@ -3926,6 +3932,36 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/submission') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSubmission(env.DB, principal, url.searchParams.get('submission_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanReviews(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/review') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanReview(
+      env.DB,
+      principal,
+      url.searchParams.get('review_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/reviews') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reviewMemberArtisanSubmission(env.DB, principal, {
+      requestId: body.request_id,
+      submissionId: body.submission_id,
+      decision: body.decision,
+      feedback: body.feedback,
+      rubricVersion: body.rubric_version,
+      mediaObjectKey: body.media_object_key,
+      photo: body.photo,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/assignment') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

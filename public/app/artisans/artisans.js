@@ -1273,6 +1273,72 @@ async function openSubmission(submissionId) {
   );
 }
 
+async function loadReviewList() {
+  const panel = document.getElementById('review-list');
+  paintSurface(panel, 'loading', 'Loading QC feedback…');
+  const listed = await authorizedJson('/api/app/artisan/reviews');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'QC feedback could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No QC feedback is listed. Photos stay off. Feedback stays private.'
+      : `${listed.payload.items.map((item) => item.decision).join(', ')}. Photos stay off.`
+  );
+  const form = document.getElementById('review-form');
+  if (form) form.hidden = false;
+}
+
+async function openReview(reviewId) {
+  const panel = document.getElementById('review-history');
+  paintSurface(panel, 'loading', 'Loading QC feedback…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/review?review_id=${encodeURIComponent(reviewId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'QC feedback could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.decision}. Photos stay off. Feedback stays private.`
+  );
+}
+
+document.getElementById('review-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/reviews', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-qc'),
+        submission_id: form.elements.namedItem('submission_id').value,
+        decision: form.elements.namedItem('decision').value,
+        feedback: form.elements.namedItem('feedback').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('review-history'), 'error', result?.error || 'QC feedback could not be saved.');
+      return;
+    }
+    await loadReviewList();
+    if (result.review_id) await openReview(result.review_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkspace() {
   renderJourneyState('loading', 'Loading artisan workspace…');
   const {response, payload} = await authorizedJson('/api/app/artisan/workspace');
@@ -1336,6 +1402,7 @@ async function loadWorkspace() {
     await loadTimeList();
     await loadProgressList();
     await loadSubmissionList();
+    await loadReviewList();
     await loadHelpList();
     await loadScheduleList();
     await loadScheduleChangeList();
@@ -1480,6 +1547,7 @@ async function loadWorkspace() {
   await loadTimeList();
   await loadProgressList();
   await loadSubmissionList();
+  await loadReviewList();
   await loadHelpList();
   await loadScheduleList();
   await loadScheduleChangeList();
@@ -1515,6 +1583,7 @@ async function loadWorkspace() {
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
   if (params.get('progress_id')) await openProgress(params.get('progress_id'));
   if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
+  if (params.get('review_id')) await openReview(params.get('review_id'));
   if (params.get('help_id')) await openHelp(params.get('help_id'));
   if (params.get('schedule_id')) await openSchedule(params.get('schedule_id'));
   if (params.get('change_id')) await openScheduleChange(params.get('change_id'));

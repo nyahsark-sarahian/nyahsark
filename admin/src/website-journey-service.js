@@ -27,7 +27,12 @@ import {
   listFamilyOccasionNotices
 } from './family-media-service.js';
 import {linkArtisanAssignmentAbility, listArtisanAssignments} from './artisan-assignment-service.js';
-import {createArtisanSubmission} from './artisan-submission-service.js';
+import {
+  createArtisanSubmission,
+  getArtisanQcReview,
+  listArtisanQcReviews,
+  reviewArtisanSubmission
+} from './artisan-submission-service.js';
 import {createArtisanTimeEntry} from './artisan-time-service.js';
 import {createArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanScheduleEntry, listArtisanSchedules, requestArtisanScheduleChange} from './artisan-schedule-service.js';
@@ -4252,6 +4257,60 @@ export async function listMemberArtisanTimeEntries(database, principal) {
     identity_verification: workspace.identity_verification,
     items
   };
+}
+
+function qcPayload(row) {
+  return {
+    review_id: row.review_id,
+    submission_id: row.submission_id,
+    decision: row.decision,
+    feedback: row.feedback,
+    rubric_version: row.rubric_version,
+    status: row.status,
+    file_uploaded: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanReviews(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const listed = await listArtisanQcReviews(database, memberActor(principal), input);
+  const items = (listed.items || []).map(qcPayload);
+  return {state: items.length ? 'ready' : 'empty', file_uploaded: false, faith_inferred: false, items};
+}
+
+export async function getMemberArtisanReview(database, principal, reviewId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const detail = await getArtisanQcReview(
+    database,
+    idValue(reviewId, 'Review'),
+    memberActor(principal),
+    input
+  );
+  return qcPayload(detail);
+}
+
+export async function reviewMemberArtisanSubmission(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  if (input?.photo || input?.file || input?.mediaObjectKey || input?.media_object_key) {
+    fail(400, 'Photos and files stay off');
+  }
+  const reviewed = await reviewArtisanSubmission(database, {
+    requestId: requestId(input?.requestId),
+    submissionId: input?.submissionId || input?.submission_id,
+    decision: input?.decision,
+    feedback: input?.feedback,
+    rubricVersion: input?.rubricVersion || input?.rubric_version
+  }, memberActor(principal));
+  const detail = await getArtisanQcReview(database, reviewed.review_id, memberActor(principal));
+  return {...qcPayload(detail), idempotent: reviewed.idempotent};
 }
 
 export async function listMemberArtisanSubmissions(database, principal) {

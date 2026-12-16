@@ -119,6 +119,32 @@
       <h2>Submission history</h2>
       <p id="submission-history-copy" data-surface-copy>No sandbox submission is open.</p>
     </section>
+    <section id="review-list" class="panel" data-state="empty">
+      <h2>QC feedback</h2>
+      <p id="review-list-copy" data-surface-copy>No QC feedback is listed. Photos stay off. Feedback stays private.</p>
+    </section>
+    <section id="review-history" class="panel" data-state="empty">
+      <h2>QC feedback detail</h2>
+      <p id="review-history-copy" data-surface-copy>No QC feedback is open. Photos stay off.</p>
+    </section>
+    <form id="review-form" class="panel" hidden>
+      <h2>Record QC feedback</h2>
+      <p>Owner review only. Photos and files stay off. Prior feedback is not overwritten. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Submission
+        <input name="submission_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Decision
+        <select name="decision" required>
+          <option value="CHANGES_REQUIRED">Changes required</option>
+          <option value="APPROVE">Approve</option>
+          <option value="REJECT">Reject</option>
+        </select>
+      </label>
+      <label>Feedback
+        <textarea name="feedback" required minlength="1" maxlength="4000"></textarea>
+      </label>
+      <button class="button" type="submit">Save feedback</button>
+    </form>
     <section id="help-list" class="panel" data-state="empty">
       <h2>Help-request list</h2>
       <p id="help-list-copy" data-surface-copy>No coach help requests are listed yet.</p>

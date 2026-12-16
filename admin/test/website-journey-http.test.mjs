@@ -3696,6 +3696,66 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(listedSubmissions.response.status, 200);
   assert.equal(listedSubmissions.payload.state, 'ready');
   assert.equal(listedSubmissions.payload.items[0].submission_id, submitted.payload.submission_id);
+  const emptyReviews = await call(env, '/api/app/artisan/reviews', {token: maker.token});
+  assert.equal(emptyReviews.response.status, 200);
+  assert.equal(emptyReviews.payload.state, 'empty');
+  assert.equal(emptyReviews.payload.file_uploaded, false);
+  assert.equal((await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-qc-maker',
+      submission_id: submitted.payload.submission_id,
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Maker cannot review.'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-qc-photo',
+      submission_id: submitted.payload.submission_id,
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Would attach a photo.',
+      photo: 'panel.jpg'
+    }
+  })).response.status, 400);
+  const reviewedSubmission = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-qc-0001',
+      submission_id: submitted.payload.submission_id,
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Strengthen the border contrast. Photos stay off.'
+    }
+  });
+  assert.equal(reviewedSubmission.response.status, 201);
+  assert.equal(reviewedSubmission.payload.decision, 'CHANGES_REQUIRED');
+  assert.equal(reviewedSubmission.payload.file_uploaded, false);
+  assert.equal('media_object_key' in reviewedSubmission.payload, false);
+  const listedReviews = await call(env, '/api/app/artisan/reviews', {token: maker.token});
+  assert.equal(listedReviews.payload.items[0].review_id, reviewedSubmission.payload.review_id);
+  const qcReviewDetail = await call(
+    env,
+    `/api/app/artisan/review?review_id=${reviewedSubmission.payload.review_id}`,
+    {token: maker.token}
+  );
+  assert.equal(qcReviewDetail.response.status, 200);
+  assert.equal(qcReviewDetail.payload.feedback.includes('border contrast'), true);
+  assert.equal((await call(env, '/api/app/artisan/review', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-qc-hebrew',
+      submission_id: submitted.payload.submission_id,
+      decision: 'APPROVE',
+      feedback: 'Would invent Hebrew goods.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',

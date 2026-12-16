@@ -663,7 +663,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/rooms/captions': ['GET', 'POST'],
       '/api/app/family/tv/rooms/recording-preview': ['GET', 'POST'],
       '/api/app/family/tv/pairing': ['GET', 'POST'],
-      '/api/app/family/tv/pairing/approve': ['POST'],
+      '/api/app/family/tv/pairing/approve': ['GET', 'POST'],
       '/api/app/family/tv/pairing/revoke': ['POST'],
       '/api/app/family/tv/pairing/status': ['GET'],
       '/api/app/family/tv/media/grants': ['POST'],
@@ -2127,6 +2127,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/tv/pairing' && method === 'GET') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/tv/pairing/approve' && method === 'GET') {
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

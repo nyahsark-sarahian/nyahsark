@@ -240,6 +240,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family TV caption read | Family TV caption read | FamilyTies HTTP 1/1 |
 | Family TV recording preview read | Family TV recording preview read | FamilyTies HTTP 1/1 |
 | Family TV pairing read | Family TV pairing read | FamilyTies HTTP 1/1 |
+| Family TV pairing approval read | Family TV pairing approval read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

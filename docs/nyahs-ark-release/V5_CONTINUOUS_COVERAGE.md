@@ -213,6 +213,7 @@
 | Family TV caption read | Family TV caption read | LOCAL_TESTED |
 | Family TV recording preview read | Family TV recording preview read | LOCAL_TESTED |
 | Family TV pairing read | Family TV pairing read | LOCAL_TESTED |
+| Family TV pairing approval read | Family TV pairing approval read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

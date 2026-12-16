@@ -1850,6 +1850,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/tv/rooms/captions',
   '/api/app/family/tv/rooms/recording-preview',
   '/api/app/family/tv/pairing',
+  '/api/app/family/tv/pairing/approve',
   '/api/app/family/tv/pairing/status',
   '/api/app/family/relationship',
   '/api/app/family/comment',
@@ -9521,6 +9522,59 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/pairing/approve') {
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'live_sfu_bound']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key' || key === 'display_code') {
+        throw new HttpError(400, 'Photos, files, and pairing codes stay off');
+      }
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('live_sfu_bound') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and live video stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM family_tv_pairing_commands
+       WHERE action='APPROVE' AND request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior.action !== 'APPROVE'
+      || saved.status !== 'APPROVED'
+      || saved.scope !== 'TV_RECEIVER'
+      || saved.unrestricted_admin !== false
+      || saved.display_code != null
+    ) {
+      throw new HttpError(404, 'TV pairing approval not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'APPROVED',
+      scope: 'TV_RECEIVER',
+      unrestricted_admin: false,
+      pairing_code_returned: false,
+      live_sfu_bound: false,
+      photo_attached: false,
+      live_email_sent: false,
+      payment_executed: false,
+      faith_inferred: false,
+      catalog_published: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/family/tv/pairing/approve') {
     if (url.search) throw new HttpError(404, 'Not found');

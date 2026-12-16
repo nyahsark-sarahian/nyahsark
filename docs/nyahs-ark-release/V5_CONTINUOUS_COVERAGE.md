@@ -178,6 +178,7 @@
 | Catholic tax profile read | Catholic tax profile read | LOCAL_TESTED |
 | Catholic checkout context read | Catholic checkout context read | LOCAL_TESTED |
 | Catholic cart switch check read | Catholic cart switch check read | LOCAL_TESTED |
+| Catholic made-to-order hold read | Catholic made-to-order hold read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

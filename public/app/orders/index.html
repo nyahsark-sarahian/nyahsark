@@ -969,6 +969,14 @@
       </label>
       <button class="button" type="submit">Hold units</button>
     </form>
+    <form id="hold-read-form" class="panel">
+      <h2>Read a made-to-order hold</h2>
+      <p>Owner only. Reads a sandbox hold that was already recorded. Counts stay hidden. No payment is taken and the catalog stays unpublished.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read hold</button>
+    </form>
 
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Made-to-order queue</h2>

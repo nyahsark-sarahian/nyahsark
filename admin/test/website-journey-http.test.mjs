@@ -3763,6 +3763,30 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal('material_units' in savedHold.payload, false);
   assert.equal('capacity_units' in savedHold.payload, false);
   assert.equal(JSON.stringify(savedHold.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/orders/holds?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/holds?request_id=http-hold-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/holds?request_id=http-hold-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/holds?request_id=http-hold-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/holds?request_id=http-hold-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readHold = await call(env, '/api/app/orders/holds?request_id=http-hold-0001', {token: ownerToken});
+  assert.equal(readHold.response.status, 200);
+  assert.equal(readHold.payload.found, true);
+  assert.equal(readHold.payload.promise_date, '2026-12-21');
+  assert.equal(readHold.payload.status, 'ACTIVE');
+  assert.equal(readHold.payload.estimate_kind, 'MANUFACTURING_ESTIMATE');
+  assert.equal(readHold.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHold.payload.counts_hidden, true);
+  assert.equal(readHold.payload.catalog_published, false);
+  assert.equal(readHold.payload.payment_executed, false);
+  assert.equal(readHold.payload.live_email_sent, false);
+  assert.equal(readHold.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readHold.payload).includes('material_units'), false);
+  assert.equal(JSON.stringify(readHold.payload).includes('capacity_units'), false);
+  assert.equal(JSON.stringify(readHold.payload).includes('reservation_id'), false);
+  assert.equal(JSON.stringify(readHold.payload).includes('membership_id'), false);
+  assert.equal(JSON.stringify(readHold.payload).includes('expires_at'), false);
+  assert.equal(JSON.stringify(readHold.payload).includes('lead_time'), false);
+  assert.equal(JSON.stringify(readHold.payload).includes('content_hash'), false);
   const holdReplay = await call(env, '/api/app/orders/holds', {
     method: 'POST',
     token: ownerToken,

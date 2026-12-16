@@ -2512,6 +2512,27 @@ document.getElementById('hold-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('hold-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/holds?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('queue-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Hold read. Counts stay hidden. No payment was taken.'
+        : (result?.error || 'The hold could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('queue-release-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

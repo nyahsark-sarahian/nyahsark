@@ -205,6 +205,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic tax profile read | Catholic tax profile read | persona HTTP 1/1 |
 | Catholic checkout context read | Catholic checkout context read | persona HTTP 1/1 |
 | Catholic cart switch check read | Catholic cart switch check read | persona HTTP 1/1 |
+| Catholic made-to-order hold read | Catholic made-to-order hold read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

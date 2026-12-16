@@ -1504,6 +1504,25 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-draft-0001', client_id: 'http-draft-0001', title: 'Other card'}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/archive/draft?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/archive/draft', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft?request_id=http-draft-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/archive/draft?request_id=http-draft-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/archive/draft?request_id=http-draft-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSavedDraft = await call(env, '/api/app/orders/archive/draft?request_id=http-draft-0001', {token: ownerToken});
+  assert.equal(readSavedDraft.response.status, 200);
+  assert.equal(readSavedDraft.payload.found, true);
+  assert.equal(readSavedDraft.payload.state, 'draft');
+  assert.equal(readSavedDraft.payload.saved_version, 1);
+  assert.equal(readSavedDraft.payload.catalog_published, false);
+  assert.equal(readSavedDraft.payload.payment_executed, false);
+  assert.equal(readSavedDraft.payload.live_email_sent, false);
+  assert.equal(readSavedDraft.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readSavedDraft.payload).includes('Chapel card'), false);
+  assert.equal(JSON.stringify(readSavedDraft.payload).includes('artwork_id'), false);
+  assert.equal(JSON.stringify(readSavedDraft.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readSavedDraft.payload).includes('request_hash'), false);
   const savedRead = await call(env, `/api/app/orders/archive?artwork_id=${savedDraft.payload.artwork_id}`, {token: ownerToken});
   assert.equal(savedRead.response.status, 200);
   assert.equal(savedRead.payload.state, 'draft');

@@ -955,6 +955,27 @@ document.getElementById('draft-save-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('draft-save-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/archive/draft?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Saved draft opened. The title stays hidden and no payment was taken.'
+        : (result?.error || 'The saved draft could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('reconciliation-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

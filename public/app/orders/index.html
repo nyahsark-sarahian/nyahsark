@@ -355,6 +355,14 @@
       </label>
       <button class="button" type="submit">Save draft</button>
     </form>
+    <form id="draft-save-read-form" class="panel">
+      <h2>Read a saved draft</h2>
+      <p>Owner only. Reads a sandbox draft that was already saved. This does not show the title, publish the listing, or take payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read saved draft</button>
+    </form>
     <form id="reconciliation-form" class="panel">
       <h2>Check local readiness</h2>
       <p>Owner only. Reads whether local reconciliation markers are complete. This does not publish a listing, take payment, or reveal evidence hashes.</p>

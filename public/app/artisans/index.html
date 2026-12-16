@@ -475,6 +475,16 @@
       <h2>Support grant</h2>
       <p id="support-grant-history-copy" data-surface-copy>No support grant is open. Live email stays off.</p>
     </section>
+    <form id="support-revoke-form" class="panel" hidden>
+      <h2>Revoke support access</h2>
+      <p>Owner only. Live email stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Grant
+        <select name="grant_id" required>
+          <option value="">Choose grant</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Revoke access</button>
+    </form>
     <section id="support-message-list" class="panel" data-state="empty">
       <h2>Support messages</h2>
       <p id="support-message-list-copy" data-surface-copy>No support message is listed. Messages stay queued. Live email stays off.</p>

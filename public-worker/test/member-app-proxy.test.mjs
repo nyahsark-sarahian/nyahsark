@@ -656,6 +656,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/benefits/);
   assert.match(artisan, /Certainty claims stay off/);
   assert.match(artisan, /support-grant-list/);
+  assert.match(artisan, /support-grants\/revoke/);
   assert.match(artisan, /\/api\/app\/artisan\/support-grants/);
   assert.match(artisan, /support-message-list/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
@@ -1760,6 +1761,17 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(grantsPost.status, 200);
+  const revokePost = await proxyPublicRequest(request('/api/app/artisan/support-grants/revoke', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(revokePost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grants/revoke?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const messagesList = await proxyPublicRequest(request('/api/app/artisan/support-messages'), env);
   assert.equal(messagesList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages?foo=1'), env)).status, 404);

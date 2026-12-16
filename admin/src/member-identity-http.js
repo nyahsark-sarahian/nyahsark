@@ -194,6 +194,7 @@ import {
   listMemberArtisanSupportGrants,
   getMemberArtisanSupportGrant,
   grantMemberArtisanSupportAccess,
+  revokeMemberArtisanSupportAccess,
   listMemberArtisanSupportMessages,
   getMemberArtisanSupportMessage,
   sendMemberArtisanSupportMessage,
@@ -1061,6 +1062,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/benefits',
   '/api/app/artisan/benefit',
   '/api/app/artisan/support-grants',
+  '/api/app/artisan/support-grants/revoke',
   '/api/app/artisan/support-grant',
   '/api/app/artisan/support-messages',
   '/api/app/artisan/support-message',
@@ -4338,6 +4340,17 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       participantId: body.participant_id,
       supportSubject: body.support_subject,
+      liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/support-grants/revoke') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await revokeMemberArtisanSupportAccess(env.DB, principal, {
+      requestId: body.request_id,
+      grantId: body.grant_id,
       liveEmailSent: body.live_email_sent,
       storefrontKey: body.storefront_key || body.storefront
     });

@@ -47,6 +47,7 @@ import {
   getArtisanSupportGrant,
   getArtisanSupportMessage,
   grantArtisanSupportAccess,
+  revokeArtisanSupportAccess,
   listArtisanBenefitsResources,
   listArtisanPortfolioItems,
   listArtisanRecognitions,
@@ -3514,6 +3515,21 @@ export async function grantMemberArtisanSupportAccess(database, principal, input
   }, memberActor(principal));
   const detail = await getArtisanSupportGrant(database, created.grant_id, memberActor(principal));
   return {...grantPayload(detail), idempotent: created.idempotent};
+}
+
+export async function revokeMemberArtisanSupportAccess(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLiveEmail(input);
+  const revoked = await revokeArtisanSupportAccess(database, {
+    requestId: requestId(input?.requestId),
+    grantId: idValue(input?.grantId || input?.grant_id, 'Grant'),
+    storefrontKey: input?.storefrontKey || input?.storefront_key,
+    liveEmailSent: input?.liveEmailSent
+  }, memberActor(principal));
+  const detail = await getArtisanSupportGrant(database, revoked.grant_id, memberActor(principal));
+  return {...grantPayload(detail), idempotent: revoked.idempotent};
 }
 
 function messagePayload(row) {

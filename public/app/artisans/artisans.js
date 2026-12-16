@@ -582,6 +582,19 @@ async function loadSupportGrantList() {
       ? 'No support grant is listed. Live email stays off. Identity verification stays disabled.'
       : `${listed.payload.items.length} grant(s). Live email stays off.`
   );
+  const form = document.getElementById('support-revoke-form');
+  if (form) {
+    form.hidden = false;
+    const select = form.elements.namedItem('grant_id');
+    while (select.options.length > 1) select.remove(1);
+    for (const item of listed.payload.items || []) {
+      if (item.status !== 'ACTIVE' && item.status !== 'INVITED') continue;
+      const option = document.createElement('option');
+      option.value = item.grant_id;
+      option.textContent = item.status;
+      select.append(option);
+    }
+  }
 }
 
 async function openSupportGrant(grantId) {
@@ -601,6 +614,31 @@ async function openSupportGrant(grantId) {
     `Grant ${detail.payload.status}. Live email stays off. Identity verification stays disabled.`
   );
 }
+
+document.getElementById('support-revoke-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/support-grants/revoke', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-sgr-revoke'),
+        grant_id: form.elements.namedItem('grant_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('support-grant-history'), 'error', result?.error || 'Support access could not be revoked.');
+      return;
+    }
+    await loadSupportGrantList();
+    if (result.grant_id) await openSupportGrant(result.grant_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 async function loadSupportMessageList() {
   const panel = document.getElementById('support-message-list');

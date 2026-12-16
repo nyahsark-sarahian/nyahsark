@@ -2285,6 +2285,24 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(messageDetail.response.status, 200);
   assert.equal(messageDetail.payload.notification_status, 'QUEUED');
   assert.equal((await call(env, '/api/app/artisan/support-message', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-artisan-sgr-revoke-maker', grant_id: granted.payload.grant_id}
+  })).response.status, 403);
+  const revokedGrant = await call(env, '/api/app/artisan/support-grants/revoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-artisan-sgr-revoke-0001', grant_id: granted.payload.grant_id}
+  });
+  assert.equal(revokedGrant.response.status, 201);
+  assert.equal(revokedGrant.payload.status, 'REVOKED');
+  assert.equal(revokedGrant.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-artisan-sgr-revoke-qry', grant_id: granted.payload.grant_id}
+  })).response.status, 404);
   const emptyEarnings = await call(env, '/api/app/artisan/earnings', {token: maker.token});
   assert.equal(emptyEarnings.response.status, 200);
   assert.equal(emptyEarnings.payload.state, 'empty');

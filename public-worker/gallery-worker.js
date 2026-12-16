@@ -646,6 +646,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/benefits': ['GET', 'POST'],
       '/api/app/artisan/benefit': ['GET'],
       '/api/app/artisan/support-grants': ['GET', 'POST'],
+      '/api/app/artisan/support-grants/revoke': ['POST'],
       '/api/app/artisan/support-grant': ['GET'],
       '/api/app/artisan/support-messages': ['GET', 'POST'],
       '/api/app/artisan/support-message': ['GET'],

@@ -956,7 +956,8 @@ import {
 } from './storefront-technology-offering-service.js';
 import {
   getStorefrontListShell,
-  publishStorefrontListShell
+  publishStorefrontListShell,
+  withdrawStorefrontListShell
 } from './storefront-list-shell-service.js';
 import {
   exportCatholicStaffOrders,
@@ -1038,6 +1039,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/list-shell',
+  '/api/app/catalog/list-shell/withdraw',
   '/api/app/checkouts',
   '/api/app/checkout',
   '/api/app/orders/item',
@@ -3242,6 +3244,39 @@ async function dispatchMember(request, env, url) {
       catalog_items_invented: false,
       live_payment_executed: false,
       locale_note: result.locale_note,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/catalog/list-shell/withdraw') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'List shell body must be a JSON object');
+    const allowed = new Set(['request_id', 'storefront_key', 'storefront', 'live_payment_executed']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'List shell field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront || 'CATHOLIC_CHRISTIAN';
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish catalog goods are not available');
+    }
+    if (body.live_payment_executed === true) throw new HttpError(400, 'Live payment stays off');
+    const result = await withdrawStorefrontListShell(env.DB, {
+      requestId: body.request_id,
+      storefrontKey: 'CATHOLIC_CHRISTIAN'
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      status: result.status,
+      published: false,
+      empty_catalog_allowed: true,
+      cart_merge_forbidden: true,
+      other_cart_preserved: true,
+      invent_inventory_forbidden: true,
+      proposed_copy_production_approved: false,
+      catalog_items_invented: false,
+      live_payment_executed: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

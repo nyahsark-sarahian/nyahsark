@@ -516,6 +516,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
+      '/api/app/catalog/list-shell/withdraw': ['POST'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/orders/item': ['GET'],
@@ -1232,6 +1233,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/queue/expire'
           || pathname === '/api/app/catalog/tags'
           || pathname === '/api/app/catalog/list-shell'
+          || pathname === '/api/app/catalog/list-shell/withdraw'
           || pathname === '/api/app/orders/boundaries/publication-target'
           || pathname === '/api/app/privacy/preferences'
           || pathname === '/api/app/privacy/preferences/revoke'
@@ -2151,7 +2153,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     }
     return `?interest_id=${encodeURIComponent(interestId)}`;
   }
-  if (url.pathname === '/api/app/catalog/list-shell') {
+  if (url.pathname === '/api/app/catalog/list-shell' || url.pathname === '/api/app/catalog/list-shell/withdraw') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/catalog/tags') {

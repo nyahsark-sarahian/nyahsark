@@ -31,4 +31,28 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('list-shell-withdraw-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    const withdrawStatus = document.getElementById('list-shell-withdraw-status');
+    submit.disabled = true;
+    try {
+      const {response, payload: result} = await authorizedJson('/api/app/catalog/list-shell/withdraw', {
+        method: 'POST',
+        body: JSON.stringify({
+          request_id: requestId('list-shell-withdraw'),
+          storefront_key: 'CATHOLIC_CHRISTIAN'
+        })
+      });
+      if (!requireSession(response, result)) return;
+      if (withdrawStatus) {
+        withdrawStatus.textContent = response.ok
+          ? 'Catholic list shell withdrawn. Carts stay separate and no payment was taken.'
+          : (result?.error || 'List shell could not be withdrawn.');
+      }
+    } finally {
+      submit.disabled = false;
+    }
+  });
 }

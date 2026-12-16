@@ -1817,6 +1817,40 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(readyShell.response.status, 200);
   assert.equal(readyShell.payload.published, true);
   assert.equal(readyShell.payload.locale_note, 'Catholic list shell. Carts stay separate.');
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-shell-wd-buyer'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-wd-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/withdraw', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-wd-pay', live_payment_executed: true}
+  })).response.status, 400);
+  const withdrawnShell = await call(env, '/api/app/catalog/list-shell/withdraw', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-wd-0001', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  });
+  assert.equal(withdrawnShell.response.status, 201);
+  assert.equal(withdrawnShell.payload.status, 'WITHDRAWN');
+  assert.equal(withdrawnShell.payload.published, false);
+  assert.equal(withdrawnShell.payload.live_payment_executed, false);
+  assert.equal(withdrawnShell.payload.cart_merge_forbidden, true);
+  const withdrawReplay = await call(env, '/api/app/catalog/list-shell/withdraw', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-wd-0001', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  });
+  assert.equal(withdrawReplay.response.status, 409);
+  const hiddenShell = await call(env, '/api/app/catalog/list-shell', {token: buyer.token});
+  assert.equal(hiddenShell.response.status, 200);
+  assert.equal(hiddenShell.payload.published, false);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

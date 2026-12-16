@@ -58,6 +58,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Inclusive Artisan member earnings review | `POST /api/app/artisan/agreements`, `GET\|POST /api/app/artisan/earnings`, `GET /api/app/artisan/earnings/item` | LOCAL_TESTED (0022 map) |
 | Inclusive Artisan member templates/materials/incidents | `GET\|POST /api/app/artisan/templates`, `GET /api/app/artisan/template`, `GET\|POST /api/app/artisan/materials`, `GET /api/app/artisan/material`, `GET\|POST /api/app/artisan/incidents`, `GET /api/app/artisan/incident` | LOCAL_TESTED (0110 map) |
 | Inclusive Artisan member application review | `GET\|POST /api/app/artisan/applications`, `GET /api/app/artisan/application` | LOCAL_TESTED (0018 map) |
+| Inclusive Artisan member sandbox settlements | `GET\|POST /api/app/artisan/settlements`, `GET /api/app/artisan/settlement` | LOCAL_TESTED (0110 map) |
 
 ### Rosary reminder delivery (0149)
 
@@ -196,6 +197,13 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 - `classification=EMPLOYMENT` → 400; `live_payment_executed` true → 400; Hebrew `storefront_key` → 403
 - Member `POST /api/app/artisan/independent-agreements/catalog` body: `request_id`, `arrangement_id` assigns `CATHOLIC_CHRISTIAN`; `classification_changed:false`; does not mix employment earnings
 - Member `GET /api/app/artisan/independent-agreements` and `GET /api/app/artisan/independent-agreement?arrangement_id=` return sandbox status only
+
+### Inclusive Artisan member sandbox settlements (0110 map)
+
+- Owner `POST /api/app/artisan/settlements` body: `request_id`, `participant_id`, `agreement_id`, `period_label`, `gross_cents`, `adjustment_cents`, `export_duplicate_guard` records a RECONCILED sandbox row
+- Maker POST → 403; Hebrew `storefront_key` → 403; `live_payment_executed:true` → 400; duplicate export guard → 409
+- Member `GET /api/app/artisan/settlements` and `GET /api/app/artisan/settlement?reconciliation_id=` list/open own or owner-visible rows
+- Live payment stays off. No payment instrument data.
 
 ### Inclusive Artisan member application review (0018 map)
 

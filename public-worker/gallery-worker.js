@@ -660,6 +660,8 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/incident': ['GET'],
       '/api/app/artisan/applications': ['GET', 'POST'],
       '/api/app/artisan/application': ['GET'],
+      '/api/app/artisan/settlements': ['GET', 'POST'],
+      '/api/app/artisan/settlement': ['GET'],
       '/api/app/contractor/applications': ['GET', 'POST'],
       '/api/app/contractor/application': ['GET'],
       '/api/app/contractor/storefronts': ['GET', 'POST'],
@@ -2266,6 +2268,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!applicationId || params.getAll('application_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(applicationId)) return null;
     return `?application_id=${encodeURIComponent(applicationId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/settlement') {
+    const reconciliationId = params.get('reconciliation_id');
+    if (!reconciliationId || params.getAll('reconciliation_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reconciliationId)) return null;
+    return `?reconciliation_id=${encodeURIComponent(reconciliationId)}`;
   }
   if (url.pathname === '/api/app/cart/controls/item') {
     const controlId = params.get('control_id');

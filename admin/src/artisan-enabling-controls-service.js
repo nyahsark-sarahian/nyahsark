@@ -48,6 +48,14 @@ function refuseLiveEmail(input) {
   }
 }
 
+function refuseLivePay(input) {
+  if (input?.livePaymentExecuted === true || input?.live_payment_executed === true
+    || input?.livePayrollExecuted === true || input?.live_payroll_executed === true
+    || input?.payNow === true) {
+    invalid('Live payment stays off');
+  }
+}
+
 function refuseJewishClassification(value) {
   if (value === 'JEWISH') throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
 }
@@ -161,6 +169,8 @@ export async function reserveArtisanMaterial(database, input, actor) {
 export async function reconcileArtisanSettlement(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Settlement reconciliation is temporarily unavailable');
   requireOwner(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLivePay(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.participantId !== 'string' || !ID_PATTERN.test(input.participantId)) invalid('Participant is invalid');
   if (typeof input?.agreementId !== 'string' || !ID_PATTERN.test(input.agreementId)) invalid('Agreement is invalid');
@@ -192,7 +202,8 @@ export async function reconcileArtisanSettlement(database, input, actor) {
   const commandId = `artisan-ecc-${(await sha256Hex(`${input.requestId}\nsettle`)).slice(0, 32)}`;
   const result = {
     reconciliation_id: reconciliationId, participant_id: participant.id, agreement_id: agreement.id,
-    period_label: periodLabel, status: 'RECONCILED', faith_scope: 'CATHOLIC', content_hash: contentHash
+    period_label: periodLabel, gross_cents: grossCents, adjustment_cents: adjustmentCents,
+    status: 'RECONCILED', live_payment_executed: false, faith_scope: 'CATHOLIC', content_hash: contentHash
   };
   try {
     await database.batch([
@@ -406,4 +417,62 @@ export async function getArtisanPrivacyIncident(database, incidentId, actor, inp
     throw new HttpError(403, 'Privacy incident is not allowed');
   }
   return incidentRow(row);
+}
+
+function settlementRow(row) {
+  return {
+    reconciliation_id: row.id,
+    participant_id: row.participant_id,
+    agreement_id: row.agreement_id,
+    period_label: row.period_label,
+    gross_cents: Number(row.gross_cents),
+    adjustment_cents: Number(row.adjustment_cents),
+    status: row.status,
+    live_payment_executed: false,
+    faith_scope: row.faith_scope
+  };
+}
+
+export async function listArtisanSettlements(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Settlement reconciliation is temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLivePay(input);
+  let listed;
+  if (isOwner(actor)) {
+    listed = await database.prepare(
+      `SELECT id,participant_id,agreement_id,period_label,gross_cents,adjustment_cents,status,faith_scope
+       FROM artisan_settlement_reconciliations WHERE faith_scope='CATHOLIC'
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+    ).all();
+  } else {
+    listed = await database.prepare(
+      `SELECT s.id,s.participant_id,s.agreement_id,s.period_label,s.gross_cents,s.adjustment_cents,s.status,s.faith_scope
+       FROM artisan_settlement_reconciliations s
+       JOIN artisan_participants p ON p.id=s.participant_id
+       WHERE p.account_subject=? AND s.faith_scope='CATHOLIC'
+       ORDER BY s.created_at DESC, s.id DESC LIMIT 20`
+    ).bind(actor.subject).all();
+  }
+  const items = (listed.results || []).map(settlementRow);
+  return {state: items.length ? 'ready' : 'empty', live_payment_executed: false, items};
+}
+
+export async function getArtisanSettlement(database, reconciliationId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Settlement reconciliation is temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseLivePay(input);
+  if (typeof reconciliationId !== 'string' || !ID_PATTERN.test(reconciliationId)) invalid('Settlement is invalid');
+  const row = await database.prepare(
+    `SELECT s.id,s.participant_id,s.agreement_id,s.period_label,s.gross_cents,s.adjustment_cents,s.status,s.faith_scope,p.account_subject
+     FROM artisan_settlement_reconciliations s
+     JOIN artisan_participants p ON p.id=s.participant_id
+     WHERE s.id=?`
+  ).bind(reconciliationId).first();
+  if (!row) throw new HttpError(404, 'Settlement reconciliation not found');
+  if (!isOwner(actor) && actor.subject !== row.account_subject) {
+    throw new HttpError(403, 'Settlement reconciliation is not allowed');
+  }
+  return settlementRow(row);
 }

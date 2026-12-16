@@ -529,6 +529,37 @@
       </label>
       <button class="button" type="submit">Save review</button>
     </form>
+    <section id="settlement-list" class="panel" data-state="empty">
+      <h2>Sandbox settlements</h2>
+      <p id="settlement-list-copy" data-surface-copy>No settlement is listed. Sandbox recon only. Live payment stays off.</p>
+    </section>
+    <section id="settlement-history" class="panel" data-state="empty">
+      <h2>Sandbox settlement</h2>
+      <p id="settlement-history-copy" data-surface-copy>No settlement is open. Live payment stays off.</p>
+    </section>
+    <form id="settlement-form" class="panel" hidden>
+      <h2>Record sandbox settlement</h2>
+      <p>Owner sandbox recon only. Live payment stays off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Participant
+        <input name="participant_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Agreement
+        <input name="agreement_id" type="text" required minlength="8" maxlength="80">
+      </label>
+      <label>Period
+        <input name="period_label" type="text" required minlength="1" maxlength="80">
+      </label>
+      <label>Gross cents
+        <input name="gross_cents" type="number" min="0" step="1" required>
+      </label>
+      <label>Adjustment cents
+        <input name="adjustment_cents" type="number" step="1" value="0">
+      </label>
+      <label>Export guard
+        <input name="export_duplicate_guard" type="text" required minlength="8" maxlength="120">
+      </label>
+      <button class="button" type="submit">Record settlement</button>
+    </form>
     <section id="recognition-list" class="panel" data-state="empty">
       <h2>Recognition</h2>
       <p id="recognition-list-copy" data-surface-copy>No recognition is listed. Ranking stays off. Public share needs consent. Live email stays off.</p>

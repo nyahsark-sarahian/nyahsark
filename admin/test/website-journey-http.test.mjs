@@ -2569,6 +2569,62 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(applicationDetail.response.status, 200);
   assert.equal(applicationDetail.payload.contact_encrypted, true);
   assert.equal((await call(env, '/api/app/artisan/application', {token: ownerToken})).response.status, 400);
+  const emptySettlements = await call(env, '/api/app/artisan/settlements', {token: maker.token});
+  assert.equal(emptySettlements.response.status, 200);
+  assert.equal(emptySettlements.payload.state, 'empty');
+  assert.equal((await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-set-maker',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: '2026-W01',
+      gross_cents: 5000,
+      adjustment_cents: 0,
+      export_duplicate_guard: 'http-export-guard-maker-01'
+    }
+  })).response.status, 403);
+  const settlement = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-set-0001',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: '2026-W01',
+      gross_cents: 5000,
+      adjustment_cents: 0,
+      export_duplicate_guard: 'http-export-guard-owner-01'
+    }
+  });
+  assert.equal(settlement.response.status, 201);
+  assert.equal(settlement.payload.status, 'RECONCILED');
+  assert.equal(settlement.payload.live_payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-set-pay',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: '2026-W02',
+      gross_cents: 5000,
+      export_duplicate_guard: 'http-export-guard-owner-02',
+      live_payment_executed: true
+    }
+  })).response.status, 400);
+  const listedSettlements = await call(env, '/api/app/artisan/settlements', {token: maker.token});
+  assert.equal(listedSettlements.response.status, 200);
+  assert.equal(listedSettlements.payload.items[0].reconciliation_id, settlement.payload.reconciliation_id);
+  const settlementDetail = await call(
+    env,
+    `/api/app/artisan/settlement?reconciliation_id=${settlement.payload.reconciliation_id}`,
+    {token: maker.token}
+  );
+  assert.equal(settlementDetail.response.status, 200);
+  assert.equal(settlementDetail.payload.live_payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/settlement', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: maker.token,

@@ -72,6 +72,9 @@ import {
   listArtisanAssignmentTemplates,
   listArtisanMaterialReservations,
   listArtisanPrivacyIncidents,
+  listArtisanSettlements,
+  getArtisanSettlement,
+  reconcileArtisanSettlement,
   reportArtisanPrivacyIncident,
   reserveArtisanMaterial
 } from './artisan-enabling-controls-service.js';
@@ -3166,6 +3169,13 @@ function refuseLivePayroll(input) {
   }
 }
 
+function refuseLivePayment(input) {
+  refuseLivePayroll(input);
+  if (input?.livePaymentExecuted === true || input?.live_payment_executed === true || input?.payNow === true) {
+    fail(400, 'Live payment stays off');
+  }
+}
+
 function recognitionPayload(row) {
   return {
     state: 'ready',
@@ -3957,6 +3967,70 @@ export async function reviewMemberArtisanApplication(database, principal, input)
     storefrontKey: input?.storefrontKey || input?.storefront_key
   }, memberActor(principal));
   return {...applicationPayload(reviewed), idempotent: reviewed.idempotent};
+}
+
+function settlementPayload(row) {
+  return {
+    reconciliation_id: row.reconciliation_id,
+    participant_id: row.participant_id,
+    agreement_id: row.agreement_id,
+    period_label: row.period_label,
+    gross_cents: row.gross_cents,
+    adjustment_cents: row.adjustment_cents,
+    status: row.status,
+    live_payment_executed: false,
+    faith_inferred: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+export async function listMemberArtisanSettlements(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayment(input);
+  const listed = await listArtisanSettlements(database, memberActor(principal), input);
+  const items = (listed.items || []).map(settlementPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    live_payment_executed: false,
+    faith_inferred: false,
+    items
+  };
+}
+
+export async function getMemberArtisanSettlement(database, principal, reconciliationId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayment(input);
+  const detail = await getArtisanSettlement(
+    database,
+    idValue(reconciliationId, 'Settlement'),
+    memberActor(principal),
+    input
+  );
+  return settlementPayload(detail);
+}
+
+export async function reconcileMemberArtisanSettlement(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refuseLivePayment(input);
+  const created = await reconcileArtisanSettlement(database, {
+    requestId: requestId(input?.requestId),
+    participantId: input?.participantId || input?.participant_id,
+    agreementId: input?.agreementId || input?.agreement_id,
+    periodLabel: input?.periodLabel || input?.period_label,
+    grossCents: input?.grossCents ?? input?.gross_cents,
+    adjustmentCents: input?.adjustmentCents ?? input?.adjustment_cents,
+    exportDuplicateGuard: input?.exportDuplicateGuard || input?.export_duplicate_guard,
+    livePaymentExecuted: input?.livePaymentExecuted,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+  const detail = await getArtisanSettlement(database, created.reconciliation_id, memberActor(principal));
+  return {...settlementPayload(detail), idempotent: created.idempotent};
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

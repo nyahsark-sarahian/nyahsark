@@ -9,8 +9,10 @@ import {
   approveArtisanAssignmentTemplate,
   getArtisanAssignmentTemplate,
   getArtisanPrivacyIncident,
+  getArtisanSettlement,
   listArtisanAssignmentTemplates,
   listArtisanPrivacyIncidents,
+  listArtisanSettlements,
   reconcileArtisanSettlement,
   reportArtisanPrivacyIncident,
   reserveArtisanMaterial
@@ -122,6 +124,27 @@ test('artisan enabling controls cover templates, materials, settlement, privacy,
     exportDuplicateGuard: 'export-guard-2026-w01-casey'
   }, owner);
   assert.equal(settlement.status, 'RECONCILED');
+  assert.equal(settlement.live_payment_executed, false);
+  await assert.rejects(() => reconcileArtisanSettlement(DB, {
+    requestId: 'artisan-set-pay-0001',
+    participantId: person.participant_id,
+    agreementId: agreement.agreement_id,
+    periodLabel: '2026-W02',
+    grossCents: 15000,
+    adjustmentCents: 0,
+    exportDuplicateGuard: 'export-guard-2026-w02-casey',
+    live_payment_executed: true
+  }, owner), (error) => error.status === 400);
+  const listedSettlements = await listArtisanSettlements(DB, owner);
+  assert.equal(listedSettlements.state, 'ready');
+  assert.equal(listedSettlements.items[0].reconciliation_id, settlement.reconciliation_id);
+  const openedSettlement = await getArtisanSettlement(DB, settlement.reconciliation_id, owner);
+  assert.equal(openedSettlement.status, 'RECONCILED');
+  assert.equal(openedSettlement.live_payment_executed, false);
+  await assert.rejects(() => getArtisanSettlement(DB, settlement.reconciliation_id, {
+    subject: 'other-subject-0001',
+    ownerSubject: 'not-owner'
+  }), (error) => error.status === 403);
 
   await assert.rejects(() => reconcileArtisanSettlement(DB, {
     requestId: 'artisan-set-dup-0001',

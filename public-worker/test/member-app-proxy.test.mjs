@@ -672,6 +672,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /application-list/);
   assert.match(artisan, /\/api\/app\/artisan\/applications/);
   assert.match(artisan, /Contact stays encrypted/);
+  assert.match(artisan, /settlement-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/settlements/);
+  assert.match(artisan, /Live payment stays off/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1856,6 +1859,20 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(applicationsPost.status, 200);
+  const settlementsList = await proxyPublicRequest(request('/api/app/artisan/settlements'), env);
+  assert.equal(settlementsList.status, 200);
+  const settlementItem = await proxyPublicRequest(
+    request('/api/app/artisan/settlement?reconciliation_id=artisan-set-http-recon-000001'),
+    env
+  );
+  assert.equal(settlementItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/settlement?foo=1'), env)).status, 404);
+  const settlementsPost = await proxyPublicRequest(request('/api/app/artisan/settlements', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(settlementsPost.status, 200);
   const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
   assert.equal(cartControls.status, 200);
   const cartControlItem = await proxyPublicRequest(

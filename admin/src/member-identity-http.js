@@ -213,6 +213,9 @@ import {
   listMemberArtisanApplications,
   getMemberArtisanApplication,
   reviewMemberArtisanApplication,
+  listMemberArtisanSettlements,
+  getMemberArtisanSettlement,
+  reconcileMemberArtisanSettlement,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -1067,6 +1070,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/incident',
   '/api/app/artisan/applications',
   '/api/app/artisan/application',
+  '/api/app/artisan/settlements',
+  '/api/app/artisan/settlement',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1607,6 +1612,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/material',
   '/api/app/artisan/incident',
   '/api/app/artisan/application',
+  '/api/app/artisan/settlement',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4507,6 +4513,37 @@ async function dispatchMember(request, env, url) {
       status: body.status,
       note: body.note,
       liveEmailSent: body.live_email_sent,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/settlements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanSettlements(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/settlement') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanSettlement(
+      env.DB,
+      principal,
+      url.searchParams.get('reconciliation_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/settlements') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await reconcileMemberArtisanSettlement(env.DB, principal, {
+      requestId: body.request_id,
+      participantId: body.participant_id,
+      agreementId: body.agreement_id,
+      periodLabel: body.period_label,
+      grossCents: body.gross_cents,
+      adjustmentCents: body.adjustment_cents,
+      exportDuplicateGuard: body.export_duplicate_guard,
+      livePaymentExecuted: body.live_payment_executed,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);

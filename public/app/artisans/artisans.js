@@ -783,6 +783,45 @@ async function openIncident(incidentId) {
   );
 }
 
+async function loadSettlementList() {
+  const panel = document.getElementById('settlement-list');
+  paintSurface(panel, 'loading', 'Loading sandbox settlements…');
+  const listed = await authorizedJson('/api/app/artisan/settlements');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Sandbox settlements could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No settlement is listed. Sandbox recon only. Live payment stays off.'
+      : `${listed.payload.items.map((item) => item.period_label).join(', ')}. Live payment stays off.`
+  );
+  const form = document.getElementById('settlement-form');
+  if (form) form.hidden = false;
+}
+
+async function openSettlement(reconciliationId) {
+  const panel = document.getElementById('settlement-history');
+  paintSurface(panel, 'loading', 'Loading sandbox settlement…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/settlement?reconciliation_id=${encodeURIComponent(reconciliationId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Sandbox settlement could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.period_label} ${detail.payload.status}. Live payment stays off.`
+  );
+}
+
 async function loadApplicationList() {
   const panel = document.getElementById('application-list');
   paintSurface(panel, 'loading', 'Loading program inquiries…');
@@ -1236,6 +1275,7 @@ async function loadWorkspace() {
     await loadMaterialList();
     await loadIncidentList();
     await loadApplicationList();
+    await loadSettlementList();
     await loadRecognitionList();
     await loadPortfolioList();
     return;
@@ -1385,6 +1425,7 @@ async function loadWorkspace() {
   await loadMaterialList();
   await loadIncidentList();
   await loadApplicationList();
+  await loadSettlementList();
   await loadRecognitionList();
   await loadPortfolioList();
   const params = new URLSearchParams(location.search);
@@ -1411,6 +1452,7 @@ async function loadWorkspace() {
   if (params.get('reservation_id')) await openMaterial(params.get('reservation_id'));
   if (params.get('incident_id')) await openIncident(params.get('incident_id'));
   if (params.get('application_id')) await openApplication(params.get('application_id'));
+  if (params.get('reconciliation_id')) await openSettlement(params.get('reconciliation_id'));
 }
 
 document.getElementById('profile-form')?.addEventListener('submit', async (event) => {
@@ -1920,6 +1962,36 @@ document.getElementById('time-form')?.addEventListener('submit', async (event) =
     }
     await loadWorkspace();
     if (result.time_entry_id) await openTimeEntry(result.time_entry_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('settlement-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/settlements', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-set'),
+        participant_id: form.elements.namedItem('participant_id').value,
+        agreement_id: form.elements.namedItem('agreement_id').value,
+        period_label: form.elements.namedItem('period_label').value,
+        gross_cents: Number(form.elements.namedItem('gross_cents').value),
+        adjustment_cents: Number(form.elements.namedItem('adjustment_cents').value || 0),
+        export_duplicate_guard: form.elements.namedItem('export_duplicate_guard').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('settlement-history'), 'error', result?.error || 'The sandbox settlement could not be saved.');
+      return;
+    }
+    await loadSettlementList();
+    if (result.reconciliation_id) await openSettlement(result.reconciliation_id);
   } finally {
     submit.disabled = false;
   }

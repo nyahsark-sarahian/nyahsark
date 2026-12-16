@@ -41,6 +41,14 @@
       </label>
       <button class="button" type="submit">Submit application</button>
     </form>
+    <form id="application-command-read-form" class="panel">
+      <h2>Read an application command</h2>
+      <p>Owner only. Reads a sandbox volunteer application that was already recorded. A training module stays off this read. The application list stays a list. The application, applicant, parish label, and role interest stay hidden. This submitted application is not published training and it is not catalog approval. Safeguarding is not guaranteed. This is not an employment decision. A background check is not adjudicated. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read application command</button>
+    </form>
     <section id="application-list" class="panel" data-state="empty">
       <h2>Your applications</h2>
       <p id="application-list-copy" data-surface-copy>No volunteer applications are listed. Safeguarding is not guaranteed.</p>

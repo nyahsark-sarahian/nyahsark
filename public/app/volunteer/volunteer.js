@@ -192,6 +192,27 @@ async function loadVolunteer() {
   if (query.get('notification_id')) await showNotification(query.get('notification_id'));
 }
 
+document.getElementById('application-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/volunteer/applications/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('application-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Application command read. The application, applicant, parish label, and role interest stay hidden. This submitted application is not published training. Safeguarding is not guaranteed. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The application command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('register-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1241,6 +1241,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(toolkit), false);
   assert.match(volunteer, /\/api\/app\/volunteer\/applications/);
+  assert.match(volunteer, /application-command-read-form/);
   assert.match(volunteer, /\/api\/app\/volunteer\/application/);
   assert.match(volunteer, /\/api\/app\/volunteer\/training/);
   assert.match(volunteer, /\/api\/app\/volunteer\/module/);
@@ -4401,6 +4402,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/request?foo=1'), env)).status, 404);
   const volunteerApplications = await proxyPublicRequest(request('/api/app/volunteer/applications'), env);
   assert.equal(volunteerApplications.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications?request_id=http-vol-app-0000001'), env)).status, 404);
+  const volunteerApplicationCommand = await proxyPublicRequest(
+    request('/api/app/volunteer/applications/command?request_id=http-vol-app-0000001'),
+    env
+  );
+  assert.equal(volunteerApplicationCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/applications/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vol-app-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications/command'), env)).status, 404);
+  const volunteerApplicationsStill = await proxyPublicRequest(request('/api/app/volunteer/applications'), env);
+  assert.equal(volunteerApplicationsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/applications');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

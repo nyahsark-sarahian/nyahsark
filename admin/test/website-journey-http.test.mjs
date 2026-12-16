@@ -20808,6 +20808,70 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   })).response.status, 400);
   assert.equal((await call(env, '/api/app/volunteer/application', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/volunteer/application?application_id=vol-app-missing-application-02', {token: buyer.token})).response.status, 404);
+  for (const missedRequest of ['http-vol-app-0000002', 'http-vol-app-0000003']) {
+    assert.equal(await env.DB.prepare(
+      'SELECT request_id FROM volunteer_compliance_commands WHERE request_id=?'
+    ).bind(missedRequest).first(), null);
+  }
+  const storedVolunteerApplication = await env.DB.prepare(
+    'SELECT action, result_json FROM volunteer_compliance_commands WHERE request_id=?'
+  ).bind('http-vol-app-0000001').first();
+  assert.equal(storedVolunteerApplication.action, 'REGISTER');
+  assert.equal(JSON.parse(storedVolunteerApplication.result_json).status, 'SUBMITTED');
+  assert.equal(JSON.parse(storedVolunteerApplication.result_json).faith_scope, 'CATHOLIC');
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=missing-vol-app-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications?request_id=http-vol-app-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/application?request_id=http-vol-app-0000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-pct-sup-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readVolunteerApplication = await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001', {token: ownerToken});
+  assert.equal(readVolunteerApplication.response.status, 200);
+  assert.equal(readVolunteerApplication.payload.found, true);
+  assert.equal(readVolunteerApplication.payload.status, 'SUBMITTED');
+  assert.equal(readVolunteerApplication.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readVolunteerApplication.payload.safeguarding_guaranteed, false);
+  assert.equal(readVolunteerApplication.payload.employment_decision, false);
+  assert.equal(readVolunteerApplication.payload.background_check_adjudicated, false);
+  assert.equal(readVolunteerApplication.payload.can_publish, false);
+  assert.equal(readVolunteerApplication.payload.file_uploaded, false);
+  assert.equal(readVolunteerApplication.payload.live_storage, false);
+  assert.equal(readVolunteerApplication.payload.kyc_live, false);
+  assert.equal(readVolunteerApplication.payload.payments_enabled, false);
+  assert.equal(readVolunteerApplication.payload.emergency_dispatch, false);
+  assert.equal(readVolunteerApplication.payload.identity_verified, false);
+  assert.equal(readVolunteerApplication.payload.live_email_sent, false);
+  assert.equal(readVolunteerApplication.payload.faith_inferred, false);
+  assert.equal(readVolunteerApplication.payload.photo_attached, false);
+  assert.equal(readVolunteerApplication.payload.payment_executed, false);
+  assert.equal(readVolunteerApplication.payload.catalog_published, false);
+  assert.equal(readVolunteerApplication.payload.mark_paid, false);
+  assert.equal(readVolunteerApplication.payload.theology_decided, false);
+  assert.equal(readVolunteerApplication.payload.application_id, undefined);
+  assert.equal(readVolunteerApplication.payload.applicant_subject, undefined);
+  assert.equal(readVolunteerApplication.payload.parish_label, undefined);
+  assert.equal(readVolunteerApplication.payload.role_interest, undefined);
+  assert.equal(readVolunteerApplication.payload.content_hash, undefined);
+  assert.equal(readVolunteerApplication.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readVolunteerApplication.payload).includes(volunteerApplication.payload.application_id), false);
+  assert.equal(JSON.stringify(readVolunteerApplication.payload).includes('St. Mark'), false);
+  assert.equal(JSON.stringify(readVolunteerApplication.payload).includes('Hospitality'), false);
+  assert.equal(JSON.stringify(readVolunteerApplication.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(readVolunteerApplication.payload).includes('PUBLISH_TRAINING'), false);
+  assert.equal(JSON.stringify(readVolunteerApplication.payload).includes('CATALOG_APPROVED'), false);
+  const volunteerApplicationListStill = await call(env, '/api/app/volunteer/applications', {token: buyer.token});
+  assert.equal(volunteerApplicationListStill.response.status, 200);
+  assert.equal(volunteerApplicationListStill.payload.state, 'ready');
+  assert.equal('role_interest' in volunteerApplicationListStill.payload.items[0], false);
   const vacantVolunteerModules = await call(env, '/api/app/volunteer/training', {token: buyer.token});
   assert.equal(vacantVolunteerModules.response.status, 200);
   assert.equal(vacantVolunteerModules.payload.state, 'empty');
@@ -20835,6 +20899,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(volunteerModule.response.status, 201);
+  assert.equal((await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-trn-0000001', {token: ownerToken})).response.status, 404);
+  const applicationCommandAfterTraining = await call(env, '/api/app/volunteer/applications/command?request_id=http-vol-app-0000001', {token: ownerToken});
+  assert.equal(applicationCommandAfterTraining.response.status, 200);
+  assert.equal(applicationCommandAfterTraining.payload.status, 'SUBMITTED');
+  assert.equal(applicationCommandAfterTraining.payload.catalog_published, false);
+  assert.equal(applicationCommandAfterTraining.payload.mark_paid, false);
+  assert.equal(applicationCommandAfterTraining.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(applicationCommandAfterTraining.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterTraining.payload).includes('PUBLISH_TRAINING'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterTraining.payload).includes('safe-environment'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterTraining.payload).includes('Safe environment'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterTraining.payload).includes('St. Mark'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterTraining.payload).includes('Hospitality'), false);
   assert.equal(volunteerModule.payload.required, true);
   const volunteerModuleDetail = await call(
     env,

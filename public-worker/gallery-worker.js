@@ -885,6 +885,7 @@ function publicRoute(pathname, method) {
       '/api/app/support-toolkit/requests/command': ['GET'],
       '/api/app/support-toolkit/request': ['GET'],
       '/api/app/volunteer/applications': ['GET', 'POST'],
+      '/api/app/volunteer/applications/command': ['GET'],
       '/api/app/volunteer/application': ['GET'],
       '/api/app/volunteer/training': ['GET', 'POST'],
       '/api/app/volunteer/module': ['GET'],
@@ -2419,6 +2420,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/vault/documents/command') {
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/volunteer/applications/command') {
     if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

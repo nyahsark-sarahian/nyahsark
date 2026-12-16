@@ -346,6 +346,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Support toolkit resource command read | Support toolkit resource command read | FamilyTies HTTP 1/1 |
 | Support toolkit guide command read | Support toolkit guide command read | FamilyTies HTTP 1/1 |
 | Support toolkit request command read | Support toolkit request command read | FamilyTies HTTP 1/1 |
+| Volunteer application command read | Volunteer application command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

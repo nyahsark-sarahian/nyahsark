@@ -1853,10 +1853,13 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           resourceId: value
         }));
-        if (queued.live_email || queued.automatic_commitment) {
+        if (queued.live_email || queued.automatic_commitment || queued.human_follow_up_queued === false) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
         selectedResource = rejectLegalResource(await client.getResource(value));
+        if (selectedResource.human_follow_up_queued === false) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
         route = 'resource';
         phase = 'success';
         status = 'Human follow-up queued. No legal determination. No automatic commitment. No live email.';

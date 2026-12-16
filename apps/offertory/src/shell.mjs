@@ -1248,6 +1248,9 @@ export function createOffertoryShell({client, session} = {}) {
           dailySetAsideCents
         }), {year});
         budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id), {year});
+        if (posted.budget_id && budget?.budget_id && budget.budget_id !== posted.budget_id) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         route = 'budget-record';
         phase = budget.empty && !budget.budget_id ? 'empty' : 'success';
         status = `Daily set-aside saved for ${year}. Money is not held. Nothing was charged.`;

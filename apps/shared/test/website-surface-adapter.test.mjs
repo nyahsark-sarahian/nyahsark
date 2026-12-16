@@ -1901,6 +1901,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     assert.equal(Object.values(WEBSITE_SURFACE_PATHS).includes(path), false);
   }
   for (const path of [
+    '/api/app/artisan/helps/acknowledge',
     '/api/app/artisan/agreements',
     '/api/app/artisan/earnings',
     '/api/app/artisan/earnings/item',

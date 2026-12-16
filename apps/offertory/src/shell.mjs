@@ -804,9 +804,13 @@ export function createOffertoryShell({client, session} = {}) {
           requestId: newRequestId('ofr'),
           postId: value
         }));
-        if (subscribed.subscribed === false) throw new Error('Offertory app refused a charged or emailed response');
+        if (subscribed.subscribed === false || subscribed.canceled === true) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedPost = rejectCharged(await client.getPost(value));
-        if (selectedPost.subscribed === false) throw new Error('Offertory app refused a charged or emailed response');
+        if (selectedPost.subscribed === false || selectedPost.canceled === true) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'post';
         phase = 'success';
         status = subscribed.subscribed

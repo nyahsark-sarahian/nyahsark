@@ -66,7 +66,7 @@ function rejectInviteWrite(row) {
 
 function rejectLiveWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
-  const claimed = (item) => item?.individual_enumeration || item?.hardware || item?.live_email || item?.participants || item?.participant_names;
+  const claimed = (item) => item?.individual_enumeration || item?.hardware || item?.lighting || item?.crucifix_counts || item?.live_email || item?.participants || item?.participant_names;
   if (claimed(row) || items.some(claimed)) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }

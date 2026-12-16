@@ -1173,6 +1173,43 @@ test('Rosary coordinated prayer refuses live email on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary coordinated prayer refuses a lighting claim on the write', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createLiveSession() {
+        return {
+          session_id: 'live-aaaaaaaa',
+          individual_enumeration: false,
+          hardware: false,
+          lighting: true,
+          crucifix_counts: false,
+          live_email: false,
+          participants: null,
+          participant_names: null
+        };
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], individual_enumeration: false, hardware: false, lighting: false, live_email: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-aaaaaaaa', individual_enumeration: false, hardware: false, lighting: false, live_email: false};
+      }
+    }
+  });
+  const created = shell.createLiveSession();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary memorial save refuses live email on the memorial list', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

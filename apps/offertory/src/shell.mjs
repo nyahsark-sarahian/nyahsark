@@ -2410,10 +2410,11 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFundId) requireAllocatableFund();
         const amountCents = selectedFundId ? parseAmountToCents(amountText) : 100;
         if (selectedFundId && amountCents == null) throw new Error('Enter an amount of at least $1.00.');
+        const sentAmount = amountCents == null ? 100 : amountCents;
         const created = rejectCharged(await client.createMemorial({
           requestId: newRequestId('ofr'),
           fundId: selectedFundId || undefined,
-          amountCents: amountCents == null ? 100 : amountCents
+          amountCents: sentAmount
         }));
         if (created.charged || created.live_email || created.dedication_visibility && created.dedication_visibility !== 'PRIVATE') {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -2422,6 +2423,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a memorial without dedication consent.');
         }
         rejectMemorialShape(created);
+        if (created.amount_cents != null && Number(created.amount_cents) !== sentAmount) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listMemorials());
         if ((listed.dedication_visibility && listed.dedication_visibility !== 'PRIVATE') || listed.dedication_consent_recorded === false) {
           throw new Error('Offertory app refused a public memorial dedication.');
@@ -2445,6 +2449,9 @@ export function createOffertoryShell({client, session} = {}) {
         const recordedId = created.memorial_id || created.intent_id;
         const loadedId = selectedMemorial?.memorial_id || selectedMemorial?.intent_id;
         if (recordedId && loadedId && loadedId !== recordedId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedMemorial?.amount_cents != null && Number(selectedMemorial.amount_cents) !== sentAmount) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'memorial';

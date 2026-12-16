@@ -1330,6 +1330,9 @@ export function createOffertoryShell({client, session} = {}) {
           startDate: '2026-12-01',
           monthDay: 1
         }), 'ACTIVE'), monthly);
+        if (created.amount_cents != null && Number(created.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
         const recordedMonthly = plans.find((item) => item.plan_id === created.plan_id);
@@ -1339,6 +1342,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (recordedMonthly) rejectPlanSchedule(recordedMonthly, monthly);
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), monthly);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'plan';
@@ -1360,6 +1366,9 @@ export function createOffertoryShell({client, session} = {}) {
           startDate: '2026-12-06',
           weekday: 0
         }), 'ACTIVE'), weekly);
+        if (created.amount_cents != null && Number(created.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
         const recordedWeekly = plans.find((item) => item.plan_id === created.plan_id);
@@ -1369,6 +1378,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (recordedWeekly) rejectPlanSchedule(recordedWeekly, weekly);
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), weekly);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'plan';
@@ -1389,6 +1401,9 @@ export function createOffertoryShell({client, session} = {}) {
           cadence: 'DAILY',
           startDate: '2026-12-08'
         }), 'ACTIVE'), daily);
+        if (created.amount_cents != null && Number(created.amount_cents) !== amountCents) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectPlanList(await client.listRecurringPlans());
         plans = Array.isArray(listed.items) ? listed.items : [created];
         const recordedDaily = plans.find((item) => item.plan_id === created.plan_id);
@@ -1398,6 +1413,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (recordedDaily) rejectPlanSchedule(recordedDaily, daily);
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), daily);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'plan';

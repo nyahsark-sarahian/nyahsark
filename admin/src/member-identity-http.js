@@ -13,7 +13,7 @@ import {readReconciliationReadiness} from './reconciliation-readiness.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {failAiInferenceBudget, getAiBudgetStatus} from './ai-budget.js';
-import {archiveArtwork, getAdminArtwork, listAdminArtworks, previewDraft, restoreArtwork, saveDraftBatch, saveStoreOrder, validateDraftSnapshot} from './catalog.js';
+import {archiveArtwork, getAdminArtwork, listAdminArtworks, listNonPublicLegacyCatalog, previewDraft, restoreArtwork, saveDraftBatch, saveStoreOrder, validateDraftSnapshot} from './catalog.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1111,6 +1111,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/ops-health/alert',
   '/api/app/ops-health/rollback-smoke',
   '/api/app/catalog',
+  '/api/app/catalog/legacy-count',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/list-shell',
@@ -1857,6 +1858,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
   '/api/app/catalog',
+  '/api/app/catalog/legacy-count',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/order',
@@ -2200,6 +2202,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/cart',
   '/api/app/cart/quote',
   '/api/app/catalog',
+  '/api/app/catalog/legacy-count',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
   '/api/app/catalog/order',
@@ -3404,6 +3407,33 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/legacy-count') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const listed = await listNonPublicLegacyCatalog(env.DB, {page: 1, page_size: 1});
+    return publicJson({
+      item_count: Number(listed.total),
+      page_count: Number(listed.pages),
+      state: Number(listed.total) > 0 ? 'ready' : 'empty',
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/catalog/tags') {
     const keys = [...url.searchParams.keys()];

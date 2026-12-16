@@ -514,6 +514,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/alert': ['GET'],
       '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
       '/api/app/catalog': ['GET'],
+      '/api/app/catalog/legacy-count': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
@@ -2140,6 +2141,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/cart',
       '/api/app/cart/quote',
       '/api/app/catalog',
+      '/api/app/catalog/legacy-count',
       '/api/app/catalog/item',
       '/api/app/catalog/tags',
       '/api/app/contractor/application',
@@ -2421,6 +2423,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/catalog/list-shell' || url.pathname === '/api/app/catalog/list-shell/withdraw') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/catalog/legacy-count') {
+    if ([...params].length === 0) return '';
+    const storefrontKey = params.get('storefront_key');
+    if (!storefrontKey || params.getAll('storefront_key').length !== 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'storefront_key')) return null;
+    if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
   }
   if (url.pathname === '/api/app/catalog/tags') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

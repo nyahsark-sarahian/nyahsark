@@ -1640,6 +1640,23 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-draft-check-1', offered_for_sale: true}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/catalog/legacy-count?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/legacy-count', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/legacy-count?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/legacy-count?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/legacy-count?photo=1', {token: ownerToken})).response.status, 400);
+  const legacyCount = await call(env, '/api/app/catalog/legacy-count', {token: ownerToken});
+  assert.equal(legacyCount.response.status, 200);
+  assert.equal(Number.isSafeInteger(legacyCount.payload.item_count), true);
+  assert.equal(legacyCount.payload.item_count >= 0, true);
+  assert.equal(legacyCount.payload.state, legacyCount.payload.item_count > 0 ? 'ready' : 'empty');
+  assert.equal(legacyCount.payload.catalog_published, false);
+  assert.equal(legacyCount.payload.payment_executed, false);
+  assert.equal(legacyCount.payload.theology_decided, false);
+  assert.equal(JSON.stringify(legacyCount.payload).includes('title'), false);
+  assert.equal(JSON.stringify(legacyCount.payload).includes('currency'), false);
+  assert.equal(JSON.stringify(legacyCount.payload).includes('cents'), false);
+  assert.equal(JSON.stringify(legacyCount.payload).includes('stable_id'), false);
   assert.equal((await call(env, '/api/app/orders/ai-budget?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/ai-budget', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/orders/ai-budget?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);

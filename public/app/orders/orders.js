@@ -990,6 +990,26 @@ document.getElementById('draft-check-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('legacy-catalog-count-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/legacy-count');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Private catalog count opened. No title was shown and no listing was published.'
+        : (result?.error || 'The private catalog count could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('ai-budget-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

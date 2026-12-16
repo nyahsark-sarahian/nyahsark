@@ -13210,6 +13210,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       steps: [{body: 'Tape the first edge'}]
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ability-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readPack = await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001', {token: ownerToken});
+  assert.equal(readPack.response.status, 200);
+  assert.equal(readPack.payload.found, true);
+  assert.equal(readPack.payload.status, 'DRAFT');
+  assert.equal(readPack.payload.format, 'STEPPED');
+  assert.equal(readPack.payload.emergency_dispatch, false);
+  assert.equal(readPack.payload.identity_verified, false);
+  assert.equal(readPack.payload.live_email_sent, false);
+  assert.equal(readPack.payload.faith_inferred, false);
+  assert.equal(readPack.payload.photo_attached, false);
+  assert.equal(readPack.payload.payment_executed, false);
+  assert.equal(readPack.payload.catalog_published, false);
+  assert.equal(readPack.payload.mark_paid, false);
+  assert.equal(readPack.payload.theology_decided, false);
+  assert.equal('pack_id' in readPack.payload, false);
+  assert.equal('assignment_id' in readPack.payload, false);
+  assert.equal('title' in readPack.payload, false);
+  assert.equal('steps' in readPack.payload, false);
+  assert.equal(JSON.stringify(readPack.payload).includes(packed.payload.pack_id), false);
+  assert.equal(JSON.stringify(readPack.payload).includes(assigned.payload.assignments[0].assignment_id), false);
+  assert.equal(JSON.stringify(readPack.payload).includes('Studio edge steps'), false);
+  assert.equal(JSON.stringify(readPack.payload).includes('Tape the first edge'), false);
+  assert.equal(JSON.stringify(readPack.payload).includes('Use the large grip'), false);
+  const packsStill = await call(env, '/api/app/artisan/instructions', {token: maker.token});
+  assert.equal(packsStill.response.status, 200);
+  assert.equal(packsStill.payload.items[0].pack_id, packed.payload.pack_id);
+  const packStill = await call(
+    env,
+    `/api/app/artisan/instruction?pack_id=${packed.payload.pack_id}`,
+    {token: maker.token}
+  );
+  assert.equal(packStill.response.status, 200);
+  assert.equal(packStill.payload.title, 'Studio edge steps');
+  assert.equal(packStill.payload.steps[0].body, 'Tape the first edge');
   const publishedPack = await call(env, '/api/app/artisan/instructions/publish', {
     method: 'POST',
     token: maker.token,
@@ -13220,6 +13268,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(publishedPack.response.status, 200);
   assert.equal(publishedPack.payload.status, 'PUBLISHED');
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-pub-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-pub-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-pub-0003', {token: ownerToken})).response.status, 404);
+  const packAfterPublish = await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001', {token: ownerToken});
+  assert.equal(packAfterPublish.response.status, 200);
+  assert.equal(packAfterPublish.payload.status, 'DRAFT');
+  assert.equal(packAfterPublish.payload.catalog_published, false);
+  assert.equal(packAfterPublish.payload.format, 'STEPPED');
+  assert.equal(JSON.stringify(packAfterPublish.payload).includes('Studio edge steps'), false);
+  assert.equal(JSON.stringify(packAfterPublish.payload).includes('Tape the first edge'), false);
+  assert.equal(JSON.stringify(packAfterPublish.payload).includes(packed.payload.pack_id), false);
   assert.equal(publishedPack.payload.identity_verification.enabled, false);
   const publishedPackDetail = await call(
     env,

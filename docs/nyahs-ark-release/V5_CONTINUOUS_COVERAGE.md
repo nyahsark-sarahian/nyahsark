@@ -268,6 +268,7 @@
 | Schedule command read | Schedule command read | LOCAL_TESTED |
 | Skill assessment command read | Skill assessment command read | LOCAL_TESTED |
 | Ability link command read | Ability link command read | LOCAL_TESTED |
+| Instruction pack command read | Instruction pack command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

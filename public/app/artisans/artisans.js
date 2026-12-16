@@ -239,6 +239,27 @@ document.getElementById('artisan-profile-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('instruction-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/instructions?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('instruction-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Instruction pack command read. The pack, title, and steps stay hidden. The catalog stays unpublished. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The instruction pack could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadInstructionList() {
   const panel = document.getElementById('instruction-list');
   paintSurface(panel, 'loading', 'Loading instruction packs…');

@@ -495,6 +495,14 @@
       <h2>Instruction pack list</h2>
       <p id="instruction-list-copy" data-surface-copy>No instruction packs are listed yet.</p>
     </section>
+    <form id="instruction-command-read-form" class="panel">
+      <h2>Read an instruction pack command</h2>
+      <p>Owner only. Reads a sandbox instruction pack that was already recorded. A published pack stays off this read and does not publish the catalog. The pack, title, and steps stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The instruction list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read instruction pack</button>
+    </form>
     <section id="instruction-history" class="panel" data-state="empty">
       <h2>Instruction pack</h2>
       <p id="instruction-history-copy" data-surface-copy>No instruction pack is open.</p>

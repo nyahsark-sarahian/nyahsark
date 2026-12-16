@@ -1333,35 +1333,35 @@ export function createMyWorksShell({
           requestId: newRequestId('myw'),
           testimonyId: value
         });
-        if (archived.dispatch || archived.live_email || archived.published) {
+        if (archived.dispatch || archived.live_email || archived.published || archived.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (archived.consented_archive !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
         selectedTestimony = await client.getTestimony(value);
-        if (selectedTestimony.dispatch || selectedTestimony.live_email) {
+        if (selectedTestimony.dispatch || selectedTestimony.live_email || selectedTestimony.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (selectedTestimony.consented_archive !== true || selectedTestimony.archived !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
         const listed = await client.listArchives();
-        if (listed.dispatch || listed.live_email || listed.published) {
+        if (listed.dispatch || listed.live_email || listed.published || listed.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (listed.consented_archive !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
         archives = Array.isArray(listed.items) ? listed.items : [];
-        if (archives.some((item) => item?.dispatch || item?.live_email || item?.published)) {
+        if (archives.some((item) => item?.dispatch || item?.live_email || item?.published || item?.preserve_for_future === false)) {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (archives.some((item) => item?.consented_archive !== true)) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
         selectedArchive = await client.getArchive(archived.archive_id);
-        if (selectedArchive.dispatch || selectedArchive.live_email || selectedArchive.published) {
+        if (selectedArchive.dispatch || selectedArchive.live_email || selectedArchive.published || selectedArchive.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (selectedArchive.consented_archive !== true) {

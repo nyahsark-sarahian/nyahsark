@@ -503,7 +503,9 @@ import {
 } from './storefront-quote-proof-service.js';
 import {
   expireMtoReservation,
+  getMtoMaterialCode,
   getMtoReservation,
+  listMtoMaterialCodes,
   listMtoProductionQueue,
   releaseMtoReservation
 } from './storefront-stock-mto-service.js';
@@ -1246,6 +1248,36 @@ export async function expireMemberMtoReservation(database, principal, input) {
     money_moved: false,
     idempotent: saved.idempotent
   };
+}
+
+function materialPayload(row) {
+  return {
+    material_pool_id: row.material_pool_id,
+    material_code: row.material_code,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    counts_hidden: true
+  };
+}
+
+export async function listMemberMaterialCodes(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  const listed = await listMtoMaterialCodes(database);
+  const items = (listed.items || []).map(materialPayload);
+  return {
+    state: items.length ? 'ready' : 'empty',
+    counts_hidden: true,
+    payment_executed: false,
+    items
+  };
+}
+
+export async function getMemberMaterialCode(database, principal, materialCode) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:cart:read');
+  return materialPayload(await getMtoMaterialCode(database, materialCode));
 }
 
 export async function getMemberCatholicCart(database, principal, env, storefrontKey) {

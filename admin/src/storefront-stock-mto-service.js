@@ -369,6 +369,41 @@ export async function listMembershipLeadTimeEstimates(database) {
   return {state: items.length ? 'ready' : 'empty', faith_scope: 'CATHOLIC', payment_executed: false, shipment_created: false, items};
 }
 
+export async function listMtoMaterialCodes(database) {
+  if (!database?.prepare) throw new HttpError(503, 'MTO materials are temporarily unavailable');
+  const rows = await database.prepare(
+    `SELECT id,material_code
+     FROM commerce_mto_material_pools
+     WHERE storefront_id=?
+     ORDER BY material_code COLLATE NOCASE`
+  ).bind(CATHOLIC_STOREFRONT_ID).all();
+  return {
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    items: (rows?.results || []).map((row) => ({
+      material_pool_id: row.id,
+      material_code: row.material_code,
+      faith_scope: 'CATHOLIC'
+    }))
+  };
+}
+
+export async function getMtoMaterialCode(database, materialCode) {
+  if (!database?.prepare) throw new HttpError(503, 'MTO materials are temporarily unavailable');
+  if (typeof materialCode !== 'string' || !MATERIAL_CODE.test(materialCode)) invalid('Material code is invalid');
+  const row = await database.prepare(
+    `SELECT id,material_code
+     FROM commerce_mto_material_pools
+     WHERE storefront_id=? AND material_code=?`
+  ).bind(CATHOLIC_STOREFRONT_ID, materialCode).first();
+  if (!row) throw new HttpError(404, 'Material code not found');
+  return {
+    material_pool_id: row.id,
+    material_code: row.material_code,
+    faith_scope: 'CATHOLIC',
+    payment_executed: false
+  };
+}
+
 export async function getMtoReservation(database, reservationId) {
   if (!database?.prepare) throw new HttpError(503, 'MTO queue is temporarily unavailable');
   if (typeof reservationId !== 'string' || !ID_PATTERN.test(reservationId)) invalid('Reservation is invalid');

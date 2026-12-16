@@ -76,6 +76,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic quote proofs | `GET\|POST /api/app/orders/proofs`, `GET /api/app/orders/proof` | LOCAL_TESTED (0112 map) |
 | Catholic reservation release | `GET /api/app/orders/queue`, `GET /api/app/orders/queue/item`, `POST /api/app/orders/queue/release` | LOCAL_TESTED (0113 map) |
 | Catholic reservation expiry | `POST /api/app/orders/queue/expire` | LOCAL_TESTED (0113 map) |
+| Catholic material codes | `GET /api/app/orders/materials`, `GET /api/app/orders/material` | LOCAL_TESTED (0113 map) |
 
 ### Rosary reminder delivery (0149)
 

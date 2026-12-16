@@ -549,6 +549,8 @@ function publicRoute(pathname, method) {
       '/api/app/orders/queue/item': ['GET'],
       '/api/app/orders/queue/release': ['POST'],
       '/api/app/orders/queue/expire': ['POST'],
+      '/api/app/orders/materials': ['GET'],
+      '/api/app/orders/material': ['GET'],
       '/api/app/technology-offerings': ['GET'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
@@ -2163,6 +2165,16 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const orderRef = params.get('order_ref');
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{3,79}$/.test(orderRef)
       ? `?order_ref=${encodeURIComponent(orderRef)}`
+      : null;
+  }
+  if (url.pathname === '/api/app/orders/materials') {
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/material') {
+    const materialCode = params.get('material_code');
+    if (!materialCode || params.getAll('material_code').length !== 1 || [...params].length !== 1) return null;
+    return /^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(materialCode)
+      ? `?material_code=${encodeURIComponent(materialCode)}`
       : null;
   }
   if (url.pathname === '/api/app/orders/queue' || url.pathname === '/api/app/orders/queue/release' || url.pathname === '/api/app/orders/queue/expire') {

@@ -423,6 +423,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /queue-expire-form/);
   assert.match(orders, /\/api\/app\/orders\/queue\/expire/);
   assert.match(orders, /The hold expired/);
+  assert.match(orders, /material-list/);
+  assert.match(orders, /\/api\/app\/orders\/materials/);
+  assert.match(orders, /Counts stay hidden/);
   assert.match(orders, /Payment stays off/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews/);
   assert.match(orders, /\/api\/app\/orders\/operation/);
@@ -4896,6 +4899,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/queue/expire?foo=1', {headers}), env)).status, 404);
+  const materialList = await proxyPublicRequest(request('/api/app/orders/materials', {headers}), env);
+  assert.equal(materialList.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/materials?foo=1', {headers}), env)).status, 404);
+  const materialItem = await proxyPublicRequest(
+    request('/api/app/orders/material?material_code=oak-bead', {headers}),
+    env
+  );
+  assert.equal(materialItem.status, 200);
+  assert.equal(new URL(observed.url).search, '?material_code=oak-bead');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/material?material_code=oak-bead&foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/queue/release', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

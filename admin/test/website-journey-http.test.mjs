@@ -1314,6 +1314,19 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     {token: buyer.token}
   );
   assert.equal(expiredDetail.payload.status, 'EXPIRED');
+  const materials = await call(env, '/api/app/orders/materials', {token: buyer.token});
+  assert.equal(materials.response.status, 200);
+  assert.equal(materials.payload.counts_hidden, true);
+  assert.equal(materials.payload.items.some((item) => item.material_code === 'oak-bead'), true);
+  assert.equal('on_hand_units' in materials.payload.items[0], false);
+  assert.equal('reserved_units' in materials.payload.items[0], false);
+  assert.equal((await call(env, '/api/app/orders/materials?foo=1', {token: buyer.token})).response.status, 404);
+  const materialDetail = await call(env, '/api/app/orders/material?material_code=oak-bead', {token: buyer.token});
+  assert.equal(materialDetail.response.status, 200);
+  assert.equal(materialDetail.payload.material_code, 'oak-bead');
+  assert.equal(materialDetail.payload.counts_hidden, true);
+  assert.equal((await call(env, '/api/app/orders/material?material_code=missing-code', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/materials', {token: maker.token})).response.status, 403);
 });
 
 test('FamilyTies accept, artisan workspace, and vault objects use signed-in personas not admin routes', async () => {

@@ -85,6 +85,13 @@
       </label>
       <button class="button" type="submit">Publish document</button>
     </form>
+    <form id="document-command-read-form" class="panel">
+      <label>Document request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read document command</button>
+      <p class="form-note">The document, archive, title, and provenance stay hidden. A later segment does not change this command.</p>
+    </form>
     <section id="document-list" class="panel" data-state="empty">
       <h2>Documents</h2>
       <p id="document-list-copy" data-surface-copy>No verified public documents are listed. Restricted records do not leak.</p>

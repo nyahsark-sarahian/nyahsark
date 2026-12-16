@@ -1524,6 +1524,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(seminary), false);
   assert.match(archive, /\/api\/app\/archive-verification\/archives/);
   assert.match(archive, /archive-command-read-form/);
+  assert.match(archive, /document-command-read-form/);
   assert.match(archive, /\/api\/app\/archive-verification\/archive/);
   assert.match(archive, /\/api\/app\/archive-verification\/documents/);
   assert.match(archive, /\/api\/app\/archive-verification\/segments/);
@@ -6337,6 +6338,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?archive_id=eav-arc-archive-0000000001');
   const archiveDocuments = await proxyPublicRequest(request('/api/app/archive-verification/documents'), env);
   assert.equal(archiveDocuments.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents');
+  assert.equal(new URL(observed.url).search, '');
+  const eavDocumentCommand = await proxyPublicRequest(request('/api/app/archive-verification/documents/command?request_id=http-eav-doc-000000001'), env);
+  assert.equal(eavDocumentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eav-doc-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/documents/command?request_id=http-eav-doc-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/documents/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/documents?request_id=http-eav-doc-000000001'), env)).status, 404);
+  const archiveDocumentsStill = await proxyPublicRequest(request('/api/app/archive-verification/documents'), env);
+  assert.equal(archiveDocumentsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents');
+  assert.equal(new URL(observed.url).search, '');
   const archiveDocumentSearch = await proxyPublicRequest(
     request('/api/app/archive-verification/documents?archive_id=eav-arc-archive-0000000001&q=Charter'),
     env

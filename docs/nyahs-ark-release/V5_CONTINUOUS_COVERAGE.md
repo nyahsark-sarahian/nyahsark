@@ -397,6 +397,7 @@
 | Review command read | Review command read | LOCAL_TESTED |
 | Resource command read | Resource command read | LOCAL_TESTED |
 | Archive command read | Archive command read | LOCAL_TESTED |
+| Document command read | Document command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

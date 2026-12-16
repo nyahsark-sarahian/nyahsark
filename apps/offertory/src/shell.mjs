@@ -71,8 +71,16 @@ function rejectPublicHomeParish(payload) {
 }
 
 function rejectPastoralPromise(payload) {
-  if (payload?.dispatch || payload?.immediate_availability_promised || payload?.payment_fields || payload?.donation_prerequisite || payload?.charged || payload?.live_email) {
+  if (payload?.dispatch || payload?.immediate_availability_promised || payload?.payment_fields || payload?.donation_prerequisite || payload?.charged || payload?.live_email || (payload?.routing && payload.routing !== 'HUMAN')) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  return payload;
+}
+
+function rejectSupportAutomation(payload) {
+  rejectCharged(payload);
+  if (payload?.automated_resolution || payload?.human_handling === false) {
+    throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;
 }
@@ -1659,15 +1667,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (!text) throw new Error('Describe the donor support request.');
         if (!SUPPORT_CATEGORIES.includes(supportCategory)) throw new Error('Donor support category is invalid.');
         route = 'support-case';
-        const created = rejectCharged(await client.createSupport({
+        const created = rejectSupportAutomation(await client.createSupport({
           requestId: newRequestId('ofr'),
           category: supportCategory,
           summary: text
         }));
         supportNotes = '';
-        const listed = rejectCharged(await client.listSupport());
-        supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectCharged(item)) : [created];
-        selectedSupport = rejectCharged(await client.getSupport(created.case_id));
+        const listed = rejectSupportAutomation(await client.listSupport());
+        supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectSupportAutomation(item)) : [created];
+        selectedSupport = rejectSupportAutomation(await client.getSupport(created.case_id));
         route = 'support-case';
         phase = 'success';
         status = 'Donor support case opened for human handling. No stored card. No live email.';

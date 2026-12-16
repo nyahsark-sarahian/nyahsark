@@ -7726,6 +7726,100 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...draftBody, request_id: 'http-artisan-pub-again'}
   })).response.status, 409);
+  const heldDraft = await call(env, '/api/app/artisan/artifacts/publications', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-pub-held',
+      artifact_id: otherRightsArtifact.artifact_id,
+      public_title: 'HTTP held draft',
+      content_classification: 'NEUTRAL'
+    }
+  });
+  assert.equal(heldDraft.response.status, 201);
+  assert.equal(heldDraft.payload.status, 'DRAFT');
+  const reviewBody = {
+    request_id: 'http-artisan-review-0001',
+    publication_id: createdDraft.payload.publication_id
+  };
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: maker.token,
+    body: reviewBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-miss', publication_id: 'artisan-pub-missing-000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-held', publication_id: heldDraft.payload.publication_id}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-pay', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, photo: 'panel.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-live', published: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-stat', status: 'PUBLISHED'}
+  })).response.status, 400);
+  const reviewedDraft = await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: reviewBody
+  });
+  assert.equal(reviewedDraft.response.status, 201);
+  assert.equal(reviewedDraft.payload.publication_id, createdDraft.payload.publication_id);
+  assert.equal(reviewedDraft.payload.artifact_id, rightsArtifact.artifact_id);
+  assert.equal(reviewedDraft.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(reviewedDraft.payload.status, 'CONTENT_REVIEW');
+  assert.equal(reviewedDraft.payload.published, false);
+  assert.equal(reviewedDraft.payload.catalog_published, false);
+  assert.equal(reviewedDraft.payload.disability_exposed, false);
+  assert.equal(reviewedDraft.payload.faith_inferred, false);
+  assert.equal(reviewedDraft.payload.payment_executed, false);
+  assert.equal(reviewedDraft.payload.live_email_sent, false);
+  assert.equal(reviewedDraft.payload.idempotent, false);
+  assert.equal(JSON.stringify(reviewedDraft.payload).includes('content_hash'), false);
+  const reviewReplay = await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: reviewBody
+  });
+  assert.equal(reviewReplay.response.status, 200);
+  assert.equal(reviewReplay.payload.publication_id, createdDraft.payload.publication_id);
+  assert.equal(reviewReplay.payload.status, 'CONTENT_REVIEW');
+  assert.equal(reviewReplay.payload.published, false);
+  assert.equal(reviewReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/content-review', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...reviewBody, request_id: 'http-artisan-review-next'}
+  })).response.status, 409);
 
   await createVaultProject(env.DB, {
     requestId: 'http-vault-create-0001',

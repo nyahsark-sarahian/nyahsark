@@ -1487,6 +1487,32 @@ document.getElementById('publication-draft-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('content-review-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/artifacts/publications/content-review', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-review'),
+        publication_id: form.elements.namedItem('publication_id').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('review-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft sent to content review. It stays unpublished. No payment was taken.'
+        : (result?.error || 'Draft could not move to content review.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadWorkspace() {
   renderJourneyState('loading', 'Loading artisan workspace…');
   const {response, payload} = await authorizedJson('/api/app/artisan/workspace');

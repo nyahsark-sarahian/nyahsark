@@ -1698,6 +1698,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /\/api\/app\/vault\/search\/hit/);
   assert.match(vault, /\/api\/app\/vault\/search/);
   assert.match(vault, /index-form/);
+  assert.match(vault, /index-command-read-form/);
   assert.match(vault, /Index title/);
   assert.match(vault, /ip-form/);
   assert.match(vault, /Save IP metadata/);
@@ -6204,6 +6205,22 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultIndexPost.status, 200);
+  const vaultIndexCommand = await proxyPublicRequest(
+    request('/api/app/vault/search/index?request_id=http-vault-index-0001'),
+    env
+  );
+  assert.equal(vaultIndexCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/search/index');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-index-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/search/index?request_id=http-vault-index-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/search/index'), env)).status, 404);
+  const vaultSearchStill = await proxyPublicRequest(
+    request('/api/app/vault/search?project_id=vault-prj-project-00000001&q=notes'),
+    env
+  );
+  assert.equal(vaultSearchStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/search');
+  assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001&q=notes');
   const vaultIp = await proxyPublicRequest(
     request('/api/app/vault/ip?project_id=vault-prj-project-00000001'),
     env

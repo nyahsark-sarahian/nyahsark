@@ -16182,6 +16182,63 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       document_id: document.payload.document_id
     }
   })).response.status, 404);
+  const storedIndexCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_search_commands WHERE request_id=?'
+  ).bind('http-vault-index-0001').first();
+  assert.equal(storedIndexCommand.action, 'INDEX_DOCUMENT');
+  assert.equal(JSON.parse(storedIndexCommand.result_json).status, 'ACTIVE');
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=missing-vault-index-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/search/index', {token: ownerToken})).response.status, 404);
+  const searchWithRequest = await call(env, '/api/app/vault/search?request_id=http-vault-index-0001', {token: ownerToken});
+  assert.equal(searchWithRequest.response.status, 400);
+  assert.equal(searchWithRequest.payload.found, undefined);
+  assert.equal(searchWithRequest.payload.status, undefined);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-verify-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-backup-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readIndexCommand = await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001', {token: ownerToken});
+  assert.equal(readIndexCommand.response.status, 200);
+  assert.equal(readIndexCommand.payload.found, true);
+  assert.equal(readIndexCommand.payload.status, 'ACTIVE');
+  assert.equal(readIndexCommand.payload.file_uploaded, false);
+  assert.equal(readIndexCommand.payload.live_storage, false);
+  assert.equal(readIndexCommand.payload.emergency_dispatch, false);
+  assert.equal(readIndexCommand.payload.identity_verified, false);
+  assert.equal(readIndexCommand.payload.live_email_sent, false);
+  assert.equal(readIndexCommand.payload.faith_inferred, false);
+  assert.equal(readIndexCommand.payload.photo_attached, false);
+  assert.equal(readIndexCommand.payload.payment_executed, false);
+  assert.equal(readIndexCommand.payload.catalog_published, false);
+  assert.equal(readIndexCommand.payload.mark_paid, false);
+  assert.equal(readIndexCommand.payload.theology_decided, false);
+  assert.equal(readIndexCommand.payload.search_id, undefined);
+  assert.equal(readIndexCommand.payload.project_id, undefined);
+  assert.equal(readIndexCommand.payload.document_id, undefined);
+  assert.equal(readIndexCommand.payload.version_id, undefined);
+  assert.equal(readIndexCommand.payload.title_norm, undefined);
+  assert.equal(readIndexCommand.payload.index_ref, undefined);
+  assert.equal(readIndexCommand.payload.content_hash, undefined);
+  assert.equal(readIndexCommand.payload.actor, undefined);
+  assert.equal(JSON.stringify(readIndexCommand.payload).includes(vaultIndexed.payload.search_id), false);
+  assert.equal(JSON.stringify(readIndexCommand.payload).includes(document.payload.document_id), false);
+  assert.equal(JSON.stringify(readIndexCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readIndexCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readIndexCommand.payload).includes('http notes'), false);
+  assert.equal(JSON.stringify(readIndexCommand.payload).includes('RESTRICTED'), false);
+  const searchQueryStill = await call(
+    env,
+    `/api/app/vault/search?project_id=${vault.payload.items[0].project_id}&q=notes`,
+    {token: contributor.token}
+  );
+  assert.equal(searchQueryStill.response.status, 200);
+  assert.equal(searchQueryStill.payload.state, 'ready');
   const vacantIp = await call(
     env,
     `/api/app/vault/ip?project_id=${vault.payload.items[0].project_id}`,
@@ -16226,6 +16283,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(vaultIpCreated.payload.live_storage, false);
   assert.equal(vaultIpCreated.payload.self, true);
   assert.equal('custodian_subject' in vaultIpCreated.payload, false);
+  assert.equal((await call(env, '/api/app/vault/search/index?request_id=http-vault-ip-0001', {token: ownerToken})).response.status, 404);
+  const indexCommandAfterIp = await call(env, '/api/app/vault/search/index?request_id=http-vault-index-0001', {token: ownerToken});
+  assert.equal(indexCommandAfterIp.response.status, 200);
+  assert.equal(indexCommandAfterIp.payload.status, 'ACTIVE');
+  assert.equal(indexCommandAfterIp.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(indexCommandAfterIp.payload).includes('RESTRICTED'), false);
+  assert.equal(JSON.stringify(indexCommandAfterIp.payload).includes('http notes'), false);
   const vaultIpDetail = await call(
     env,
     `/api/app/vault/ip/record?record_id=${vaultIpCreated.payload.record_id}`,

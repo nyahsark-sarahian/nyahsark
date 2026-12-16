@@ -59,6 +59,13 @@
       </label>
       <button class="button" type="submit">Register site</button>
     </form>
+    <form id="site-command-read-form" class="panel">
+      <label>Site request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read site command</button>
+      <p class="form-note">The site, slug, title, provenance, and restricted location stay hidden. A later artifact does not change this command.</p>
+    </form>
     <section id="site-list" class="panel" data-state="empty">
       <h2>Sites</h2>
       <p id="site-list-copy" data-surface-copy>No verified heritage sites are listed. Restricted locations do not leak.</p>

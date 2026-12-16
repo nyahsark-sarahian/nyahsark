@@ -33248,6 +33248,36 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     `/api/app/heritage-preservation/site?site_id=${draftHeritageHttp.payload.site_id}`,
     {token: buyer.token}
   )).response.status, 404);
+  const heritageDraftStored = await env.DB.prepare(
+    'SELECT action, result_json FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-sit-000000002').first();
+  const heritageDraftPrior = JSON.parse(heritageDraftStored.result_json);
+  assert.equal(heritageDraftStored.action, 'REGISTER_SITE');
+  assert.equal(heritageDraftPrior.status, 'DRAFT');
+  assert.equal(heritageDraftPrior.location_class, 'PUBLIC_APPROXIMATE');
+  assert.equal(heritageDraftPrior.site_type, 'Chapel');
+  assert.equal(heritageDraftPrior.restricted_location_exposed, false);
+  assert.equal(heritageDraftPrior.public_location_summary, 'Town center area');
+  const readHeritageDraftCommand = await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000002', {token: ownerToken});
+  assert.equal(readHeritageDraftCommand.response.status, 200);
+  assert.equal(readHeritageDraftCommand.payload.action, 'REGISTER_SITE');
+  assert.equal(readHeritageDraftCommand.payload.status, 'DRAFT');
+  assert.equal(readHeritageDraftCommand.payload.location_class, 'PUBLIC_APPROXIMATE');
+  assert.equal(readHeritageDraftCommand.payload.site_type, 'Chapel');
+  assert.equal(readHeritageDraftCommand.payload.restricted_location_exposed, false);
+  assert.equal(readHeritageDraftCommand.payload.public_slug, undefined);
+  assert.equal(readHeritageDraftCommand.payload.title, undefined);
+  assert.equal(readHeritageDraftCommand.payload.provenance_summary, undefined);
+  assert.equal(readHeritageDraftCommand.payload.public_location_summary, undefined);
+  const hiddenHeritageDraft = JSON.stringify(readHeritageDraftCommand.payload);
+  assert.equal(hiddenHeritageDraft.includes(draftHeritageHttp.payload.site_id), false);
+  assert.equal(hiddenHeritageDraft.includes('draft-chapel-http'), false);
+  assert.equal(hiddenHeritageDraft.includes('Draft chapel HTTP'), false);
+  assert.equal(hiddenHeritageDraft.includes('Draft only and unpublished.'), false);
+  assert.equal(hiddenHeritageDraft.includes('Town center area'), false);
+  assert.equal(hiddenHeritageDraft.includes('VERIFIED'), false);
+  assert.equal(hiddenHeritageDraft.includes('CLASSIFIED'), false);
+  assert.equal(hiddenHeritageDraft.includes('CATALOG_APPROVED'), false);
   assert.equal((await call(env, '/api/app/heritage-preservation/sites', {
     method: 'POST',
     token: ownerToken,
@@ -33262,6 +33292,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       status: 'VERIFIED'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-sit-000000003').first(), null);
   const heritageSiteHttp = await call(env, '/api/app/heritage-preservation/sites', {
     method: 'POST',
     token: ownerToken,
@@ -33286,6 +33319,110 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(heritageSiteGet.response.status, 200);
   assert.equal(heritageSiteGet.payload.provenance_summary.includes('custodian'), true);
+  const heritageSiteStored = await env.DB.prepare(
+    'SELECT action, result_json FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-sit-000000001').first();
+  const heritageSitePrior = JSON.parse(heritageSiteStored.result_json);
+  assert.equal(heritageSiteStored.action, 'REGISTER_SITE');
+  assert.equal(heritageSitePrior.status, 'VERIFIED');
+  assert.equal(heritageSitePrior.location_class, 'RESTRICTED');
+  assert.equal(heritageSitePrior.site_type, 'Basilica');
+  assert.equal(heritageSitePrior.restricted_location_exposed, false);
+  assert.equal(heritageSitePrior.public_location_summary, null);
+  assert.equal(heritageSitePrior.restricted_location_note, undefined);
+  assert.equal(heritageSitePrior.faith_scope, 'CATHOLIC');
+  assert.equal(heritageSitePrior.public_slug, 'demo-basilica-http');
+  assert.equal(heritageSitePrior.title, 'Demo basilica');
+  assert.equal(heritageSitePrior.provenance_summary, 'Verified custodian record for the HTTP wrap.');
+  assert.equal(typeof heritageSitePrior.content_hash, 'string');
+  assert.equal(heritageSitePrior.confession_content, undefined);
+  assert.equal(heritageSitePrior.eligibility_implied, undefined);
+  assert.equal(heritageSitePrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-eav-cls-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/classify/command?request_id=http-her-sit-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites?request_id=http-her-sit-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/site?request_id=http-her-sit-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHeritageSiteCommand = await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001', {token: ownerToken});
+  assert.equal(readHeritageSiteCommand.response.status, 200);
+  assert.equal(readHeritageSiteCommand.payload.found, true);
+  assert.equal(readHeritageSiteCommand.payload.action, 'REGISTER_SITE');
+  assert.equal(readHeritageSiteCommand.payload.status, 'VERIFIED');
+  assert.equal(readHeritageSiteCommand.payload.site_type, 'Basilica');
+  assert.equal(readHeritageSiteCommand.payload.location_class, 'RESTRICTED');
+  assert.equal(readHeritageSiteCommand.payload.restricted_location_exposed, false);
+  assert.equal(readHeritageSiteCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHeritageSiteCommand.payload.eligibility_implied, false);
+  assert.equal(readHeritageSiteCommand.payload.confession_content, false);
+  assert.equal(readHeritageSiteCommand.payload.autonomous, false);
+  assert.equal(readHeritageSiteCommand.payload.autonomous_theology, false);
+  assert.equal(readHeritageSiteCommand.payload.teaching_authority, false);
+  assert.equal(readHeritageSiteCommand.payload.canonical_outcome, false);
+  assert.equal(readHeritageSiteCommand.payload.live_email, false);
+  assert.equal(readHeritageSiteCommand.payload.live_email_sent, false);
+  assert.equal(readHeritageSiteCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHeritageSiteCommand.payload.public, false);
+  assert.equal(readHeritageSiteCommand.payload.faith_inferred, false);
+  assert.equal(readHeritageSiteCommand.payload.photo_attached, false);
+  assert.equal(readHeritageSiteCommand.payload.payment_executed, false);
+  assert.equal(readHeritageSiteCommand.payload.catalog_published, false);
+  assert.equal(readHeritageSiteCommand.payload.theology_decided, false);
+  assert.equal(readHeritageSiteCommand.payload.mark_paid, false);
+  assert.equal(readHeritageSiteCommand.payload.emergency_dispatch, false);
+  assert.equal(readHeritageSiteCommand.payload.identity_verified, false);
+  assert.equal(readHeritageSiteCommand.payload.kyc_live, false);
+  assert.equal(readHeritageSiteCommand.payload.payments_enabled, false);
+  assert.equal(readHeritageSiteCommand.payload.file_uploaded, false);
+  assert.equal(readHeritageSiteCommand.payload.live_storage, false);
+  assert.equal(readHeritageSiteCommand.payload.money_moved, false);
+  assert.equal(readHeritageSiteCommand.payload.can_publish, false);
+  assert.equal(readHeritageSiteCommand.payload.site_id, undefined);
+  assert.equal(readHeritageSiteCommand.payload.public_slug, undefined);
+  assert.equal(readHeritageSiteCommand.payload.title, undefined);
+  assert.equal(readHeritageSiteCommand.payload.provenance_summary, undefined);
+  assert.equal(readHeritageSiteCommand.payload.public_location_summary, undefined);
+  assert.equal(readHeritageSiteCommand.payload.restricted_location_note, undefined);
+  assert.equal(readHeritageSiteCommand.payload.content_hash, undefined);
+  assert.equal(readHeritageSiteCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHeritageSite = JSON.stringify(readHeritageSiteCommand.payload);
+  assert.equal(hiddenHeritageSite.includes(heritageSiteHttp.payload.site_id), false);
+  assert.equal(hiddenHeritageSite.includes('demo-basilica-http'), false);
+  assert.equal(hiddenHeritageSite.includes('Demo basilica'), false);
+  assert.equal(hiddenHeritageSite.includes('Verified custodian record for the HTTP wrap.'), false);
+  assert.equal(hiddenHeritageSite.includes('Exact pin withheld.'), false);
+  assert.equal(hiddenHeritageSite.includes(heritageSitePrior.content_hash), false);
+  assert.equal(hiddenHeritageSite.includes('DRAFT'), false);
+  assert.equal(hiddenHeritageSite.includes('CLASSIFIED'), false);
+  assert.equal(hiddenHeritageSite.includes('CLASSIFY_INCONSISTENCY'), false);
+  assert.equal(hiddenHeritageSite.includes('CATALOG_APPROVED'), false);
+  const heritageSiteList = await call(env, '/api/app/heritage-preservation/sites', {token: buyer.token});
+  assert.equal(heritageSiteList.response.status, 200);
+  const publicHeritageSiteItem = heritageSiteList.payload.items.find((item) => item.site_id === heritageSiteHttp.payload.site_id);
+  assert.equal(publicHeritageSiteItem.public_slug, 'demo-basilica-http');
+  assert.equal(publicHeritageSiteItem.title, 'Demo basilica');
+  assert.equal(publicHeritageSiteItem.site_type, 'Basilica');
+  assert.equal(publicHeritageSiteItem.location_class, 'RESTRICTED');
+  assert.equal(publicHeritageSiteItem.public_location_summary, null);
+  assert.equal(publicHeritageSiteItem.restricted_location_exposed, false);
+  assert.equal(publicHeritageSiteItem.status, 'VERIFIED');
+  assert.equal('provenance_summary' in publicHeritageSiteItem, false);
+  assert.equal(heritageSiteList.payload.items.some((item) => item.site_id === draftHeritageHttp.payload.site_id), false);
+  const classifyCommandAfterHeritageSite = await call(env, '/api/app/archive-verification/classify/command?request_id=http-eav-cls-000000001', {token: ownerToken});
+  assert.equal(classifyCommandAfterHeritageSite.response.status, 200);
+  assert.equal(classifyCommandAfterHeritageSite.payload.action, 'CLASSIFY_INCONSISTENCY');
+  assert.equal(classifyCommandAfterHeritageSite.payload.status, 'CLASSIFIED');
+  assert.equal(JSON.stringify(classifyCommandAfterHeritageSite.payload).includes('REGISTER_SITE'), false);
+  assert.equal(JSON.stringify(classifyCommandAfterHeritageSite.payload).includes('Demo basilica'), false);
   const heritageSiteReplay = await call(env, '/api/app/heritage-preservation/sites', {
     method: 'POST',
     token: ownerToken,
@@ -33330,6 +33467,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(heritageArtifactHttp.response.status, 201);
+  const heritageSiteCommandAfterArtifact = await call(env, '/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001', {token: ownerToken});
+  assert.equal(heritageSiteCommandAfterArtifact.response.status, 200);
+  assert.equal(heritageSiteCommandAfterArtifact.payload.action, 'REGISTER_SITE');
+  assert.equal(heritageSiteCommandAfterArtifact.payload.status, 'VERIFIED');
+  assert.equal(heritageSiteCommandAfterArtifact.payload.location_class, 'RESTRICTED');
+  assert.equal(heritageSiteCommandAfterArtifact.payload.restricted_location_exposed, false);
+  assert.equal(JSON.stringify(heritageSiteCommandAfterArtifact.payload).includes('REGISTER_ARTIFACT'), false);
+  assert.equal(JSON.stringify(heritageSiteCommandAfterArtifact.payload).includes('Altar piece'), false);
+  assert.equal(JSON.stringify(heritageSiteCommandAfterArtifact.payload).includes('On-site custody.'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/artifact?artifact_id=${heritageArtifactHttp.payload.artifact_id}`,

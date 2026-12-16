@@ -204,6 +204,27 @@ async function loadHeritagePreservation() {
   await loadEntries();
 }
 
+document.getElementById('site-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const siteRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/sites/command?request_id=${encodeURIComponent(siteRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('site-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Site command read. The site, slug, title, provenance, and restricted location stay hidden. A later artifact does not change this command.'
+        : (payload?.error || 'The site command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('site-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

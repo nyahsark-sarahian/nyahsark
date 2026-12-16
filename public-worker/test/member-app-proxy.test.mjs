@@ -1543,6 +1543,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(archive), false);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/sites/);
+  assert.match(heritage, /site-command-read-form/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/site/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/artifacts/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/needs/);
@@ -6439,6 +6440,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segment?foo=1'), env)).status, 404);
   const heritageSitesProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/sites'), env);
   assert.equal(heritageSitesProxy.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/sites');
+  assert.equal(new URL(observed.url).search, '');
+  const heritageSiteCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001'), env);
+  assert.equal(heritageSiteCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/sites/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-her-sit-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/sites/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/sites?request_id=http-her-sit-000000001'), env)).status, 404);
+  const heritageSitesStill = await proxyPublicRequest(request('/api/app/heritage-preservation/sites'), env);
+  assert.equal(heritageSitesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/sites');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/sites?foo=1', {
     method: 'POST',
     body: '{}'

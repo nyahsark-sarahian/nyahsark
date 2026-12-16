@@ -86,7 +86,7 @@ function rejectSupportAutomation(payload) {
 }
 
 function rejectLegalResource(payload) {
-  if (payload?.legal_product || payload?.cemetery_reservation || payload?.live_email || payload?.charged || payload?.legal_determination || payload?.automatic_commitment) {
+  if (payload?.legal_product || payload?.cemetery_reservation || payload?.live_email || payload?.charged || payload?.legal_determination || payload?.automatic_commitment || payload?.professional_referral === false || payload?.human_follow_up === false) {
     throw new Error('Offertory app refused a legal or cemetery product.');
   }
   return payload;

@@ -2898,6 +2898,40 @@ test('Offertory support save refuses an automated resolution on the case list', 
   assert.equal(reads, 0);
 });
 
+test('Offertory resource follow-up refuses a missing human follow-up', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async requestResourceFollowUp() {
+        return {
+          resource_id: 'resource-aaaaaaaa',
+          legal_product: false,
+          cemetery_reservation: false,
+          legal_determination: false,
+          automatic_commitment: false,
+          charged: false,
+          live_email: false,
+          professional_referral: true,
+          human_follow_up: false
+        };
+      },
+      async getResource() {
+        reads += 1;
+        return {resource_id: 'resource-aaaaaaaa', human_follow_up: true, professional_referral: true, legal_product: false, live_email: false};
+      }
+    }
+  });
+  const queued = shell.requestResourceFollowUp('resource-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await queued;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory support save refuses live email on the case list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -1836,7 +1836,8 @@ export function createOffertoryShell({client, session} = {}) {
         }
         await refreshPlanList(planId, 'Plan paused. Scheduled charge stays disabled.', 'PAUSED', {
           amountCents: paused.amount_cents,
-          weekday: paused.weekday
+          weekday: paused.weekday,
+          monthDay: paused.month_day
         });
       });
     },

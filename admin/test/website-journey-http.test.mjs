@@ -5404,6 +5404,29 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(retried.response.status, 201);
   assert.equal(retried.payload.status, 'RETRY_QUEUED');
   assert.equal(retried.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry?request_id=http-conf-retry-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry?request_id=http-conf-retry-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry?request_id=http-conf-queue-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations?request_id=http-conf-retry-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry?request_id=http-conf-retry-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/confirmations/retry?request_id=http-conf-retry-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readRetry = await call(env, '/api/app/orders/confirmations/retry?request_id=http-conf-retry-0001', {token: ownerToken});
+  assert.equal(readRetry.response.status, 200);
+  assert.equal(readRetry.payload.found, true);
+  assert.equal(readRetry.payload.status, 'RETRY_QUEUED');
+  assert.equal(readRetry.payload.delivery_channel, 'EMAIL_OUTBOX');
+  assert.equal(readRetry.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readRetry.payload.duplicated, false);
+  assert.equal(readRetry.payload.live_email_sent, false);
+  assert.equal(readRetry.payload.payment_executed, false);
+  assert.equal(readRetry.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readRetry.payload).includes('HTTP-ORDER-PAID1'), false);
+  assert.equal(JSON.stringify(readRetry.payload).includes('order_reference'), false);
+  assert.equal(JSON.stringify(readRetry.payload).includes('confirmation_id'), false);
+  assert.equal(JSON.stringify(readRetry.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(readRetry.payload).includes('price'), false);
+  assert.equal(JSON.stringify(readRetry.payload).includes('content_hash'), false);
   assert.equal((await call(env, '/api/app/orders/confirmations/retry', {
     method: 'POST',
     token: buyer.token,

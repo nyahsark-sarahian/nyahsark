@@ -2910,6 +2910,28 @@ document.getElementById('confirmation-read-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('confirmation-retry-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/confirmations/retry?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    const panel = document.getElementById('order-confirmation');
+    const copy = document.getElementById('order-confirmation-copy');
+    if (panel) panel.hidden = false;
+    if (copy) {
+      copy.textContent = response.ok
+        ? 'Confirmation retry read. Still in the email outbox. No email was sent and no price is shown.'
+        : (result?.error || 'The confirmation retry could not be opened.');
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('owner-support-case-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

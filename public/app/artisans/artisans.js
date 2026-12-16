@@ -104,6 +104,10 @@ function fillTimeForm(assignments) {
   fillAssignmentSelect(document.getElementById('time-form'), assignments);
 }
 
+function fillProgressForm(assignments) {
+  fillAssignmentSelect(document.getElementById('progress-form'), assignments);
+}
+
 function fillHelpForm(assignments) {
   fillAssignmentSelect(document.getElementById('help-form'), assignments);
 }
@@ -1156,6 +1160,43 @@ async function loadTimeList() {
   );
 }
 
+async function loadProgressList() {
+  const panel = document.getElementById('progress-list');
+  paintSurface(panel, 'loading', 'Loading work progress…');
+  const listed = await authorizedJson('/api/app/artisan/progress');
+  if (!requireSession(listed.response, listed.payload)) return;
+  if (!listed.response.ok) {
+    paintSurface(panel, 'error', listed.payload?.error || 'Work progress could not be loaded.');
+    return;
+  }
+  const kind = listed.payload.state === 'empty' ? 'empty' : 'ready';
+  paintSurface(
+    panel,
+    kind,
+    kind === 'empty'
+      ? 'No work progress is listed. Public ranking stays off. Files stay off.'
+      : `${listed.payload.items.map((item) => item.status).join(', ')}. Public ranking stays off.`
+  );
+}
+
+async function openProgress(progressId) {
+  const panel = document.getElementById('progress-history');
+  paintSurface(panel, 'loading', 'Loading work progress…');
+  const detail = await authorizedJson(
+    `/api/app/artisan/progress/item?progress_id=${encodeURIComponent(progressId)}`
+  );
+  if (!requireSession(detail.response, detail.payload)) return;
+  if (!detail.response.ok) {
+    paintSurface(panel, 'error', detail.payload?.error || 'Work progress could not be loaded.');
+    return;
+  }
+  paintSurface(
+    panel,
+    'ready',
+    `${detail.payload.progress_percent}% ${detail.payload.status}. Public ranking stays off. Files stay off.`
+  );
+}
+
 async function loadSubmissionList() {
   const panel = document.getElementById('submission-list');
   paintSurface(panel, 'loading', 'Loading sandbox submissions…');
@@ -1255,6 +1296,7 @@ async function loadWorkspace() {
     await loadProfile();
     await loadAssignmentList();
     await loadTimeList();
+    await loadProgressList();
     await loadSubmissionList();
     await loadHelpList();
     await loadScheduleList();
@@ -1281,6 +1323,7 @@ async function loadWorkspace() {
     return;
   }
   fillTimeForm(payload.assignments);
+  fillProgressForm(payload.assignments);
   fillHelpForm(payload.assignments);
   fillScheduleForm();
   fillAssessmentForm();
@@ -1397,6 +1440,7 @@ async function loadWorkspace() {
   await loadProfile();
   await loadAssignmentList();
   await loadTimeList();
+  await loadProgressList();
   await loadSubmissionList();
   await loadHelpList();
   await loadScheduleList();
@@ -1431,6 +1475,7 @@ async function loadWorkspace() {
   const params = new URLSearchParams(location.search);
   if (params.get('assignment_id')) await openAssignment(params.get('assignment_id'));
   if (params.get('time_entry_id')) await openTimeEntry(params.get('time_entry_id'));
+  if (params.get('progress_id')) await openProgress(params.get('progress_id'));
   if (params.get('submission_id')) await openSubmission(params.get('submission_id'));
   if (params.get('help_id')) await openHelp(params.get('help_id'));
   if (params.get('schedule_id')) await openSchedule(params.get('schedule_id'));
@@ -1926,6 +1971,33 @@ document.getElementById('help-form')?.addEventListener('submit', async (event) =
     }
     await loadWorkspace();
     if (result.help_id) await openHelp(result.help_id);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.getElementById('progress-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/progress', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('artisan-prg'),
+        assignment_id: form.elements.namedItem('assignment_id').value,
+        progress_percent: Number(form.elements.namedItem('progress_percent').value),
+        note_summary: form.elements.namedItem('note_summary').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (!response.ok) {
+      paintSurface(document.getElementById('progress-history'), 'error', result?.error || 'Work progress could not be saved.');
+      return;
+    }
+    await loadProgressList();
+    if (result.progress_id) await openProgress(result.progress_id);
   } finally {
     submit.disabled = false;
   }

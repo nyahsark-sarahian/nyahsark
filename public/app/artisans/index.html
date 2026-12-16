@@ -68,6 +68,30 @@
       <h2>Time entry</h2>
       <p id="time-history-copy" data-surface-copy>No time entry is open.</p>
     </section>
+    <section id="progress-list" class="panel" data-state="empty">
+      <h2>Work progress</h2>
+      <p id="progress-list-copy" data-surface-copy>No work progress is listed. Public ranking stays off. Files stay off.</p>
+    </section>
+    <section id="progress-history" class="panel" data-state="empty">
+      <h2>Work progress detail</h2>
+      <p id="progress-history-copy" data-surface-copy>No work progress is open. Public ranking stays off.</p>
+    </section>
+    <form id="progress-form" class="panel" hidden>
+      <h2>Record work progress</h2>
+      <p>Private to this workspace. Public ranking stays off. Files stay off. Hebrew/Jewish goods are not invented. Identity verification stays disabled.</p>
+      <label>Assignment
+        <select name="assignment_id" required>
+          <option value="">Choose assignment</option>
+        </select>
+      </label>
+      <label>Percent complete
+        <input name="progress_percent" type="number" min="0" max="100" step="1" required>
+      </label>
+      <label>Note
+        <textarea name="note_summary" maxlength="400"></textarea>
+      </label>
+      <button class="button" type="submit">Save progress</button>
+    </form>
     <form id="time-form" class="panel" hidden>
       <h2>Record working hours</h2>
       <p>Sandbox time only. Identity verification stays disabled. No payment runs.</p>

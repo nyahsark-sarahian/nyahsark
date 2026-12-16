@@ -147,6 +147,8 @@ export async function authorizeArtisanVideoDownload(database, videoId, actor) {
 export async function recordArtisanWorkProgress(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Work progress is temporarily unavailable');
   if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseRanking(input);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');
   if (typeof input?.assignmentId !== 'string' || !ID_PATTERN.test(input.assignmentId)) invalid('Assignment is invalid');
   const progress = Number(input.progressPercent);
@@ -154,7 +156,9 @@ export async function recordArtisanWorkProgress(database, input, actor) {
   const assignment = await database.prepare('SELECT id FROM artisan_assignments WHERE id=?').bind(input.assignmentId).first();
   if (!assignment) throw new HttpError(404, 'Assignment not found');
   const participantSubject = subject(actor.subject);
-  const noteSummary = input.noteSummary == null ? null : textField(input.noteSummary, 'Note summary', {min: 1, max: 400});
+  const noteSummary = input.noteSummary == null || input.noteSummary === ''
+    ? null
+    : textField(input.noteSummary, 'Note summary', {min: 1, max: 400});
   const status = progress >= 100 ? 'COMPLETED' : progress > 0 ? 'IN_PROGRESS' : 'PAUSED';
   const contentHash = await sha256Hex(JSON.stringify({
     format: 'nyahsark.artisan-work-progress.v1',
@@ -185,4 +189,75 @@ export async function recordArtisanWorkProgress(database, input, actor) {
     ).bind(commandId, input.requestId, requestHash, JSON.stringify(result))
   ]);
   return {...result, idempotent: false};
+}
+
+function isOwner(actor) {
+  return Boolean(actor?.subject && actor.subject === actor.ownerSubject);
+}
+
+function requireActor(actor) {
+  if (!actor?.subject) throw new HttpError(401, 'Authentication required');
+  return actor.subject;
+}
+
+function refuseHebrew(storefrontKey) {
+  if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian' && storefrontKey !== 'UNASSIGNED') {
+    throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+  }
+}
+
+function refuseRanking(input) {
+  if (input?.rank != null || input?.comparisonRank != null || input?.publicRanking === true) {
+    invalid('Public ranking stays off');
+  }
+}
+
+function progressRow(row) {
+  return {
+    progress_id: row.id,
+    assignment_id: row.assignment_id,
+    progress_percent: Number(row.progress_percent),
+    note_summary: row.note_summary,
+    status: row.status,
+    public_ranking: false,
+    faith_scope: row.faith_scope
+  };
+}
+
+export async function listArtisanWorkProgress(database, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Work progress is temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseRanking(input);
+  const listed = isOwner(actor)
+    ? await database.prepare(
+      `SELECT id,assignment_id,progress_percent,note_summary,status,faith_scope
+       FROM artisan_work_progress WHERE faith_scope='CATHOLIC'
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+    ).all()
+    : await database.prepare(
+      `SELECT id,assignment_id,progress_percent,note_summary,status,faith_scope
+       FROM artisan_work_progress
+       WHERE participant_subject=? AND faith_scope='CATHOLIC'
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+    ).bind(actor.subject).all();
+  const items = (listed.results || []).map(progressRow);
+  return {state: items.length ? 'ready' : 'empty', public_ranking: false, items};
+}
+
+export async function getArtisanWorkProgress(database, progressId, actor, input = {}) {
+  if (!database?.prepare) throw new HttpError(503, 'Work progress is temporarily unavailable');
+  requireActor(actor);
+  refuseHebrew(input?.storefrontKey || input?.storefront_key);
+  refuseRanking(input);
+  if (typeof progressId !== 'string' || !ID_PATTERN.test(progressId)) invalid('Progress is invalid');
+  const row = await database.prepare(
+    `SELECT id,assignment_id,participant_subject,progress_percent,note_summary,status,faith_scope
+     FROM artisan_work_progress WHERE id=?`
+  ).bind(progressId).first();
+  if (!row) throw new HttpError(404, 'Work progress not found');
+  if (!isOwner(actor) && actor.subject !== row.participant_subject) {
+    throw new HttpError(403, 'Work progress is not allowed');
+  }
+  return progressRow(row);
 }

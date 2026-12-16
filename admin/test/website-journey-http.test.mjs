@@ -2672,6 +2672,54 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(assignmentDetail.response.status, 200);
   assert.equal(assignmentDetail.payload.title, 'HTTP supported task');
   assert.equal((await call(env, '/api/app/artisan/assignment?assignment_id=artisan-asg-missing-assignment01', {token: maker.token})).response.status, 404);
+  const emptyWorkProgress = await call(env, '/api/app/artisan/progress', {token: maker.token});
+  assert.equal(emptyWorkProgress.response.status, 200);
+  assert.equal(emptyWorkProgress.payload.state, 'empty');
+  assert.equal(emptyWorkProgress.payload.public_ranking, false);
+  const recordedWorkProgress = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-prg-0001',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      progress_percent: 40,
+      note_summary: 'Completed the first region.'
+    }
+  });
+  assert.equal(recordedWorkProgress.response.status, 201);
+  assert.equal(recordedWorkProgress.payload.status, 'IN_PROGRESS');
+  assert.equal(recordedWorkProgress.payload.public_ranking, false);
+  assert.equal(recordedWorkProgress.payload.file_uploaded, false);
+  assert.equal('participant_subject' in recordedWorkProgress.payload, false);
+  assert.equal((await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-prg-rank',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      progress_percent: 50,
+      public_ranking: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-artisan-prg-other',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      progress_percent: 10
+    }
+  })).response.status, 403);
+  const listedWorkProgress = await call(env, '/api/app/artisan/progress', {token: maker.token});
+  assert.equal(listedWorkProgress.payload.items[0].progress_id, recordedWorkProgress.payload.progress_id);
+  const workProgressDetail = await call(
+    env,
+    `/api/app/artisan/progress/item?progress_id=${recordedWorkProgress.payload.progress_id}`,
+    {token: maker.token}
+  );
+  assert.equal(workProgressDetail.response.status, 200);
+  assert.equal(workProgressDetail.payload.progress_percent, 40);
+  assert.equal((await call(env, '/api/app/artisan/progress/item', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/time?time_entry_id=artisan-time-missing-entry-0001', {token: maker.token})).response.status, 404);
   const timed = await call(env, '/api/app/artisan/times', {
     method: 'POST',

@@ -675,6 +675,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /settlement-list/);
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
   assert.match(artisan, /Live payment stays off/);
+  assert.match(artisan, /progress-list/);
+  assert.match(artisan, /\/api\/app\/artisan\/progress/);
+  assert.match(artisan, /Public ranking stays off/);
   assert.match(market, /Test mode/);
   assert.match(market, /\/api\/app\/marketplace\/listings/);
   assert.match(market, /\/api\/app\/marketplace\/listing/);
@@ -1876,6 +1879,20 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(settlementsPost.status, 200);
+  const progressList = await proxyPublicRequest(request('/api/app/artisan/progress'), env);
+  assert.equal(progressList.status, 200);
+  const progressItem = await proxyPublicRequest(
+    request('/api/app/artisan/progress/item?progress_id=artisan-prg-http-progress-0001'),
+    env
+  );
+  assert.equal(progressItem.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/progress/item?foo=1'), env)).status, 404);
+  const progressPost = await proxyPublicRequest(request('/api/app/artisan/progress', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env);
+  assert.equal(progressPost.status, 200);
   const cartControls = await proxyPublicRequest(request('/api/app/cart/controls'), env);
   assert.equal(cartControls.status, 200);
   const cartControlItem = await proxyPublicRequest(

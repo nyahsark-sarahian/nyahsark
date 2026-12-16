@@ -216,6 +216,9 @@ import {
   listMemberArtisanSettlements,
   getMemberArtisanSettlement,
   reconcileMemberArtisanSettlement,
+  listMemberArtisanProgress,
+  getMemberArtisanProgress,
+  recordMemberArtisanProgress,
   removeMemberCatholicCartLine,
   respondMemberArtisanAssignment,
   rsvpMemberFamilyReunion,
@@ -1074,6 +1077,8 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/application',
   '/api/app/artisan/settlements',
   '/api/app/artisan/settlement',
+  '/api/app/artisan/progress',
+  '/api/app/artisan/progress/item',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
@@ -1617,6 +1622,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/incident',
   '/api/app/artisan/application',
   '/api/app/artisan/settlement',
+  '/api/app/artisan/progress/item',
   '/api/app/vault/folder',
   '/api/app/vault/folders',
   '/api/app/vault/document',
@@ -4552,6 +4558,34 @@ async function dispatchMember(request, env, url) {
       adjustmentCents: body.adjustment_cents,
       exportDuplicateGuard: body.export_duplicate_guard,
       livePaymentExecuted: body.live_payment_executed,
+      storefrontKey: body.storefront_key || body.storefront
+    });
+    return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await listMemberArtisanProgress(env.DB, principal, {
+      storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
+    }));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/progress/item') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    return publicJson(await getMemberArtisanProgress(
+      env.DB,
+      principal,
+      url.searchParams.get('progress_id'),
+      {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
+    ));
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/progress') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    const result = await recordMemberArtisanProgress(env.DB, principal, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      progressPercent: body.progress_percent,
+      noteSummary: body.note_summary,
+      publicRanking: body.public_ranking,
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);

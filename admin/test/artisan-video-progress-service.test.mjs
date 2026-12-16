@@ -9,6 +9,8 @@ import {
   authorizeArtisanVideoDownload,
   grantArtisanVideoAccess,
   publishArtisanInstructionalVideo,
+  getArtisanWorkProgress,
+  listArtisanWorkProgress,
   recordArtisanWorkProgress
 } from '../src/artisan-video-progress-service.js';
 
@@ -102,4 +104,14 @@ test('artisan instructional videos require authorized download and progress stay
   }, participant);
   assert.equal(progress.status, 'IN_PROGRESS');
   assert.equal(progress.progress_percent, 40);
+  const listed = await listArtisanWorkProgress(DB, participant);
+  assert.equal(listed.items[0].progress_id, progress.progress_id);
+  assert.equal(listed.public_ranking, false);
+  const opened = await getArtisanWorkProgress(DB, progress.progress_id, participant);
+  assert.equal(opened.progress_percent, 40);
+  await assert.rejects(
+    () => getArtisanWorkProgress(DB, progress.progress_id, stranger),
+    (error) => error.status === 403
+  );
+  assert.equal((await listArtisanWorkProgress(DB, stranger)).state, 'empty');
 });

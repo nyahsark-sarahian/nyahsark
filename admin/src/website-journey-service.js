@@ -79,6 +79,11 @@ import {
   reserveArtisanMaterial
 } from './artisan-enabling-controls-service.js';
 import {
+  getArtisanWorkProgress,
+  listArtisanWorkProgress,
+  recordArtisanWorkProgress
+} from './artisan-video-progress-service.js';
+import {
   getArtisanApplication,
   listArtisanApplications,
   reviewArtisanApplication
@@ -4031,6 +4036,76 @@ export async function reconcileMemberArtisanSettlement(database, principal, inpu
   }, memberActor(principal));
   const detail = await getArtisanSettlement(database, created.reconciliation_id, memberActor(principal));
   return {...settlementPayload(detail), idempotent: created.idempotent};
+}
+
+function progressPayload(row) {
+  return {
+    progress_id: row.progress_id,
+    assignment_id: row.assignment_id,
+    progress_percent: row.progress_percent,
+    note_summary: row.note_summary,
+    status: row.status,
+    public_ranking: false,
+    faith_inferred: false,
+    file_uploaded: false,
+    identity_verification: {enabled: false, status: 'DISABLED'}
+  };
+}
+
+function refusePublicRanking(input) {
+  if (input?.rank != null || input?.comparison_rank != null || input?.publicRanking === true || input?.public_ranking === true) {
+    fail(400, 'Public ranking stays off');
+  }
+}
+
+export async function listMemberArtisanProgress(database, principal, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refusePublicRanking(input);
+  const listed = await listArtisanWorkProgress(database, memberActor(principal), input);
+  const items = (listed.items || []).map(progressPayload);
+  return {state: items.length ? 'ready' : 'empty', public_ranking: false, faith_inferred: false, items};
+}
+
+export async function getMemberArtisanProgress(database, principal, progressId, input = {}) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refusePublicRanking(input);
+  const detail = await getArtisanWorkProgress(
+    database,
+    idValue(progressId, 'Progress'),
+    memberActor(principal),
+    input
+  );
+  return progressPayload(detail);
+}
+
+export async function recordMemberArtisanProgress(database, principal, input) {
+  requireDatabase(database);
+  readyPrincipal(principal, 'app:artisan:workspace');
+  rejectHebrewStorefront(input?.storefrontKey || input?.storefront_key);
+  refusePublicRanking(input);
+  const workspace = await getMemberArtisanWorkspace(database, principal);
+  if (!workspace.participant) fail(404, 'Assignment not found');
+  const assignmentId = idValue(input?.assignmentId || input?.assignment_id, 'Assignment');
+  const assignment = await database.prepare(
+    'SELECT id,participant_id FROM artisan_assignments WHERE id=?'
+  ).bind(assignmentId).first();
+  if (!assignment || assignment.participant_id !== workspace.participant.participant_id) {
+    fail(404, 'Assignment not found');
+  }
+  const created = await recordArtisanWorkProgress(database, {
+    requestId: requestId(input?.requestId),
+    assignmentId,
+    progressPercent: input?.progressPercent ?? input?.progress_percent,
+    noteSummary: input?.noteSummary || input?.note_summary,
+    publicRanking: input?.publicRanking,
+    storefrontKey: input?.storefrontKey || input?.storefront_key
+  }, memberActor(principal));
+  const detail = await getArtisanWorkProgress(database, created.progress_id, memberActor(principal));
+  return {...progressPayload(detail), idempotent: created.idempotent};
 }
 
 export async function respondMemberArtisanAssignment(database, principal, input) {

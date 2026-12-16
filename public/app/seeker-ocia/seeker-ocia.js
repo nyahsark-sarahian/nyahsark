@@ -210,6 +210,27 @@ document.getElementById('topic-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('program-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/programs/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('program-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Program command read. The program, slug, and parish label stay hidden. Location was not retained. Faith was not inferred.'
+        : (payload?.error || 'The program command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('program-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1365,6 +1365,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /topic-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/topic/);
   assert.match(ocia, /\/api\/app\/ocia\/programs/);
+  assert.match(ocia, /program-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/program/);
   assert.match(ocia, /\/api\/app\/ocia\/plans/);
   assert.match(ocia, /\/api\/app\/ocia\/inquiries/);
@@ -5193,6 +5194,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?topic_id=ocia-top-topic-0000000000001');
   const ociaPrograms = await proxyPublicRequest(request('/api/app/ocia/programs'), env);
   assert.equal(ociaPrograms.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/programs?request_id=http-ocia-prg-00000001'), env)).status, 404);
+  const ociaProgramCommand = await proxyPublicRequest(
+    request('/api/app/ocia/programs/command?request_id=http-ocia-prg-00000001'),
+    env
+  );
+  assert.equal(ociaProgramCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/programs/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ocia-prg-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/programs/command?request_id=http-ocia-prg-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/programs/command'), env)).status, 404);
+  const ociaProgramsStill = await proxyPublicRequest(request('/api/app/ocia/programs'), env);
+  assert.equal(ociaProgramsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/programs');
+  assert.equal(new URL(observed.url).search, '');
   const ociaProgram = await proxyPublicRequest(
     request('/api/app/ocia/program?program_id=ocia-prg-program-0000000001'),
     env

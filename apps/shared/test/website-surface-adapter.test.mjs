@@ -1914,6 +1914,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/artisan/applications',
     '/api/app/artisan/application',
     '/api/app/artisan/artifacts',
+    '/api/app/artisan/artifacts/publications',
     '/api/app/artisan/artifacts/rights-clear',
     '/api/app/artisan/settlements',
     '/api/app/artisan/settlement',

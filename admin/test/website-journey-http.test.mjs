@@ -5364,6 +5364,26 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(queuedConfirmation.payload.payment_executed, false);
   assert.equal(JSON.stringify(queuedConfirmation.payload).includes('total_cents'), false);
   assert.equal(JSON.stringify(queuedConfirmation.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/orders/confirmations?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations?request_id=http-conf-queue-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/confirmations?request_id=http-conf-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations?request_id=http-conf-queue-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/confirmations?request_id=http-conf-queue-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readConfirmation = await call(env, '/api/app/orders/confirmations?request_id=http-conf-queue-0001', {token: ownerToken});
+  assert.equal(readConfirmation.response.status, 200);
+  assert.equal(readConfirmation.payload.found, true);
+  assert.equal(readConfirmation.payload.status, 'QUEUED');
+  assert.equal(readConfirmation.payload.delivery_channel, 'EMAIL_OUTBOX');
+  assert.equal(readConfirmation.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readConfirmation.payload.live_email_sent, false);
+  assert.equal(readConfirmation.payload.payment_executed, false);
+  assert.equal(readConfirmation.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readConfirmation.payload).includes('HTTP-ORDER-PAID1'), false);
+  assert.equal(JSON.stringify(readConfirmation.payload).includes('order_reference'), false);
+  assert.equal(JSON.stringify(readConfirmation.payload).includes('confirmation_id'), false);
+  assert.equal(JSON.stringify(readConfirmation.payload).includes('total_cents'), false);
+  assert.equal(JSON.stringify(readConfirmation.payload).includes('price'), false);
+  assert.equal(JSON.stringify(readConfirmation.payload).includes('content_hash'), false);
   const queueReplay = await call(env, '/api/app/orders/confirmations', {
     method: 'POST',
     token: ownerToken,

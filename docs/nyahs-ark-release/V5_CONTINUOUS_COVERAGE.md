@@ -193,6 +193,7 @@
 | Catholic shipment intake read | Catholic shipment intake read | LOCAL_TESTED |
 | Catholic shipment record read | Catholic shipment record read | LOCAL_TESTED |
 | Catholic pending order read | Catholic pending order read | LOCAL_TESTED |
+| Catholic confirmation read | Catholic confirmation read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

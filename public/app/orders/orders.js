@@ -2888,6 +2888,28 @@ document.getElementById('confirmation-queue-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('confirmation-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/confirmations?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    const panel = document.getElementById('order-confirmation');
+    const copy = document.getElementById('order-confirmation-copy');
+    if (panel) panel.hidden = false;
+    if (copy) {
+      copy.textContent = response.ok
+        ? 'Confirmation read. Queued in the email outbox. No email was sent and no price is shown.'
+        : (result?.error || 'The confirmation could not be opened.');
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('owner-support-case-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

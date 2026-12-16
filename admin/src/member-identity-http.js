@@ -1944,6 +1944,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/support-cases/shipment-intake',
   '/api/app/orders/shipment-records',
   '/api/app/orders/snapshots',
+  '/api/app/orders/confirmations',
   '/api/app/orders/proof',
   '/api/app/orders/queue/item',
   '/api/app/orders/material',
@@ -4160,6 +4161,44 @@ async function dispatchMember(request, env, url) {
       payload_summary: confirmation.payload_summary || null,
       live_email_sent: false,
       payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/confirmations') {
+    const requestId = url.searchParams.get('request_id');
+    if (!requestId) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT result_json FROM commerce_snapshot_confirmation_commands
+       WHERE action='QUEUE_SNAPSHOT_CONFIRMATION' AND request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved || typeof saved !== 'object' || saved.status !== 'QUEUED'
+      || saved.delivery_channel !== 'EMAIL_OUTBOX' || saved.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || Object.hasOwn(saved, 'duplicated')
+    ) throw new HttpError(404, 'Confirmation not found');
+    return publicJson({
+      found: true,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      delivery_channel: 'EMAIL_OUTBOX',
+      status: 'QUEUED',
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      faith_inferred: false,
+      theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/confirmations') {

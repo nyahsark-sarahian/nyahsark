@@ -580,6 +580,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /shipment-list-form/);
   assert.match(orders, /\/api\/app\/orders\/shipments\?order_ref=/);
   assert.match(orders, /confirmation-queue-form/);
+  assert.match(orders, /confirmation-read-form/);
   assert.match(orders, /\/api\/app\/orders\/confirmations/);
   const technology = readFileSync(new URL('../../public/catholic/technology/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/catholic/technology/technology.js', import.meta.url), 'utf8');
@@ -6134,6 +6135,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const confirmationRead = await proxyPublicRequest(request('/api/app/orders/confirmations?request_id=http-conf-queue-0001', {headers}), env);
+  assert.equal(confirmationRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/confirmations');
+  assert.equal(new URL(observed.url).search, '?request_id=http-conf-queue-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/confirmations?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

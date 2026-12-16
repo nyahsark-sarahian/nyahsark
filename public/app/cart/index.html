@@ -79,6 +79,14 @@
       <p>Owner only. Records that switching keeps the other cart. No goods are created and no payment is taken.</p>
       <button class="button" type="submit">Record switch check</button>
     </form>
+    <form id="switch-check-read-form" class="panel">
+      <h2>Read a cart switch check</h2>
+      <p>Owner only. Reads a sandbox check that was already recorded. The other cart stays. No Hebrew goods are created and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read switch check</button>
+    </form>
     <section id="switch-panel" class="panel" hidden>
       <h2>Storefront switch</h2>
       <p id="switch-notice">Switching storefronts preserves the other cart and never merges or discards it.</p>

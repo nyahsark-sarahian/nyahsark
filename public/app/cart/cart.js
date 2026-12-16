@@ -832,6 +832,27 @@ document.getElementById('switch-check-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('switch-check-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/cart/switch/checks?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('switch-check-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Switch check read. The other cart stays. No Hebrew goods were created and no payment was taken.'
+        : (result?.error || 'The switch check could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadCatalogOrder() {
   const panel = document.getElementById('catalog-order-list');
   if (!panel) return;

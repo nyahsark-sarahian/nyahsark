@@ -623,6 +623,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /Shared stock and reconciliation/);
   assert.match(cart, /retention-list/);
   assert.match(cart, /retention-read-form/);
+  assert.match(cart, /switch-check-read-form/);
   assert.match(cart, /\/api\/app\/cart\/retention/);
   assert.match(cart, /The other cart stays/);
   assert.match(cart, /switch-check-list/);
@@ -2639,6 +2640,10 @@ test('member listing, folder, and submission searches fail closed except exact T
   const switchChecks = await proxyPublicRequest(request('/api/app/cart/switch/checks', {headers}), env);
   assert.equal(switchChecks.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/cart/switch/checks?foo=1', {headers}), env)).status, 404);
+  const switchCheckRead = await proxyPublicRequest(request('/api/app/cart/switch/checks?request_id=http-switch-0001', {headers}), env);
+  assert.equal(switchCheckRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/switch/checks');
+  assert.equal(new URL(observed.url).search, '?request_id=http-switch-0001');
   const switchPost = await proxyPublicRequest(request('/api/app/cart/switch/checks', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

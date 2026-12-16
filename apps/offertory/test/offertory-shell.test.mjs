@@ -7253,6 +7253,104 @@ test('Offertory support save refuses a different category', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory support save refuses a different summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'A different receipt.',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        reads += 1;
+        return {items: [], charged: false, live_email: false, human_handling: true};
+      },
+      async getSupport() {
+        reads += 1;
+        return {case_id: 'support-aaaaaaaa', category: 'RECEIPT', summary: 'Need a receipt copy.', state: 'OPEN', charged: false, human_handling: true};
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory support reload refuses a different summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'Need a receipt copy.',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        return {
+          charged: false,
+          live_email: false,
+          human_handling: true,
+          items: [{
+            case_id: 'support-aaaaaaaa',
+            category: 'RECEIPT',
+            summary: 'Need a receipt copy.',
+            state: 'OPEN',
+            charged: false,
+            live_email: false,
+            automated_resolution: false,
+            human_handling: true
+          }]
+        };
+      },
+      async getSupport() {
+        reads += 1;
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'A different receipt.',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory support reload refuses a different case', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

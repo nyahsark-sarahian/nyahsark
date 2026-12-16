@@ -2182,6 +2182,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created?.category && created.category !== category) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created?.summary != null && created.summary !== text) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         supportNotes = '';
         const listed = rejectSupportAutomation(await client.listSupport());
         supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectSupportAutomation(item)) : [created];
@@ -2189,8 +2192,14 @@ export function createOffertoryShell({client, session} = {}) {
         if (opened?.category && opened.category !== category) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (opened?.summary != null && opened.summary !== text) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedSupport = rejectSupportAutomation(await client.getSupport(created.case_id));
         if (selectedSupport?.category && selectedSupport.category !== category) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (selectedSupport?.summary != null && selectedSupport.summary !== text) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.case_id && selectedSupport?.case_id && selectedSupport.case_id !== created.case_id) {

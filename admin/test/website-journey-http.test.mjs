@@ -30987,6 +30987,113 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     `/api/app/clergy-office/item?correspondence_id=${clergyPrivate.payload.correspondence_id}`,
     {token: buyer.token}
   )).response.status, 404);
+  const generalStored = await env.DB.prepare(
+    'SELECT action, result_json FROM clergy_admin_commands WHERE request_id=?'
+  ).bind('http-caa-cor-000000001').first();
+  const generalPrior = JSON.parse(generalStored.result_json);
+  assert.equal(generalStored.action, 'CREATE_CORRESPONDENCE');
+  assert.equal(generalPrior.status, 'CLASSIFIED');
+  assert.equal(generalPrior.confidentiality, 'GENERAL');
+  assert.equal(generalPrior.version, 1);
+  assert.equal(generalPrior.faith_scope, 'CATHOLIC');
+  assert.equal(generalPrior.assignee_subject, null);
+  assert.equal(generalPrior.subject_summary, 'General parish bulletin note');
+  assert.equal(generalPrior.eligibility_implied, undefined);
+  assert.equal(generalPrior.confession_content, undefined);
+  const privateStored = await env.DB.prepare(
+    'SELECT action, result_json FROM clergy_admin_commands WHERE request_id=?'
+  ).bind('http-caa-cor-000000002').first();
+  const privatePrior = JSON.parse(privateStored.result_json);
+  assert.equal(privateStored.action, 'CREATE_CORRESPONDENCE');
+  assert.equal(privatePrior.status, 'CLASSIFIED');
+  assert.equal(privatePrior.confidentiality, 'CLERGY_ONLY');
+  assert.equal(privatePrior.version, 1);
+  assert.equal(privatePrior.subject_summary, 'Clergy-only personnel note');
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000002', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-acc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/accept/command?request_id=http-caa-cor-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence?request_id=http-caa-cor-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/item?request_id=http-caa-cor-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readGeneralCorrespondence = await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001', {token: ownerToken});
+  assert.equal(readGeneralCorrespondence.response.status, 200);
+  assert.equal(readGeneralCorrespondence.payload.found, true);
+  assert.equal(readGeneralCorrespondence.payload.action, 'CREATE_CORRESPONDENCE');
+  assert.equal(readGeneralCorrespondence.payload.status, 'CLASSIFIED');
+  assert.equal(readGeneralCorrespondence.payload.confidentiality, 'GENERAL');
+  assert.equal(readGeneralCorrespondence.payload.version, 1);
+  assert.equal(readGeneralCorrespondence.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readGeneralCorrespondence.payload.eligibility_implied, false);
+  assert.equal(readGeneralCorrespondence.payload.confession_content, false);
+  assert.equal(readGeneralCorrespondence.payload.live_email, false);
+  assert.equal(readGeneralCorrespondence.payload.live_email_sent, false);
+  assert.equal(readGeneralCorrespondence.payload.public, false);
+  assert.equal(readGeneralCorrespondence.payload.faith_inferred, false);
+  assert.equal(readGeneralCorrespondence.payload.photo_attached, false);
+  assert.equal(readGeneralCorrespondence.payload.payment_executed, false);
+  assert.equal(readGeneralCorrespondence.payload.catalog_published, false);
+  assert.equal(readGeneralCorrespondence.payload.mark_paid, false);
+  assert.equal(readGeneralCorrespondence.payload.emergency_dispatch, false);
+  assert.equal(readGeneralCorrespondence.payload.identity_verified, false);
+  assert.equal(readGeneralCorrespondence.payload.kyc_live, false);
+  assert.equal(readGeneralCorrespondence.payload.payments_enabled, false);
+  assert.equal(readGeneralCorrespondence.payload.file_uploaded, false);
+  assert.equal(readGeneralCorrespondence.payload.live_storage, false);
+  assert.equal(readGeneralCorrespondence.payload.money_moved, false);
+  assert.equal(readGeneralCorrespondence.payload.can_publish, false);
+  assert.equal(readGeneralCorrespondence.payload.autonomous, false);
+  assert.equal(readGeneralCorrespondence.payload.autonomous_theology, false);
+  assert.equal(readGeneralCorrespondence.payload.teaching_authority, false);
+  assert.equal(readGeneralCorrespondence.payload.canonical_outcome, false);
+  assert.equal(readGeneralCorrespondence.payload.internal_notes_exposed, false);
+  assert.equal(readGeneralCorrespondence.payload.theology_decided, false);
+  assert.equal(readGeneralCorrespondence.payload.correspondence_id, undefined);
+  assert.equal(readGeneralCorrespondence.payload.office_id, undefined);
+  assert.equal(readGeneralCorrespondence.payload.subject_summary, undefined);
+  assert.equal(readGeneralCorrespondence.payload.content_hash, undefined);
+  assert.equal(readGeneralCorrespondence.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const readPrivateCorrespondence = await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000002', {token: ownerToken});
+  assert.equal(readPrivateCorrespondence.response.status, 200);
+  assert.equal(readPrivateCorrespondence.payload.action, 'CREATE_CORRESPONDENCE');
+  assert.equal(readPrivateCorrespondence.payload.status, 'CLASSIFIED');
+  assert.equal(readPrivateCorrespondence.payload.confidentiality, 'CLERGY_ONLY');
+  assert.equal(readPrivateCorrespondence.payload.version, 1);
+  assert.equal(readPrivateCorrespondence.payload.subject_summary, undefined);
+  const hiddenCorrespondence = `${JSON.stringify(readGeneralCorrespondence.payload)}${JSON.stringify(readPrivateCorrespondence.payload)}`;
+  assert.equal(hiddenCorrespondence.includes(clergyGeneral.payload.correspondence_id), false);
+  assert.equal(hiddenCorrespondence.includes(clergyPrivate.payload.correspondence_id), false);
+  assert.equal(hiddenCorrespondence.includes(clergyOffice.payload.office_id), false);
+  assert.equal(hiddenCorrespondence.includes('General parish bulletin note'), false);
+  assert.equal(hiddenCorrespondence.includes('Clergy-only personnel note'), false);
+  assert.equal(hiddenCorrespondence.includes('REVIEW_REQUIRED'), false);
+  assert.equal(hiddenCorrespondence.includes('ASSIGNED'), false);
+  assert.equal(hiddenCorrespondence.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenCorrespondence.includes('CONFIRMED'), false);
+  assert.equal(hiddenCorrespondence.includes('ACCEPT_OFFER'), false);
+  const correspondenceList = await call(env, '/api/app/clergy-office/correspondence', {token: ownerToken});
+  assert.equal(correspondenceList.response.status, 200);
+  const listedGeneral = correspondenceList.payload.items.find((item) => item.confidentiality === 'GENERAL');
+  const listedPrivate = correspondenceList.payload.items.find((item) => item.confidentiality === 'CLERGY_ONLY');
+  assert.equal(listedGeneral.subject_summary, 'General parish bulletin note');
+  assert.equal(listedGeneral.status, 'CLASSIFIED');
+  assert.equal(listedPrivate.subject_summary, 'Clergy-only personnel note');
+  assert.equal(listedPrivate.status, 'CLASSIFIED');
+  const acceptCommandAfterCorrespondence = await call(env, '/api/app/clergy-office/accept/command?request_id=http-caa-acc-000000001', {token: ownerToken});
+  assert.equal(acceptCommandAfterCorrespondence.response.status, 200);
+  assert.equal(acceptCommandAfterCorrespondence.payload.action, 'ACCEPT_OFFER');
+  assert.equal(acceptCommandAfterCorrespondence.payload.status, 'CONFIRMED');
+  assert.equal(acceptCommandAfterCorrespondence.payload.offer_status, 'ACCEPTED');
+  assert.equal(JSON.stringify(acceptCommandAfterCorrespondence.payload).includes('CREATE_CORRESPONDENCE'), false);
+  assert.equal(JSON.stringify(acceptCommandAfterCorrespondence.payload).includes('CLASSIFIED'), false);
   assert.equal((await call(env, '/api/app/clergy-office/drafts', {
     method: 'POST',
     token: ownerToken,
@@ -30998,6 +31105,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       autonomous_send: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM clergy_admin_commands WHERE request_id=?'
+  ).bind('http-caa-dft-000000003').first(), null);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-dft-000000003', {token: ownerToken})).response.status, 404);
   const clergyDraft = await call(env, '/api/app/clergy-office/drafts', {
     method: 'POST',
     token: ownerToken,
@@ -31010,6 +31121,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(clergyDraft.response.status, 201);
   assert.equal(clergyDraft.payload.autonomous_send, false);
+  const correspondenceCommandAfterDraft = await call(env, '/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001', {token: ownerToken});
+  assert.equal(correspondenceCommandAfterDraft.response.status, 200);
+  assert.equal(correspondenceCommandAfterDraft.payload.action, 'CREATE_CORRESPONDENCE');
+  assert.equal(correspondenceCommandAfterDraft.payload.status, 'CLASSIFIED');
+  assert.equal(correspondenceCommandAfterDraft.payload.confidentiality, 'GENERAL');
+  assert.equal(correspondenceCommandAfterDraft.payload.version, 1);
+  assert.equal(JSON.stringify(correspondenceCommandAfterDraft.payload).includes('REVIEW_REQUIRED'), false);
+  assert.equal(JSON.stringify(correspondenceCommandAfterDraft.payload).includes('CREATE_DRAFT'), false);
+  assert.equal(JSON.stringify(correspondenceCommandAfterDraft.payload).includes('Thank you for writing. A staff member will follow up.'), false);
+  assert.equal(JSON.stringify(correspondenceCommandAfterDraft.payload).includes(clergyDraft.payload.draft_id), false);
   assert.equal((await call(env, '/api/app/clergy-office/drafts', {token: buyer.token})).response.status, 403);
   const clergyTask = await call(env, '/api/app/clergy-office/tasks', {
     method: 'POST',

@@ -386,6 +386,7 @@
 | Appointment command read | Appointment command read | LOCAL_TESTED |
 | Offer command read | Offer command read | LOCAL_TESTED |
 | Accept command read | Accept command read | LOCAL_TESTED |
+| Correspondence command read | Correspondence command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

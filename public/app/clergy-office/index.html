@@ -150,6 +150,13 @@
       </label>
       <button class="button" type="submit">Create correspondence</button>
     </form>
+    <form id="correspondence-command-read-form" class="panel">
+      <label>Correspondence request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read correspondence command</button>
+      <p class="form-note">The item, office, and subject stay hidden. A later draft does not change this command. This is not live email.</p>
+    </form>
     <section id="correspondence-list" class="panel" data-state="empty">
       <h2>Correspondence</h2>
       <p id="correspondence-list-copy" data-surface-copy>No correspondence is listed. Restricted items do not leak.</p>

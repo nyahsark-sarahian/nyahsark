@@ -1486,6 +1486,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(clergy, /appointment-command-read-form/);
   assert.match(clergy, /offer-command-read-form/);
   assert.match(clergy, /accept-command-read-form/);
+  assert.match(clergy, /correspondence-command-read-form/);
   assert.match(clergy, /\/api\/app\/clergy-office\/office/);
   assert.match(clergy, /\/api\/app\/clergy-office\/appointments/);
   assert.match(clergy, /\/api\/app\/clergy-office\/offers/);
@@ -6067,6 +6068,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?offer_id=caa-offr-offer-00000000001');
   const correspondence = await proxyPublicRequest(request('/api/app/clergy-office/correspondence'), env);
   assert.equal(correspondence.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/correspondence');
+  assert.equal(new URL(observed.url).search, '');
+  const clergyCorrespondenceCommand = await proxyPublicRequest(request('/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001'), env);
+  assert.equal(clergyCorrespondenceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/correspondence/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-caa-cor-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/correspondence/command?request_id=http-caa-cor-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/correspondence/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/correspondence?request_id=http-caa-cor-000000001'), env)).status, 404);
+  const clergyCorrespondenceStill = await proxyPublicRequest(request('/api/app/clergy-office/correspondence'), env);
+  assert.equal(clergyCorrespondenceStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/correspondence');
+  assert.equal(new URL(observed.url).search, '');
   const correspondenceRow = await proxyPublicRequest(
     request('/api/app/clergy-office/item?correspondence_id=caa-cor-item-000000000001'),
     env

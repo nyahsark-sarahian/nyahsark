@@ -14,6 +14,7 @@ const proposalForm = document.getElementById('proposal-form');
 const ballotForm = document.getElementById('ballot-form');
 const ballotVoteForm = document.getElementById('ballot-vote-form');
 const archiveForm = document.getElementById('archive-form');
+const archiveTypeForm = document.getElementById('archive-type-form');
 const mediaForm = document.getElementById('media-form');
 const occasionForm = document.getElementById('occasion-form');
 const timelineForm = document.getElementById('timeline-form');
@@ -34,7 +35,7 @@ function fillSelect(select, items, valueKey, labelKey) {
 
 function setFamilyId(familyId) {
   selectedFamilyId = familyId || '';
-  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, ballotForm, ballotVoteForm, archiveForm, mediaForm, occasionForm, timelineForm]) {
+  for (const form of [personForm, calendarForm, forumForm, commentForm, relationshipForm, inviteForm, reunionForm, locationForm, reunionRsvpForm, expenseForm, proposalForm, ballotForm, ballotVoteForm, archiveForm, archiveTypeForm, mediaForm, occasionForm, timelineForm]) {
     if (!form) continue;
     form.hidden = !familyId;
     if (form.elements.family_id) form.elements.family_id.value = familyId || '';
@@ -1861,6 +1862,34 @@ archiveForm?.addEventListener('submit', async (event) => {
     archiveForm.elements.note.value = '';
     await loadFamily();
     if (payload.record_id) await openFamilyRecord('archive', payload.record_id);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+archiveTypeForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = archiveTypeForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const familyId = archiveTypeForm.elements.family_id.value;
+    const recordType = archiveTypeForm.elements.record_type.value;
+    const listed = await authorizedJson(
+      `/api/app/family/archive/by-type?family_id=${encodeURIComponent(familyId)}&record_type=${encodeURIComponent(recordType)}`
+    );
+    if (!requireSession(listed.response, listed.payload)) return;
+    const panel = document.getElementById('archive-list');
+    if (!listed.response.ok) {
+      paintSurface(panel, 'error', listed.payload?.error || 'The family records could not be loaded.');
+      return;
+    }
+    paintSurface(
+      panel,
+      listed.payload.state === 'empty' ? 'empty' : 'ready',
+      listed.payload.state === 'empty'
+        ? 'No family records of this type. Photos and files stay off.'
+        : `${listed.payload.items.length} family records of this type. Photos and files stay off.`
+    );
   } finally {
     button.disabled = false;
   }

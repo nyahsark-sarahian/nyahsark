@@ -523,6 +523,22 @@
       <label>Note<textarea name="note" required minlength="1" maxlength="400" rows="3"></textarea></label>
       <button class="button" type="submit">Save family record</button>
     </form>
+    <form id="archive-type-form" class="panel" hidden>
+      <h2>Family records by type</h2>
+      <p>Lists one metadata type for this family. Photos and files stay off. Faith is never inferred.</p>
+      <input type="hidden" name="family_id">
+      <label>Type
+        <select name="record_type" required>
+          <option value="BIRTH">Birth</option>
+          <option value="MARRIAGE">Marriage</option>
+          <option value="DEATH">Death</option>
+          <option value="DIPLOMA">Diploma</option>
+          <option value="CERTIFICATE">Certificate</option>
+          <option value="ACCOMPLISHMENT">Accomplishment</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Show records</button>
+    </form>
     <form id="media-form" class="panel" hidden>
       <h2>Record family media</h2>
       <p>Photograph and video captions are metadata only. No file is uploaded. YouTube accepts a private or unlisted 11-character id. Public listings are refused. Faith is never inferred.</p>

@@ -5559,6 +5559,53 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(diplomaDetail.response.status, 200);
   assert.equal(diplomaDetail.payload.title, 'HTTP diploma note');
+  const archiveTypeQuery = `family_id=${family.family_id}&record_type=DIPLOMA`;
+  assert.equal((await call(env, '/api/app/family/archive/by-type', {token: contributor.token})).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}`, {
+    token: invitee.token
+  })).response.status, 403);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?family_id=short&record_type=DIPLOMA`, {
+    token: contributor.token
+  })).response.status, 404);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?family_id=${family.family_id}&record_type=PHOTO`, {
+    token: contributor.token
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?family_id=${family.family_id}&record_type=PUBLISHED`, {
+    token: contributor.token
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}&foo=1`, {
+    token: contributor.token
+  })).response.status, 404);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}&storefront_key=HEBREW_JEWISH`, {
+    token: contributor.token
+  })).response.status, 403);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}&object_key=photos/diploma.jpg`, {
+    token: contributor.token
+  })).response.status, 400);
+  assert.equal((await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}&live_email_sent=true`, {
+    token: contributor.token
+  })).response.status, 400);
+  const diplomaType = await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}`, {
+    token: contributor.token
+  });
+  assert.equal(diplomaType.response.status, 200);
+  assert.equal(diplomaType.payload.state, 'ready');
+  assert.equal(diplomaType.payload.record_type, 'DIPLOMA');
+  assert.equal(diplomaType.payload.file_uploaded, false);
+  assert.equal(diplomaType.payload.live_storage, false);
+  assert.equal(diplomaType.payload.faith_inferred, false);
+  assert.equal(diplomaType.payload.items.length, 1);
+  assert.equal(diplomaType.payload.items[0].record_id, diploma.payload.record_id);
+  assert.equal(diplomaType.payload.items[0].title, 'HTTP diploma note');
+  assert.equal(diplomaType.payload.items[0].self, true);
+  assert.equal(JSON.stringify(diplomaType.payload).includes('object_key'), false);
+  assert.equal(JSON.stringify(diplomaType.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(diplomaType.payload).includes('HTTP marriage note'), false);
+  const ownerDiplomaType = await call(env, `/api/app/family/archive/by-type?${archiveTypeQuery}`, {
+    token: ownerToken
+  });
+  assert.equal(ownerDiplomaType.response.status, 200);
+  assert.equal(ownerDiplomaType.payload.items[0].record_id, diploma.payload.record_id);
   const householdList = await call(
     env,
     `/api/app/family/households?family_id=${family.family_id}&page=1&page_size=50`,

@@ -3,6 +3,7 @@ import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
+import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {
   admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
@@ -1231,6 +1232,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/proposal',
   '/api/app/family/archive',
   '/api/app/family/archive/record',
+  '/api/app/family/archive/by-type',
   '/api/app/family/media',
   '/api/app/family/media/item',
   '/api/app/family/occasions',
@@ -1806,6 +1808,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/proposal',
   '/api/app/family/archive',
   '/api/app/family/archive/record',
+  '/api/app/family/archive/by-type',
   '/api/app/family/media',
   '/api/app/family/media/item',
   '/api/app/family/occasions',
@@ -2134,6 +2137,7 @@ const SEARCH_PATHS = new Set([
 const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/artisan/earnings/ledger',
   '/api/app/artisan/submissions/queue',
+  '/api/app/family/archive/by-type',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/pairing/status',
@@ -6548,6 +6552,56 @@ async function dispatchMember(request, env, url) {
       bodySummary: body.body_summary
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/archive/by-type') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (url.searchParams.has('object_key') || url.searchParams.has('photo') || url.searchParams.has('file')) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
+    const allowed = new Set([
+      'family_id', 'record_type', 'storefront_key', 'storefront',
+      'live_email_sent', 'payment_executed', 'live_payment_executed'
+    ]);
+    for (const key of url.searchParams.keys()) {
+      if (!allowed.has(key) || url.searchParams.getAll(key).length !== 1) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.get('live_email_sent') === 'true') throw new HttpError(400, 'Live email stays off');
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_payment_executed') === 'true') {
+      throw new HttpError(400, 'Payment stays off');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family records are not available');
+    }
+    const familyId = url.searchParams.get('family_id');
+    const recordType = url.searchParams.get('record_type');
+    if (!familyId) throw new HttpError(400, 'Family is invalid');
+    if (!recordType) throw new HttpError(400, 'Record type is invalid');
+    if (recordType === 'PHOTO' || recordType === 'VIDEO') throw new HttpError(400, 'Photos and files stay off');
+    if (!['BIRTH', 'MARRIAGE', 'DEATH', 'DIPLOMA', 'CERTIFICATE', 'ACCOMPLISHMENT'].includes(recordType)) {
+      throw new HttpError(400, 'Record type is invalid');
+    }
+    const listed = await listFamilyArchiveRecords(env.DB, familyId, {
+      subject: principal.subject,
+      ownerSubject: principal.roles?.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    }, {recordType});
+    return publicJson({
+      family_id: listed.family_id,
+      record_type: recordType,
+      state: listed.items.length ? 'ready' : 'empty',
+      file_uploaded: false,
+      live_storage: false,
+      faith_inferred: false,
+      items: listed.items.map((item) => ({
+        record_id: item.record_id,
+        person_id: item.person_id,
+        record_type: item.record_type,
+        title: item.title,
+        note: item.note,
+        status: item.status,
+        self: item.uploaded_by_subject === principal.subject
+      }))
+    }, 200);
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/archive') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

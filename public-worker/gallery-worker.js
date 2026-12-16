@@ -662,6 +662,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/proposals': ['GET', 'POST'],
       '/api/app/family/proposal': ['GET'],
       '/api/app/family/archive': ['GET', 'POST'],
+      '/api/app/family/archive/by-type': ['GET'],
       '/api/app/family/archive/record': ['GET'],
       '/api/app/family/media': ['GET', 'POST'],
       '/api/app/family/media/item': ['GET'],
@@ -2332,6 +2333,21 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
     return `?family_id=${encodeURIComponent(familyId)}`;
+  }
+  if (url.pathname === '/api/app/family/archive/by-type') {
+    const familyId = params.get('family_id');
+    const recordType = params.get('record_type');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!recordType || params.getAll('record_type').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (!['BIRTH', 'MARRIAGE', 'DEATH', 'DIPLOMA', 'CERTIFICATE', 'ACCOMPLISHMENT'].includes(recordType)) return null;
+    const storefrontKey = params.get('storefront_key');
+    if (params.getAll('storefront_key').length > 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'record_type' && key !== 'storefront_key')) return null;
+    if (storefrontKey && !/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    const query = new URLSearchParams({family_id: familyId, record_type: recordType});
+    if (storefrontKey) query.set('storefront_key', storefrontKey);
+    return `?${query.toString()}`;
   }
   if (url.pathname === '/api/app/marketplace/listing') {
     const listingId = params.get('listing_id');

@@ -1539,6 +1539,27 @@ document.getElementById('apparel-option-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('apparel-option-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/apparel?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('apparel-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Apparel size read. The label stays hidden and no order was placed.'
+        : (result?.error || 'The apparel size could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadLeadTimes() {
   const panel = document.getElementById('lead-time-list');
   if (!panel) return;

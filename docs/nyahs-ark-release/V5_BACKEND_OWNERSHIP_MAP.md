@@ -192,6 +192,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic marketplace gate read | Catholic marketplace gate read | persona HTTP 1/1 |
 | Catholic publication target read | Catholic publication target read | persona HTTP 1/1 |
 | Catholic cart retention read | Catholic cart retention read | persona HTTP 1/1 |
+| Catholic apparel size read | Catholic apparel size read | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

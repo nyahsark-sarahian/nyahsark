@@ -518,6 +518,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /Capacity counts stay hidden/);
   assert.match(orders, /target-form/);
   assert.match(orders, /target-read-form/);
+  assert.match(orders, /apparel-option-read-form/);
   assert.match(orders, /boundary-market-read-form/);
   assert.match(orders, /\/api\/app\/orders\/boundaries\/publication-target/);
   assert.match(orders, /Catholic target recorded/);
@@ -5649,6 +5650,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const apparelList = await proxyPublicRequest(request('/api/app/orders/apparel', {headers}), env);
   assert.equal(apparelList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/apparel?foo=1', {headers}), env)).status, 404);
+  const apparelCommandRead = await proxyPublicRequest(request('/api/app/orders/apparel?request_id=http-apparel-0001', {headers}), env);
+  assert.equal(apparelCommandRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/apparel');
+  assert.equal(new URL(observed.url).search, '?request_id=http-apparel-0001');
   const apparelOption = await proxyPublicRequest(
     request('/api/app/orders/apparel/option?option_code=parish-tee-m-navy', {headers}),
     env

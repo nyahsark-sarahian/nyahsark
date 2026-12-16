@@ -1871,27 +1871,27 @@ export function createMyWorksShell({
         const created = await client.createInterview({
           requestId: newRequestId('myw')
         });
-        if (created.dispatch || created.live_email || created.published) {
+        if (created.dispatch || created.live_email || created.published || created.contributor_approved || created.draft === false) {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (created.consent_recorded !== true) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
         const listed = await client.listInterviews();
-        if (listed.dispatch || listed.live_email || listed.published || listed.consent_recorded === false) {
+        if (listed.dispatch || listed.live_email || listed.published || listed.contributor_approved || listed.draft === false || listed.consent_recorded === false) {
           throw new Error(listed.consent_recorded === false
             ? 'MyWorks app refused an interview without consent.'
             : 'MyWorks app refused a published interview.');
         }
         interviews = Array.isArray(listed.items) ? listed.items : [];
-        if (interviews.some((item) => item?.dispatch || item?.live_email || item?.published)) {
+        if (interviews.some((item) => item?.dispatch || item?.live_email || item?.published || item?.contributor_approved || item?.draft === false)) {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (interviews.some((item) => item?.consent_recorded !== true)) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
         selectedInterview = await client.getInterview(created.interview_id);
-        if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published) {
+        if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published || selectedInterview.contributor_approved || selectedInterview.draft === false) {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (selectedInterview.consent_recorded !== true) {

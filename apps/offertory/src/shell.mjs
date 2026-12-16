@@ -1200,7 +1200,7 @@ export function createOffertoryShell({client, session} = {}) {
           reference: value,
           year: 2026
         }));
-        if (statement.is_payment_receipt || statement.is_tax_substantiation || statement.live_email) {
+        if (statement.downloaded === false || statement.is_payment_receipt || statement.is_tax_substantiation || statement.live_email) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
         route = 'statement';

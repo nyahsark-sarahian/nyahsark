@@ -2443,6 +2443,33 @@ test('Offertory budget-record screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /uncharged budget first/i);
 });
 
+test('Offertory statement download refuses a download that did not stick', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async downloadStatement() {
+        return {
+          downloaded: false,
+          empty: false,
+          charged: false,
+          is_payment_receipt: false,
+          is_tax_substantiation: false,
+          live_email: false,
+          email_sent: false,
+          intent_count: 1
+        };
+      }
+    }
+  });
+  const downloaded = shell.downloadStatement('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await downloaded;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /tax substantiation/i);
+});
+
 test('Offertory shipped screens show loading then error on live flags', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

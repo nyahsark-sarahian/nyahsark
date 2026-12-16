@@ -1810,6 +1810,9 @@ export function createMyWorksShell({
         if (created.intent_id && selectedCharity?.intent_id && selectedCharity.intent_id !== created.intent_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.amount_cents != null && selectedCharity?.amount_cents != null && Number(selectedCharity.amount_cents) !== Number(created.amount_cents)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'donation';
         phase = 'success';
         status = 'Uncharged Offertory charity handoff recorded. No payment instrument is stored here.';

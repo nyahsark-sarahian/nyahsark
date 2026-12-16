@@ -169,6 +169,7 @@
 | Catholic engraving limit read | Catholic engraving limit read | LOCAL_TESTED |
 | Catholic promise delay read | Catholic promise delay read | LOCAL_TESTED |
 | Catholic delay acknowledgement read | Catholic delay acknowledgement read | LOCAL_TESTED |
+| Catholic technology offering read | Catholic technology offering read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

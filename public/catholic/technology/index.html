@@ -44,6 +44,15 @@
       <button class="button" type="submit">Record offering</button>
       <p id="technology-publish-status" class="help" role="status" aria-live="polite"></p>
     </form>
+    <form id="technology-read-form" class="panel">
+      <h2>Read a recorded offering</h2>
+      <p>Owner only. Reads a sandbox offering that was already recorded. The title, summary, and path stay hidden. No payment is taken and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read offering</button>
+      <p id="technology-read-status" class="help" role="status" aria-live="polite"></p>
+    </form>
   </main>
   <script type="module" src="/catholic/technology/technology.js"></script>
 </body>

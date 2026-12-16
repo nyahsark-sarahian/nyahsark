@@ -562,6 +562,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const technology = readFileSync(new URL('../../public/catholic/technology/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/catholic/technology/technology.js', import.meta.url), 'utf8');
   assert.match(technology, /technology-publish-form/);
+  assert.match(technology, /technology-read-form/);
   assert.match(technology, /\/api\/app\/technology-offerings/);
   assert.match(technology, /No payment was taken/);
   const listShell = readFileSync(new URL('../../public/catholic/list-shell/index.html', import.meta.url), 'utf8')
@@ -6102,6 +6103,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const technologyRead = await proxyPublicRequest(request('/api/app/technology-offerings?request_id=http-tech-0001', {headers}), env);
+  assert.equal(technologyRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/technology-offerings');
+  assert.equal(new URL(observed.url).search, '?request_id=http-tech-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/technology-offerings?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

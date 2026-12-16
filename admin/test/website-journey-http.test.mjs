@@ -4950,6 +4950,27 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(publishedOffering.payload.native_app_listed, false);
   assert.equal(publishedOffering.payload.live_payment_executed, false);
   assert.equal(publishedOffering.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/technology-offerings?foo=1', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/technology-offerings?request_id=http-tech-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/technology-offerings?request_id=http-tech-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/technology-offerings?request_id=http-tech-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/technology-offerings?request_id=http-tech-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readOffering = await call(env, '/api/app/technology-offerings?request_id=http-tech-0001', {token: ownerToken});
+  assert.equal(readOffering.response.status, 200);
+  assert.equal(readOffering.payload.found, true);
+  assert.equal(readOffering.payload.slug, 'local-order-desk');
+  assert.equal(readOffering.payload.availability, 'LIVE_LOCAL');
+  assert.equal(readOffering.payload.live_presented, true);
+  assert.equal(readOffering.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readOffering.payload.native_app_listed, false);
+  assert.equal(readOffering.payload.catalog_published, false);
+  assert.equal(readOffering.payload.live_email_sent, false);
+  assert.equal(readOffering.payload.live_payment_executed, false);
+  assert.equal(readOffering.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readOffering.payload).includes('Order desk'), false);
+  assert.equal(JSON.stringify(readOffering.payload).includes('signed-in'), false);
+  assert.equal(JSON.stringify(readOffering.payload).includes('href'), false);
+  assert.equal(JSON.stringify(readOffering.payload).includes('offering_id'), false);
   const offeringReplay = await call(env, '/api/app/technology-offerings', {
     method: 'POST',
     token: ownerToken,

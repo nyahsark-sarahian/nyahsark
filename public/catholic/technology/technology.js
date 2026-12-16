@@ -82,3 +82,23 @@ document.getElementById('technology-publish-form')?.addEventListener('submit', a
     submit.disabled = false;
   }
 });
+
+document.getElementById('technology-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const readStatus = document.getElementById('technology-read-status');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/technology-offerings?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    if (readStatus) {
+      readStatus.textContent = response.ok
+        ? 'Offering read. The title stays hidden. No payment was taken and no email was sent.'
+        : (result?.error || 'The offering could not be opened.');
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});

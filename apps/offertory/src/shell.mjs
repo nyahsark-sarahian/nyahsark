@@ -597,6 +597,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.donorSubject && listedPlan?.donor_subject && listedPlan.donor_subject !== expected.donorSubject) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.fundId && listedPlan?.fund_id && listedPlan.fund_id !== expected.fundId) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -624,6 +627,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.donorSubject && selectedPlan?.donor_subject && selectedPlan.donor_subject !== expected.donorSubject) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.fundId && selectedPlan?.fund_id && selectedPlan.fund_id !== expected.fundId) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -1868,7 +1874,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject});
+        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id});
       });
     },
     async changeFirstPlanAmount() {
@@ -1890,7 +1896,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject});
+        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id});
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {

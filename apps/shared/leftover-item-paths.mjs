@@ -146,6 +146,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/clergy-office/draft',
   '/api/app/clergy-office/item',
   '/api/app/clergy-office/offer',
+  '/api/app/clergy-office/offers/command',
   '/api/app/clergy-office/office',
   '/api/app/clergy-office/offices/command',
   '/api/app/clergy-office/task',

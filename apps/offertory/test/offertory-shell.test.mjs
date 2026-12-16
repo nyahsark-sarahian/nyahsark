@@ -9114,6 +9114,180 @@ test('Offertory plan reload refuses a different timezone', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory plan list refuses a different policy version', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          version: 1,
+          policy_version: 'offertory-sandbox-v1',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            donor_subject: 'donor-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            amount_cents: 2500,
+            next_due_date: '2026-12-01',
+            version: 1,
+            policy_version: 'offertory-sandbox-v2',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            currency_code: 'USD',
+            cadence: 'MONTHLY',
+            weekday: null,
+            month_day: 1,
+            payment_method_attached: false,
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          version: 1,
+          policy_version: 'offertory-sandbox-v1',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.createRecurringPlan();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan reload refuses a different policy version', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          version: 1,
+          policy_version: 'offertory-sandbox-v1',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            donor_subject: 'donor-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            amount_cents: 2500,
+            next_due_date: '2026-12-01',
+            version: 1,
+            policy_version: 'offertory-sandbox-v1',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            currency_code: 'USD',
+            cadence: 'MONTHLY',
+            weekday: null,
+            month_day: 1,
+            payment_method_attached: false,
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          version: 1,
+          policy_version: 'offertory-sandbox-v2',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.createRecurringPlan();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan reload refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

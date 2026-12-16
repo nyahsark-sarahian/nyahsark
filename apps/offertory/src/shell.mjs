@@ -1740,12 +1740,18 @@ export function createOffertoryShell({client, session} = {}) {
           ? String(selectedIntent?.intent_id || '').trim()
           : String(intentId || '').trim();
         if (!value) throw new Error('Choose a named uncharged intent first.');
-        rejectHistoryLabel(await client.setHistoryStatus({
+        const refunded = rejectHistoryLabel(await client.setHistoryStatus({
           requestId: newRequestId('ofr'),
           intentId: value,
           displayStatus: 'REFUNDED'
         }), 'REFUNDED');
+        if (refunded?.intent_id && refunded.intent_id !== value) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectHistoryLabel(await client.getIntent(value), 'REFUNDED');
+        if (selectedIntent?.intent_id && selectedIntent.intent_id !== value) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         route = 'intent';

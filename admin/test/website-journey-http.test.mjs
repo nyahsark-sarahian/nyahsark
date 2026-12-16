@@ -2678,6 +2678,102 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(shipmentList.payload.live_carrier_tracking, false);
   assert.equal(shipmentList.payload.payment_executed, false);
   assert.equal(JSON.stringify(shipmentList.payload).includes(trackingNumber), false);
+  const shipmentMessageBody = {
+    request_id: 'http-ship-msg-0001',
+    case_id: openedCase.payload.case_id,
+    order_ref: 'HTTP-ORDER-0001',
+    tracking_reference: trackingNumber,
+    body_summary: 'Please keep this in the app.'
+  };
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: buyer.token,
+    body: shipmentMessageBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentMessageBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-short', case_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-track', tracking_reference: 'MISSING-TRACK'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-miss', case_id: 'http-case-missing'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-empty', body_summary: ''}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-refund', live_refund_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, request_id: 'http-ship-msg-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  const savedShipmentMessage = await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentMessageBody
+  });
+  assert.equal(savedShipmentMessage.response.status, 201);
+  assert.equal(savedShipmentMessage.payload.case_id, openedCase.payload.case_id);
+  assert.equal(savedShipmentMessage.payload.author_role, 'CUSTOMER');
+  assert.equal(savedShipmentMessage.payload.body_summary, 'Please keep this in the app.');
+  assert.equal(savedShipmentMessage.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedShipmentMessage.payload.live_email_sent, false);
+  assert.equal(savedShipmentMessage.payload.live_refund_executed, false);
+  assert.equal(savedShipmentMessage.payload.payment_executed, false);
+  assert.equal(savedShipmentMessage.payload.catalog_published, false);
+  assert.equal(savedShipmentMessage.payload.idempotent, false);
+  assert.equal(JSON.stringify(savedShipmentMessage.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(savedShipmentMessage.payload).includes('content_hash'), false);
+  const shipmentMessageReplay = await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: shipmentMessageBody
+  });
+  assert.equal(shipmentMessageReplay.response.status, 200);
+  assert.equal(shipmentMessageReplay.payload.message_id, savedShipmentMessage.payload.message_id);
+  assert.equal(shipmentMessageReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...shipmentMessageBody, body_summary: 'A different in-app note.'}
+  })).response.status, 409);
+  const shipmentCase = await call(
+    env,
+    `/api/app/orders/support-cases/item?case_id=${openedCase.payload.case_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(shipmentCase.response.status, 200);
+  assert.equal(shipmentCase.payload.messages.some((item) => item.message_id === savedShipmentMessage.payload.message_id), true);
+  assert.equal(shipmentCase.payload.live_email_sent, false);
+  assert.equal(shipmentCase.payload.live_refund_executed, false);
   const snapshotBody = {
     request_id: 'http-snap-0001',
     order_ref: 'HTTP-ORDER-NOTE1',

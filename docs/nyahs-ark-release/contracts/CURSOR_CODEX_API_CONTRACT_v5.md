@@ -84,6 +84,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Catholic made-to-order hold | `POST /api/app/orders/holds` | LOCAL_TESTED |
 | Catholic stock policy | `POST /api/app/orders/stock-policies` | LOCAL_TESTED |
 | Artisan earnings approval | `POST /api/app/artisan/earnings/approve` | LOCAL_TESTED |
+| Catholic shipment support message | `POST /api/app/orders/support-cases/shipment-messages` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

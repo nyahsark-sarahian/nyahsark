@@ -142,6 +142,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | made-to-order hold | Catholic made-to-order hold | persona HTTP 1/1 |
 | stock policy | Catholic stock policy | persona HTTP 1/1 |
 | earnings approval | Artisan earnings approval | persona HTTP 1/1 |
+| shipment support message | Catholic shipment support message | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

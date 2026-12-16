@@ -1298,6 +1298,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         if (recordedMonthly) rejectPlanSchedule(recordedMonthly, monthly);
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), monthly);
+        if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'plan';
         phase = 'success';
         status = 'Uncharged recurring plan. Scheduled charge stays disabled.';
@@ -1325,6 +1328,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         if (recordedWeekly) rejectPlanSchedule(recordedWeekly, weekly);
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), weekly);
+        if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'plan';
         phase = 'success';
         status = 'Uncharged weekly plan. Scheduled charge stays disabled.';
@@ -1351,6 +1357,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         if (recordedDaily) rejectPlanSchedule(recordedDaily, daily);
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), daily);
+        if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'plan';
         phase = 'success';
         status = 'Uncharged daily plan. Scheduled charge stays disabled.';

@@ -3753,6 +3753,61 @@ test('Parish assistance appointment propose refuses a confirmed state', async ()
   assert.equal(reads, 0);
 });
 
+test('Parish assistance withdrawal refuses a different referral', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideReferral() {
+        return {referral_id: 'ref-other', status: 'WITHDRAWN', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const before = reads;
+  const withdrawn = shell.withdrawReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await withdrawn;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before);
+});
+
+test('Parish assistance withdrawal reload refuses a different referral', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        if (reads === 1) {
+          return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {referral_id: 'ref-other', status: 'WITHDRAWN', faith_scope: 'CATHOLIC', consent_version: 'local-v1', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideReferral() {
+        return {referral_id: 'ref-aaaaaaaa', status: 'WITHDRAWN', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const before = reads;
+  const withdrawn = shell.withdrawReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await withdrawn;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before + 1);
+});
+
 test('Parish assistance decline refuses a different referral', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

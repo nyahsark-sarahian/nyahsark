@@ -2098,6 +2098,55 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(seoReplay.response.status, 200);
   assert.equal(seoReplay.payload.idempotent, true);
+  const seoUpdate = {
+    ...seoBody,
+    request_id: 'http-seo-update-0001',
+    seo_title: 'Catholic draft title revised',
+    meta_description: 'Revised search text for one Catholic draft.',
+    expected_seo_version: savedSeo.payload.seo_version,
+    expected_seo_hash: savedSeo.payload.seo_hash
+  };
+  assert.equal((await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...seoUpdate, expected_seo_hash: undefined}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...seoUpdate, request_id: 'http-seo-upd-buyer1'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...seoUpdate, request_id: 'http-seo-upd-hebr01', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...seoUpdate, request_id: 'http-seo-upd-pay001', live_payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...seoUpdate, request_id: 'http-seo-upd-stale1', expected_seo_hash: 'b'.repeat(64)}
+  })).response.status, 409);
+  const revisedSeo = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: ownerToken,
+    body: seoUpdate
+  });
+  assert.equal(revisedSeo.response.status, 201);
+  assert.equal(revisedSeo.payload.seo_version, 2);
+  assert.equal(revisedSeo.payload.payment_executed, false);
+  assert.equal(revisedSeo.payload.hebrew_goods_invented, false);
+  const seoUpdateReplay = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: ownerToken,
+    body: seoUpdate
+  });
+  assert.equal(seoUpdateReplay.response.status, 200);
+  assert.equal(seoUpdateReplay.payload.idempotent, true);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

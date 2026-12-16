@@ -510,6 +510,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /catalog-order-form/);
   assert.match(cart, /catalog-lifecycle-form/);
   assert.match(cart, /catalog-seo-form/);
+  assert.match(cart, /catalog-seo-update-form/);
   assert.match(cart, /\/api\/app\/catalog\/seo/);
   assert.match(cart, /\/api\/app\/catalog\/lifecycle/);
   assert.match(cart, /No payment was taken/);

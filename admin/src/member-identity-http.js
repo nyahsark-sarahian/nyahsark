@@ -3453,9 +3453,13 @@ async function dispatchMember(request, env, url) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'SEO body must be a JSON object');
     const allowed = new Set([
       'request_id', 'membership_id', 'expected_content_version', 'expected_content_hash',
+      'expected_seo_version', 'expected_seo_hash',
       'seo_title', 'meta_description', 'storefront_key', 'storefront', 'live_payment_executed'
     ]);
     if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'SEO field is not allowed');
+    const hasSeoVersion = Object.hasOwn(body, 'expected_seo_version') && body.expected_seo_version != null;
+    const hasSeoHash = Object.hasOwn(body, 'expected_seo_hash') && body.expected_seo_hash != null;
+    if (hasSeoVersion !== hasSeoHash) throw new HttpError(400, 'SEO version context is invalid');
     const storefrontKey = body.storefront_key || body.storefront || 'CATHOLIC_CHRISTIAN';
     if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
       throw new HttpError(403, 'Hebrew/Jewish catalog goods are not available');
@@ -3467,8 +3471,8 @@ async function dispatchMember(request, env, url) {
       requestId: body.request_id,
       expectedMembershipContentVersion: body.expected_content_version,
       expectedMembershipContentHash: body.expected_content_hash,
-      expectedSeoVersion: null,
-      expectedSeoHash: null,
+      expectedSeoVersion: hasSeoVersion ? body.expected_seo_version : null,
+      expectedSeoHash: hasSeoHash ? body.expected_seo_hash : null,
       seoTitle: body.seo_title,
       metaDescription: body.meta_description
     }, {
@@ -3479,6 +3483,7 @@ async function dispatchMember(request, env, url) {
       membership_id: saved.membership_id,
       storefront_key: 'CATHOLIC_CHRISTIAN',
       seo_version: saved.seo_version,
+      seo_hash: saved.seo_hash,
       payment_executed: false,
       hebrew_goods_invented: false,
       idempotent: saved.idempotent === true

@@ -99,5 +99,6 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | catalog lifecycle | Catholic catalog archive and restore | persona HTTP 1/1 |
 | confirmation queue | Catholic confirmation queue and retry | persona HTTP 1/1 |
 | catalog seo | Catholic catalog search text | persona HTTP 1/1 |
+| catalog seo revision | Catholic catalog search revision | persona HTTP 1/1 |
 
 Contract: `docs/nyahs-ark-release/contracts/CURSOR_CODEX_API_CONTRACT_v5.md`. Client adapters: `CLIENT_ADAPTERS_v5.md`. Not committed/deployed unless requested.

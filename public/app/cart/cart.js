@@ -924,6 +924,38 @@ document.getElementById('catalog-seo-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('catalog-seo-update-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/seo', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('catalog-seo-update'),
+        membership_id: form.elements.namedItem('membership_id').value,
+        expected_content_version: Number(form.elements.namedItem('expected_content_version').value),
+        expected_content_hash: form.elements.namedItem('expected_content_hash').value,
+        expected_seo_version: Number(form.elements.namedItem('expected_seo_version').value),
+        expected_seo_hash: form.elements.namedItem('expected_seo_hash').value,
+        seo_title: form.elements.namedItem('seo_title').value,
+        meta_description: form.elements.namedItem('meta_description').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('catalog-order-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `Search text revised to version ${result.seo_version}. The title stays unpublished. No payment was taken.`
+        : (result?.error || 'Search text could not be revised.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadCart();
 if (document.getElementById('catalog-order-list')) void loadCatalogOrder();
 if (document.getElementById('retention-list')) void loadRetention();

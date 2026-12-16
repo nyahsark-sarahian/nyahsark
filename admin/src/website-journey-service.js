@@ -2107,7 +2107,8 @@ export async function createMemberFamilyCalendarEvent(database, principal, input
     familyId: familyIdValue(input?.familyId),
     title: titleValue(input?.title),
     startsAt: input?.startsAt,
-    timezone: input?.timezone || 'America/New_York'
+    timezone: input?.timezone || 'America/New_York',
+    scopeKind: input?.scopeKind === 'HOUSEHOLD' ? 'HOUSEHOLD' : undefined
   }, memberActor(principal));
 }
 
@@ -3208,7 +3209,8 @@ export async function createMemberFamilyHouseholdCalendarEvent(database, princip
     familyId: space.family_id,
     title: input?.title,
     startsAt: input?.startsAt,
-    timezone: input?.timezone
+    timezone: input?.timezone,
+    scopeKind: 'HOUSEHOLD'
   });
   const {content_hash: _contentHash, ...event} = created;
   return {

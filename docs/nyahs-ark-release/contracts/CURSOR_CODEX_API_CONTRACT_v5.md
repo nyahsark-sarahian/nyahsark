@@ -206,6 +206,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Family media command read | `GET /api/app/family/media?request_id=` | LOCAL_TESTED |
 | Family occasion notice read | `GET /api/app/family/occasions?request_id=` | LOCAL_TESTED |
 | Family timeline command read | `GET /api/app/family/timeline?request_id=` | LOCAL_TESTED |
+| Family household calendar command read | `GET /api/app/family/household/calendar?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

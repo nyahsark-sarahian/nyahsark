@@ -8931,6 +8931,48 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(householdEvent.payload.idempotent, false);
   assert.equal('content_hash' in householdEvent.payload, false);
   assert.equal(JSON.stringify(householdEvent.payload).includes(contributorSubject), false);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-event-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-event-00002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-rsvp-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readHouseholdEvent = await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001', {token: ownerToken});
+  assert.equal(readHouseholdEvent.response.status, 200);
+  assert.equal(readHouseholdEvent.payload.found, true);
+  assert.equal(readHouseholdEvent.payload.status, 'SCHEDULED');
+  assert.equal(readHouseholdEvent.payload.visibility, 'FAMILY_ONLY');
+  assert.equal(readHouseholdEvent.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(readHouseholdEvent.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(readHouseholdEvent.payload.public, false);
+  assert.equal(readHouseholdEvent.payload.notification_sent, false);
+  assert.equal(readHouseholdEvent.payload.invitation_sent, false);
+  assert.equal(readHouseholdEvent.payload.faith_inferred, false);
+  assert.equal(readHouseholdEvent.payload.photo_attached, false);
+  assert.equal(readHouseholdEvent.payload.live_email_sent, false);
+  assert.equal(readHouseholdEvent.payload.payment_executed, false);
+  assert.equal(readHouseholdEvent.payload.catalog_published, false);
+  assert.equal(readHouseholdEvent.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes(householdEvent.payload.event_id), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes(family.family_id), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes(householdId), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes('Private household supper'), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes('event_id'), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes('household_id'), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes('title'), false);
+  assert.equal(JSON.stringify(readHouseholdEvent.payload).includes('content_hash'), false);
+  assert.equal((await call(env, '/api/app/family/calendar?request_id=http-family-household-event-0001', {token: ownerToken})).response.status, 404);
+  const familyEventStill = await call(env, '/api/app/family/calendar?request_id=http-family-event-00001', {token: ownerToken});
+  assert.equal(familyEventStill.response.status, 200);
+  assert.equal(familyEventStill.payload.status, 'SCHEDULED');
+  assert.equal(familyEventStill.payload.scope_kind, undefined);
+  assert.equal(JSON.stringify(familyEventStill.payload).includes('HTTP gathering'), false);
+  assert.equal(JSON.stringify(familyEventStill.payload).includes('Private household supper'), false);
   const householdEventReplay = await call(env, '/api/app/family/household/calendar', {
     method: 'POST',
     token: contributor.token,
@@ -8970,6 +9012,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     origin: false,
     body: {...householdEventBody, request_id: 'http-family-household-event-other'}
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-wrong', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-extra', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-query', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-other', {token: ownerToken})).response.status, 404);
   const householdCalendar = await call(
     env,
     `/api/app/family/household/calendar?${householdQuery}&page=1&page_size=100`,
@@ -9040,6 +9086,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(createdHouseholdMemory.payload.notification_sent, false);
   assert.equal(createdHouseholdMemory.payload.invitation_sent, false);
   assert.equal(createdHouseholdMemory.payload.faith_inferred, false);
+  assert.equal((await call(env, '/api/app/family/household/calendar?request_id=http-family-household-memory-0001', {token: ownerToken})).response.status, 404);
+  const householdEventStill = await call(env, '/api/app/family/household/calendar?request_id=http-family-household-event-0001', {token: ownerToken});
+  assert.equal(householdEventStill.response.status, 200);
+  assert.equal(householdEventStill.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(JSON.stringify(householdEventStill.payload).includes('Graduation day'), false);
   assert.equal(createdHouseholdMemory.payload.idempotent, false);
   assert.equal('uploaded_by_subject' in createdHouseholdMemory.payload, false);
   assert.equal('object_key' in createdHouseholdMemory.payload, false);

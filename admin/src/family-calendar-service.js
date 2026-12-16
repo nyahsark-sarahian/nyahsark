@@ -35,6 +35,64 @@ async function requireActiveMember(database, familyId, accountSubject) {
   return row;
 }
 
+function changes(result) {
+  return Number(result?.meta?.changes ?? result?.changes ?? 0);
+}
+
+function calendarIntegrityFailure() {
+  throw new HttpError(503, 'Family calendar is temporarily unavailable');
+}
+
+function parseCommandResult(value) {
+  let result;
+  try {
+    result = JSON.parse(value);
+  } catch {
+    calendarIntegrityFailure();
+  }
+  if (!result || typeof result !== 'object' || Array.isArray(result)) calendarIntegrityFailure();
+  return result;
+}
+
+function exactResult(actual, expected) {
+  const expectedKeys = Object.keys(expected);
+  const actualKeys = Object.keys(actual);
+  return actualKeys.length === expectedKeys.length
+    && expectedKeys.every((key) => Object.hasOwn(actual, key) && actual[key] === expected[key]);
+}
+
+async function priorRsvp(database, expected) {
+  const command = await database.prepare(
+    `SELECT family_id,event_id,rsvp_id,request_hash,action,result_json
+     FROM family_calendar_commands WHERE request_id=?`
+  ).bind(expected.requestId).first();
+  if (!command) return null;
+  if (
+    command.request_hash !== expected.requestHash
+    || command.family_id !== expected.familyId
+    || command.event_id !== expected.eventId
+    || command.rsvp_id !== expected.rsvpId
+    || command.action !== 'CREATE_RSVP'
+  ) {
+    throw new HttpError(409, 'Family RSVP retry conflicts with the original request');
+  }
+  const row = await database.prepare(
+    `SELECT id,event_id,family_id,account_subject,response,content_hash
+     FROM family_event_rsvps WHERE id=? AND family_id=? AND account_subject=?`
+  ).bind(expected.rsvpId, expected.familyId, expected.accountSubject).first();
+  if (
+    !row
+    || row.event_id !== expected.eventId
+    || row.response !== expected.response
+    || row.content_hash !== expected.contentHash
+  ) {
+    calendarIntegrityFailure();
+  }
+  const result = parseCommandResult(command.result_json);
+  if (!exactResult(result, expected.result)) calendarIntegrityFailure();
+  return {...result, idempotent: true};
+}
+
 export async function createFamilyCalendarEvent(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Family calendar is temporarily unavailable');
@@ -84,6 +142,7 @@ export async function createFamilyCalendarEvent(database, input, actor) {
     visibility: 'FAMILY_ONLY',
     status: 'SCHEDULED',
     faith_inferred: false,
+    ...(input.scopeKind === 'HOUSEHOLD' ? {scope_kind: 'HOUSEHOLD'} : {}),
     content_hash: contentHash
   };
   await database.batch([
@@ -115,10 +174,9 @@ export async function createFamilyEventRsvp(database, input, actor) {
   }
   await requireActiveMember(database, input.familyId, accountSubject);
   const event = await database.prepare(
-    `SELECT id,family_id,status FROM family_calendar_events WHERE id=?`
-  ).bind(input.eventId).first();
-  if (!event || event.family_id !== input.familyId) throw new HttpError(404, 'Family event not found');
-  if (event.status !== 'SCHEDULED') throw new HttpError(409, 'Family event is not open for RSVP');
+    `SELECT id,family_id,status FROM family_calendar_events WHERE id=? AND family_id=?`
+  ).bind(input.eventId, input.familyId).first();
+  if (!event) throw new HttpError(404, 'Family event not found');
   const contentHash = await sha256Hex(JSON.stringify({
     format: 'nyahsark.family-event-rsvp.v1',
     family_id: input.familyId,
@@ -132,13 +190,6 @@ export async function createFamilyEventRsvp(database, input, actor) {
     content_hash: contentHash,
     actor: actor.subject
   }));
-  const prior = await database.prepare(
-    'SELECT request_hash,result_json FROM family_calendar_commands WHERE request_id=?'
-  ).bind(input.requestId).first();
-  if (prior) {
-    if (prior.request_hash !== requestHash) throw new HttpError(409, 'Family RSVP retry conflicts with the original request');
-    return {...JSON.parse(prior.result_json), idempotent: true};
-  }
   const rsvpId = `family-rsvp-${(await sha256Hex(input.requestId)).slice(0, 32)}`;
   const commandId = `family-ccmd-${(await sha256Hex(`${input.requestId}\nrsvp`)).slice(0, 32)}`;
   const result = {
@@ -149,20 +200,59 @@ export async function createFamilyEventRsvp(database, input, actor) {
     response: input.response,
     content_hash: contentHash
   };
+  const replayInput = {
+    requestId: input.requestId,
+    requestHash,
+    familyId: input.familyId,
+    eventId: input.eventId,
+    rsvpId,
+    accountSubject,
+    response: input.response,
+    contentHash,
+    result
+  };
+  const prior = await priorRsvp(database, replayInput);
+  if (prior) return prior;
+  if (event.status !== 'SCHEDULED') throw new HttpError(409, 'Family event is not open for RSVP');
+  let batch;
   try {
-    await database.batch([
+    batch = await database.batch([
       database.prepare(
         `INSERT INTO family_event_rsvps(id,event_id,family_id,account_subject,response,content_hash)
-         VALUES(?,?,?,?,?,?)`
-      ).bind(rsvpId, input.eventId, input.familyId, accountSubject, input.response, contentHash),
+         SELECT ?,?,?,?,?,?
+         FROM family_calendar_events e
+         WHERE e.id=? AND e.family_id=? AND e.status='SCHEDULED'
+           AND EXISTS (
+             SELECT 1 FROM family_memberships m
+             WHERE m.family_id=e.family_id AND m.account_subject=? AND m.status='ACTIVE'
+           )`
+      ).bind(
+        rsvpId, input.eventId, input.familyId, accountSubject, input.response, contentHash,
+        input.eventId, input.familyId, accountSubject
+      ),
       database.prepare(
         `INSERT INTO family_calendar_commands(id,family_id,event_id,rsvp_id,request_id,request_hash,action,result_json)
-         VALUES(?,?,?,?,?,?,'CREATE_RSVP',?)`
+         SELECT ?,?,?,?,?,?,'CREATE_RSVP',? WHERE changes()=1`
       ).bind(commandId, input.familyId, input.eventId, rsvpId, input.requestId, requestHash, JSON.stringify(result))
     ]);
   } catch (error) {
-    if (String(error).includes('UNIQUE')) throw new HttpError(409, 'RSVP already recorded for this account');
+    if (String(error).includes('UNIQUE')) {
+      const concurrent = await priorRsvp(database, replayInput);
+      if (concurrent) return concurrent;
+      throw new HttpError(409, 'RSVP already recorded for this account');
+    }
     throw error;
+  }
+  if (batch.length !== 2 || batch.some((entry) => changes(entry) !== 1)) {
+    const concurrent = await priorRsvp(database, replayInput);
+    if (concurrent) return concurrent;
+    const current = await database.prepare(
+      'SELECT status FROM family_calendar_events WHERE id=? AND family_id=?'
+    ).bind(input.eventId, input.familyId).first();
+    if (!current) throw new HttpError(404, 'Family event not found');
+    if (current.status !== 'SCHEDULED') throw new HttpError(409, 'Family event is not open for RSVP');
+    await requireActiveMember(database, input.familyId, accountSubject);
+    throw new HttpError(409, 'Family RSVP changed before it could be recorded');
   }
   return {...result, idempotent: false};
 }

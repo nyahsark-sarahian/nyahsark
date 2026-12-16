@@ -574,6 +574,14 @@
       </label>
       <button class="button" type="submit">Read event command</button>
     </form>
+    <form id="family-household-calendar-command-read-form" class="panel">
+      <h2>Read a household calendar command</h2>
+      <p>Owner only. Reads a sandbox household event that was already saved. The event, family, household, and title stay hidden. A family-wide event stays off this read. Faith is not inferred and no payment runs. The household calendar list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read household event</button>
+    </form>
     <form id="calendar-form" class="panel" hidden>
       <h2>Add a family event</h2>
       <input type="hidden" name="family_id">

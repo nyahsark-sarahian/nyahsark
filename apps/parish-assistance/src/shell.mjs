@@ -1883,11 +1883,17 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (failed.channel && failed.channel !== 'IN_APP' && failed.channel !== 'EMAIL_QUEUED') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (failed.delivery_id && failed.delivery_id !== value) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedNotice = await client.getNotice(value);
         if (selectedNotice.live_email || selectedNotice.sensitive_payload || (selectedNotice.delivery_state && selectedNotice.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selectedNotice.channel && selectedNotice.channel !== 'IN_APP' && selectedNotice.channel !== 'EMAIL_QUEUED') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedNotice.delivery_id && selectedNotice.delivery_id !== value) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'notice';

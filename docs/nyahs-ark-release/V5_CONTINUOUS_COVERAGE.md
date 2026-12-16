@@ -260,6 +260,7 @@
 | Privacy incident command read | Privacy incident command read | LOCAL_TESTED |
 | Application review command read | Application review command read | LOCAL_TESTED |
 | Artisan inquiry command read | Artisan inquiry command read | LOCAL_TESTED |
+| Settlement reconciliation command read | Settlement reconciliation command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

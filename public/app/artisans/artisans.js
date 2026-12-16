@@ -1181,6 +1181,27 @@ async function openIncident(incidentId) {
   );
 }
 
+document.getElementById('settlement-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/settlements?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('settlement-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Settlement reconciliation read. The reconciliation, participant, agreement, period, and amounts stay hidden. Nothing was marked paid and no email was sent.'
+        : (payload?.error || 'The settlement reconciliation could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadSettlementList() {
   const panel = document.getElementById('settlement-list');
   paintSurface(panel, 'loading', 'Loading sandbox settlements…');

@@ -287,6 +287,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Privacy incident command read | Privacy incident command read | FamilyTies HTTP 1/1 |
 | Application review command read | Application review command read | FamilyTies HTTP 1/1 |
 | Artisan inquiry command read | Artisan inquiry command read | FamilyTies HTTP 1/1 |
+| Settlement reconciliation command read | Settlement reconciliation command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -11997,6 +11997,69 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(settlementDetail.response.status, 200);
   assert.equal(settlementDetail.payload.live_payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-pay', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-tpl-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-mat-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-prv-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-earn-approve-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSettlement = await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-0001', {token: ownerToken});
+  assert.equal(readSettlement.response.status, 200);
+  assert.equal(readSettlement.payload.found, true);
+  assert.equal(readSettlement.payload.status, 'RECONCILED');
+  assert.equal(readSettlement.payload.live_payment_executed, false);
+  assert.equal(readSettlement.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSettlement.payload.live_email_sent, false);
+  assert.equal(readSettlement.payload.faith_inferred, false);
+  assert.equal(readSettlement.payload.photo_attached, false);
+  assert.equal(readSettlement.payload.payment_executed, false);
+  assert.equal(readSettlement.payload.catalog_published, false);
+  assert.equal(readSettlement.payload.mark_paid, false);
+  assert.equal(readSettlement.payload.theology_decided, false);
+  assert.equal('reconciliation_id' in readSettlement.payload, false);
+  assert.equal('participant_id' in readSettlement.payload, false);
+  assert.equal('agreement_id' in readSettlement.payload, false);
+  assert.equal('period_label' in readSettlement.payload, false);
+  assert.equal('gross_cents' in readSettlement.payload, false);
+  assert.equal('adjustment_cents' in readSettlement.payload, false);
+  assert.equal('content_hash' in readSettlement.payload, false);
+  assert.equal(JSON.stringify(readSettlement.payload).includes(settlement.payload.reconciliation_id), false);
+  assert.equal(JSON.stringify(readSettlement.payload).includes(profileDetail.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readSettlement.payload).includes(agreement.payload.agreement_id), false);
+  assert.equal(JSON.stringify(readSettlement.payload).includes('2026-W01'), false);
+  assert.equal(JSON.stringify(readSettlement.payload).includes('5000'), false);
+  assert.equal(JSON.stringify(readSettlement.payload).includes('http-export-guard-owner-01'), false);
+  assert.equal((await call(env, '/api/app/artisan/settlements?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-set-query',
+      participant_id: profileDetail.payload.participant.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: '2026-W03',
+      gross_cents: 100,
+      adjustment_cents: 0,
+      export_duplicate_guard: 'http-export-guard-query-01'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements?request_id=http-artisan-set-query', {token: ownerToken})).response.status, 404);
+  const settlementsStill = await call(env, '/api/app/artisan/settlements', {token: maker.token});
+  assert.equal(settlementsStill.response.status, 200);
+  assert.equal(settlementsStill.payload.items[0].reconciliation_id, settlement.payload.reconciliation_id);
+  const settlementStill = await call(
+    env,
+    `/api/app/artisan/settlement?reconciliation_id=${settlement.payload.reconciliation_id}`,
+    {token: maker.token}
+  );
+  assert.equal(settlementStill.response.status, 200);
+  assert.equal(settlementStill.payload.live_payment_executed, false);
   assert.equal((await call(env, '/api/app/artisan/settlement', {token: maker.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/profile', {
     method: 'POST',

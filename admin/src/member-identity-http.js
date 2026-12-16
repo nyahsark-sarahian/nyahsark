@@ -4,6 +4,10 @@ import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanAssignment} from './artisan-assignment-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {
+  createMyWorksEducationalResource,
+  listMyWorksEducationalResources
+} from './myworks-learn-service.js';
+import {
   bootstrapOwner,
   changeMemberPassword,
   createMemberWithRole,
@@ -1020,6 +1024,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/request/cancel',
   '/api/app/myworks/intentions',
   '/api/app/myworks/intention',
+  '/api/app/myworks/resources',
   '/api/app/myworks/churches',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
@@ -3024,6 +3029,61 @@ async function dispatchMember(request, env, url) {
       myWorksPrivateIntentionProjection(result),
       result.idempotent ? 200 : 201
     );
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/resources') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Educational resource body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'public_slug', 'title', 'summary', 'resource_kind',
+      'storefront_key', 'storefront', 'live_email_sent'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Educational resource field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish educational resources are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (body.resource_kind !== 'ARTICLE' && body.resource_kind !== 'GUIDE') {
+      throw new HttpError(400, 'Media files stay off');
+    }
+    const result = await createMyWorksEducationalResource(env.DB, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      summary: body.summary,
+      resourceKind: body.resource_kind
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      resource_id: result.resource_id,
+      public_slug: result.public_slug,
+      title: result.title,
+      summary: result.summary,
+      resource_kind: result.resource_kind,
+      status: result.status,
+      faith_scope: 'CATHOLIC',
+      media_attached: false,
+      doctrine_answered: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/resources') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    await verifyMemberRequest(env.DB, credentials(request), env);
+    const listed = await listMyWorksEducationalResources(env.DB);
+    return publicJson({
+      state: listed.items.length ? 'ready' : 'empty',
+      faith_scope: 'CATHOLIC',
+      media_attached: false,
+      doctrine_answered: false,
+      live_email_sent: false,
+      items: listed.items
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/intentions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

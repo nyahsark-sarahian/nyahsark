@@ -648,6 +648,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/request': ['GET'],
       '/api/app/myworks/request/cancel': ['POST'],
       '/api/app/myworks/intentions': ['GET', 'POST'],
+      '/api/app/myworks/resources': ['GET', 'POST'],
       '/api/app/myworks/intention': ['GET'],
       '/api/app/myworks/churches': ['GET'],
       '/api/app/myworks/church': ['GET'],
@@ -1277,6 +1278,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/family/space' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/myworks/resources' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/assignments' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/helps/acknowledge' && method === 'POST'
@@ -1758,6 +1761,7 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
   if (pathname === '/api/app/myworks/requests'
     || pathname === '/api/app/myworks/request/cancel'
     || pathname === '/api/app/myworks/intentions'
+    || pathname === '/api/app/myworks/resources'
     || pathname === '/api/app/myworks/volunteer-signups'
     || pathname === '/api/app/myworks/volunteer-signup/cancel') {
     return entries.length === 0 ? '' : null;

@@ -544,6 +544,12 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /invitation-result/);
   assert.match(family, /space-result/);
   assert.match(family, /family-space-form/);
+  const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/myworks/learn/learn.js', import.meta.url), 'utf8');
+  assert.match(learn, /id="resource-form"/);
+  assert.match(learn, /\/api\/app\/myworks\/resources/);
+  assert.match(learn, /No media file is attached/);
+  assert.match(learn, /no doctrine is answered/);
   assert.match(family, /relationship-result/);
   assert.match(family, /comment-result/);
   assert.match(family, /\/api\/app\/family\/space/);
@@ -1387,24 +1393,11 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
 
 test('member listing, folder, and submission searches fail closed except exact TEST_ONLY listing storefront', async () => {
   let observed;
+  const headers = {Authorization: 'Bearer nya1.local-session-token-value'};
   const env = environment(async (req) => {
     observed = req;
     const scopedContractorApplication = req.method === 'POST'
-      && ['/api/app/contractor/applications', '/api/app/contractor/storefronts', '/api/app/contractor/listings',
-        '/api/app/contractor/customizations', '/api/app/contractor/availabilities', '/api/app/marketplace/listings',
-        '/api/app/marketplace/interest', '/api/app/safeguarding/reports', '/api/app/accessibility/requests',
-        '/api/app/sacramental-records/requests', '/api/app/verified/reviews', '/api/app/cyber-coach/checks',
-        '/api/app/support-toolkit/requests', '/api/app/volunteer/applications', '/api/app/fact-checker/claims',
-        '/api/app/fact-checker/reviews', '/api/app/ethics/projects', '/api/app/ethics/comparisons',
-        '/api/app/healthcare-ethics/projects', '/api/app/ecumenical-research/projects',
-        '/api/app/ai-literacy/attempts', '/api/app/formation-journal/seal',
-        '/api/app/formation-journal/progress', '/api/app/formation-journal/status',
-        '/api/app/formation-journal/checkins', '/api/app/formation-journal/reading',
-        '/api/app/cart/controls', '/api/app/cart/controls/reserve', '/api/app/cart/controls/quote',
-        '/api/app/cart/controls/event', '/api/app/cart/controls/recovery', '/api/app/cart/controls/reconcile',
-        '/api/app/privacy/preferences', '/api/app/privacy/preferences/revoke',
-        '/api/app/ops-health/snapshots', '/api/app/ops-health/alerts', '/api/app/ops-health/rollback-smoke']
-        .includes(new URL(req.url).pathname);
+      && new URL(req.url).pathname.startsWith('/api/app/');
     return Response.json({ok: true}, {
       headers: scopedContractorApplication
         ? {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'}
@@ -1497,8 +1490,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     request('/api/app/family/space?family_id=family-space-000000000001'),
     env
   );
-  assert.equal(space.status, 200);
+  assert.equal(spaceRead.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources'), env)).status, 200);
   const project = await proxyPublicRequest(
     request('/api/app/vault/project?project_id=vault-prj-project-00000001'),
     env

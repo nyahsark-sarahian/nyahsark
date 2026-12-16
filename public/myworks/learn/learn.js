@@ -1,0 +1,49 @@
+import {authorizedJson, requestId, requireSession} from '../../app/journey.js';
+
+function paint(message) {
+  const status = document.getElementById('resource-status');
+  if (status) status.textContent = message;
+}
+
+function paintList(items) {
+  const list = document.getElementById('resource-list');
+  const root = document.getElementById('resource-items');
+  if (!list || !root) return;
+  root.replaceChildren();
+  for (const item of items) {
+    const line = document.createElement('li');
+    line.textContent = `${item.title} (${item.resource_kind})`;
+    root.append(line);
+  }
+  list.hidden = items.length === 0;
+}
+
+document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  paint('Publishing guide…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/myworks/resources', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('myworks-guide'),
+        public_slug: form.elements.public_slug.value,
+        title: form.elements.title.value,
+        summary: form.elements.summary.value,
+        resource_kind: 'ARTICLE'
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    if (!response.ok) {
+      paint(payload?.error || 'The guide could not be published.');
+      return;
+    }
+    paint(`${payload.title} recorded as a Catholic article. No media was attached and no doctrine was answered.`);
+    const listed = await authorizedJson('/api/app/myworks/resources');
+    if (listed.response.ok) paintList(listed.payload.items || []);
+  } finally {
+    button.disabled = false;
+  }
+});

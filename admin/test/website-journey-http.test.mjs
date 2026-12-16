@@ -15366,6 +15366,62 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: {request_id: 'http-vault-submit-0005', document_id: document.payload.document_id}
   })).response.status, 404);
+  const storedSubmitCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_document_commands WHERE request_id=?'
+  ).bind('http-vault-submit-0001').first();
+  assert.equal(storedSubmitCommand.action, 'SUBMIT_VERSION');
+  assert.equal(JSON.parse(storedSubmitCommand.result_json).approval_state, 'SUBMITTED');
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=missing-vault-submit-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-doc-000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-folder-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSubmitCommand = await call(env, '/api/app/vault/document/submit?request_id=http-vault-submit-0001', {token: ownerToken});
+  assert.equal(readSubmitCommand.response.status, 200);
+  assert.equal(readSubmitCommand.payload.found, true);
+  assert.equal(readSubmitCommand.payload.approval_state, 'SUBMITTED');
+  assert.equal(readSubmitCommand.payload.file_uploaded, false);
+  assert.equal(readSubmitCommand.payload.live_storage, false);
+  assert.equal(readSubmitCommand.payload.emergency_dispatch, false);
+  assert.equal(readSubmitCommand.payload.identity_verified, false);
+  assert.equal(readSubmitCommand.payload.live_email_sent, false);
+  assert.equal(readSubmitCommand.payload.faith_inferred, false);
+  assert.equal(readSubmitCommand.payload.photo_attached, false);
+  assert.equal(readSubmitCommand.payload.payment_executed, false);
+  assert.equal(readSubmitCommand.payload.catalog_published, false);
+  assert.equal(readSubmitCommand.payload.mark_paid, false);
+  assert.equal(readSubmitCommand.payload.theology_decided, false);
+  assert.equal(readSubmitCommand.payload.document_id, undefined);
+  assert.equal(readSubmitCommand.payload.version_id, undefined);
+  assert.equal(readSubmitCommand.payload.project_id, undefined);
+  assert.equal(readSubmitCommand.payload.title, undefined);
+  assert.equal(readSubmitCommand.payload.status, undefined);
+  assert.equal(JSON.stringify(readSubmitCommand.payload).includes(document.payload.document_id), false);
+  assert.equal(JSON.stringify(readSubmitCommand.payload).includes(vaultSubmitted.payload.version_id), false);
+  assert.equal(JSON.stringify(readSubmitCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readSubmitCommand.payload).includes('HTTP notes'), false);
+  assert.equal(JSON.stringify(readSubmitCommand.payload).includes('DRAFT'), false);
+  const documentListByProject = await call(
+    env,
+    `/api/app/vault/documents?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(documentListByProject.response.status, 200);
+  assert.equal(documentListByProject.payload.state, 'ready');
+  const draftCommandAfterSubmit = await call(env, '/api/app/vault/documents/command?request_id=http-vault-doc-000001', {token: ownerToken});
+  assert.equal(draftCommandAfterSubmit.response.status, 200);
+  assert.equal(draftCommandAfterSubmit.payload.approval_state, 'DRAFT');
+  assert.equal(JSON.stringify(draftCommandAfterSubmit.payload).includes('SUBMITTED'), false);
   const vacantArchives = await call(env, '/api/app/vault/archives', {token: contributor.token});
   assert.equal(vacantArchives.response.status, 200);
   assert.equal(vacantArchives.payload.state, 'empty');

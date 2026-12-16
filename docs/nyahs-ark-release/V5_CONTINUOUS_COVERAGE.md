@@ -284,6 +284,7 @@
 | Catalog approval command read | Catalog approval command read | LOCAL_TESTED |
 | Vault folder command read | Vault folder command read | LOCAL_TESTED |
 | Vault document command read | Vault document command read | LOCAL_TESTED |
+| Vault submit command read | Vault submit command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

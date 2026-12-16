@@ -655,6 +655,27 @@ document.getElementById('document-command-read-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('submit-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vault/document/submit?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('submit-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Vault submit command read. The document, version, and project stay hidden. No file was uploaded. Live storage stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The vault submit command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 documentForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = documentForm.querySelector('button[type="submit"]');

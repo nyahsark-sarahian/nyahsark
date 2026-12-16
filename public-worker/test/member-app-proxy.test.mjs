@@ -1660,6 +1660,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /submit-result/);
   assert.match(vault, /\/api\/app\/vault\/document\/submit/);
   assert.match(vault, /Submit draft for approval/);
+  assert.match(vault, /submit-command-read-form/);
   assert.match(vault, /archive-form/);
   assert.match(vault, /Archive metadata/);
   assert.match(vault, /archive-list/);
@@ -6000,6 +6001,15 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(submit.status, 200);
+  const submitCommand = await proxyPublicRequest(
+    request('/api/app/vault/document/submit?request_id=http-vault-submit-0001'),
+    env
+  );
+  assert.equal(submitCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/document/submit');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-submit-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit?request_id=http-vault-submit-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/document/submit'), env)).status, 404);
   const archives = await proxyPublicRequest(request('/api/app/vault/archives'), env);
   assert.equal(archives.status, 200);
   const vaultArchive = await proxyPublicRequest(

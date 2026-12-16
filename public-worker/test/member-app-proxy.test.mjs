@@ -1134,6 +1134,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/support-toolkit/);
   assert.match(html, /\/app\/volunteer/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
+  assert.match(verified, /check-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
   assert.match(verified, /\/api\/app\/verified\/review/);
@@ -3672,6 +3673,19 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(verifiedCheckPost.status, 200);
+  const verifiedCheckCommand = await proxyPublicRequest(
+    request('/api/app/verified/checks/command?request_id=http-vcc-check-00000001'),
+    env
+  );
+  assert.equal(verifiedCheckCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/checks/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vcc-check-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/checks/command?request_id=http-vcc-check-00000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/checks/command'), env)).status, 404);
+  const verifiedChecksStill = await proxyPublicRequest(request('/api/app/verified/checks'), env);
+  assert.equal(verifiedChecksStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/checks');
+  assert.equal(new URL(observed.url).search, '');
   const verifiedCheck = await proxyPublicRequest(
     request('/api/app/verified/check?check_id=vcc-chk-check-0000000000001'),
     env

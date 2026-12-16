@@ -1,4 +1,9 @@
 import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {createSandboxVerifiedReviewClient} from './sandbox-verified-review.js';
+
+const REVIEW_RECOVERY_MESSAGE = 'The impersonation review could not be confirmed. Choose Open review again with the same details on this open page to recover the original review safely.';
+const REVIEW_REFRESH_MESSAGE = 'The impersonation review was confirmed, but the review list could not be refreshed. The confirmed receipt is preserved below.';
+const sandboxVerifiedReviewClient = createSandboxVerifiedReviewClient({request: authorizedJson});
 
 async function showCheck(checkId) {
   const panel = document.getElementById('check-result');
@@ -25,20 +30,22 @@ async function showCheck(checkId) {
 
 async function showReview(reviewId) {
   const panel = document.getElementById('review-result');
+  if (!panel) return false;
   paintSurface(panel, 'loading', 'Loading impersonation review…');
   const {response, payload} = await authorizedJson(
     `/api/app/verified/review?review_id=${encodeURIComponent(reviewId)}`
   );
-  if (!requireSession(response, payload)) return;
+  if (!requireSession(response, payload)) return false;
   if (!response.ok) {
     paintSurface(panel, 'error', payload?.error || 'That impersonation review could not be loaded.');
-    return;
+    return false;
   }
   paintSurface(
     panel,
     'ready',
     `${payload.suspicion_class} · ${payload.status}. ${payload.note} Faith is never inferred. Live email is off.`
   );
+  return true;
 }
 
 async function showAnnouncement(announcementId) {
@@ -111,15 +118,15 @@ async function loadReviews() {
   const panel = document.getElementById('review-list');
   paintSurface(panel, 'loading', 'Loading impersonation reviews…');
   const listed = await authorizedJson('/api/app/verified/reviews');
-  if (!requireSession(listed.response, listed.payload)) return;
+  if (!requireSession(listed.response, listed.payload)) return false;
   if (!listed.response.ok) {
     paintSurface(panel, 'error', listed.payload?.error || 'Impersonation reviews could not be loaded.');
-    return;
+    return false;
   }
   const items = listed.payload.items || [];
   if (!items.length) {
     paintSurface(panel, 'empty', 'No impersonation reviews are listed.');
-    return;
+    return true;
   }
   paintSurface(
     panel,
@@ -128,6 +135,7 @@ async function loadReviews() {
       + '. Faith is never inferred. Live email is off.'
   );
   if (items[0]?.review_id) await showReview(items[0].review_id);
+  return true;
 }
 
 async function loadVerified() {
@@ -185,6 +193,27 @@ document.getElementById('register-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('check-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/verified/checks/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('check-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Verification check read. The check, announcement, submitted code, evidence, content hash, and account stay hidden. Live KYC stays off. Payments stay off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The verification check could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('check-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -221,23 +250,39 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   button.disabled = true;
   paintSurface(panel, 'loading', 'Opening impersonation review…');
   try {
-    const {response, payload} = await authorizedJson('/api/app/verified/reviews', {
-      method: 'POST',
-      body: JSON.stringify({
-        request_id: requestId('verified-review'),
-        check_id: form.elements.check_id.value,
-        suspicion_class: form.elements.suspicion_class.value,
-        note: form.elements.note.value
-      })
-    });
-    if (!requireSession(response, payload)) return;
-    if (!response.ok) {
-      paintSurface(panel, 'error', payload?.error || 'The impersonation review could not be opened.');
+    const outcome = await sandboxVerifiedReviewClient.submit(
+      form.elements.check_id.value,
+      form.elements.suspicion_class.value,
+      form.elements.note.value
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      paintSurface(panel, 'error', 'Choose a valid verification check and suspicion class, then enter a review note of 400 characters or fewer.');
       return;
     }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      paintSurface(panel, 'error', outcome.payload?.error || 'The impersonation review could not be opened.');
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(panel, 'error', REVIEW_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = `${outcome.receipt.suspicion_class} review ${outcome.receipt.status}. Faith is never inferred and no live email is sent.`;
+    paintSurface(panel, 'ready', confirmed);
     form.elements.note.value = '';
-    await loadVerified();
-    if (payload.review_id) await showReview(payload.review_id);
+    try {
+      let refreshed = await loadReviews();
+      if (refreshed) refreshed = await showReview(outcome.receipt.review_id);
+      paintSurface(panel, 'ready', confirmed);
+      if (!refreshed) renderJourneyState('error', REVIEW_REFRESH_MESSAGE);
+    } catch {
+      paintSurface(panel, 'ready', confirmed);
+      renderJourneyState('error', REVIEW_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(panel, 'error', REVIEW_RECOVERY_MESSAGE);
   } finally {
     button.disabled = false;
   }

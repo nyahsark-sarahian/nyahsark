@@ -63,6 +63,14 @@
       </label>
       <button class="button" type="submit">Check code</button>
     </form>
+    <form id="check-command-read-form" class="panel">
+      <h2>Read a verification check</h2>
+      <p>Owner only. Reads a sandbox verification check that was already recorded. An availability note and an impersonation review stay off this read. The checks list stays a list. The check, announcement, submitted code, evidence, content hash, and account stay hidden. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read verification check</button>
+    </form>
     <section id="check-list" class="panel" data-state="empty">
       <h2>Your checks</h2>
       <p id="check-list-copy" data-surface-copy>No verification checks are listed. Faith is never inferred.</p>
@@ -74,6 +82,7 @@
     <form id="review-form" class="panel" hidden>
       <h2>Identify impersonation or a deepfake</h2>
       <p>Open a sandbox review on a check you already ran. This is not live moderation email.</p>
+      <p id="verified-review-recovery" class="help">If a result cannot be confirmed, keep this page open and choose Open review again without changing any details. The same in-memory review is retried; it is not stored across tabs or page reloads.</p>
       <input name="check_id" type="hidden">
       <label>Suspicion
         <select name="suspicion_class" required>
@@ -86,7 +95,7 @@
       <label>Note
         <textarea name="note" required minlength="1" maxlength="400"></textarea>
       </label>
-      <button class="button" type="submit">Open review</button>
+      <button class="button" type="submit" aria-describedby="verified-review-recovery" aria-controls="review-result">Open review</button>
     </form>
     <section id="review-list" class="panel" data-state="empty">
       <h2>Your reviews</h2>

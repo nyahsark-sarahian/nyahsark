@@ -269,6 +269,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Family RSVP command read | Family RSVP command read | FamilyTies HTTP 1/1 |
 | Family relationship command read | Family relationship command read | FamilyTies HTTP 1/1 |
 | Artisan profile command read | Artisan profile command read | FamilyTies HTTP 1/1 |
+| Independent arrangement command read | Independent arrangement command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

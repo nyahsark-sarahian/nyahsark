@@ -2199,6 +2199,27 @@ document.getElementById('skills-module-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('independent-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/independent-agreements?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('independent-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Arrangement command read. The arrangement, participant, and label stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The independent arrangement could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('independent-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

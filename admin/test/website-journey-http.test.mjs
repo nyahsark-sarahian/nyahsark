@@ -10167,6 +10167,47 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(independentDetail.response.status, 200);
   assert.equal(independentDetail.payload.catalog_assigned, true);
   assert.equal((await call(env, '/api/app/artisan/independent-agreement', {token: maker.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-emp', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-cat1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readIndependent = await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001', {token: ownerToken});
+  assert.equal(readIndependent.response.status, 200);
+  assert.equal(readIndependent.payload.found, true);
+  assert.equal(readIndependent.payload.classification, 'INDEPENDENT');
+  assert.equal(readIndependent.payload.storefront_key, 'UNASSIGNED');
+  assert.equal(readIndependent.payload.catalog_assigned, false);
+  assert.equal(readIndependent.payload.status, 'DRAFT');
+  assert.equal(readIndependent.payload.employment_mixed, false);
+  assert.equal(readIndependent.payload.live_payment_executed, false);
+  assert.equal(readIndependent.payload.faith_inferred, false);
+  assert.equal(readIndependent.payload.photo_attached, false);
+  assert.equal(readIndependent.payload.live_email_sent, false);
+  assert.equal(readIndependent.payload.payment_executed, false);
+  assert.equal(readIndependent.payload.catalog_published, false);
+  assert.equal(readIndependent.payload.theology_decided, false);
+  assert.equal('arrangement_id' in readIndependent.payload, false);
+  assert.equal('participant_id' in readIndependent.payload, false);
+  assert.equal('label' in readIndependent.payload, false);
+  assert.equal('content_hash' in readIndependent.payload, false);
+  assert.equal('created_by_subject' in readIndependent.payload, false);
+  assert.equal(JSON.stringify(readIndependent.payload).includes(independent.payload.arrangement_id), false);
+  assert.equal(JSON.stringify(readIndependent.payload).includes(createdProfile.payload.participant_id), false);
+  assert.equal(JSON.stringify(readIndependent.payload).includes('HTTP independent Catholic print'), false);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-artisan-ind-query', label: 'HTTP query arrangement'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-agreements?request_id=http-artisan-ind-query', {token: ownerToken})).response.status, 404);
+  const independentStill = await call(env, '/api/app/artisan/independent-agreements', {token: maker.token});
+  assert.equal(independentStill.response.status, 200);
+  assert.equal(independentStill.payload.state !== 'empty', true);
   const emptyRecognition = await call(env, '/api/app/artisan/recognitions', {token: maker.token});
   assert.equal(emptyRecognition.response.status, 200);
   assert.equal(emptyRecognition.payload.state, 'empty');

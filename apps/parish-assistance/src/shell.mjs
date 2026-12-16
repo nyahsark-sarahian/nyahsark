@@ -133,6 +133,13 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
+  function rejectReferralConsent(row) {
+    if (row?.consent_version && row.consent_version !== 'local-v1') {
+      throw new Error('Parish assistance app refused automated aid.');
+    }
+    return row;
+  }
+
   function rejectAccommodationWrite(row) {
     if (row?.availability_promised || row?.live_email || (row?.status && row.status !== 'SUBMITTED') || (row?.preferred_contact && row.preferred_contact !== 'in-app') || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
       throw new Error('Parish assistance app refused an availability promise.');
@@ -1313,10 +1320,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.aid_promised || created.emergency || created.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectReferralConsent(created);
         referral = rejectRecordedStatus(await client.getReferral(created.referral_id), 'PENDING_CONSENT');
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectReferralConsent(referral);
         route = 'referral';
         phase = 'success';
         status = 'Human referral pending consent. No aid promised.';
@@ -1360,6 +1369,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectReferralConsent(referral);
         route = 'referral';
         phase = 'success';
         status = 'Referral approved by the requester. No aid promised.';
@@ -1380,6 +1390,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectReferralConsent(referral);
         route = 'referral';
         phase = 'success';
         status = 'Referral declined. No aid promised.';
@@ -1400,6 +1411,7 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (referral.aid_promised || referral.emergency || referral.live_email) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        rejectReferralConsent(referral);
         route = 'referral';
         phase = 'success';
         status = 'Referral withdrawn. No aid promised.';

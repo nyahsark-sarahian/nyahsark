@@ -16329,6 +16329,66 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       evidence_ref: 'sandbox-ip-ref-0002'
     }
   })).response.status, 404);
+  const storedIpCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM vault_ip_commands WHERE request_id=?'
+  ).bind('http-vault-ip-0001').first();
+  assert.equal(storedIpCommand.action, 'CREATE_IP_RECORD');
+  assert.equal(JSON.parse(storedIpCommand.result_json).status, 'RESTRICTED');
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=missing-vault-ip-command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records', {token: ownerToken})).response.status, 404);
+  const ipListWithRequest = await call(env, '/api/app/vault/ip?request_id=http-vault-ip-0001', {token: ownerToken});
+  assert.equal(ipListWithRequest.response.status, 400);
+  assert.equal(ipListWithRequest.payload.found, undefined);
+  assert.equal(ipListWithRequest.payload.status, undefined);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-index-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readIpCommand = await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001', {token: ownerToken});
+  assert.equal(readIpCommand.response.status, 200);
+  assert.equal(readIpCommand.payload.found, true);
+  assert.equal(readIpCommand.payload.status, 'RESTRICTED');
+  assert.equal(readIpCommand.payload.file_uploaded, false);
+  assert.equal(readIpCommand.payload.live_storage, false);
+  assert.equal(readIpCommand.payload.emergency_dispatch, false);
+  assert.equal(readIpCommand.payload.identity_verified, false);
+  assert.equal(readIpCommand.payload.live_email_sent, false);
+  assert.equal(readIpCommand.payload.faith_inferred, false);
+  assert.equal(readIpCommand.payload.photo_attached, false);
+  assert.equal(readIpCommand.payload.payment_executed, false);
+  assert.equal(readIpCommand.payload.catalog_published, false);
+  assert.equal(readIpCommand.payload.mark_paid, false);
+  assert.equal(readIpCommand.payload.theology_decided, false);
+  assert.equal(readIpCommand.payload.record_id, undefined);
+  assert.equal(readIpCommand.payload.project_id, undefined);
+  assert.equal(readIpCommand.payload.document_id, undefined);
+  assert.equal(readIpCommand.payload.version_id, undefined);
+  assert.equal(readIpCommand.payload.ip_type, undefined);
+  assert.equal(readIpCommand.payload.custodian_subject, undefined);
+  assert.equal(readIpCommand.payload.jurisdiction, undefined);
+  assert.equal(readIpCommand.payload.evidence_ref, undefined);
+  assert.equal(readIpCommand.payload.content_hash, undefined);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes(vaultIpCreated.payload.record_id), false);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes(document.payload.document_id), false);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes(vault.payload.items[0].project_id), false);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes(contributorSubject), false);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes('sandbox-ip-ref-0001'), false);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes('TECHNICAL_DOC'), false);
+  assert.equal(JSON.stringify(readIpCommand.payload).includes('APPLIED'), false);
+  const ipListStill = await call(
+    env,
+    `/api/app/vault/ip?project_id=${vault.payload.items[0].project_id}`,
+    {token: contributor.token}
+  );
+  assert.equal(ipListStill.response.status, 200);
+  assert.equal(ipListStill.payload.state, 'ready');
   const buyer = await readyMember(env, ownerToken, {handle: 'http-ctr-buyer', role: 'BUYER', prefix: 'http-ctr'});
   const vacantContractor = await call(env, '/api/app/contractor/applications', {token: buyer.token});
   assert.equal(vacantContractor.response.status, 200);
@@ -16375,6 +16435,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorApplied.payload.self, true);
   assert.equal('account_subject' in contractorApplied.payload, false);
   assert.equal(contractorApplied.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal((await call(env, '/api/app/vault/ip/records?request_id=http-contractor-0001', {token: ownerToken})).response.status, 404);
+  const ipCommandAfterContractor = await call(env, '/api/app/vault/ip/records?request_id=http-vault-ip-0001', {token: ownerToken});
+  assert.equal(ipCommandAfterContractor.response.status, 200);
+  assert.equal(ipCommandAfterContractor.payload.status, 'RESTRICTED');
+  assert.equal(ipCommandAfterContractor.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(ipCommandAfterContractor.payload).includes('APPLIED'), false);
+  assert.equal(JSON.stringify(ipCommandAfterContractor.payload).includes('sandbox-ip-ref-0001'), false);
   const contractorDetail = await call(
     env,
     `/api/app/contractor/application?application_id=${contractorApplied.payload.application_id}`,

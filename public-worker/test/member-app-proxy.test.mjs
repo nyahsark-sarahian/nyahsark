@@ -1701,6 +1701,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /index-command-read-form/);
   assert.match(vault, /Index title/);
   assert.match(vault, /ip-form/);
+  assert.match(vault, /ip-command-read-form/);
   assert.match(vault, /Save IP metadata/);
   assert.match(vault, /\/api\/app\/vault\/ip\/records/);
   assert.match(vault, /\/api\/app\/vault\/ip\/record/);
@@ -6245,6 +6246,22 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultIpPost.status, 200);
+  const vaultIpCommand = await proxyPublicRequest(
+    request('/api/app/vault/ip/records?request_id=http-vault-ip-0001'),
+    env
+  );
+  assert.equal(vaultIpCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/ip/records');
+  assert.equal(new URL(observed.url).search, '?request_id=http-vault-ip-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/ip/records?request_id=http-vault-ip-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/ip/records'), env)).status, 404);
+  const vaultIpListStill = await proxyPublicRequest(
+    request('/api/app/vault/ip?project_id=vault-prj-project-00000001'),
+    env
+  );
+  assert.equal(vaultIpListStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/ip');
+  assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001');
 });
 
 test('Catholic member order APIs proxy with exact queries while public customer contracts stay closed', async () => {

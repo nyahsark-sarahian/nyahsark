@@ -255,6 +255,14 @@
       </label>
       <button class="button" type="submit">Save IP metadata</button>
     </form>
+    <form id="ip-command-read-form" class="panel">
+      <h2>Read an IP command</h2>
+      <p>Owner only. Reads a sandbox IP record that was already recorded. The IP list stays a list. The record, project, document, version, type, custodian, jurisdiction, evidence, and content hash stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read IP command</button>
+    </form>
     <form id="document-form" class="panel" hidden>
       <h2>Add private document metadata</h2>
       <p>Sandbox metadata only. No file is uploaded.</p>

@@ -3329,6 +3329,121 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(ownerStatus.payload.challenge_id, paired.payload.challenge_id);
   assert.equal(ownerStatus.payload.status, 'CONSUMED');
   assert.equal(ownerStatus.payload.pairing_code_returned, false);
+  const closedSnapshot = await call(env, `/api/app/family/tv/rooms/snapshot?room_id=${openedRoom.payload.room_id}`, {
+    token: contributor.token
+  });
+  const closedHost = closedSnapshot.payload.memberships.find((row) => row.status === 'ADMITTED');
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-fam-tv-media-closed',
+      room_id: openedRoom.payload.room_id,
+      membership_id: closedHost.membership_id,
+      endpoint_role: 'TV_RECEIVER',
+      audio_route: 'AUDIO_ONLY'
+    }
+  })).response.status, 409);
+  const mediaRoom = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: contributor.token,
+    body: {
+      request_id: 'http-fam-tv-media-room1',
+      family_id: startedSpace.payload.family_id,
+      title: 'HTTP media room'
+    }
+  });
+  assert.equal(mediaRoom.response.status, 201);
+  assert.equal(mediaRoom.payload.status, 'OPEN');
+  assert.equal(mediaRoom.payload.live_sfu_bound, false);
+  const mediaSnapshot = await call(env, `/api/app/family/tv/rooms/snapshot?room_id=${mediaRoom.payload.room_id}`, {
+    token: contributor.token
+  });
+  const mediaSeat = mediaSnapshot.payload.memberships.find((row) => row.family_id === startedSpace.payload.family_id);
+  assert.equal(mediaSeat.status, 'ADMITTED');
+  const mediaBody = {
+    request_id: 'http-fam-tv-media-0001',
+    room_id: mediaRoom.payload.room_id,
+    membership_id: mediaSeat.membership_id,
+    endpoint_role: 'TV_RECEIVER',
+    audio_route: 'AUDIO_ONLY'
+  };
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: invitee.token,
+    body: mediaBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, request_id: 'http-fam-tv-media-miss', membership_id: 'fttvrmem-missing-00000000000001'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, request_id: 'http-fam-tv-media-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, request_id: 'http-fam-tv-media-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, request_id: 'http-fam-tv-media-live', live_sfu_bound: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, token_material: 'secret-token'}
+  })).response.status, 400);
+  const mediaGrant = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: mediaBody
+  });
+  assert.equal(mediaGrant.response.status, 201);
+  assert.equal(mediaGrant.payload.room_id, mediaRoom.payload.room_id);
+  assert.equal(mediaGrant.payload.membership_id, mediaSeat.membership_id);
+  assert.equal(mediaGrant.payload.endpoint_role, 'TV_RECEIVER');
+  assert.equal(mediaGrant.payload.audio_route, 'AUDIO_ONLY');
+  assert.equal(mediaGrant.payload.status, 'ACTIVE');
+  assert.equal(Number.isSafeInteger(mediaGrant.payload.expires_at), true);
+  assert.equal(mediaGrant.payload.live_sfu_bound, false);
+  assert.equal(mediaGrant.payload.token_issued, false);
+  assert.equal(mediaGrant.payload.unrestricted_admin, false);
+  assert.equal(mediaGrant.payload.photo_attached, false);
+  assert.equal(mediaGrant.payload.live_email_sent, false);
+  assert.equal(mediaGrant.payload.idempotent, false);
+  assert.equal(typeof mediaGrant.payload.grant_id, 'string');
+  assert.equal(JSON.stringify(mediaGrant.payload).includes('token_material'), false);
+  assert.equal(JSON.stringify(mediaGrant.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(mediaGrant.payload).includes('price'), false);
+  const mediaReplay = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: mediaBody
+  });
+  assert.equal(mediaReplay.response.status, 200);
+  assert.equal(mediaReplay.payload.grant_id, mediaGrant.payload.grant_id);
+  assert.equal(mediaReplay.payload.token_issued, false);
+  assert.equal(mediaReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: ownerToken,
+    body: mediaBody
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...mediaBody, request_id: 'http-fam-tv-media-0002'}
+  })).response.status, 409);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

@@ -625,6 +625,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/pairing/approve': ['POST'],
       '/api/app/family/tv/pairing/revoke': ['POST'],
       '/api/app/family/tv/pairing/status': ['GET'],
+      '/api/app/family/tv/media/grants': ['POST'],
       '/api/app/family/relationship': ['GET'],
       '/api/app/family/comment': ['GET'],
       '/api/app/family/people': ['POST'],
@@ -1322,6 +1323,8 @@ function publicRoute(pathname, method) {
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/family/tv/pairing/revoke' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/family/tv/media/grants' && method === 'POST'
+          ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/myworks/resources' && method === 'POST'
           ? {maximumBody: 4 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/artisan/assignments' && method === 'POST'
@@ -1953,7 +1956,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/artisan/assignments' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
-  if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit' || url.pathname === '/api/app/family/tv/rooms/lock' || url.pathname === '/api/app/family/tv/rooms/close' || url.pathname === '/api/app/family/tv/rooms/remove' || url.pathname === '/api/app/family/tv/rooms/privacy' || url.pathname === '/api/app/family/tv/rooms/captions' || url.pathname === '/api/app/family/tv/rooms/recording-preview' || url.pathname === '/api/app/family/tv/pairing' || url.pathname === '/api/app/family/tv/pairing/approve' || url.pathname === '/api/app/family/tv/pairing/revoke') && method === 'POST') {
+  if ((url.pathname === '/api/app/family/tv/rooms' || url.pathname === '/api/app/family/tv/rooms/invite' || url.pathname === '/api/app/family/tv/rooms/join' || url.pathname === '/api/app/family/tv/rooms/admit' || url.pathname === '/api/app/family/tv/rooms/lock' || url.pathname === '/api/app/family/tv/rooms/close' || url.pathname === '/api/app/family/tv/rooms/remove' || url.pathname === '/api/app/family/tv/rooms/privacy' || url.pathname === '/api/app/family/tv/rooms/captions' || url.pathname === '/api/app/family/tv/rooms/recording-preview' || url.pathname === '/api/app/family/tv/pairing' || url.pathname === '/api/app/family/tv/pairing/approve' || url.pathname === '/api/app/family/tv/pairing/revoke' || url.pathname === '/api/app/family/tv/media/grants') && method === 'POST') {
     return [...params].length === 0 ? '' : null;
   }
   if (url.pathname === '/api/app/family/tv/pairing/status') {

@@ -1371,6 +1371,35 @@ document.getElementById('family-tv-pairing-status-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-tv-media-grant-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Issuing TV media grant…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/media/grants', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-media-grant'),
+        room_id: form.elements.room_id.value,
+        membership_id: form.elements.membership_id.value,
+        endpoint_role: form.elements.endpoint_role.value,
+        audio_route: form.elements.audio_route.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The media grant could not be issued.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Synthetic media grant issued. No token was issued, no email was sent, and live video stays off.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

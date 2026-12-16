@@ -188,6 +188,30 @@
       </label>
       <button class="button" type="submit">Read challenge</button>
     </form>
+    <form id="family-tv-media-grant-form" class="panel">
+      <h2>Issue a TV media grant</h2>
+      <p>Household member only, while the room is open or locked and the seat is admitted. The grant is synthetic. No media token is issued, no email is sent, and live video stays off.</p>
+      <label>Room
+        <input name="room_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Seat
+        <input name="membership_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Endpoint
+        <select name="endpoint_role" required>
+          <option value="TV_RECEIVER" selected>TV receiver</option>
+          <option value="PHONE_PUBLISHER">Phone publisher</option>
+        </select>
+      </label>
+      <label>Audio
+        <select name="audio_route" required>
+          <option value="AUDIO_ONLY" selected>Audio only</option>
+          <option value="TV_OUTPUT">TV output</option>
+          <option value="PHONE_HEADSET">Phone headset</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Issue grant</button>
+    </form>
     <form id="family-space-form" class="panel">
       <h2>Start a family space</h2>
       <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>

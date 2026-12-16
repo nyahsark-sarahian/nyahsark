@@ -2498,6 +2498,54 @@ test('MyWorks event reload refuses a dropped subscription', async () => {
   assert.match(done.error, /dispatch promise/i);
 });
 
+test('MyWorks event unsubscribe refuses a different event', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-other', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks event unsubscribe reload refuses a different event', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-other', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks event unsubscribe refuses a subscription that stayed on', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

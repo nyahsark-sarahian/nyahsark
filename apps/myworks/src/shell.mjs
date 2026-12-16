@@ -1650,11 +1650,17 @@ export function createMyWorksShell({
         if (unsubscribed.post_type && unsubscribed.post_type !== 'EVENT' && unsubscribed.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (unsubscribed.event_id && unsubscribed.event_id !== value) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedEvent = await client.getEvent(value);
         if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent?.event_id && selectedEvent.event_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'event';

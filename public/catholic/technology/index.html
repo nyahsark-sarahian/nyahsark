@@ -26,6 +26,24 @@
     <p class="help">Only recorded live local offerings are listed. Native Offertory, Rosary, Parish Assistance, and MyWorks apps are not presented as live website products. No payment is taken. Live email is off.</p>
     <p id="technology-status" role="status" aria-live="polite">Loading Catholic technology offerings…</p>
     <ul id="technology-list"></ul>
+    <form id="technology-publish-form" class="panel">
+      <h2>Record a live offering</h2>
+      <p>Owner only. Catholic concept 05. This does not list Offertory, Rosary, Parish Assistance, MyWorks, or concept 08. No payment is taken and no email is sent.</p>
+      <label>Slug
+        <input name="slug" type="text" required minlength="4" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Title
+        <input name="title" type="text" required minlength="4" maxlength="120" autocomplete="off">
+      </label>
+      <label>Summary
+        <input name="summary" type="text" required minlength="8" maxlength="240" autocomplete="off">
+      </label>
+      <label>Path
+        <input name="href" type="text" required value="/app/orders" maxlength="120" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Record offering</button>
+      <p id="technology-publish-status" class="help" role="status" aria-live="polite"></p>
+    </form>
   </main>
   <script type="module" src="/catholic/technology/technology.js"></script>
 </body>

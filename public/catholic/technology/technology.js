@@ -1,3 +1,5 @@
+import {authorizedJson, requestId, requireSession} from '../../app/journey.js';
+
 const status = document.getElementById('technology-status');
 const list = document.getElementById('technology-list');
 
@@ -50,3 +52,33 @@ void (async () => {
     list.append(row);
   }
 })();
+
+document.getElementById('technology-publish-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const publishStatus = document.getElementById('technology-publish-status');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/technology-offerings', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('tech-offer'),
+        slug: form.elements.namedItem('slug').value,
+        title: form.elements.namedItem('title').value,
+        summary: form.elements.namedItem('summary').value,
+        href: form.elements.namedItem('href').value,
+        concept_code: '05',
+        availability: 'LIVE_LOCAL'
+      })
+    });
+    if (!requireSession(response, result)) return;
+    if (publishStatus) {
+      publishStatus.textContent = response.ok
+        ? 'Offering recorded. Native apps stay off this list. No payment was taken and no email was sent.'
+        : (result?.error || 'Offering could not be recorded.');
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});

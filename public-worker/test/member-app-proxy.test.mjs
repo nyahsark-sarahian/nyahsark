@@ -444,6 +444,11 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-export-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/export/);
   assert.match(orders, /shipment-form/);
+  const technology = readFileSync(new URL('../../public/catholic/technology/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/catholic/technology/technology.js', import.meta.url), 'utf8');
+  assert.match(technology, /technology-publish-form/);
+  assert.match(technology, /\/api\/app\/technology-offerings/);
+  assert.match(technology, /No payment was taken/);
   assert.match(orders, /\/api\/app\/orders\/shipments/);
   assert.match(orders, /Live carrier tracking is off/);
   assert.match(orders, /Payment stays off/);
@@ -4995,6 +5000,16 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/shipments?foo=1', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/technology-offerings', {
+    method: 'POST',
+    headers: {...headers, 'Content-Type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/technology-offerings?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'

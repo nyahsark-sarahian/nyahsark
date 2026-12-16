@@ -1701,6 +1701,62 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(buyerShipment.response.status, 200);
   assert.equal(buyerShipment.payload.tracking_reference_masked, '••••3C4D');
   assert.equal(JSON.stringify(buyerShipment.payload).includes(trackingNumber), false);
+  const offeringBody = {
+    request_id: 'http-tech-0001',
+    slug: 'local-order-desk',
+    title: 'Order desk',
+    summary: 'Catholic order desk for signed-in members.',
+    href: '/app/orders',
+    concept_code: '05',
+    availability: 'LIVE_LOCAL'
+  };
+  assert.equal((await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...offeringBody, request_id: 'http-tech-buyer'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offeringBody, request_id: 'http-tech-pay', live_payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offeringBody, request_id: 'http-tech-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offeringBody, request_id: 'http-tech-off', concept_code: '01', href: '/offertory'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...offeringBody, request_id: 'http-tech-path', href: '/offertory/give'}
+  })).response.status, 400);
+  const publishedOffering = await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: offeringBody
+  });
+  assert.equal(publishedOffering.response.status, 201);
+  assert.equal(publishedOffering.payload.slug, 'local-order-desk');
+  assert.equal(publishedOffering.payload.live_presented, true);
+  assert.equal(publishedOffering.payload.native_app_listed, false);
+  assert.equal(publishedOffering.payload.live_payment_executed, false);
+  assert.equal(publishedOffering.payload.live_email_sent, false);
+  const offeringReplay = await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: offeringBody
+  });
+  assert.equal(offeringReplay.response.status, 200);
+  assert.equal(offeringReplay.payload.idempotent, true);
+  const offeringList = await call(env, '/api/app/technology-offerings', {token: buyer.token});
+  assert.equal(offeringList.response.status, 200);
+  assert.equal(offeringList.payload.native_apps_listed, false);
+  assert.equal(offeringList.payload.items.some((item) => item.slug === 'local-order-desk' && item.href === '/app/orders'), true);
   const tagMembership = seedPublishedCatholic(sqlite, 'tags');
   assert.equal((await call(env, '/api/app/catalog/tags', {
     method: 'POST',

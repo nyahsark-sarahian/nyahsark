@@ -565,7 +565,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/material': ['GET'],
       '/api/app/orders/work-dates': ['GET'],
       '/api/app/orders/work-date': ['GET'],
-      '/api/app/technology-offerings': ['GET'],
+      '/api/app/technology-offerings': ['GET', 'POST'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parish': ['GET'],
       '/api/app/offertory/saved-parishes/remove': ['POST'],
@@ -1252,6 +1252,8 @@ function publicRoute(pathname, method) {
         : pathname === '/api/app/orders/staff/export' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : pathname === '/api/app/orders/shipments' && method === 'POST'
+          ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
+        : pathname === '/api/app/technology-offerings' && method === 'POST'
           ? {maximumBody: 8 * 1024, successScope: 'CATHOLIC_CHRISTIAN'}
         : {}),
       ...((pathname.startsWith('/api/app/parish-assistance/')

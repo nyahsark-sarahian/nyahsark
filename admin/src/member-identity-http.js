@@ -950,7 +950,10 @@ import {
   openCatholicMemberSupportCase,
   resolveCatholicSupportCase
 } from './storefront-order-support-service.js';
-import {listCatholicTechnologyOfferings} from './storefront-technology-offering-service.js';
+import {
+  listCatholicTechnologyOfferings,
+  publishCatholicTechnologyOffering
+} from './storefront-technology-offering-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -4083,6 +4086,53 @@ async function dispatchMember(request, env, url) {
     return publicJson(await listCatholicTechnologyOfferings(env.DB), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/technology-offerings') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Offering body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'slug', 'title', 'summary', 'href', 'concept_code', 'availability',
+      'storefront_key', 'storefront', 'live_email_sent', 'live_payment_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Offering field is not allowed');
+    const blockedConcepts = new Set(['01', '02', '03', '08', 'GATED-01', 'GATED-02', 'GATED-03', 'GATED-08']);
+    if (blockedConcepts.has(body.concept_code)) {
+      throw new HttpError(403, 'That concept is not listed on this website');
+    }
+    const href = typeof body.href === 'string' ? body.href : '';
+    const blockedHref = ['/offertory', '/rosary', '/parish-assistance', '/myworks', '/app/offertory', '/app/rosary', '/app/parish-assistance', '/app/myworks'];
+    if (blockedHref.some((prefix) => href === prefix || href.startsWith(`${prefix}/`))) {
+      throw new HttpError(400, 'That path is not listed as a live offering');
+    }
+    const result = await publishCatholicTechnologyOffering(env.DB, {
+      requestId: body.request_id,
+      slug: body.slug,
+      title: body.title,
+      summary: body.summary,
+      href: body.href,
+      conceptCode: body.concept_code,
+      availability: body.availability,
+      storefrontKey: body.storefront_key || body.storefront,
+      liveEmailSent: body.live_email_sent,
+      livePaymentExecuted: body.live_payment_executed
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      offering_id: result.offering_id,
+      slug: result.slug,
+      availability: result.availability,
+      live_presented: result.live_presented,
+      native_app_listed: false,
+      faith_scope: 'CATHOLIC',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      live_email_sent: false,
+      live_payment_executed: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/invitations') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

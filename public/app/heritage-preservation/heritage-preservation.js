@@ -312,6 +312,27 @@ document.getElementById('artifact-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('need-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const needRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/needs/command?request_id=${encodeURIComponent(needRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('need-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Need command read. The need, site, artifact, reporter, and summary stay hidden. The artifact command stays verified.'
+        : (payload?.error || 'The need command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('need-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

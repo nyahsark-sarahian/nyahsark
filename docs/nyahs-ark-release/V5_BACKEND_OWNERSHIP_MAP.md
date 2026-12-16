@@ -431,6 +431,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Classification command read | Classification command read | FamilyTies HTTP 1/1 |
 | Heritage site command read | Heritage site command read | FamilyTies HTTP 1/1 |
 | Heritage artifact command read | Heritage artifact command read | FamilyTies HTTP 1/1 |
+| Heritage need command read | Heritage need command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

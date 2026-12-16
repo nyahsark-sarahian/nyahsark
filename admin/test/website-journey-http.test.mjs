@@ -33590,6 +33590,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       treatment_by_model: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-need-000000002').first(), null);
   const heritageNeedHttp = await call(env, '/api/app/heritage-preservation/needs', {
     method: 'POST',
     token: buyer.token,
@@ -33607,6 +33610,100 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(artifactCommandAfterNeed.payload.status, 'VERIFIED');
   assert.equal(JSON.stringify(artifactCommandAfterNeed.payload).includes('REPORT_NEED'), false);
   assert.equal(JSON.stringify(artifactCommandAfterNeed.payload).includes('Moisture observed near base; request human assessment.'), false);
+  const heritageNeedStored = await env.DB.prepare(
+    'SELECT action, result_json FROM catholic_heritage_commands WHERE request_id=?'
+  ).bind('http-her-need-000000001').first();
+  const heritageNeedPrior = JSON.parse(heritageNeedStored.result_json);
+  assert.equal(heritageNeedStored.action, 'REPORT_NEED');
+  assert.equal(heritageNeedPrior.status, 'REPORTED');
+  assert.equal(heritageNeedPrior.treatment_by_model, false);
+  assert.equal(heritageNeedPrior.faith_scope, 'CATHOLIC');
+  assert.equal(heritageNeedPrior.need_summary, 'Moisture observed near base; request human assessment.');
+  assert.equal(heritageNeedPrior.site_id, heritageSiteHttp.payload.site_id);
+  assert.equal(heritageNeedPrior.artifact_id, heritageArtifactHttp.payload.artifact_id);
+  assert.equal(typeof heritageNeedPrior.reporter_subject, 'string');
+  assert.equal(heritageNeedPrior.reporter_subject.length > 0, true);
+  assert.equal(typeof heritageNeedPrior.content_hash, 'string');
+  assert.equal(heritageNeedPrior.confession_content, undefined);
+  assert.equal(heritageNeedPrior.eligibility_implied, undefined);
+  assert.equal(heritageNeedPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-art-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-need-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs?request_id=http-her-need-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/need?request_id=http-her-need-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHeritageNeedCommand = await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001', {token: ownerToken});
+  assert.equal(readHeritageNeedCommand.response.status, 200);
+  assert.equal(readHeritageNeedCommand.payload.found, true);
+  assert.equal(readHeritageNeedCommand.payload.action, 'REPORT_NEED');
+  assert.equal(readHeritageNeedCommand.payload.status, 'REPORTED');
+  assert.equal(readHeritageNeedCommand.payload.treatment_by_model, false);
+  assert.equal(readHeritageNeedCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHeritageNeedCommand.payload.eligibility_implied, false);
+  assert.equal(readHeritageNeedCommand.payload.confession_content, false);
+  assert.equal(readHeritageNeedCommand.payload.autonomous, false);
+  assert.equal(readHeritageNeedCommand.payload.autonomous_theology, false);
+  assert.equal(readHeritageNeedCommand.payload.teaching_authority, false);
+  assert.equal(readHeritageNeedCommand.payload.canonical_outcome, false);
+  assert.equal(readHeritageNeedCommand.payload.live_email, false);
+  assert.equal(readHeritageNeedCommand.payload.live_email_sent, false);
+  assert.equal(readHeritageNeedCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHeritageNeedCommand.payload.public, false);
+  assert.equal(readHeritageNeedCommand.payload.faith_inferred, false);
+  assert.equal(readHeritageNeedCommand.payload.photo_attached, false);
+  assert.equal(readHeritageNeedCommand.payload.payment_executed, false);
+  assert.equal(readHeritageNeedCommand.payload.catalog_published, false);
+  assert.equal(readHeritageNeedCommand.payload.theology_decided, false);
+  assert.equal(readHeritageNeedCommand.payload.mark_paid, false);
+  assert.equal(readHeritageNeedCommand.payload.emergency_dispatch, false);
+  assert.equal(readHeritageNeedCommand.payload.identity_verified, false);
+  assert.equal(readHeritageNeedCommand.payload.kyc_live, false);
+  assert.equal(readHeritageNeedCommand.payload.payments_enabled, false);
+  assert.equal(readHeritageNeedCommand.payload.file_uploaded, false);
+  assert.equal(readHeritageNeedCommand.payload.live_storage, false);
+  assert.equal(readHeritageNeedCommand.payload.money_moved, false);
+  assert.equal(readHeritageNeedCommand.payload.can_publish, false);
+  assert.equal(readHeritageNeedCommand.payload.need_id, undefined);
+  assert.equal(readHeritageNeedCommand.payload.site_id, undefined);
+  assert.equal(readHeritageNeedCommand.payload.artifact_id, undefined);
+  assert.equal(readHeritageNeedCommand.payload.reporter_subject, undefined);
+  assert.equal(readHeritageNeedCommand.payload.reporter, undefined);
+  assert.equal(readHeritageNeedCommand.payload.need_summary, undefined);
+  assert.equal(readHeritageNeedCommand.payload.content_hash, undefined);
+  assert.equal(readHeritageNeedCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHeritageNeed = JSON.stringify(readHeritageNeedCommand.payload);
+  assert.equal(hiddenHeritageNeed.includes(heritageNeedHttp.payload.need_id), false);
+  assert.equal(hiddenHeritageNeed.includes(heritageSiteHttp.payload.site_id), false);
+  assert.equal(hiddenHeritageNeed.includes(heritageArtifactHttp.payload.artifact_id), false);
+  assert.equal(hiddenHeritageNeed.includes(heritageNeedPrior.reporter_subject), false);
+  assert.equal(hiddenHeritageNeed.includes('Moisture observed near base; request human assessment.'), false);
+  assert.equal(hiddenHeritageNeed.includes(heritageNeedPrior.content_hash), false);
+  assert.equal(hiddenHeritageNeed.includes('VERIFIED'), false);
+  assert.equal(hiddenHeritageNeed.includes('REGISTER_ARTIFACT'), false);
+  assert.equal(hiddenHeritageNeed.includes('TRIAGED'), false);
+  assert.equal(hiddenHeritageNeed.includes('CATALOG_APPROVED'), false);
+  const heritageNeedList = await call(env, '/api/app/heritage-preservation/needs', {token: buyer.token});
+  assert.equal(heritageNeedList.response.status, 200);
+  const publicHeritageNeedItem = heritageNeedList.payload.items.find((item) => item.need_id === heritageNeedHttp.payload.need_id);
+  assert.equal(publicHeritageNeedItem.status, 'REPORTED');
+  assert.equal(publicHeritageNeedItem.treatment_by_model, false);
+  assert.equal('need_summary' in publicHeritageNeedItem, false);
+  const artifactCommandAfterNeedRead = await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001', {token: ownerToken});
+  assert.equal(artifactCommandAfterNeedRead.response.status, 200);
+  assert.equal(artifactCommandAfterNeedRead.payload.action, 'REGISTER_ARTIFACT');
+  assert.equal(artifactCommandAfterNeedRead.payload.status, 'VERIFIED');
+  assert.equal(JSON.stringify(artifactCommandAfterNeedRead.payload).includes('REPORT_NEED'), false);
+  assert.equal(JSON.stringify(artifactCommandAfterNeedRead.payload).includes('REPORTED'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/need?need_id=${heritageNeedHttp.payload.need_id}`,
@@ -33633,6 +33730,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(heritageTransitionHttp.response.status, 201);
+  const needCommandAfterTransition = await call(env, '/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001', {token: ownerToken});
+  assert.equal(needCommandAfterTransition.response.status, 200);
+  assert.equal(needCommandAfterTransition.payload.action, 'REPORT_NEED');
+  assert.equal(needCommandAfterTransition.payload.status, 'REPORTED');
+  assert.equal(needCommandAfterTransition.payload.treatment_by_model, false);
+  assert.equal(JSON.stringify(needCommandAfterTransition.payload).includes('TRANSITION_NEED'), false);
+  assert.equal(JSON.stringify(needCommandAfterTransition.payload).includes('TRIAGED'), false);
+  assert.equal(JSON.stringify(needCommandAfterTransition.payload).includes('Assigned to a qualified conservator for assessment.'), false);
   assert.equal((await call(
     env,
     `/api/app/heritage-preservation/transition?transition_id=${heritageTransitionHttp.payload.transition_id}`,

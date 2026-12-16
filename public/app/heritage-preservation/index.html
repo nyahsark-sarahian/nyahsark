@@ -126,6 +126,13 @@
       </label>
       <button class="button" type="submit">Report need</button>
     </form>
+    <form id="need-command-read-form" class="panel">
+      <label>Need request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read need command</button>
+      <p class="form-note">The need, site, artifact, reporter, and summary stay hidden. The artifact command stays verified.</p>
+    </form>
     <section id="need-list" class="panel" data-state="empty">
       <h2>Preservation needs</h2>
       <p id="need-list-copy" data-surface-copy>No preservation needs are listed. Models cannot determine treatment or safety.</p>

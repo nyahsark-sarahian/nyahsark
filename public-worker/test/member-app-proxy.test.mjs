@@ -1545,6 +1545,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /\/api\/app\/heritage-preservation\/sites/);
   assert.match(heritage, /site-command-read-form/);
   assert.match(heritage, /artifact-command-read-form/);
+  assert.match(heritage, /need-command-read-form/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/site/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/artifacts/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/needs/);
@@ -6487,6 +6488,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(heritageArtifactRow.status, 200);
   assert.equal(new URL(observed.url).search, '?artifact_id=her-art-artifact-00000001');
   const heritageNeedsProxy = await proxyPublicRequest(request('/api/app/heritage-preservation/needs'), env);
+  assert.equal(heritageNeedsProxy.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/needs');
+  assert.equal(new URL(observed.url).search, '');
+  const heritageNeedCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001'), env);
+  assert.equal(heritageNeedCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/needs/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-her-need-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/needs/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/needs?request_id=http-her-need-000000001'), env)).status, 404);
+  const heritageNeedsStill = await proxyPublicRequest(request('/api/app/heritage-preservation/needs'), env);
+  assert.equal(heritageNeedsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/needs');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal(heritageNeedsProxy.status, 200);
   const heritageNeedRow = await proxyPublicRequest(
     request('/api/app/heritage-preservation/need?need_id=her-need-need-0000000001'),

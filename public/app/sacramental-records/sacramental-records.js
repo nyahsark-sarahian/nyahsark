@@ -169,6 +169,27 @@ document.getElementById('publish-custodian-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('record-request-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-records/requests/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('request-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Certificate request command read. The request, custodian, names, purpose, consent, and account stay hidden. Register contents stay hidden. Dispatch is not promised. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The certificate request command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('request-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

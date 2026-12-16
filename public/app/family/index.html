@@ -164,6 +164,14 @@
       </label>
       <button class="button" type="submit">Open pairing challenge</button>
     </form>
+    <form id="family-tv-pairing-approve-form" class="panel">
+      <h2>Approve a TV pairing challenge</h2>
+      <p>Household member only. Approves the open code and issues a receiver grant. The code stays on this form. No email is sent and live video stays off.</p>
+      <label>Pairing code
+        <input name="display_code" type="text" required inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Approve pairing</button>
+    </form>
     <form id="family-space-form" class="panel">
       <h2>Start a family space</h2>
       <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>

@@ -93,6 +93,7 @@
 | family tv caption | FamilyTies TV caption publish | LOCAL_TESTED |
 | family tv preview | FamilyTies TV recording preview marker | LOCAL_TESTED |
 | family tv pairing | FamilyTies TV pairing challenge | LOCAL_TESTED |
+| family tv pairing approve | FamilyTies TV pairing approval | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 
 Prior Offertory/COM-05 migrations 0130/0136–0148 also landed in `60f1954`.

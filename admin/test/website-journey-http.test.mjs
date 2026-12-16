@@ -3158,6 +3158,78 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: contributor.token,
     body: {...pairBody, request_id: 'http-fam-tv-pair-0002'}
   })).response.status, 409);
+  const approveBody = {
+    request_id: 'http-fam-tv-appr-0001',
+    display_code: '482913'
+  };
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: invitee.token,
+    body: approveBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...approveBody, request_id: 'http-fam-tv-appr-miss', display_code: '000000'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...approveBody, request_id: 'http-fam-tv-appr-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...approveBody, request_id: 'http-fam-tv-appr-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...approveBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  const approved = await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: approveBody
+  });
+  assert.equal(approved.response.status, 201);
+  assert.equal(approved.payload.challenge_id, paired.payload.challenge_id);
+  assert.equal(approved.payload.device_id, paired.payload.device_id);
+  assert.equal(approved.payload.family_id, startedSpace.payload.family_id);
+  assert.equal(approved.payload.scope, 'TV_RECEIVER');
+  assert.equal(approved.payload.status, 'APPROVED');
+  assert.equal(approved.payload.unrestricted_admin, false);
+  assert.equal(approved.payload.pairing_code_returned, false);
+  assert.equal(approved.payload.live_sfu_bound, false);
+  assert.equal(approved.payload.photo_attached, false);
+  assert.equal(approved.payload.live_email_sent, false);
+  assert.equal(approved.payload.idempotent, false);
+  assert.equal(typeof approved.payload.grant_id, 'string');
+  assert.equal(typeof approved.payload.grant_expires_at, 'number');
+  assert.equal(JSON.stringify(approved.payload).includes('482913'), false);
+  assert.equal(JSON.stringify(approved.payload).includes('display_code'), false);
+  assert.equal(JSON.stringify(approved.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(approved.payload).includes('price'), false);
+  const approveReplay = await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: approveBody
+  });
+  assert.equal(approveReplay.response.status, 200);
+  assert.equal(approveReplay.payload.grant_id, approved.payload.grant_id);
+  assert.equal(approveReplay.payload.status, 'APPROVED');
+  assert.equal(approveReplay.payload.idempotent, true);
+  assert.equal(JSON.stringify(approveReplay.payload).includes('482913'), false);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: approveBody
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/pairing/approve', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...approveBody, request_id: 'http-fam-tv-appr-0002'}
+  })).response.status, 409);
   const sent = await call(env, '/api/app/family/invitations', {
     method: 'POST',
     token: ownerToken,

@@ -314,6 +314,7 @@
 | Catholic charity comparison command read | Catholic charity comparison command read | LOCAL_TESTED |
 | Catholic charity inquiry command read | Catholic charity inquiry command read | LOCAL_TESTED |
 | Cyber coach module command read | Cyber coach module command read | LOCAL_TESTED |
+| Cyber coach guidance command read | Cyber coach guidance command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

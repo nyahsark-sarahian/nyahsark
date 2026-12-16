@@ -625,6 +625,14 @@
       <h2>Earnings entry</h2>
       <p id="earnings-history-copy" data-surface-copy>No earnings entry is open. Live payroll stays off.</p>
     </section>
+    <form id="earnings-approve-form" class="panel">
+      <h2>Approve pending earnings</h2>
+      <p>Owner only. Approves one pending entry. The amount stays hidden. It is not paid and live payroll stays off.</p>
+      <label>Earnings
+        <input name="earnings_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Approve earnings</button>
+    </form>
     <section id="template-list" class="panel" data-state="empty">
       <h2>Assignment templates</h2>
       <p id="template-list-copy" data-surface-copy>No assignment template is listed. Hebrew/Jewish kits are not invented. Live email stays off.</p>

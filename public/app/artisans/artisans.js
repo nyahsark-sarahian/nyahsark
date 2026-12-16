@@ -780,6 +780,37 @@ async function openEarnings(earningsId) {
   );
 }
 
+document.getElementById('earnings-approve-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const earningsId = form.elements.namedItem('earnings_id').value;
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/earnings/approve', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('earnings-approve'),
+        earnings_id: earningsId
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('earnings-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Earnings approved. The amount stays hidden. It is not paid. Live payroll stays off.'
+        : (result?.error || 'Earnings could not be approved.')
+    );
+    if (response.ok) {
+      await loadEarningsList();
+      await openEarnings(earningsId);
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function loadTemplateList() {
   const panel = document.getElementById('template-list');
   paintSurface(panel, 'loading', 'Loading assignment templates…');

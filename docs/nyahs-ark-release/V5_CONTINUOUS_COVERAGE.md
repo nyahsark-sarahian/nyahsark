@@ -114,6 +114,7 @@
 | work-date capacity | Catholic work-date capacity | LOCAL_TESTED |
 | made-to-order hold | Catholic made-to-order hold | LOCAL_TESTED |
 | stock policy | Catholic stock policy | LOCAL_TESTED |
+| earnings approval | Artisan earnings approval | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

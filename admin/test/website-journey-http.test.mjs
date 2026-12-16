@@ -6379,6 +6379,101 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(earningsDetail.payload.status, 'PENDING');
   assert.equal(earningsDetail.payload.live_payroll_executed, false);
   assert.equal((await call(env, '/api/app/artisan/earnings/item', {token: maker.token})).response.status, 400);
+  const earningsApproveBody = {
+    request_id: 'http-artisan-earn-approve-01',
+    earnings_id: earnings.payload.earnings_id
+  };
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: maker.token,
+    body: earningsApproveBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: earningsApproveBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, request_id: 'http-earn-approve-short', earnings_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, request_id: 'http-earn-approve-miss', earnings_id: 'http-earn-missing'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, request_id: 'http-earn-approve-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, request_id: 'http-earn-approve-pay', live_payroll_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, request_id: 'http-earn-approve-paid', payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, request_id: 'http-earn-approve-mail', live_email_sent: true}
+  })).response.status, 400);
+  const savedEarningsApproval = await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: earningsApproveBody
+  });
+  assert.equal(savedEarningsApproval.response.status, 201);
+  assert.equal(savedEarningsApproval.payload.earnings_id, earnings.payload.earnings_id);
+  assert.equal(savedEarningsApproval.payload.status, 'APPROVED');
+  assert.equal(savedEarningsApproval.payload.verified_paid, false);
+  assert.equal(savedEarningsApproval.payload.live_payroll_executed, false);
+  assert.equal(savedEarningsApproval.payload.payment_executed, false);
+  assert.equal(savedEarningsApproval.payload.live_email_sent, false);
+  assert.equal(savedEarningsApproval.payload.catalog_published, false);
+  assert.equal(savedEarningsApproval.payload.cents_hidden, true);
+  assert.equal(savedEarningsApproval.payload.idempotent, false);
+  assert.equal('amount_cents' in savedEarningsApproval.payload, false);
+  assert.equal(JSON.stringify(savedEarningsApproval.payload).includes('content_hash'), false);
+  const earningsApprovalReplay = await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: earningsApproveBody
+  });
+  assert.equal(earningsApprovalReplay.response.status, 200);
+  assert.equal(earningsApprovalReplay.payload.status, 'APPROVED');
+  assert.equal(earningsApprovalReplay.payload.verified_paid, false);
+  assert.equal(earningsApprovalReplay.payload.cents_hidden, true);
+  assert.equal(earningsApprovalReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...earningsApproveBody, plain_status: 'A different approval note.'}
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-earn-approve-again', earnings_id: earnings.payload.earnings_id}
+  })).response.status, 409);
+  const approvedEarnings = await call(
+    env,
+    `/api/app/artisan/earnings/item?earnings_id=${earnings.payload.earnings_id}`,
+    {token: maker.token}
+  );
+  assert.equal(approvedEarnings.response.status, 200);
+  assert.equal(approvedEarnings.payload.status, 'APPROVED');
+  assert.equal(approvedEarnings.payload.verified_paid, false);
+  assert.equal(approvedEarnings.payload.live_payroll_executed, false);
   const emptyTemplates = await call(env, '/api/app/artisan/templates', {token: maker.token});
   assert.equal(emptyTemplates.response.status, 200);
   assert.equal(emptyTemplates.payload.state, 'empty');

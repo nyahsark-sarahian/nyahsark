@@ -837,6 +837,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-list/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
   assert.match(artisan, /earnings-list/);
+  assert.match(artisan, /earnings-approve-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/earnings\/approve/);
   assert.match(artisan, /\/api\/app\/artisan\/earnings/);
   assert.match(artisan, /Live payroll stays off/);
   assert.match(artisan, /template-list/);
@@ -2320,6 +2322,16 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(earningsPost.status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings/approve', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings/approve?foo=1', {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: '{}'
+  }), env)).status, 404);
   const agreementsPost = await proxyPublicRequest(request('/api/app/artisan/agreements', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

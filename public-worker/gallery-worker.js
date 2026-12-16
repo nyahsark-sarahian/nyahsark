@@ -744,6 +744,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/support-message': ['GET'],
       '/api/app/artisan/agreements': ['POST'],
       '/api/app/artisan/earnings': ['GET', 'POST'],
+      '/api/app/artisan/earnings/approve': ['POST'],
       '/api/app/artisan/earnings/item': ['GET'],
       '/api/app/artisan/templates': ['GET', 'POST'],
       '/api/app/artisan/template': ['GET'],

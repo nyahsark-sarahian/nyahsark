@@ -99,6 +99,14 @@
       </label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <h2>Read a safeguarding resource command</h2>
+      <p>Owner only. Reads a sandbox reporting resource that was already recorded. A report and a referral stay off this read. The resource list stays a list. The resource, slug, title, summary, address, and account stay hidden. This published resource is not an artisan catalog approval. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read resource command</button>
+    </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Reporting resources</h2>
       <p id="resource-list-copy" data-surface-copy>No reporting resources are currently listed. Contact the appropriate local authority or safeguarding office for current guidance.</p>

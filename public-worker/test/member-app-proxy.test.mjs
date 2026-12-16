@@ -1171,6 +1171,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /report-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/report/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resources/);
+  assert.match(safeguarding, /resource-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resource/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referrals/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referral/);
@@ -3961,6 +3962,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(safeguardingResourcesNy.status, 200);
   assert.equal(new URL(observed.url).search, '?jurisdiction_code=US-NY');
   assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources?foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources?request_id=http-safe-res-0000002'), env)).status, 404);
+  const safeguardingResourceCommand = await proxyPublicRequest(
+    request('/api/app/safeguarding/resources/command?request_id=http-safe-res-0000002'),
+    env
+  );
+  assert.equal(safeguardingResourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/resources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-safe-res-0000002');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources/command?request_id=http-safe-res-0000002&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources/command'), env)).status, 404);
+  const safeguardingResourcesStill = await proxyPublicRequest(request('/api/app/safeguarding/resources?jurisdiction_code=US-NY'), env);
+  assert.equal(safeguardingResourcesStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/resources');
+  assert.equal(new URL(observed.url).search, '?jurisdiction_code=US-NY');
   const safeguardingResource = await proxyPublicRequest(
     request('/api/app/safeguarding/resource?resource_id=safe-res-resource-000000001'),
     env

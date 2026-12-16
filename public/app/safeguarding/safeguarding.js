@@ -230,6 +230,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/safeguarding/resources/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Safeguarding resource command read. The resource, slug, title, summary, address, and account stay hidden. Emergency dispatch stays off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The safeguarding resource command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-resource-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

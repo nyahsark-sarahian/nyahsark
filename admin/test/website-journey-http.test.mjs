@@ -34278,6 +34278,22 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       represented_as_issued: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-dft-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cdw-dft-000000003',
+      matter_id: curialMatterHttp.payload.matter_id,
+      title: 'Buyer draft',
+      body_summary: 'A buyer may not author this draft.'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-dft-000000003').first(), null);
   const curialDraftHttp = await call(env, '/api/app/curial-drafting/drafts', {
     method: 'POST',
     token: ownerToken,
@@ -34297,6 +34313,99 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(matterCommandAfterDraft.payload).includes('CREATE_DRAFT'), false);
   assert.equal(JSON.stringify(matterCommandAfterDraft.payload).includes('Working draft'), false);
   assert.equal(JSON.stringify(matterCommandAfterDraft.payload).includes('OPEN_INVENTORY'), false);
+  const curialDraftStored = await env.DB.prepare(
+    'SELECT action, result_json FROM curial_drafting_commands WHERE request_id=?'
+  ).bind('http-cdw-dft-000000001').first();
+  const curialDraftPrior = JSON.parse(curialDraftStored.result_json);
+  assert.equal(curialDraftStored.action, 'CREATE_DRAFT');
+  assert.equal(curialDraftPrior.status, 'DRAFT');
+  assert.equal(curialDraftPrior.represented_as_issued, false);
+  assert.equal(curialDraftPrior.revision_number, 1);
+  assert.equal(curialDraftPrior.faith_scope, 'CATHOLIC');
+  assert.equal(curialDraftPrior.title, 'Working draft');
+  assert.equal(curialDraftPrior.body_summary, 'Initial structured draft text.');
+  assert.equal(curialDraftPrior.matter_id, curialMatterHttp.payload.matter_id);
+  assert.equal(typeof curialDraftPrior.content_hash, 'string');
+  assert.equal(typeof curialDraftPrior.revision_id, 'string');
+  assert.equal(curialDraftPrior.confession_content, undefined);
+  assert.equal(curialDraftPrior.eligibility_implied, undefined);
+  assert.equal(curialDraftPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-mat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-dft-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts?request_id=http-cdw-dft-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/curial-drafting/draft?request_id=http-cdw-dft-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCurialDraftCommand = await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001', {token: ownerToken});
+  assert.equal(readCurialDraftCommand.response.status, 200);
+  assert.equal(readCurialDraftCommand.payload.found, true);
+  assert.equal(readCurialDraftCommand.payload.action, 'CREATE_DRAFT');
+  assert.equal(readCurialDraftCommand.payload.status, 'DRAFT');
+  assert.equal(readCurialDraftCommand.payload.represented_as_issued, false);
+  assert.equal(readCurialDraftCommand.payload.revision_number, 1);
+  assert.equal(readCurialDraftCommand.payload.binding_determination, false);
+  assert.equal(readCurialDraftCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCurialDraftCommand.payload.eligibility_implied, false);
+  assert.equal(readCurialDraftCommand.payload.confession_content, false);
+  assert.equal(readCurialDraftCommand.payload.autonomous, false);
+  assert.equal(readCurialDraftCommand.payload.autonomous_theology, false);
+  assert.equal(readCurialDraftCommand.payload.teaching_authority, false);
+  assert.equal(readCurialDraftCommand.payload.canonical_outcome, false);
+  assert.equal(readCurialDraftCommand.payload.live_email, false);
+  assert.equal(readCurialDraftCommand.payload.live_email_sent, false);
+  assert.equal(readCurialDraftCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCurialDraftCommand.payload.public, false);
+  assert.equal(readCurialDraftCommand.payload.faith_inferred, false);
+  assert.equal(readCurialDraftCommand.payload.photo_attached, false);
+  assert.equal(readCurialDraftCommand.payload.payment_executed, false);
+  assert.equal(readCurialDraftCommand.payload.catalog_published, false);
+  assert.equal(readCurialDraftCommand.payload.theology_decided, false);
+  assert.equal(readCurialDraftCommand.payload.mark_paid, false);
+  assert.equal(readCurialDraftCommand.payload.emergency_dispatch, false);
+  assert.equal(readCurialDraftCommand.payload.identity_verified, false);
+  assert.equal(readCurialDraftCommand.payload.kyc_live, false);
+  assert.equal(readCurialDraftCommand.payload.payments_enabled, false);
+  assert.equal(readCurialDraftCommand.payload.file_uploaded, false);
+  assert.equal(readCurialDraftCommand.payload.live_storage, false);
+  assert.equal(readCurialDraftCommand.payload.money_moved, false);
+  assert.equal(readCurialDraftCommand.payload.can_publish, false);
+  assert.equal(readCurialDraftCommand.payload.draft_id, undefined);
+  assert.equal(readCurialDraftCommand.payload.matter_id, undefined);
+  assert.equal(readCurialDraftCommand.payload.revision_id, undefined);
+  assert.equal(readCurialDraftCommand.payload.title, undefined);
+  assert.equal(readCurialDraftCommand.payload.body_summary, undefined);
+  assert.equal(readCurialDraftCommand.payload.content_hash, undefined);
+  assert.equal(readCurialDraftCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenCurialDraft = JSON.stringify(readCurialDraftCommand.payload);
+  assert.equal(hiddenCurialDraft.includes(curialDraftHttp.payload.draft_id), false);
+  assert.equal(hiddenCurialDraft.includes(curialMatterHttp.payload.matter_id), false);
+  assert.equal(hiddenCurialDraft.includes(curialDraftPrior.revision_id), false);
+  assert.equal(hiddenCurialDraft.includes('Working draft'), false);
+  assert.equal(hiddenCurialDraft.includes('Initial structured draft text.'), false);
+  assert.equal(hiddenCurialDraft.includes(curialDraftPrior.content_hash), false);
+  assert.equal(hiddenCurialDraft.includes('OPEN_MATTER'), false);
+  assert.equal(hiddenCurialDraft.includes('OPEN'), false);
+  assert.equal(hiddenCurialDraft.includes('CATALOG_APPROVED'), false);
+  assert.equal(readCurialDraftCommand.payload.status === 'OPEN', false);
+  const curialDraftList = await call(env, '/api/app/curial-drafting/drafts', {token: ownerToken});
+  assert.equal(curialDraftList.response.status, 200);
+  assert.equal(JSON.stringify(curialDraftList.payload).includes('Initial structured draft text.'), false);
+  const matterCommandAfterDraftRead = await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001', {token: ownerToken});
+  assert.equal(matterCommandAfterDraftRead.response.status, 200);
+  assert.equal(matterCommandAfterDraftRead.payload.action, 'OPEN_MATTER');
+  assert.equal(matterCommandAfterDraftRead.payload.status, 'OPEN');
+  assert.equal(matterCommandAfterDraftRead.payload.represented_as_issued, false);
+  assert.equal(JSON.stringify(matterCommandAfterDraftRead.payload).includes('CREATE_DRAFT'), false);
   assert.equal((await call(
     env,
     `/api/app/curial-drafting/draft?draft_id=${curialDraftHttp.payload.draft_id}`,
@@ -34312,6 +34421,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(curialRevisionHttp.response.status, 201);
+  const draftCommandAfterRevision = await call(env, '/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001', {token: ownerToken});
+  assert.equal(draftCommandAfterRevision.response.status, 200);
+  assert.equal(draftCommandAfterRevision.payload.action, 'CREATE_DRAFT');
+  assert.equal(draftCommandAfterRevision.payload.status, 'DRAFT');
+  assert.equal(draftCommandAfterRevision.payload.revision_number, 1);
+  assert.equal(draftCommandAfterRevision.payload.represented_as_issued, false);
+  assert.equal(JSON.stringify(draftCommandAfterRevision.payload).includes('ADD_REVISION'), false);
+  assert.equal(JSON.stringify(draftCommandAfterRevision.payload).includes('Second immutable revision.'), false);
   assert.equal((await call(
     env,
     `/api/app/curial-drafting/revision?revision_id=${curialRevisionHttp.payload.revision_id}`,

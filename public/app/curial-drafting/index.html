@@ -73,6 +73,13 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="draft-command-read-form" class="panel">
+      <label>Draft request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read draft command</button>
+      <p class="form-note">The draft, matter, title, and body stay hidden. The open matter command stays open. The draft is not represented as issued.</p>
+    </form>
     <section id="draft-list" class="panel" data-state="empty">
       <h2>Drafts</h2>
       <p id="draft-list-copy" data-surface-copy>No drafts are listed. Drafts are never represented as issued.</p>

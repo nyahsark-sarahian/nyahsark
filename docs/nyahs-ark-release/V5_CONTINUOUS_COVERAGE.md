@@ -409,6 +409,7 @@
 | Heritage inventory command read | Heritage inventory command read | LOCAL_TESTED |
 | Heritage entry command read | Heritage entry command read | LOCAL_TESTED |
 | Curial matter command read | Curial matter command read | LOCAL_TESTED |
+| Curial draft command read | Curial draft command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

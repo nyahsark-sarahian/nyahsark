@@ -1564,6 +1564,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(heritage), false);
   assert.match(curia, /\/api\/app\/curial-drafting\/matters/);
   assert.match(curia, /matter-command-read-form/);
+  assert.match(curia, /draft-command-read-form/);
   assert.match(curia, /\/api\/app\/curial-drafting\/matter/);
   assert.match(curia, /\/api\/app\/curial-drafting\/drafts/);
   assert.match(curia, /\/api\/app\/curial-drafting\/revisions/);
@@ -6585,6 +6586,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(curialMatterRow.status, 200);
   assert.equal(new URL(observed.url).search, '?matter_id=cdw-mat-matter-0000000001');
+  const curialDraftCommand = await proxyPublicRequest(request('/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001'), env);
+  assert.equal(curialDraftCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/drafts/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cdw-dft-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/drafts/command?request_id=http-cdw-dft-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/drafts/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/drafts?request_id=http-cdw-dft-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/draft?request_id=http-cdw-dft-000000001'), env)).status, 404);
   const curialDraftsProxy = await proxyPublicRequest(request('/api/app/curial-drafting/drafts'), env);
   assert.equal(curialDraftsProxy.status, 200);
   const curialDraftRow = await proxyPublicRequest(

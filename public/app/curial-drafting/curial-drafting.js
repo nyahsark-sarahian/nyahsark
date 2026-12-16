@@ -234,6 +234,27 @@ document.getElementById('matter-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('draft-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const draftRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/drafts/command?request_id=${encodeURIComponent(draftRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('draft-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Draft command read. The draft, matter, title, and body stay hidden. The open matter command stays open.'
+        : (payload?.error || 'The draft command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('draft-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

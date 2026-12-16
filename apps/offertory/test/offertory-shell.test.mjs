@@ -10729,6 +10729,121 @@ test('Offertory plan weekday reload refuses a different parish', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory plan weekday list refuses a different donor', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          weekday: 0,
+          version: 2,
+          status: 'ACTIVE',
+          action: 'CHANGE_SCHEDULE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            donor_subject: 'donor-bbbbbbbb',
+            weekday: 0,
+            version: 2,
+            status: 'ACTIVE',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          weekday: 0,
+          version: 2,
+          status: 'ACTIVE',
+          charged: false
+        };
+      }
+    }
+  });
+  const changed = shell.changePlanWeekday('plan-aaaaaaaa', 1, 0);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await changed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan weekday reload refuses a different donor', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          weekday: 0,
+          version: 2,
+          status: 'ACTIVE',
+          action: 'CHANGE_SCHEDULE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            weekday: 0,
+            version: 2,
+            status: 'ACTIVE',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-bbbbbbbb',
+          weekday: 0,
+          version: 2,
+          status: 'ACTIVE',
+          charged: false
+        };
+      }
+    }
+  });
+  const changed = shell.changePlanWeekday('plan-aaaaaaaa', 1, 0);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await changed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan resume refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -2514,6 +2514,131 @@ test('Rosary coordinated prayer join reload refuses a different count', async ()
   assert.equal(reads, 1);
 });
 
+test('Rosary coordinated prayer join list refuses a different slug', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {
+          session_id: 'live-aaaaaaaa',
+          status: 'LIVE',
+          mystery_set: 'JOYFUL',
+          title: 'Local coordinated prayer',
+          starts_at: 1700000000,
+          participant_count: 1,
+          public_slug: 'local-coordinated-prayer',
+          participation_status: 'JOINED',
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async listLiveSessions() {
+        return {
+          items: [{
+            session_id: 'live-aaaaaaaa',
+            status: 'LIVE',
+            mystery_set: 'JOYFUL',
+            title: 'Local coordinated prayer',
+            starts_at: 1700000000,
+            participant_count: 1,
+            public_slug: 'someone-else',
+            participation_status: 'JOINED',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }],
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {
+          session_id: 'live-aaaaaaaa',
+          status: 'LIVE',
+          mystery_set: 'JOYFUL',
+          title: 'Local coordinated prayer',
+          starts_at: 1700000000,
+          participant_count: 1,
+          public_slug: 'local-coordinated-prayer',
+          participation_status: 'JOINED',
+          hardware: false
+        };
+      }
+    }
+  });
+  const joined = shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary coordinated prayer join reload refuses a different slug', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {
+          session_id: 'live-aaaaaaaa',
+          status: 'LIVE',
+          mystery_set: 'JOYFUL',
+          title: 'Local coordinated prayer',
+          starts_at: 1700000000,
+          participant_count: 1,
+          public_slug: 'local-coordinated-prayer',
+          participation_status: 'JOINED',
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async listLiveSessions() {
+        return {
+          items: [{
+            session_id: 'live-aaaaaaaa',
+            status: 'LIVE',
+            mystery_set: 'JOYFUL',
+            title: 'Local coordinated prayer',
+            starts_at: 1700000000,
+            participant_count: 1,
+            participation_status: 'JOINED',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }],
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {
+          session_id: 'live-aaaaaaaa',
+          status: 'LIVE',
+          mystery_set: 'JOYFUL',
+          title: 'Local coordinated prayer',
+          starts_at: 1700000000,
+          participant_count: 1,
+          public_slug: 'someone-else',
+          participation_status: 'JOINED',
+          hardware: false
+        };
+      }
+    }
+  });
+  const joined = shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary coordinated prayer refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

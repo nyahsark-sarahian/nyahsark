@@ -136,6 +136,7 @@
 | Catholic draft list | Catholic draft list | LOCAL_TESTED |
 | Catholic active assessment | Catholic active assessment | LOCAL_TESTED |
 | Catholic draft save | Catholic draft save | LOCAL_TESTED |
+| Catholic reconciliation readiness | Catholic reconciliation readiness | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

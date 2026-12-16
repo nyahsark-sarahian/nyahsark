@@ -415,6 +415,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/archive\/list/);
   assert.match(orders, /draft-save-form/);
   assert.match(orders, /\/api\/app\/orders\/archive\/draft/);
+  assert.match(orders, /reconciliation-form/);
+  assert.match(orders, /\/api\/app\/orders\/reconciliation/);
   assert.match(orders, /\/api\/app\/orders\/engraving\/validate/);
   assert.match(orders, /\/api\/app\/orders\/engraving/);
   assert.match(orders, /apparel-list/);
@@ -5443,6 +5445,10 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/reconciliation?foo=1', {headers}), env)).status, 404);
+  const reconciliation = await proxyPublicRequest(request('/api/app/orders/reconciliation', {headers}), env);
+  assert.equal(reconciliation.status, 200);
+  assert.equal(new URL(observed.url).search, '');
   const apparelList = await proxyPublicRequest(request('/api/app/orders/apparel', {headers}), env);
   assert.equal(apparelList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/apparel?foo=1', {headers}), env)).status, 404);

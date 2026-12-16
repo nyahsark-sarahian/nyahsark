@@ -163,6 +163,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic draft list | Catholic draft list | persona HTTP 1/1 |
 | Catholic active assessment | Catholic active assessment | persona HTTP 1/1 |
 | Catholic draft save | Catholic draft save | persona HTTP 1/1 |
+| Catholic reconciliation readiness | Catholic reconciliation readiness | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

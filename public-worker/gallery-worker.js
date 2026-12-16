@@ -563,6 +563,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/archive/preview': ['GET'],
       '/api/app/orders/archive/list': ['GET'],
       '/api/app/orders/archive/draft': ['POST'],
+      '/api/app/orders/reconciliation': ['GET'],
       '/api/app/orders/assessments/review': ['POST'],
       '/api/app/orders/apparel': ['GET', 'POST'],
       '/api/app/orders/apparel/option': ['GET'],
@@ -2680,6 +2681,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/archive/draft') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/reconciliation') {
+    if ([...params].length === 0) return '';
+    const storefrontKey = params.get('storefront_key');
+    if (!storefrontKey || params.getAll('storefront_key').length !== 1 || params.get('storefront')) return null;
+    if ([...params.keys()].some((key) => key !== 'storefront_key')) return null;
+    if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
   }
   if (url.pathname === '/api/app/orders/archive/preview') {
     if ([...params].length === 0) return null;

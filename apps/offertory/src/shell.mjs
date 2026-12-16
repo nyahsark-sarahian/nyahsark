@@ -31,6 +31,14 @@ function rejectCharged(payload) {
   return payload;
 }
 
+function rejectSettledBudget(payload) {
+  rejectCharged(payload);
+  if (Number(payload?.settled_cents) > 0) {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  return payload;
+}
+
 function rejectPlanList(listed) {
   rejectCharged(listed);
   (Array.isArray(listed?.items) ? listed.items : []).forEach((item) => rejectCharged(item));
@@ -923,15 +931,15 @@ export function createOffertoryShell({client, session} = {}) {
         const year = parsedBudgetYear();
         const annualBudgetCents = parseAmountToCents(budgetText);
         if (annualBudgetCents == null) throw new Error('Enter a budget of at least $1.00.');
-        const current = rejectCharged(await client.getBudget(year));
-        const posted = rejectCharged(await client.setBudget({
+        const current = rejectSettledBudget(await client.getBudget(year));
+        const posted = rejectSettledBudget(await client.setBudget({
           requestId: newRequestId('ofr'),
           budgetYear: year,
           annualBudgetCents,
           expectedVersion: current.budget_id ? Number(current.version || 0) : 0
         }));
-        const listed = rejectCharged(await client.getBudget(year));
-        budget = rejectCharged(await client.getBudgetRecord(posted.budget_id || listed.budget_id));
+        const listed = rejectSettledBudget(await client.getBudget(year));
+        budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id));
         route = 'budget-record';
         phase = 'success';
         status = `Budget saved for ${year}. Remaining is planned minus settled 0.00. Nothing was charged.`;
@@ -942,12 +950,12 @@ export function createOffertoryShell({client, session} = {}) {
         const year = parsedBudgetYear();
         const dailySetAsideCents = parseAmountToCents(setAsideText);
         if (dailySetAsideCents == null) throw new Error('Enter a daily set-aside of at least $1.00.');
-        const posted = rejectCharged(await client.saveDailySetAside({
+        const posted = rejectSettledBudget(await client.saveDailySetAside({
           requestId: newRequestId('ofr'),
           budgetYear: year,
           dailySetAsideCents
         }));
-        budget = rejectCharged(await client.getBudgetRecord(posted.budget_id));
+        budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id));
         route = 'budget-record';
         phase = budget.empty && !budget.budget_id ? 'empty' : 'success';
         status = `Daily set-aside saved for ${year}. Money is not held. Nothing was charged.`;
@@ -957,7 +965,7 @@ export function createOffertoryShell({client, session} = {}) {
       return run(async () => {
         requireAllocatableFund();
         const year = parsedBudgetYear();
-        const current = rejectCharged(await client.getBudget(year));
+        const current = rejectSettledBudget(await client.getBudget(year));
         const amountCents = Number(current.daily_set_aside_cents || 0);
         if (!Number.isInteger(amountCents) || amountCents < 100) {
           throw new Error('Save a daily set-aside of at least $1.00 first.');

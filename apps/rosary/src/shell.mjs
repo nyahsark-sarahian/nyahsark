@@ -1139,8 +1139,11 @@ export function createRosaryShell({session, client} = {}) {
         if (queued.live_email || queued.channel !== 'IN_APP_QUEUED' || queued.delivery_guaranteed) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if ((queued.status && queued.status !== 'QUEUED') || (queued.kind && queued.kind !== 'MAINTENANCE')) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         const queuedItems = Array.isArray(queued.items) ? queued.items : [];
-        if (queuedItems.some((item) => item?.live_email || item?.hardware || item?.delivery_guaranteed || item?.channel === 'EMAIL' || item?.status === 'SENT')) {
+        if (queuedItems.some((item) => item?.live_email || item?.hardware || item?.delivery_guaranteed || item?.channel === 'EMAIL' || item?.status === 'SENT' || (item?.status && item.status !== 'QUEUED') || (item?.kind && item.kind !== 'MAINTENANCE'))) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         selectedDevice = await client.getDevice(value);
@@ -1149,6 +1152,9 @@ export function createRosaryShell({session, client} = {}) {
         }
         const notices = Array.isArray(selectedDevice.maintenance_notices) ? selectedDevice.maintenance_notices : [];
         const found = notices.find((item) => item && item.notice_id === queued.notice_id) || queued;
+        if ((found.status && found.status !== 'QUEUED') || (found.kind && found.kind !== 'MAINTENANCE') || found.channel === 'EMAIL') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         selectedDeviceNotice = closedNotice(found);
         route = 'device-notice';
         phase = 'success';

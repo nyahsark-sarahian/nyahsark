@@ -1509,6 +1509,97 @@ test('Rosary group invite refuses live email on the saved group', async () => {
   assert.equal(done.route, 'group');
 });
 
+test('Rosary device notice refuses a notice that was already sent', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          maintenance_notices: []
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return {
+          notice_id: 'ros-notice-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          channel: 'IN_APP_QUEUED',
+          kind: 'MAINTENANCE',
+          delivery_guaranteed: false,
+          status: 'DELIVERED'
+        };
+      }
+    }
+  });
+  const opened = shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 0);
+});
+
+test('Rosary device notice reload refuses a notice that left the queue', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          maintenance_notices: [{
+            notice_id: 'ros-notice-aaaaaaaa',
+            status: 'DELIVERED',
+            kind: 'MAINTENANCE',
+            channel: 'IN_APP_QUEUED',
+            live_email: false,
+            hardware: false
+          }]
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return {
+          notice_id: 'ros-notice-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          channel: 'IN_APP_QUEUED',
+          kind: 'MAINTENANCE',
+          delivery_guaranteed: false,
+          status: 'QUEUED'
+        };
+      }
+    }
+  });
+  const opened = shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 1);
+});
+
 test('Rosary device notice refuses live email before the notice is queued', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

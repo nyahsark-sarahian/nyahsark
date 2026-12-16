@@ -269,6 +269,27 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('segment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const segmentRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-verification/segments/command?request_id=${encodeURIComponent(segmentRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('segment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Segment command read. The segment, document, text, and uncertainty note stay hidden. A later human verification does not change this command.'
+        : (payload?.error || 'The segment command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('segment-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

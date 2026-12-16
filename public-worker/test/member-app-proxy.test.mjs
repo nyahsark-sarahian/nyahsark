@@ -1525,6 +1525,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /\/api\/app\/archive-verification\/archives/);
   assert.match(archive, /archive-command-read-form/);
   assert.match(archive, /document-command-read-form/);
+  assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /\/api\/app\/archive-verification\/archive/);
   assert.match(archive, /\/api\/app\/archive-verification\/documents/);
   assert.match(archive, /\/api\/app\/archive-verification\/segments/);
@@ -6364,6 +6365,20 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(archiveDocumentRow.status, 200);
   assert.equal(new URL(observed.url).search, '?document_id=eav-doc-document-000000001');
   const archiveSegments = await proxyPublicRequest(request('/api/app/archive-verification/segments'), env);
+  assert.equal(archiveSegments.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments');
+  assert.equal(new URL(observed.url).search, '');
+  const eavSegmentCommand = await proxyPublicRequest(request('/api/app/archive-verification/segments/command?request_id=http-eav-seg-000000001'), env);
+  assert.equal(eavSegmentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eav-seg-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segments/command?request_id=http-eav-seg-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segments/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segments?request_id=http-eav-seg-000000001'), env)).status, 404);
+  const archiveSegmentsStill = await proxyPublicRequest(request('/api/app/archive-verification/segments'), env);
+  assert.equal(archiveSegmentsStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments');
+  assert.equal(new URL(observed.url).search, '');
   assert.equal(archiveSegments.status, 200);
   const archiveSegmentRow = await proxyPublicRequest(
     request('/api/app/archive-verification/segment?segment_id=eav-seg-segment-0000000001'),

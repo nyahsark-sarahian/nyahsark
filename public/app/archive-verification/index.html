@@ -123,6 +123,13 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="segment-command-read-form" class="panel">
+      <label>Segment request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read segment command</button>
+      <p class="form-note">The segment, document, text, and uncertainty note stay hidden. A later human verification does not change this command.</p>
+    </form>
     <section id="segment-list" class="panel" data-state="empty">
       <h2>Transcriptions</h2>
       <p id="segment-list-copy" data-surface-copy>No verified transcriptions are listed. OCR drafts cannot publish.</p>

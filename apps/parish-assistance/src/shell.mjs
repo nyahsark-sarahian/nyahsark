@@ -1263,6 +1263,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.request_id && recorded.request_id !== assistanceRequestId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        const sentCompleteNote = 'Human minister recorded completion. No availability promise.';
+        if (recorded.note && recorded.note !== sentCompleteNote) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         if (selected?.request_id && selected.request_id !== assistanceRequestId) {
@@ -1284,6 +1288,9 @@ export function createParishAssistanceShell({session, client} = {}) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.request_id && selectedStatusEvent.request_id !== assistanceRequestId) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.note && selectedStatusEvent.note !== sentCompleteNote) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';

@@ -198,6 +198,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/family/tv/rooms/join',
   '/api/app/family/tv/rooms/lock',
   '/api/app/family/tv/rooms/remove',
+  '/api/app/family/tv/rooms/snapshot',
   '/api/app/financial-integrity/anomalies/resolve',
   '/api/app/financial-integrity/anomaly',
   '/api/app/financial-integrity/batch',

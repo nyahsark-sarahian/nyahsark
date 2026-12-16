@@ -639,10 +639,16 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.from_status && !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(recorded.from_status)) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.request_id && recorded.request_id !== assistanceRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         const mine = assertRequestListClosed(await client.listMine());
         requests = Array.isArray(mine.items) ? mine.items : [];
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
+        if (selected?.request_id && selected.request_id !== assistanceRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         const cancelledEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'CANCELLED');
         const eventId = String(recorded.event_id || cancelledEvent?.event_id || '').trim();
@@ -655,6 +661,9 @@ export function createParishAssistanceShell({session, client} = {}) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.from_status && !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(selectedStatusEvent.from_status)) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.request_id && selectedStatusEvent.request_id !== assistanceRequestId) {
             throw new Error('Parish assistance app refused automated aid.');
           }
           route = 'status-event';

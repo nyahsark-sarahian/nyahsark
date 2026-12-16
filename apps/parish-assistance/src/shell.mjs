@@ -1882,6 +1882,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         const expectedSafeCopy = selectedNotice?.delivery_id === value
           ? String(selectedNotice.safe_copy || '')
           : '';
+        const expectedChannel = selectedNotice?.delivery_id === value
+          ? String(selectedNotice.channel || '')
+          : '';
         const failed = await client.failNotice({
           requestId: newRequestId('pas'),
           deliveryId: value
@@ -1904,6 +1907,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (expectedSafeCopy && failed.safe_copy && failed.safe_copy !== expectedSafeCopy) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (expectedChannel && failed.channel && failed.channel !== expectedChannel) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedNotice = await client.getNotice(value);
         if (selectedNotice.live_email || selectedNotice.sensitive_payload || (selectedNotice.delivery_state && selectedNotice.delivery_state !== 'FAILED')) {
           throw new Error('Parish assistance app refused live email.');
@@ -1921,6 +1927,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (expectedSafeCopy && selectedNotice?.safe_copy && selectedNotice.safe_copy !== expectedSafeCopy) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (expectedChannel && selectedNotice?.channel && selectedNotice.channel !== expectedChannel) {
           throw new Error('Parish assistance app refused live email.');
         }
         route = 'notice';

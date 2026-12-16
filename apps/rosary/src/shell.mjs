@@ -1810,6 +1810,16 @@ export function createRosaryShell({session, client} = {}) {
         const listed = rejectMemorialList(rejectMemorialWrite(await client.listMemorials()), memorialId);
         memorials = Array.isArray(listed.items) ? listed.items : [];
         selectedMemorial = rejectMemorialClosed(rejectMemorialWrite(await client.getMemorial(memorialId)));
+        const loadedMemorialId = selectedMemorial?.memorial_id || selectedMemorial?.intent_id;
+        if (memorialId && loadedMemorialId && loadedMemorialId !== memorialId) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (created.memorial_id && selectedMemorial?.memorial_id && selectedMemorial.memorial_id !== created.memorial_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (created.intent_id && selectedMemorial?.intent_id && selectedMemorial.intent_id !== created.intent_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged Offertory memorial handoff. Dedication stays private. Nothing was charged.';

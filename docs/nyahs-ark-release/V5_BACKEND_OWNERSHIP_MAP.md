@@ -274,6 +274,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Recognition offer command read | Recognition offer command read | FamilyTies HTTP 1/1 |
 | Recognition consent command read | Recognition consent command read | FamilyTies HTTP 1/1 |
 | Portfolio item command read | Portfolio item command read | FamilyTies HTTP 1/1 |
+| Portfolio consent command read | Portfolio consent command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

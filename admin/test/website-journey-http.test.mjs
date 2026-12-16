@@ -10587,6 +10587,55 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(portfolioStill.response.status, 200);
   assert.equal(portfolioStill.payload.state, 'ready');
   assert.equal(portfolioStill.payload.items[0].title, 'HTTP completed panel');
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-rec-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-0001&object_key=1', {token: ownerToken})).response.status, 400);
+  const readPortfolioConsent = await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-0001', {token: ownerToken});
+  assert.equal(readPortfolioConsent.response.status, 200);
+  assert.equal(readPortfolioConsent.payload.found, true);
+  assert.equal(readPortfolioConsent.payload.visibility, 'CONSENT_REQUIRED');
+  assert.equal(readPortfolioConsent.payload.public_consent, true);
+  assert.equal(readPortfolioConsent.payload.storefront_target, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readPortfolioConsent.payload.file_uploaded, false);
+  assert.equal(readPortfolioConsent.payload.live_storage, false);
+  assert.equal(readPortfolioConsent.payload.live_email_sent, false);
+  assert.equal(readPortfolioConsent.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readPortfolioConsent.payload.faith_inferred, false);
+  assert.equal(readPortfolioConsent.payload.photo_attached, false);
+  assert.equal(readPortfolioConsent.payload.payment_executed, false);
+  assert.equal(readPortfolioConsent.payload.catalog_published, false);
+  assert.equal(readPortfolioConsent.payload.theology_decided, false);
+  assert.equal('item_id' in readPortfolioConsent.payload, false);
+  assert.equal('content_hash' in readPortfolioConsent.payload, false);
+  assert.equal(JSON.stringify(readPortfolioConsent.payload).includes(addedPortfolio.payload.item_id), false);
+  assert.equal(JSON.stringify(readPortfolioConsent.payload).includes(createdProfile.payload.participant_id), false);
+  assert.equal(JSON.stringify(readPortfolioConsent.payload).includes('HTTP completed panel'), false);
+  assert.equal(JSON.stringify(readPortfolioConsent.payload).includes('private/artisan/portfolio/http-001'), false);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?foo=1', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-pfo-c-query',
+      item_id: addedPortfolio.payload.item_id,
+      public_consent: true,
+      storefront_target: 'CATHOLIC_CHRISTIAN'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/consent?request_id=http-artisan-pfo-c-query', {token: ownerToken})).response.status, 404);
+  const portfolioConsentDetail = await call(
+    env,
+    `/api/app/artisan/portfolio/item?item_id=${addedPortfolio.payload.item_id}`,
+    {token: maker.token}
+  );
+  assert.equal(portfolioConsentDetail.response.status, 200);
+  assert.equal(portfolioConsentDetail.payload.title, 'HTTP completed panel');
+  assert.equal(portfolioConsentDetail.payload.public_consent, true);
   const emptyBenefits = await call(env, '/api/app/artisan/benefits', {token: maker.token});
   assert.equal(emptyBenefits.response.status, 200);
   assert.equal(emptyBenefits.payload.state, 'empty');

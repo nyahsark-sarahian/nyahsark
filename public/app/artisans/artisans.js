@@ -2267,6 +2267,27 @@ document.getElementById('portfolio-command-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('portfolio-consent-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/portfolio/consent?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('portfolio-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Portfolio consent read. The item stays hidden. No file was uploaded. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The portfolio consent could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('portfolio-consent-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

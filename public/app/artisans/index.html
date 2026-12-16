@@ -877,6 +877,14 @@
       </label>
       <button class="button" type="submit">Save portfolio consent</button>
     </form>
+    <form id="portfolio-consent-command-read-form" class="panel">
+      <h2>Read a portfolio consent command</h2>
+      <p>Owner only. Reads a sandbox portfolio consent that was already saved. A portfolio item stays off this read. The item stays hidden. No file is uploaded. Faith is not inferred and no email is sent. The portfolio detail stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read portfolio consent</button>
+    </form>
   </main>
   <script type="module" src="/app/artisans/artisans.js"></script>
 </body>

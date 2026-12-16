@@ -769,7 +769,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/recognitions/consent': ['GET', 'POST'],
       '/api/app/artisan/portfolio': ['GET', 'POST'],
       '/api/app/artisan/portfolio/item': ['GET'],
-      '/api/app/artisan/portfolio/consent': ['POST'],
+      '/api/app/artisan/portfolio/consent': ['GET', 'POST'],
       '/api/app/artisan/benefits': ['GET', 'POST'],
       '/api/app/artisan/benefit': ['GET'],
       '/api/app/artisan/benefits/referrals': ['GET', 'POST'],
@@ -3554,6 +3554,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/artisan/portfolio') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/portfolio/consent') {
+    if (method !== 'GET' || !params.has('request_id')) return [...params].length === 0 && method === 'POST' ? '' : null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

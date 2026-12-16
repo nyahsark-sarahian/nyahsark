@@ -2874,6 +2874,59 @@ test('Parish assistance appointment propose refuses a moved end', async () => {
   assert.equal(reads, 0);
 });
 
+test('Parish assistance appointment reload refuses a different appointment', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: 1900000000,
+          ends_at: 1900003600,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        reads += 1;
+        return {
+          appointment_id: 'apt-other',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: 1900000000,
+          ends_at: 1900003600,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      }
+    }
+  });
+  const proposed = shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await proposed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance appointment reload refuses a moved end', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});
@@ -5561,6 +5614,53 @@ test('Parish assistance appointment reschedule refuses a moved end', async () =>
   assert.equal(done.phase, 'error');
   assert.match(done.error, /live email/i);
   assert.equal(reads, before);
+});
+
+test('Parish assistance appointment reschedule reload refuses a different appointment', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let proposes = 0;
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        proposes += 1;
+        return {
+          appointment_id: proposes === 1 ? 'apt-aaaaaaaa' : 'apt-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: proposes === 1 ? 1900000000 : 1900086400,
+          ends_at: proposes === 1 ? 1900003600 : 1900090000,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        if (appointmentReads === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900000000, ends_at: 1900003600, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-other', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900086400, ends_at: 1900090000, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const before = appointmentReads;
+  const moved = shell.rescheduleAppointment();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await moved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(appointmentReads, before + 1);
 });
 
 test('Parish assistance appointment reschedule reload refuses a moved end', async () => {

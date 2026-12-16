@@ -102,6 +102,13 @@
       </label>
       <button class="button" type="submit">Offer time</button>
     </form>
+    <form id="offer-command-read-form" class="panel">
+      <label>Offered request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read offered time</button>
+      <p class="form-note">The offer and appointment stay hidden. Accepting later does not change this command. Faith is not inferred.</p>
+    </form>
     <form id="accept-form" class="panel">
       <h2>Accept an offer</h2>
       <p>Only an unexpired office offer can confirm. Eligibility is not implied.</p>

@@ -1484,6 +1484,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(clergy, /\/api\/app\/clergy-office\/offices/);
   assert.match(clergy, /office-command-read-form/);
   assert.match(clergy, /appointment-command-read-form/);
+  assert.match(clergy, /offer-command-read-form/);
   assert.match(clergy, /\/api\/app\/clergy-office\/office/);
   assert.match(clergy, /\/api\/app\/clergy-office\/appointments/);
   assert.match(clergy, /\/api\/app\/clergy-office\/offers/);
@@ -6037,6 +6038,19 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?appointment_request_id=caa-apr-appoint-0000000001');
   const clergyOffers = await proxyPublicRequest(request('/api/app/clergy-office/offers'), env);
   assert.equal(clergyOffers.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/offers');
+  assert.equal(new URL(observed.url).search, '');
+  const clergyOfferCommand = await proxyPublicRequest(request('/api/app/clergy-office/offers/command?request_id=http-caa-offr-000000001'), env);
+  assert.equal(clergyOfferCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/offers/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-caa-offr-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offers/command?request_id=http-caa-offr-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offers/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/offers?request_id=http-caa-offr-000000001'), env)).status, 404);
+  const clergyOffersStill = await proxyPublicRequest(request('/api/app/clergy-office/offers'), env);
+  assert.equal(clergyOffersStill.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/offers');
+  assert.equal(new URL(observed.url).search, '');
   const clergyOfferRow = await proxyPublicRequest(
     request('/api/app/clergy-office/offer?offer_id=caa-offr-offer-00000000001'),
     env

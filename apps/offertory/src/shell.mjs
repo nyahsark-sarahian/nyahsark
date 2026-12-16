@@ -1156,6 +1156,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (sentParishId && selectedIntent?.parish_id && selectedIntent.parish_id !== sentParishId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedCampaign?.campaign_id && selectedIntent?.campaign_id && selectedIntent.campaign_id !== selectedCampaign.campaign_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const campaignId = selectedCampaign.campaign_id;
         selectedCampaign = rejectCharged(await client.getCampaign(campaignId));
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED' || (selectedCampaign.received_basis && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED')) {

@@ -110,7 +110,7 @@ export function createParishAssistanceShell({session, client} = {}) {
     return row;
   }
 
-  function rejectAppointmentState(row, expected) {
+  function rejectAppointmentState(row, expected, contactMode) {
     if (row?.state && row.state !== expected) {
       throw new Error('Parish assistance app refused live email.');
     }
@@ -118,6 +118,9 @@ export function createParishAssistanceShell({session, client} = {}) {
       throw new Error('Parish assistance app refused live email.');
     }
     if (row?.timezone && row.timezone !== 'America/New_York') {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (contactMode && row?.contact_mode && row.contact_mode !== contactMode) {
       throw new Error('Parish assistance app refused live email.');
     }
     return row;
@@ -1020,10 +1023,10 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: mode
         });
-        rejectAppointmentState(assertAppointmentClosed(created), 'PROPOSED');
+        rejectAppointmentState(assertAppointmentClosed(created), 'PROPOSED', mode);
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED');
+        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED', mode);
         route = 'appointment';
         phase = 'success';
         status = mode === 'VIDEO'
@@ -1070,10 +1073,11 @@ export function createParishAssistanceShell({session, client} = {}) {
           endsAt,
           contactMode: appointmentMode || appointment?.contact_mode || 'IN_PERSON'
         });
-        rejectAppointmentState(assertAppointmentClosed(created), 'PROPOSED');
+        const mode = appointmentMode || appointment?.contact_mode || 'IN_PERSON';
+        rejectAppointmentState(assertAppointmentClosed(created), 'PROPOSED', mode);
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
-        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED');
+        appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED', mode);
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment rescheduled as ${appointment.state}. No live email.`;

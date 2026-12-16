@@ -4962,6 +4962,51 @@ test('Parish assistance triage submit reload refuses a different need', async ()
   assert.equal(reads, 1);
 });
 
+test('Parish assistance triage submit reload refuses a different request', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {
+          triage_request_id: 'triage-aaaaaaaa',
+          status: 'SUBMITTED',
+          safe_contact_preference: 'in-app',
+          risk_screen: 'CLEAR',
+          faith_scope: 'CATHOLIC',
+          need_summary: 'Need a human coordinator review when a minister is available.',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async getTriage() {
+        reads += 1;
+        return {
+          triage_request_id: 'triage-other',
+          status: 'SUBMITTED',
+          safe_contact_preference: 'in-app',
+          risk_screen: 'CLEAR',
+          faith_scope: 'CATHOLIC',
+          need_summary: 'Need a human coordinator review when a minister is available.',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  const created = shell.submitTriage();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance triage submit refuses a non-Catholic scope', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

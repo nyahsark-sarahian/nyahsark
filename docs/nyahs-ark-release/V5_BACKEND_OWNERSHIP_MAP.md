@@ -179,6 +179,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Catholic image month | Catholic image month | persona HTTP 1/1 |
 | Catholic listing assist readiness | Catholic listing assist readiness | persona HTTP 1/1 |
 | Catholic catalog scope | Catholic catalog scope | persona HTTP 1/1 |
+| Catholic catalog membership count | Catholic catalog membership count | persona HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

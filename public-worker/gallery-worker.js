@@ -518,6 +518,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/legacy-count': ['GET'],
       '/api/app/catalog/legacy-item': ['GET'],
       '/api/app/catalog/public-scope': ['GET'],
+      '/api/app/catalog/membership-count': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
@@ -2150,6 +2151,7 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/catalog',
       '/api/app/catalog/legacy-count',
       '/api/app/catalog/legacy-item',
+      '/api/app/catalog/membership-count',
       '/api/app/orders/commerce-storefront',
       '/api/app/orders/ai-budget/policy',
       '/api/app/catalog/item',
@@ -2460,6 +2462,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'slug')) return null;
     if (!/^[a-z][a-z-]{2,40}$/.test(slug)) return null;
     return `?slug=${encodeURIComponent(slug)}`;
+  }
+  if (url.pathname === '/api/app/catalog/membership-count') {
+    if (params.has('storefront') && params.has('storefront_key')) return null;
+    const storefrontKey = params.get('storefront_key') || params.get('storefront');
+    if (!storefrontKey || params.getAll(params.has('storefront_key') ? 'storefront_key' : 'storefront').length !== 1) return null;
+    if ([...params.keys()].some((key) => key !== 'storefront_key' && key !== 'storefront')) return null;
+    if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
+    return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
   }
   if (url.pathname === '/api/app/orders/commerce-storefront') {
     if (params.has('storefront') && params.has('storefront_key')) return null;

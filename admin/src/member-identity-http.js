@@ -14,7 +14,7 @@ import {assertCommerceAllowed, assertPublicationAllowed} from './calibration.js'
 import {exactExecutableCommerceStorefront} from './storefront-commerce-authority.js';
 import {aiAssistCapabilities} from './ai-assist.js';
 import {publicCatalogScope} from './catalog-scope.js';
-import {CATHOLIC_STOREFRONT_ID} from './storefront.js';
+import {CATHOLIC_STOREFRONT_ID, listStorefrontMemberships} from './storefront.js';
 import {listReviewEscalations, saveReviewEscalation} from './listing-governance.js';
 import {getActiveAssessment, getAssessment, getRevisionDisclosures, saveHumanReview} from './compliance.js';
 import {aiBudgetPolicy, failAiInferenceBudget, getAiBudgetStatus, utcBudgetMonth} from './ai-budget.js';
@@ -1121,6 +1121,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
   '/api/app/catalog/public-scope',
+  '/api/app/catalog/membership-count',
   '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
@@ -1874,6 +1875,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
   '/api/app/catalog/public-scope',
+  '/api/app/catalog/membership-count',
   '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
@@ -2222,6 +2224,7 @@ const STOREFRONT_QUERY_PATHS = new Set([
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
+  '/api/app/catalog/membership-count',
   '/api/app/orders/commerce-storefront',
   '/api/app/catalog/item',
   '/api/app/catalog/tags',
@@ -3509,6 +3512,45 @@ async function dispatchMember(request, env, url) {
       slug: 'catholic-christian',
       storefront_key: 'CATHOLIC_CHRISTIAN',
       recognized: true,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/catalog/membership-count') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['storefront_key', 'storefront', 'payment_executed', 'live_email_sent']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (url.searchParams.has('storefront_key') && url.searchParams.has('storefront')) throw new HttpError(404, 'Not found');
+    if (url.searchParams.get('payment_executed') === 'true' || url.searchParams.get('live_email_sent') === 'true') {
+      throw new HttpError(400, 'Payment and live email stay off');
+    }
+    const storefrontKey = url.searchParams.get('storefront_key') || url.searchParams.get('storefront');
+    if (!storefrontKey || url.searchParams.getAll(url.searchParams.has('storefront_key') ? 'storefront_key' : 'storefront').length !== 1) {
+      throw new HttpError(400, 'Storefront is required');
+    }
+    if (storefrontKey === 'HEBREW_JEWISH' || storefrontKey === 'hebrew-jewish') {
+      throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+    }
+    if (storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') throw new HttpError(404, 'Not found');
+    let rows;
+    try {
+      rows = await listStorefrontMemberships(env.DB, 'CATHOLIC_CHRISTIAN');
+    } catch (error) {
+      if (error?.code === 'STOREFRONT_GRANT_DENIED') throw new HttpError(403, 'Hebrew/Jewish goods are not available');
+      throw error;
+    }
+    if (!Array.isArray(rows)) throw new HttpError(503, 'Catalog memberships are temporarily unavailable');
+    return publicJson({
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      membership_count: rows.length,
+      state: rows.length ? 'ready' : 'empty',
       catalog_published: false,
       payment_executed: false,
       live_email_sent: false,

@@ -1051,6 +1051,26 @@ document.getElementById('catalog-public-scope-form')?.addEventListener('submit',
   }
 });
 
+document.getElementById('catalog-membership-count-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/catalog/membership-count?storefront_key=CATHOLIC_CHRISTIAN');
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('archive-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Catholic catalog membership count opened. No title was shown and no listing was published.'
+        : (result?.error || 'The Catholic catalog membership count could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('commerce-storefront-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

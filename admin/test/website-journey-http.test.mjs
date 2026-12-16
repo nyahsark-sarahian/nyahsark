@@ -2803,6 +2803,75 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: privacyBody
   })).response.status, 409);
+  const captionBody = {
+    request_id: 'http-fam-tv-cap-0001',
+    room_id: openedRoom.payload.room_id,
+    language_code: 'en',
+    label: 'English captions',
+    track_ref: 'caption-en-sandbox'
+  };
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: invitee.token,
+    body: captionBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...captionBody, request_id: 'http-fam-tv-cap-hebr', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...captionBody, request_id: 'http-fam-tv-cap-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...captionBody, request_id: 'http-fam-tv-cap-byte', media_bytes: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...captionBody, photo: 'room.jpg'}
+  })).response.status, 400);
+  const caption = await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: captionBody
+  });
+  assert.equal(caption.response.status, 201);
+  assert.equal(caption.payload.room_id, openedRoom.payload.room_id);
+  assert.equal(caption.payload.language_code, 'en');
+  assert.equal(caption.payload.label, 'English captions');
+  assert.equal(caption.payload.status, 'PUBLISHED');
+  assert.equal(caption.payload.media_bytes_stored, false);
+  assert.equal(caption.payload.photo_attached, false);
+  assert.equal(caption.payload.live_email_sent, false);
+  assert.equal(caption.payload.idempotent, false);
+  assert.equal(typeof caption.payload.caption_track_id, 'string');
+  assert.equal(JSON.stringify(caption.payload).includes('price'), false);
+  assert.equal(JSON.stringify(caption.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(caption.payload).includes('track_ref'), false);
+  assert.equal(JSON.stringify(caption.payload).includes('caption-en-sandbox'), false);
+  const captionReplay = await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: captionBody
+  });
+  assert.equal(captionReplay.response.status, 200);
+  assert.equal(captionReplay.payload.caption_track_id, caption.payload.caption_track_id);
+  assert.equal(captionReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: ownerToken,
+    body: captionBody
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: contributor.token,
+    body: {...captionBody, request_id: 'http-fam-tv-cap-0002'}
+  })).response.status, 409);
   const closeBody = {
     request_id: 'http-fam-tv-close-001',
     room_id: openedRoom.payload.room_id
@@ -2957,7 +3026,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(privacyRead.payload.live_recording_executed, false);
   assert.equal(privacyRead.payload.photo_attached, false);
   assert.equal(privacyRead.payload.live_email_sent, false);
-  assert.deepEqual(privacyRead.payload.captions, []);
+  assert.equal(privacyRead.payload.captions.length, 1);
+  assert.equal(privacyRead.payload.captions[0].language_code, 'en');
+  assert.equal(privacyRead.payload.captions[0].label, 'English captions');
+  assert.equal(privacyRead.payload.captions[0].status, 'PUBLISHED');
+  assert.equal(privacyRead.payload.captions[0].caption_track_id, caption.payload.caption_track_id);
+  assert.equal('track_ref' in privacyRead.payload.captions[0], false);
   assert.equal(JSON.stringify(privacyRead.payload).includes('price'), false);
   assert.equal(JSON.stringify(privacyRead.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(privacyRead.payload).includes('track_ref'), false);

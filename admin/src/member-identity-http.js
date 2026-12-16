@@ -13,7 +13,11 @@ import {
   removeFamilyTvRoomHousehold,
   requestFamilyTvRoomJoin
 } from './familyties-tv-room-service.js';
-import {getFamilyTvRoomPrivacy, setFamilyTvRoomPrivacy} from './familyties-tv-privacy-service.js';
+import {
+  getFamilyTvRoomPrivacy,
+  publishFamilyTvRoomCaption,
+  setFamilyTvRoomPrivacy
+} from './familyties-tv-privacy-service.js';
 import {
   createMyWorksEducationalResource,
   listMyWorksEducationalResources
@@ -1157,6 +1161,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms/close',
   '/api/app/family/tv/rooms/remove',
   '/api/app/family/tv/rooms/privacy',
+  '/api/app/family/tv/rooms/captions',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
@@ -5189,6 +5194,45 @@ async function dispatchMember(request, env, url) {
       recording_default_off: true,
       recording_active: false,
       live_recording_executed: false,
+      photo_attached: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms/captions') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV caption body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'room_id', 'language_code', 'label', 'track_ref',
+      'storefront_key', 'storefront', 'live_email_sent', 'media_bytes'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV caption field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (body.media_bytes === true) throw new HttpError(400, 'Caption media bytes are not stored');
+    const result = await publishFamilyTvRoomCaption(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      languageCode: body.language_code,
+      label: body.label,
+      trackRef: body.track_ref,
+      mediaBytes: false
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      caption_track_id: result.caption_track_id,
+      room_id: result.room_id,
+      language_code: result.language_code,
+      label: result.label,
+      status: result.status,
+      media_bytes_stored: false,
       photo_attached: false,
       live_email_sent: false,
       idempotent: result.idempotent === true

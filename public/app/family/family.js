@@ -1215,6 +1215,35 @@ document.getElementById('family-tv-privacy-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('family-tv-caption-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  renderJourneyState('loading', 'Publishing TV caption…');
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/tv/rooms/captions', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('family-tv-caption'),
+        room_id: form.elements.room_id.value,
+        language_code: form.elements.language_code.value,
+        label: form.elements.label.value,
+        track_ref: form.elements.track_ref.value
+      })
+    });
+    if (!requireSession(response, payload)) return;
+    const panel = document.getElementById('space-result');
+    if (!response.ok) {
+      paintSurface(panel, 'error', payload?.error || 'The caption could not be published.');
+      return;
+    }
+    paintSurface(panel, 'ready', 'Caption published. No caption file was stored and no email was sent.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

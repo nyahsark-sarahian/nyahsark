@@ -125,6 +125,23 @@
       </label>
       <button class="button" type="submit">Read privacy</button>
     </form>
+    <form id="family-tv-caption-form" class="panel">
+      <h2>Publish a TV caption</h2>
+      <p>Host only, while the room is open. Stores a caption label. No caption file is stored and no email is sent.</p>
+      <label>Room
+        <input name="room_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Language
+        <input name="language_code" type="text" required minlength="2" maxlength="16" value="en" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Label
+        <input name="label" type="text" required maxlength="120" autocomplete="off">
+      </label>
+      <label>Track reference
+        <input name="track_ref" type="text" required maxlength="200" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Publish caption</button>
+    </form>
     <form id="family-space-form" class="panel">
       <h2>Start a family space</h2>
       <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>

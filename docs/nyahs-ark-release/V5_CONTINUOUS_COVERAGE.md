@@ -250,6 +250,7 @@
 | Portfolio consent command read | Portfolio consent command read | LOCAL_TESTED |
 | Benefits resource command read | Benefits resource command read | LOCAL_TESTED |
 | Benefits referral command read | Benefits referral command read | LOCAL_TESTED |
+| Support grant command read | Support grant command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

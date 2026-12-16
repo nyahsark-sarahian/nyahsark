@@ -664,6 +664,14 @@
       <h2>Support grants</h2>
       <p id="support-grant-list-copy" data-surface-copy>No support grant is listed. Live email stays off. Identity verification stays disabled.</p>
     </section>
+    <form id="support-grant-command-read-form" class="panel">
+      <h2>Read a support grant command</h2>
+      <p>Owner only. Reads a sandbox grant that was already recorded. A revoke, a benefits resource, a portfolio item, and a recognition stay off this read. The grant, participant, and subject stay hidden. Faith is not inferred and no email is sent. The grant list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read grant command</button>
+    </form>
     <section id="support-grant-history" class="panel" data-state="empty">
       <h2>Support grant</h2>
       <p id="support-grant-history-copy" data-surface-copy>No support grant is open. Live email stays off.</p>

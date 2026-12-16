@@ -10906,6 +10906,48 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: maker.token}
   );
   assert.equal(grantDetail.response.status, 200);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-maker', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-revoke-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-ben-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-pfo-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-rec-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readGrant = await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001', {token: ownerToken});
+  assert.equal(readGrant.response.status, 200);
+  assert.equal(readGrant.payload.found, true);
+  assert.equal(readGrant.payload.status, 'ACTIVE');
+  assert.equal(readGrant.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readGrant.payload.live_email_sent, false);
+  assert.equal(readGrant.payload.faith_inferred, false);
+  assert.equal(readGrant.payload.photo_attached, false);
+  assert.equal(readGrant.payload.payment_executed, false);
+  assert.equal(readGrant.payload.catalog_published, false);
+  assert.equal(readGrant.payload.theology_decided, false);
+  assert.equal('grant_id' in readGrant.payload, false);
+  assert.equal('participant_id' in readGrant.payload, false);
+  assert.equal('support_subject' in readGrant.payload, false);
+  assert.equal('content_hash' in readGrant.payload, false);
+  assert.equal(JSON.stringify(readGrant.payload).includes(granted.payload.grant_id), false);
+  assert.equal(JSON.stringify(readGrant.payload).includes(profileDetail.payload.participant.participant_id), false);
+  assert.equal(JSON.stringify(readGrant.payload).includes('coach-subject-0001'), false);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-artisan-sgr-query',
+      participant_id: profileDetail.payload.participant.participant_id,
+      support_subject: 'coach-subject-0001'
+    }
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-query', {token: ownerToken})).response.status, 404);
+  const grantsStill = await call(env, '/api/app/artisan/support-grants', {token: maker.token});
+  assert.equal(grantsStill.response.status, 200);
+  assert.equal(grantsStill.payload.items[0].grant_id, granted.payload.grant_id);
   const sentMessage = await call(env, '/api/app/artisan/support-messages', {
     method: 'POST',
     token: ownerToken,
@@ -10951,6 +10993,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(revokedGrant.response.status, 201);
   assert.equal(revokedGrant.payload.status, 'REVOKED');
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-revoke-0001', {token: ownerToken})).response.status, 404);
+  const grantCommandStill = await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001', {token: ownerToken});
+  assert.equal(grantCommandStill.response.status, 200);
+  assert.equal(grantCommandStill.payload.status, 'ACTIVE');
   assert.equal(revokedGrant.payload.live_email_sent, false);
   assert.equal((await call(env, '/api/app/artisan/support-grants/revoke?foo=1', {
     method: 'POST',

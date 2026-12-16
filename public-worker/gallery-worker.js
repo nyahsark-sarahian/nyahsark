@@ -3602,6 +3602,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(referralId)) return null;
     return `?referral_id=${encodeURIComponent(referralId)}`;
   }
+  if (url.pathname === '/api/app/artisan/support-grants') {
+    if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
   if (url.pathname === '/api/app/artisan/support-grant') {
     const grantId = params.get('grant_id');
     if (!grantId || params.getAll('grant_id').length !== 1) return null;

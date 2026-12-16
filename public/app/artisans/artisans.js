@@ -694,6 +694,27 @@ document.getElementById('referral-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('support-grant-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/support-grants?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('support-grant-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support grant command read. The grant, participant, and subject stay hidden. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The support grant could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadSupportGrantList() {
   const panel = document.getElementById('support-grant-list');
   paintSurface(panel, 'loading', 'Loading support grants…');

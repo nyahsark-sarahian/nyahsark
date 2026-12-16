@@ -16491,6 +16491,59 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       catholic_attestation: true
     }
   })).response.status, 404);
+  const storedContractorCommand = await env.DB.prepare(
+    'SELECT action, result_json FROM contractor_qualification_commands WHERE request_id=?'
+  ).bind('http-contractor-0001').first();
+  assert.equal(storedContractorCommand.action, 'APPLY');
+  assert.equal(JSON.parse(storedContractorCommand.result_json).status, 'APPLIED');
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=missing-contractor-application', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications?request_id=http-contractor-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0004', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0005', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-vault-ip-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const buyerSubject = sqlite.prepare("SELECT account_subject FROM member_accounts WHERE handle='http-ctr-buyer'").get().account_subject;
+  const readContractorCommand = await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001', {token: ownerToken});
+  assert.equal(readContractorCommand.response.status, 200);
+  assert.equal(readContractorCommand.payload.found, true);
+  assert.equal(readContractorCommand.payload.status, 'APPLIED');
+  assert.equal(readContractorCommand.payload.kyc_live, false);
+  assert.equal(readContractorCommand.payload.payments_enabled, false);
+  assert.equal(readContractorCommand.payload.file_uploaded, false);
+  assert.equal(readContractorCommand.payload.live_storage, false);
+  assert.equal(readContractorCommand.payload.emergency_dispatch, false);
+  assert.equal(readContractorCommand.payload.identity_verified, false);
+  assert.equal(readContractorCommand.payload.live_email_sent, false);
+  assert.equal(readContractorCommand.payload.faith_inferred, false);
+  assert.equal(readContractorCommand.payload.photo_attached, false);
+  assert.equal(readContractorCommand.payload.payment_executed, false);
+  assert.equal(readContractorCommand.payload.catalog_published, false);
+  assert.equal(readContractorCommand.payload.mark_paid, false);
+  assert.equal(readContractorCommand.payload.theology_decided, false);
+  assert.equal(readContractorCommand.payload.application_id, undefined);
+  assert.equal(readContractorCommand.payload.account_id, undefined);
+  assert.equal(readContractorCommand.payload.account_subject, undefined);
+  assert.equal(readContractorCommand.payload.display_name, undefined);
+  assert.equal(readContractorCommand.payload.seller_type, undefined);
+  assert.equal(readContractorCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(readContractorCommand.payload).includes(contractorApplied.payload.application_id), false);
+  assert.equal(JSON.stringify(readContractorCommand.payload).includes(buyerSubject), false);
+  assert.equal(JSON.stringify(readContractorCommand.payload).includes('HTTP Merchant'), false);
+  assert.equal(JSON.stringify(readContractorCommand.payload).includes('MERCHANT'), false);
+  assert.equal(JSON.stringify(readContractorCommand.payload).includes('DRAFT'), false);
+  const contractorListStill = await call(env, '/api/app/contractor/applications', {token: buyer.token});
+  assert.equal(contractorListStill.response.status, 200);
+  assert.equal(contractorListStill.payload.state, 'ready');
   const makerContractor = await call(env, '/api/app/contractor/applications', {
     method: 'POST',
     token: maker.token,
@@ -16551,6 +16604,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(contractorStorefront.payload.self, true);
   assert.equal('account_subject' in contractorStorefront.payload, false);
   assert.equal(contractorStorefront.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal((await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-sft-0001', {token: ownerToken})).response.status, 404);
+  const applicationCommandAfterStorefront = await call(env, '/api/app/contractor/applications/command?request_id=http-contractor-0001', {token: ownerToken});
+  assert.equal(applicationCommandAfterStorefront.response.status, 200);
+  assert.equal(applicationCommandAfterStorefront.payload.status, 'APPLIED');
+  assert.equal(applicationCommandAfterStorefront.payload.kyc_live, false);
+  assert.equal(applicationCommandAfterStorefront.payload.payments_enabled, false);
+  assert.equal(JSON.stringify(applicationCommandAfterStorefront.payload).includes('DRAFT'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterStorefront.payload).includes('HTTP Merchant'), false);
+  assert.equal(JSON.stringify(applicationCommandAfterStorefront.payload).includes('HTTP Shop'), false);
   const storefrontDetail = await call(
     env,
     `/api/app/contractor/storefront?storefront_id=${contractorStorefront.payload.storefront_id}`,

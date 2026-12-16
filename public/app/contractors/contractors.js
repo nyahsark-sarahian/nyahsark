@@ -1,9 +1,53 @@
-import {authorizedJson, paintSurface, renderJourneyState, requestId, requireSession} from '../journey.js';
+import {authorizedJson, paintSurface, renderJourneyState, requireSession} from '../journey.js';
+import {createSandboxContractorApplicationClient} from './sandbox-contractor-application.js';
+import {createSandboxContractorStorefrontClient} from './sandbox-contractor-storefront.js';
+import {createSandboxContractorListingClient} from './sandbox-contractor-listing.js';
+import {createSandboxContractorCustomizationClient} from './sandbox-contractor-customization.js';
+import {createSandboxContractorAvailabilityClient} from './sandbox-contractor-availability.js';
+
+const DRAFT_NOTICE = 'Draft review only. Publishing, photographs, pricing, identity verification, and payments remain disabled.';
+const APPLICATION_RECOVERY_MESSAGE = 'The contractor application could not be confirmed. Choose Save sandbox application again with the same details on this open page to recover the original request safely.';
+const APPLICATION_REFRESH_MESSAGE = 'The contractor application was confirmed, but the workspace could not be refreshed. The confirmed application remains shown below; reload this page to refresh the workspace.';
+const STOREFRONT_RECOVERY_MESSAGE = 'The contractor storefront could not be confirmed. Choose Save sandbox storefront again with the same details on this open page to recover the original request safely.';
+const STOREFRONT_REFRESH_MESSAGE = 'The contractor storefront was confirmed, but the workspace could not be refreshed. The confirmed storefront remains shown below; reload this page to refresh the workspace.';
+const LISTING_RECOVERY_MESSAGE = 'The product description could not be confirmed. Choose Save sandbox description again with the same details on this open page to recover the original request safely.';
+const LISTING_REFRESH_MESSAGE = 'The product description was confirmed, but the workspace could not be refreshed. The confirmed description remains shown below; reload this page to refresh the workspace.';
+const CUSTOMIZATION_RECOVERY_MESSAGE = 'The customization offer could not be confirmed. Choose Save sandbox customization again with the same details on this open page to recover the original request safely.';
+const CUSTOMIZATION_REFRESH_MESSAGE = 'The customization offer was confirmed, but the workspace could not be refreshed. The confirmed offer remains shown below; reload this page to refresh the workspace.';
+const AVAILABILITY_RECOVERY_MESSAGE = 'The availability note could not be confirmed. Choose Save sandbox availability again with the same details on this open page to recover the original request safely.';
+const AVAILABILITY_REFRESH_MESSAGE = 'The availability note was confirmed, but the workspace could not be refreshed. The confirmed availability remains shown below; reload this page to refresh the workspace.';
 
 const storefrontForm = document.getElementById('storefront-form');
 const listingForm = document.getElementById('listing-form');
 const customizationForm = document.getElementById('customization-form');
 const availabilityForm = document.getElementById('availability-form');
+const sandboxContractorApplicationClient = createSandboxContractorApplicationClient({request: authorizedJson});
+const sandboxContractorStorefrontClient = createSandboxContractorStorefrontClient({request: authorizedJson});
+const sandboxContractorListingClient = createSandboxContractorListingClient({request: authorizedJson});
+const sandboxContractorCustomizationClient = createSandboxContractorCustomizationClient({request: authorizedJson});
+const sandboxContractorAvailabilityClient = createSandboxContractorAvailabilityClient({request: authorizedJson});
+
+function applicationReceiptCopy(receipt) {
+  return `${receipt.display_name} (${receipt.seller_type}, ${receipt.status}). ${DRAFT_NOTICE} Catholic attestation yes. Live KYC no. Live payment no. Hebrew inventory no. Faith inferred no.`;
+}
+
+function storefrontReceiptCopy(receipt) {
+  return `${receipt.display_name} (/${receipt.slug}, ${receipt.status}). ${DRAFT_NOTICE} Published no. Live KYC no. Live payment no. Hebrew inventory no. Faith inferred no.`;
+}
+
+function listingReceiptCopy(receipt) {
+  return `${receipt.title} (${receipt.status}). ${receipt.body} ${DRAFT_NOTICE} Published no. Photo uploaded no. Price set no. File uploaded no. Live KYC no. Live payment no. Hebrew inventory no. Faith inferred no.`;
+}
+
+function customizationReceiptCopy(receipt) {
+  const lead = receipt.lead_time_days == null ? 'no lead time' : `${receipt.lead_time_days} days`;
+  return `${receipt.summary} (${receipt.status}, ${lead}). ${DRAFT_NOTICE} Published no. Photo uploaded no. Price set no. File uploaded no. Live KYC no. Live payment no. Hebrew inventory no. Faith inferred no.`;
+}
+
+function availabilityReceiptCopy(receipt) {
+  const note = receipt.note == null ? 'No private note.' : receipt.note;
+  return `${receipt.availability_status} (${receipt.status}). ${note} ${DRAFT_NOTICE} Published no. Photo uploaded no. Price set no. File uploaded no. Stock counts off. Live KYC no. Live payment no. Hebrew inventory no. Faith inferred no.`;
+}
 
 async function openApplication(applicationId) {
   const panel = document.getElementById('application-result');
@@ -19,7 +63,7 @@ async function openApplication(applicationId) {
   paintSurface(
     panel,
     'ready',
-    `${detail.payload.display_name} (${detail.payload.seller_type}, ${detail.payload.status}). Counsel copy: ${detail.payload.counsel_copy}. Live KYC no. Live payment no. Faith is never inferred.`
+    `${detail.payload.display_name} (${detail.payload.seller_type}, ${detail.payload.status}). ${DRAFT_NOTICE} Faith is never inferred.`
   );
 }
 
@@ -37,7 +81,7 @@ async function openStorefront(storefrontId) {
   paintSurface(
     panel,
     'ready',
-    `${detail.payload.display_name} (/${detail.payload.slug}, ${detail.payload.status}). Counsel copy: ${detail.payload.counsel_copy}. Published no. Live KYC no. Live payment no.`
+    `${detail.payload.display_name} (/${detail.payload.slug}, ${detail.payload.status}). ${DRAFT_NOTICE}`
   );
 }
 
@@ -55,7 +99,7 @@ async function openListing(listingId) {
   paintSurface(
     panel,
     'ready',
-    `${detail.payload.title} (${detail.payload.status}). ${detail.payload.body} Counsel copy: ${detail.payload.counsel_copy}. Photo no. Price no. Live KYC no. Live payment no.`
+    `${detail.payload.title} (${detail.payload.status}). ${detail.payload.body} ${DRAFT_NOTICE}`
   );
 }
 
@@ -74,7 +118,7 @@ async function openCustomization(customizationId) {
   paintSurface(
     panel,
     'ready',
-    `${detail.payload.summary} (${detail.payload.status}, ${lead}). Counsel copy: ${detail.payload.counsel_copy}. Photo no. Price no. Live KYC no. Live payment no.`
+    `${detail.payload.summary} (${detail.payload.status}, ${lead}). ${DRAFT_NOTICE}`
   );
 }
 
@@ -95,7 +139,7 @@ async function loadCustomizations() {
     listPanel,
     'ready',
     items.map((item) => `${item.summary} (${item.status})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+      + `. ${DRAFT_NOTICE}`
   );
   if (items[0]?.customization_id) await openCustomization(items[0].customization_id);
 }
@@ -114,7 +158,7 @@ async function openAvailability(availabilityId) {
   paintSurface(
     panel,
     'ready',
-    `${detail.payload.availability_status} (${detail.payload.status}). Counsel copy: ${detail.payload.counsel_copy}. Photo no. Price no. Stock no. Live KYC no. Live payment no.`
+    `${detail.payload.availability_status} (${detail.payload.status}). ${DRAFT_NOTICE} Stock counts remain private.`
   );
 }
 
@@ -135,7 +179,7 @@ async function loadAvailability() {
     listPanel,
     'ready',
     items.map((item) => `${item.availability_status} (${item.status})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no. Stock no.'
+      + `. ${DRAFT_NOTICE} Stock counts remain private.`
   );
   if (items[0]?.availability_id) await openAvailability(items[0].availability_id);
 }
@@ -157,7 +201,7 @@ async function loadListings() {
     listPanel,
     'ready',
     items.map((item) => `${item.title} (${item.status})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Photo no. Price no.'
+      + `. ${DRAFT_NOTICE}`
   );
   if (items[0]?.listing_id) await openListing(items[0].listing_id);
   return items;
@@ -180,7 +224,7 @@ async function loadStorefronts(applicationId) {
     listPanel,
     'ready',
     items.map((item) => `${item.display_name} (/${item.slug}, ${item.status})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Published no. Live KYC no. Live payment no.'
+      + `. ${DRAFT_NOTICE}`
   );
   if (items[0]?.storefront_id) await openStorefront(items[0].storefront_id);
 }
@@ -231,7 +275,7 @@ async function loadWorkspace() {
     listPanel,
     'ready',
     items.map((item) => `${item.display_name} (${item.seller_type}, ${item.status})`).join('; ')
-      + '. Counsel copy is COUNSEL_COPY_PLACEHOLDER. Live KYC no. Live payment no.'
+      + `. ${DRAFT_NOTICE}`
   );
   renderJourneyState(
     'ready',
@@ -259,111 +303,261 @@ async function loadWorkspace() {
   await loadAvailability();
 }
 
+document.getElementById('application-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/applications/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('application-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor application command read. The application, account, display name, and seller type stay hidden. Live KYC stays off. Payments stay off. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The contractor application command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const form = document.getElementById('application-form');
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(form);
-  const {response, payload} = await authorizedJson('/api/app/contractor/applications', {
-    method: 'POST',
-    body: JSON.stringify({
-      request_id: requestId('contractor-apply'),
-      display_name: String(data.get('display_name') || ''),
-      seller_type: String(data.get('seller_type') || ''),
-      catholic_attestation: data.get('catholic_attestation') === 'on'
-    })
-  });
-  if (!requireSession(response, payload)) return;
-  if (!response.ok) {
-    renderJourneyState('error', payload?.error || 'The contractor application could not be saved.');
-    return;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const outcome = await sandboxContractorApplicationClient.submit(
+      String(data.get('display_name') || ''),
+      String(data.get('seller_type') || ''),
+      data.get('catholic_attestation') === 'on'
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      const message = 'Enter a valid display name, seller type, and Catholic marketplace attestation.';
+      paintSurface(document.getElementById('application-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.payload?.error || 'The contractor application could not be saved.';
+      paintSurface(document.getElementById('application-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('application-result'), 'error', APPLICATION_RECOVERY_MESSAGE);
+      renderJourneyState('error', APPLICATION_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = applicationReceiptCopy(outcome.receipt);
+    paintSurface(document.getElementById('application-result'), 'ready', confirmed);
+    try {
+      await loadWorkspace();
+      paintSurface(document.getElementById('application-result'), 'ready', confirmed);
+    } catch {
+      paintSurface(document.getElementById('application-result'), 'ready', confirmed);
+      renderJourneyState('error', APPLICATION_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('application-result'), 'error', APPLICATION_RECOVERY_MESSAGE);
+    renderJourneyState('error', APPLICATION_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
   }
-  await loadWorkspace();
-  if (payload.application_id) await openApplication(payload.application_id);
 });
 
 storefrontForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(storefrontForm);
-  const {response, payload} = await authorizedJson('/api/app/contractor/storefronts', {
-    method: 'POST',
-    body: JSON.stringify({
-      request_id: requestId('contractor-storefront'),
-      application_id: String(data.get('application_id') || ''),
-      display_name: String(data.get('display_name') || ''),
-      slug: String(data.get('slug') || '')
-    })
-  });
-  if (!requireSession(response, payload)) return;
-  if (!response.ok) {
-    renderJourneyState('error', payload?.error || 'The contractor storefront could not be saved.');
-    return;
+  const button = storefrontForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const outcome = await sandboxContractorStorefrontClient.submit(
+      String(data.get('application_id') || ''),
+      String(data.get('display_name') || ''),
+      String(data.get('slug') || '')
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      const message = 'Enter a valid application, storefront display name, and lowercase storefront slug.';
+      paintSurface(document.getElementById('storefront-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.payload?.error || 'The contractor storefront could not be saved.';
+      paintSurface(document.getElementById('storefront-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('storefront-result'), 'error', STOREFRONT_RECOVERY_MESSAGE);
+      renderJourneyState('error', STOREFRONT_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = storefrontReceiptCopy(outcome.receipt);
+    paintSurface(document.getElementById('storefront-result'), 'ready', confirmed);
+    try {
+      await loadWorkspace();
+      paintSurface(document.getElementById('storefront-result'), 'ready', confirmed);
+    } catch {
+      paintSurface(document.getElementById('storefront-result'), 'ready', confirmed);
+      renderJourneyState('error', STOREFRONT_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('storefront-result'), 'error', STOREFRONT_RECOVERY_MESSAGE);
+    renderJourneyState('error', STOREFRONT_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
   }
-  await loadWorkspace();
-  if (payload.storefront_id) await openStorefront(payload.storefront_id);
 });
 
 listingForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(listingForm);
-  const {response, payload} = await authorizedJson('/api/app/contractor/listings', {
-    method: 'POST',
-    body: JSON.stringify({
-      request_id: requestId('contractor-listing'),
-      storefront_id: String(data.get('storefront_id') || ''),
-      title: String(data.get('title') || ''),
-      body: String(data.get('body') || '')
-    })
-  });
-  if (!requireSession(response, payload)) return;
-  if (!response.ok) {
-    renderJourneyState('error', payload?.error || 'The product description could not be saved.');
-    return;
+  const button = listingForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const outcome = await sandboxContractorListingClient.submit(
+      String(data.get('storefront_id') || ''),
+      String(data.get('title') || ''),
+      String(data.get('body') || '')
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      const message = 'Enter a valid storefront, product title, and private draft description.';
+      paintSurface(document.getElementById('listing-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.payload?.error || 'The product description could not be saved.';
+      paintSurface(document.getElementById('listing-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('listing-result'), 'error', LISTING_RECOVERY_MESSAGE);
+      renderJourneyState('error', LISTING_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = listingReceiptCopy(outcome.receipt);
+    paintSurface(document.getElementById('listing-result'), 'ready', confirmed);
+    try {
+      await loadWorkspace();
+      paintSurface(document.getElementById('listing-result'), 'ready', confirmed);
+    } catch {
+      paintSurface(document.getElementById('listing-result'), 'ready', confirmed);
+      renderJourneyState('error', LISTING_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('listing-result'), 'error', LISTING_RECOVERY_MESSAGE);
+    renderJourneyState('error', LISTING_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
   }
-  await loadWorkspace();
-  if (payload.listing_id) await openListing(payload.listing_id);
 });
 
 customizationForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(customizationForm);
-  const leadTime = String(data.get('lead_time_days') || '').trim();
-  const {response, payload} = await authorizedJson('/api/app/contractor/customizations', {
-    method: 'POST',
-    body: JSON.stringify({
-      request_id: requestId('contractor-customization'),
-      listing_id: String(data.get('listing_id') || ''),
-      summary: String(data.get('summary') || ''),
-      lead_time_days: leadTime ? Number(leadTime) : undefined
-    })
-  });
-  if (!requireSession(response, payload)) return;
-  if (!response.ok) {
-    renderJourneyState('error', payload?.error || 'The customization offer could not be saved.');
-    return;
+  const button = customizationForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const outcome = await sandboxContractorCustomizationClient.submit(
+      String(data.get('listing_id') || ''),
+      String(data.get('summary') || ''),
+      String(data.get('lead_time_days') || '')
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      const message = 'Enter a valid listing, customization summary, and optional lead time from 1 to 365 days.';
+      paintSurface(document.getElementById('customization-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.payload?.error || 'The customization offer could not be saved.';
+      paintSurface(document.getElementById('customization-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('customization-result'), 'error', CUSTOMIZATION_RECOVERY_MESSAGE);
+      renderJourneyState('error', CUSTOMIZATION_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = customizationReceiptCopy(outcome.receipt);
+    paintSurface(document.getElementById('customization-result'), 'ready', confirmed);
+    try {
+      await loadWorkspace();
+      paintSurface(document.getElementById('customization-result'), 'ready', confirmed);
+    } catch {
+      paintSurface(document.getElementById('customization-result'), 'ready', confirmed);
+      renderJourneyState('error', CUSTOMIZATION_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('customization-result'), 'error', CUSTOMIZATION_RECOVERY_MESSAGE);
+    renderJourneyState('error', CUSTOMIZATION_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
   }
-  await loadWorkspace();
-  if (payload.customization_id) await openCustomization(payload.customization_id);
 });
 
 availabilityForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(availabilityForm);
-  const {response, payload} = await authorizedJson('/api/app/contractor/availabilities', {
-    method: 'POST',
-    body: JSON.stringify({
-      request_id: requestId('contractor-availability'),
-      listing_id: String(data.get('listing_id') || ''),
-      availability_status: String(data.get('availability_status') || ''),
-      note: String(data.get('note') || '')
-    })
-  });
-  if (!requireSession(response, payload)) return;
-  if (!response.ok) {
-    renderJourneyState('error', payload?.error || 'The availability note could not be saved.');
-    return;
+  const button = availabilityForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const outcome = await sandboxContractorAvailabilityClient.submit(
+      String(data.get('listing_id') || ''),
+      String(data.get('availability_status') || ''),
+      String(data.get('note') || '')
+    );
+    if (outcome.state === 'stale') return;
+    if (outcome.state === 'correction') {
+      const message = 'Enter a valid listing, availability label, and optional private note.';
+      paintSurface(document.getElementById('availability-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state === 'rejected') {
+      if (!requireSession(outcome.response, outcome.payload)) return;
+      const message = outcome.payload?.error || 'The availability note could not be saved.';
+      paintSurface(document.getElementById('availability-result'), 'error', message);
+      renderJourneyState('error', message);
+      return;
+    }
+    if (outcome.state !== 'confirmed') {
+      paintSurface(document.getElementById('availability-result'), 'error', AVAILABILITY_RECOVERY_MESSAGE);
+      renderJourneyState('error', AVAILABILITY_RECOVERY_MESSAGE);
+      return;
+    }
+    const confirmed = availabilityReceiptCopy(outcome.receipt);
+    paintSurface(document.getElementById('availability-result'), 'ready', confirmed);
+    try {
+      await loadWorkspace();
+      paintSurface(document.getElementById('availability-result'), 'ready', confirmed);
+    } catch {
+      paintSurface(document.getElementById('availability-result'), 'ready', confirmed);
+      renderJourneyState('error', AVAILABILITY_REFRESH_MESSAGE);
+    }
+  } catch {
+    paintSurface(document.getElementById('availability-result'), 'error', AVAILABILITY_RECOVERY_MESSAGE);
+    renderJourneyState('error', AVAILABILITY_RECOVERY_MESSAGE);
+  } finally {
+    button.disabled = false;
   }
-  await loadWorkspace();
-  if (payload.availability_id) await openAvailability(payload.availability_id);
 });
 
 loadWorkspace();

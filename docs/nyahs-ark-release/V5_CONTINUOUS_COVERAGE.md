@@ -293,6 +293,7 @@
 | Vault backup check read | Vault backup check read | LOCAL_TESTED |
 | Vault search index read | Vault search index read | LOCAL_TESTED |
 | Vault IP command read | Vault IP command read | LOCAL_TESTED |
+| Contractor application command read | Contractor application command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

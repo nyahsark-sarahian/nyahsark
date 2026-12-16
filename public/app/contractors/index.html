@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="description" content="Sandbox Catholic contractor qualification. Live KYC and live payment stay off. Counsel copy is a placeholder.">
+  <meta name="description" content="Catholic contractor qualification workspace for draft applications, human review, and safely staged storefront listings.">
   <title>Contractor qualification | Nyah's Ark</title>
   <link rel="icon" href="/nyahs-ark-logo.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="/site.css?v=20261121-letter-gradient">
@@ -24,7 +24,7 @@
   <main id="workspace" class="wrap app-shell">
     <p class="eyebrow">Concept 07 · Sandbox qualification</p>
     <h1>Contractor qualification</h1>
-    <p class="help">Register as an independent Catholic merchant or artist. This is sandbox only. Live KYC is off. Live payment is off. Counsel copy is the explicit placeholder COUNSEL_COPY_PLACEHOLDER. Faith is never inferred. Hebrew/Jewish goods are not invented.</p>
+    <p class="help">Register as an independent Catholic merchant or artist. This workspace creates draft applications and listings only; identity verification, publishing, and payments remain disabled until review. It does not provide legal advice. Faith is never inferred, and Hebrew/Jewish goods are not invented.</p>
     <p id="app-status" class="catalog-status" data-state="loading" role="status" aria-live="polite">Loading contractor qualification…</p>
     <div id="app-loading" class="state-panel" data-app-state="loading">Loading contractor qualification…</div>
     <div id="app-empty" class="state-panel" hidden data-app-state="empty"></div>
@@ -36,7 +36,8 @@
     </section>
     <form id="application-form" class="panel">
       <h2>Apply as Catholic merchant or artist</h2>
-      <p>Sandbox application only. Status stays APPLIED. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <p>Your application remains in APPLIED status for human review. It does not enable sales or payments and is not legal advice.</p>
+      <p id="contractor-application-recovery">If confirmation is lost, choose Save sandbox application again with the same display name, seller type, and attestation on this open page. The same in-memory request is retried; no live KYC, publishing, or payment is enabled.</p>
       <label>Display name
         <input name="display_name" type="text" required minlength="1" maxlength="160">
       </label>
@@ -50,7 +51,15 @@
         <input name="catholic_attestation" type="checkbox" required>
         I attest this application is for the Catholic/Christian marketplace. Faith is never inferred from my name.
       </label>
-      <button class="button" type="submit">Save sandbox application</button>
+      <button class="button" type="submit" aria-describedby="contractor-application-recovery" aria-controls="application-result">Save sandbox application</button>
+    </form>
+    <form id="application-command-read-form" class="panel">
+      <h2>Read an application command</h2>
+      <p>Owner only. Reads a sandbox contractor application that was already recorded. The application list stays a list. The application, account, display name, and seller type stay hidden. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read application command</button>
     </form>
     <section id="application-result" class="panel" data-state="empty">
       <h2>Application</h2>
@@ -62,7 +71,8 @@
     </section>
     <form id="storefront-form" class="panel" hidden>
       <h2>Create an individual storefront</h2>
-      <p>Sandbox DRAFT only. Not published. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <p>This creates a private DRAFT storefront for review. It is not published, does not enable payments, and is not legal advice.</p>
+      <p id="contractor-storefront-recovery">If confirmation is lost, choose Save sandbox storefront again with the same application, display name, and slug on this open page. The same in-memory request is retried; publishing, live KYC, and payment remain disabled.</p>
       <input name="application_id" type="hidden" required>
       <label>Display name
         <input name="display_name" type="text" required minlength="1" maxlength="160">
@@ -70,7 +80,7 @@
       <label>Slug
         <input name="slug" type="text" required minlength="3" maxlength="48" pattern="[a-z][a-z0-9-]{2,47}" title="Lowercase letters, numbers, and hyphens">
       </label>
-      <button class="button" type="submit">Save sandbox storefront</button>
+      <button class="button" type="submit" aria-describedby="contractor-storefront-recovery" aria-controls="storefront-result">Save sandbox storefront</button>
     </form>
     <section id="storefront-result" class="panel" data-state="empty">
       <h2>Storefront</h2>
@@ -82,7 +92,8 @@
     </section>
     <form id="listing-form" class="panel" hidden>
       <h2>List and describe a product</h2>
-      <p>Sandbox DRAFT only. No photograph. No price. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <p>This creates a private DRAFT description for review. Photographs, pricing, publishing, and payments remain disabled.</p>
+      <p id="contractor-listing-recovery">If confirmation is lost, choose Save sandbox description again with the same storefront, title, and description on this open page. The same in-memory request is retried; photographs, pricing, publishing, and payment remain disabled.</p>
       <input name="storefront_id" type="hidden" required>
       <label>Title
         <input name="title" type="text" required minlength="1" maxlength="160">
@@ -90,7 +101,7 @@
       <label>Description
         <textarea name="body" required minlength="1" maxlength="2000" rows="4"></textarea>
       </label>
-      <button class="button" type="submit">Save sandbox description</button>
+      <button class="button" type="submit" aria-describedby="contractor-listing-recovery" aria-controls="listing-result">Save sandbox description</button>
     </form>
     <section id="listing-result" class="panel" data-state="empty">
       <h2>Description</h2>
@@ -102,7 +113,8 @@
     </section>
     <form id="customization-form" class="panel" hidden>
       <h2>Offer a customized product</h2>
-      <p>Sandbox DRAFT only. No photograph. No price. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <p>This records a private DRAFT customization summary. Photographs, pricing, publishing, and payments remain disabled.</p>
+      <p id="contractor-customization-recovery">If confirmation is lost, choose Save sandbox customization again with the same listing, summary, and lead time on this open page. The same in-memory request is retried; photographs, pricing, publishing, and payment remain disabled.</p>
       <input name="listing_id" type="hidden" required>
       <label>Customization summary
         <textarea name="summary" required minlength="1" maxlength="2000" rows="3"></textarea>
@@ -110,7 +122,7 @@
       <label>Lead time in days (optional)
         <input name="lead_time_days" type="number" min="1" max="365" step="1">
       </label>
-      <button class="button" type="submit">Save sandbox customization</button>
+      <button class="button" type="submit" aria-describedby="contractor-customization-recovery" aria-controls="customization-result">Save sandbox customization</button>
     </form>
     <section id="customization-result" class="panel" data-state="empty">
       <h2>Customization</h2>
@@ -122,7 +134,8 @@
     </section>
     <form id="availability-form" class="panel" hidden>
       <h2>Manage product availability</h2>
-      <p>Sandbox DRAFT only. No photograph. No price. No stock count. Payments stay off. Counsel copy is COUNSEL_COPY_PLACEHOLDER, not legal advice.</p>
+      <p>This records a private DRAFT availability label. It does not publish inventory, photographs, pricing, stock counts, or payment controls.</p>
+      <p id="contractor-availability-recovery">If confirmation is lost, choose Save sandbox availability again with the same listing, availability label, and note on this open page. The same in-memory request is retried; publishing, stock counts, pricing, photographs, and payment remain disabled.</p>
       <input name="listing_id" type="hidden" required>
       <label>Availability
         <select name="availability_status" required>
@@ -134,7 +147,7 @@
       <label>Note (optional)
         <textarea name="note" maxlength="2000" rows="2"></textarea>
       </label>
-      <button class="button" type="submit">Save sandbox availability</button>
+      <button class="button" type="submit" aria-describedby="contractor-availability-recovery" aria-controls="availability-result">Save sandbox availability</button>
     </form>
     <section id="availability-result" class="panel" data-state="empty">
       <h2>Availability detail</h2>

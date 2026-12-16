@@ -320,6 +320,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Vault backup check read | Vault backup check read | FamilyTies HTTP 1/1 |
 | Vault search index read | Vault search index read | FamilyTies HTTP 1/1 |
 | Vault IP command read | Vault IP command read | FamilyTies HTTP 1/1 |
+| Contractor application command read | Contractor application command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

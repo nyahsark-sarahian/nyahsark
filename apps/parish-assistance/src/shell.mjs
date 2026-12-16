@@ -545,6 +545,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (selected?.faith_scope && selected.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.request_id && selected?.request_id && selected.request_id !== created.request_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         phase = selected?.request_id ? 'success' : 'empty';
         status = 'Submitted for a human minister. Track this request here. Not emergency dispatch.';
@@ -615,6 +618,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.authority_note && selected.authority_note !== sentAuthority) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (created.request_id && selected?.request_id && selected.request_id !== created.request_id) {
           throw new Error('Parish assistance app refused live email.');
         }
         selected = {...selected, public_directory: false, live_email: false};

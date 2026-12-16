@@ -181,6 +181,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Family TV privacy read | `GET /api/app/family/tv/rooms/privacy?request_id=` | LOCAL_TESTED |
 | Family TV caption read | `GET /api/app/family/tv/rooms/captions?request_id=` | LOCAL_TESTED |
 | Family TV recording preview read | `GET /api/app/family/tv/rooms/recording-preview?request_id=` | LOCAL_TESTED |
+| Family TV pairing read | `GET /api/app/family/tv/pairing?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

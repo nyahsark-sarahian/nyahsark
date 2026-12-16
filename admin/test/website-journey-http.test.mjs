@@ -7128,6 +7128,35 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(paired.payload).includes('display_code'), false);
   assert.equal(JSON.stringify(paired.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(paired.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001&live_sfu_bound=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001&display_code=482913', {token: ownerToken})).response.status, 400);
+  const readPair = await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001', {token: ownerToken});
+  assert.equal(readPair.response.status, 200);
+  assert.equal(readPair.payload.found, true);
+  assert.equal(readPair.payload.status, 'OPEN');
+  assert.equal(readPair.payload.ttl_seconds, 120);
+  assert.equal(readPair.payload.pairing_code_returned, false);
+  assert.equal(readPair.payload.live_sfu_bound, false);
+  assert.equal(readPair.payload.photo_attached, false);
+  assert.equal(readPair.payload.live_email_sent, false);
+  assert.equal(readPair.payload.payment_executed, false);
+  assert.equal(readPair.payload.faith_inferred, false);
+  assert.equal(readPair.payload.catalog_published, false);
+  assert.equal(readPair.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readPair.payload).includes('482913'), false);
+  assert.equal(JSON.stringify(readPair.payload).includes(startedSpace.payload.family_id), false);
+  assert.equal(JSON.stringify(readPair.payload).includes(paired.payload.device_id), false);
+  assert.equal(JSON.stringify(readPair.payload).includes(paired.payload.challenge_id), false);
+  assert.equal(JSON.stringify(readPair.payload).includes('HTTP living room'), false);
+  assert.equal(JSON.stringify(readPair.payload).includes('display_code'), false);
+  assert.equal(JSON.stringify(readPair.payload).includes('family_id'), false);
+  assert.equal(JSON.stringify(readPair.payload).includes('device_id'), false);
+  assert.equal(JSON.stringify(readPair.payload).includes('content_hash'), false);
   assert.equal((await call(env, '/api/app/family/tv/pairing', {
     method: 'POST',
     token: contributor.token,
@@ -7183,6 +7212,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(approved.payload.family_id, startedSpace.payload.family_id);
   assert.equal(approved.payload.scope, 'TV_RECEIVER');
   assert.equal(approved.payload.status, 'APPROVED');
+  assert.equal((await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-appr-0001', {token: ownerToken})).response.status, 404);
+  const pairStillOpen = await call(env, '/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001', {token: ownerToken});
+  assert.equal(pairStillOpen.payload.status, 'OPEN');
+  assert.equal(pairStillOpen.payload.pairing_code_returned, false);
   assert.equal(approved.payload.unrestricted_admin, false);
   assert.equal(approved.payload.pairing_code_returned, false);
   assert.equal(approved.payload.live_sfu_bound, false);

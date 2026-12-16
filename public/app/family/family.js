@@ -1512,6 +1512,27 @@ document.getElementById('family-tv-pairing-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('family-tv-pairing-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/pairing?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Pairing command read. The code, family, and device stay hidden. No email was sent and live video stays off.'
+        : (payload?.error || 'TV pairing could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-pairing-approve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

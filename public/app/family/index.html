@@ -244,6 +244,14 @@
       </label>
       <button class="button" type="submit">Open pairing challenge</button>
     </form>
+    <form id="family-tv-pairing-command-read-form" class="panel">
+      <h2>Read a pairing command</h2>
+      <p>Owner only. Reads a sandbox pairing command that was already saved. The code, family, and device stay hidden. No email is sent and live video stays off. The challenge lookup below stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read pairing command</button>
+    </form>
     <form id="family-tv-pairing-approve-form" class="panel">
       <h2>Approve a TV pairing challenge</h2>
       <p>Household member only. Approves the open code and issues a receiver grant. The code stays on this form. No email is sent and live video stays off.</p>

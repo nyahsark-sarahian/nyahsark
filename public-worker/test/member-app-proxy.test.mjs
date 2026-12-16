@@ -708,6 +708,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-preview-form/);
   assert.match(family, /family-tv-preview-read-form/);
   assert.match(family, /family-tv-pairing-form/);
+  assert.match(family, /family-tv-pairing-command-read-form/);
   assert.match(family, /family-tv-pairing-approve-form/);
   assert.match(family, /family-tv-pairing-revoke-form/);
   assert.match(family, /family-tv-pairing-status-form/);
@@ -1961,6 +1962,12 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const pairingRead = await proxyPublicRequest(request('/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001'), env);
+  assert.equal(pairingRead.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/pairing');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fam-tv-pair-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing?request_id=http-fam-tv-pair-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/pairing?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

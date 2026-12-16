@@ -8393,6 +8393,105 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(offerReplay.response.status, 200);
   assert.equal(offerReplay.payload.idempotent, true);
+  const ownerDecisionBody = {
+    request_id: 'http-asg-decide-0001',
+    assignment_id: offeredAssignment.payload.assignment_id,
+    action: 'ACCEPT'
+  };
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: maker.token,
+    body: ownerDecisionBody
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: ownerDecisionBody
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, request_id: 'short'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, request_id: 'http-asg-decide-act', action: 'PUBLISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, request_id: 'http-asg-decide-miss', assignment_id: 'artisan-asg-missing-assignment01'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, request_id: 'http-asg-decide-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, request_id: 'http-asg-decide-pay', live_payment_executed: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, request_id: 'http-asg-decide-mail', live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, photo: 'bench.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-asg-decide-again',
+      assignment_id: assigned.payload.assignments[0].assignment_id,
+      action: 'ACCEPT'
+    }
+  })).response.status, 409);
+  const savedOwnerDecision = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: ownerDecisionBody
+  });
+  assert.equal(savedOwnerDecision.response.status, 201);
+  assert.equal(savedOwnerDecision.payload.assignment_id, offeredAssignment.payload.assignment_id);
+  assert.equal(savedOwnerDecision.payload.title, 'HTTP offered task');
+  assert.equal(savedOwnerDecision.payload.status, 'ACCEPTED');
+  assert.equal(savedOwnerDecision.payload.support_needed, false);
+  assert.equal(savedOwnerDecision.payload.faith_scope, 'CATHOLIC');
+  assert.equal(savedOwnerDecision.payload.live_email_sent, false);
+  assert.equal(savedOwnerDecision.payload.live_payment_executed, false);
+  assert.equal(savedOwnerDecision.payload.live_payroll_executed, false);
+  assert.equal(savedOwnerDecision.payload.payment_executed, false);
+  assert.equal(savedOwnerDecision.payload.catalog_published, false);
+  assert.equal(savedOwnerDecision.payload.idempotent, false);
+  assert.equal(JSON.stringify(savedOwnerDecision.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(savedOwnerDecision.payload).includes('participant_id'), false);
+  const ownerDecisionReplay = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: ownerDecisionBody
+  });
+  assert.equal(ownerDecisionReplay.response.status, 200);
+  assert.equal(ownerDecisionReplay.payload.assignment_id, savedOwnerDecision.payload.assignment_id);
+  assert.equal(ownerDecisionReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...ownerDecisionBody, action: 'DECLINE'}
+  })).response.status, 409);
+  const ownerDecisionDetail = await call(
+    env,
+    `/api/app/artisan/assignment?assignment_id=${offeredAssignment.payload.assignment_id}`,
+    {token: maker.token}
+  );
+  assert.equal(ownerDecisionDetail.response.status, 200);
+  assert.equal(ownerDecisionDetail.payload.status, 'ACCEPTED');
+  assert.equal(ownerDecisionDetail.payload.title, 'HTTP offered task');
   const submitted = await call(env, '/api/app/artisan/submissions', {
     method: 'POST',
     token: maker.token,

@@ -1,7 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {HttpError, publicJson, readJson, requireOrigin, routeError} from './http.js';
 import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
-import {createArtisanAssignment} from './artisan-assignment-service.js';
+import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {
   admitFamilyTvRoomHousehold,
@@ -1245,6 +1245,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/workspace',
   '/api/app/artisan/assignments',
   '/api/app/artisan/assignments/respond',
+  '/api/app/artisan/assignments/owner-decision',
   '/api/app/artisan/times',
   '/api/app/artisan/submissions',
   '/api/app/artisan/submission',
@@ -7038,6 +7039,47 @@ async function dispatchMember(request, env, url) {
       action: body.action
     });
     return publicJson(result, result.idempotent ? 200 : 200);
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/assignments/owner-decision') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Assignment decision body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'assignment_id', 'action', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_payment_executed', 'payment_executed', 'live_payroll_executed'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Assignment decision field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish artisan goods are not available');
+    }
+    if (body.live_payment_executed === true || body.payment_executed === true || body.live_payroll_executed === true) {
+      throw new HttpError(400, 'Payment stays off');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (!principal.roles.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const result = await respondToArtisanAssignment(env.DB, {
+      requestId: body.request_id,
+      assignmentId: body.assignment_id,
+      action: body.action
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    return publicJson({
+      assignment_id: result.assignment_id,
+      title: result.title,
+      status: result.status,
+      support_needed: result.support_needed === true,
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      live_payment_executed: false,
+      live_payroll_executed: false,
+      payment_executed: false,
+      catalog_published: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/submissions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

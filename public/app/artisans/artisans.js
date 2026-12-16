@@ -2342,6 +2342,33 @@ document.getElementById('assignment-offer-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('assignment-decision-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {response, payload: result} = await authorizedJson('/api/app/artisan/assignments/owner-decision', {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: requestId('assignment-decision'),
+        assignment_id: form.elements.namedItem('assignment_id').value,
+        action: form.elements.namedItem('action').value
+      })
+    });
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('assignment-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Assignment decision recorded. No email was sent and no payment was taken.'
+        : (result?.error || 'The assignment decision could not be recorded.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('help-acknowledge-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -63,6 +63,21 @@
       </label>
       <button class="button" type="submit">Offer assignment</button>
     </form>
+    <form id="assignment-decision-form" class="panel">
+      <h2>Record an assignment decision</h2>
+      <p>Owner only. Accepts, declines, or marks help on one offered Catholic assignment. No email is sent, no payment is taken, and the catalog stays unpublished.</p>
+      <label>Assignment
+        <input name="assignment_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Decision
+        <select name="action" required>
+          <option value="ACCEPT">Accept</option>
+          <option value="DECLINE">Decline</option>
+          <option value="REQUEST_HELP">Request help</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Record decision</button>
+    </form>
     <section id="assignment-list" class="panel" data-state="empty">
       <h2>Assignment list</h2>
       <p id="assignment-list-copy" data-surface-copy>No assignments are listed yet. Identity verification stays disabled.</p>

@@ -1225,7 +1225,13 @@ export function createOffertoryShell({client, session} = {}) {
           expectedVersion: current.budget_id ? Number(current.version || 0) : 0
         }), {year, annualBudgetCents});
         const listed = rejectSettledBudget(await client.getBudget(year), {year, annualBudgetCents});
+        if (posted.budget_id && listed?.budget_id && listed.budget_id !== posted.budget_id) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         budget = rejectSettledBudget(await client.getBudgetRecord(posted.budget_id || listed.budget_id), {year, annualBudgetCents});
+        if (posted.budget_id && budget?.budget_id && budget.budget_id !== posted.budget_id) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         route = 'budget-record';
         phase = 'success';
         status = `Budget saved for ${year}. Remaining is planned minus settled 0.00. Nothing was charged.`;

@@ -63,6 +63,17 @@
       </label>
       <button class="button" type="submit">Ask to join</button>
     </form>
+    <form id="family-tv-admit-form" class="panel">
+      <h2>Admit a household to a TV room</h2>
+      <p>Host only. Admits one waiting or invited household. No media token is issued, no email is sent, and live video stays off.</p>
+      <label>Room
+        <input name="room_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Admit household</button>
+    </form>
     <form id="family-space-form" class="panel">
       <h2>Start a family space</h2>
       <p>Creates an invitation-only space for this signed-in account. Faith is never inferred. No email is sent.</p>

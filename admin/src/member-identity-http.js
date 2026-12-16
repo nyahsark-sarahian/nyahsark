@@ -4,6 +4,7 @@ import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {createArtisanAssignment} from './artisan-assignment-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {
+  admitFamilyTvRoomHousehold,
   createFamilyTvRoom,
   inviteFamilyTvRoomHousehold,
   requestFamilyTvRoomJoin
@@ -1145,6 +1146,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms',
   '/api/app/family/tv/rooms/invite',
   '/api/app/family/tv/rooms/join',
+  '/api/app/family/tv/rooms/admit',
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
@@ -4922,6 +4924,44 @@ async function dispatchMember(request, env, url) {
       membership_id: result.membership_id,
       family_id: result.household_family_id,
       status: result.status,
+      live_sfu_bound: false,
+      photo_attached: false,
+      live_email_sent: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/family/tv/rooms/admit') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 4 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'TV admission body must be a JSON object');
+    const allowed = new Set([
+      'request_id', 'room_id', 'family_id', 'storefront_key', 'storefront',
+      'live_email_sent', 'live_sfu_bound'
+    ]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'TV admission field is not allowed');
+    const storefrontKey = body.storefront_key || body.storefront;
+    if (storefrontKey && storefrontKey !== 'CATHOLIC_CHRISTIAN' && storefrontKey !== 'catholic-christian') {
+      throw new HttpError(403, 'Hebrew/Jewish family rooms are not available');
+    }
+    if (body.live_email_sent === true) throw new HttpError(400, 'Live email stays off');
+    if (body.live_sfu_bound === true) throw new HttpError(400, 'Live video stays off');
+    const result = await admitFamilyTvRoomHousehold(env.DB, {
+      requestId: body.request_id,
+      roomId: body.room_id,
+      householdFamilyId: body.family_id
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      room_id: result.room_id,
+      membership_id: result.membership_id,
+      family_id: result.household_family_id,
+      status: result.status,
+      seat_number: result.seat_number,
+      admitted_count: result.admitted_count,
+      media_token_issued: false,
       live_sfu_bound: false,
       photo_attached: false,
       live_email_sent: false,

@@ -155,6 +155,9 @@ function rejectParishWrite(row) {
   if (row?.grants_staff_access || row?.canonical_registration || row?.charged || row?.live_email) {
     throw new Error('Offertory app refused a canonical registration claim.');
   }
+  if (row?.saved === false || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
   return row;
 }
 

@@ -2810,6 +2810,69 @@ test('Offertory pledge, saved parish, and budget saves show loading then error',
   assert.match(travelDone.error, /canonical registration/i);
 });
 
+test('Offertory travel parish save refuses a list outside the Catholic scope', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: true, grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        return {items: [], faith_scope: 'OTHER', grants_staff_access: false};
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveTravelParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory travel parish save refuses a parish that did not stick', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: false, grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC'};
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa'};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveTravelParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
 test('Offertory home parish save refuses staff access on the saved list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

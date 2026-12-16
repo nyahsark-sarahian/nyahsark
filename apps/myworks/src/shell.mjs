@@ -1858,13 +1858,17 @@ export function createMyWorksShell({
     async submitCharityIntent() {
       return run(async () => {
         route = 'donation';
+        const sentAmount = 100;
         const created = rejectCharityHandoff(await client.createCharityIntent({requestId: newRequestId('myw')}));
+        if (created.amount_cents != null && Number(created.amount_cents) !== sentAmount) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const listed = rejectCharityHandoff(await client.listCharityIntents());
         charityIntents = Array.isArray(listed.items) ? listed.items : [];
         charityIntents.forEach((item) => rejectCharityHandoff(item));
         const charityId = created.charity_id || created.intent_id;
         const listedCharity = charityIntents.find((item) => (item?.charity_id || item?.intent_id) === charityId);
-        if (created.amount_cents != null && listedCharity?.amount_cents != null && Number(listedCharity.amount_cents) !== Number(created.amount_cents)) {
+        if (listedCharity?.amount_cents != null && Number(listedCharity.amount_cents) !== sentAmount) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         selectedCharity = rejectCharityHandoff(await client.getCharityIntent(charityId));
@@ -1878,7 +1882,7 @@ export function createMyWorksShell({
         if (created.intent_id && selectedCharity?.intent_id && selectedCharity.intent_id !== created.intent_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
-        if (created.amount_cents != null && selectedCharity?.amount_cents != null && Number(selectedCharity.amount_cents) !== Number(created.amount_cents)) {
+        if (selectedCharity?.amount_cents != null && Number(selectedCharity.amount_cents) !== sentAmount) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         route = 'donation';

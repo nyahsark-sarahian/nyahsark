@@ -3092,6 +3092,53 @@ test('MyWorks interview list refuses a draft that left draft status', async () =
   assert.equal(reads, 0);
 });
 
+test('MyWorks interview reload refuses a different interview', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createInterview() {
+        return {
+          interview_id: 'interview-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          contributor_approved: false,
+          consent_recorded: true,
+          biographical: true,
+          status: 'DRAFT'
+        };
+      },
+      async listInterviews() {
+        return {dispatch: false, live_email: false, published: false, draft: true, consent_recorded: true, items: []};
+      },
+      async getInterview() {
+        reads += 1;
+        return {
+          interview_id: 'interview-other',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          draft: true,
+          contributor_approved: false,
+          consent_recorded: true,
+          biographical: true,
+          status: 'DRAFT'
+        };
+      }
+    }
+  });
+  const saved = shell.submitInterview();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks interview reload refuses a draft that is not biographical', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

@@ -985,6 +985,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         rejectAssignmentShape(created, {state: 'PROPOSED', phase: 'PROPOSED', scheduler: false});
+        if (created.request_id && created.request_id !== assistanceRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(created.assignment_id);
@@ -992,6 +995,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         rejectAssignmentShape(selectedAssignment, {state: 'PROPOSED', phase: 'PROPOSED', scheduler: false});
+        if (selectedAssignment?.request_id && selectedAssignment.request_id !== assistanceRequestId) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'queue';
         route = 'assignment';
         phase = queueHasWork() ? 'success' : 'empty';

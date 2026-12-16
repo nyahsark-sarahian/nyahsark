@@ -1475,6 +1475,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (posted.recurring_annualized_cents != null && budget?.recurring_annualized_cents != null && Number(budget.recurring_annualized_cents) !== Number(posted.recurring_annualized_cents)) {
           throw new Error('Offertory app refused a charged budget.');
         }
+        if (posted.recurring_active_plan_count != null && budget?.recurring_active_plan_count != null && Number(budget.recurring_active_plan_count) !== Number(posted.recurring_active_plan_count)) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         if (budget?.daily_set_aside_cents != null && Number(budget.daily_set_aside_cents) !== dailySetAsideCents) {
           throw new Error('Offertory app refused a charged budget.');
         }

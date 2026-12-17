@@ -1559,6 +1559,9 @@ export function createMyWorksShell({
         if (cancelled.content_hash && selectedSignup?.content_hash && selectedSignup.content_hash !== cancelled.content_hash) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (cancelled.volunteer_subject && selectedSignup?.volunteer_subject && selectedSignup.volunteer_subject !== cancelled.volunteer_subject) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = selectedSignup.status === 'CANCELLED'

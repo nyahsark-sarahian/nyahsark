@@ -12572,6 +12572,50 @@ test('MyWorks signup cancel reload allows an omitted content hash', async () => 
   assert.equal(reads, 1);
 });
 
+test('MyWorks signup cancel reload refuses a different volunteer subject', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() {
+        return {signup_id: 'signup-aaaaaaaa', volunteer_subject: 'subject-aaaaaaaa', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', volunteer_subject: 'subject-bbbbbbbb', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      }
+    }
+  });
+  const done = await shell.cancelSignup('signup-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks signup cancel reload allows an omitted volunteer subject', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() {
+        return {signup_id: 'signup-aaaaaaaa', volunteer_subject: 'subject-aaaaaaaa', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      }
+    }
+  });
+  const done = await shell.cancelSignup('signup-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Volunteer signup cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks signup cancel reload allows an omitted accommodation note', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

@@ -762,6 +762,250 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded reminder preference is read after the first preference POST', async () => {
+  const {env} = await fixture();
+  const preferenceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM adoration_reminder_preferences`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'aprf-boot-0001', handle: 'aprf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'aprf-login-001', handle: 'aprf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-heb-00001',
+      channel_label: 'Parish notice',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await preferenceTotal(), 0);
+  const yiddish = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-yid-00001',
+      channel_label: 'Parish notice',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await preferenceTotal(), 0);
+  const photo = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-photo-001',
+      channel_label: 'Parish notice',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true,
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await preferenceTotal(), 0);
+  const autonomous = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-aut-00001',
+      channel_label: 'Parish notice',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true,
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await preferenceTotal(), 0);
+  const mailed = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-eml-00001',
+      channel_label: 'EMAIL',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true
+    }
+  });
+  assert.equal(mailed.response.status, 400);
+  assert.equal(await preferenceTotal(), 0);
+  const address = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-adr-00001',
+      channel_label: 'Parish notice',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true,
+      email: 'person@example.com'
+    }
+  });
+  assert.equal(address.response.status, 400);
+  assert.equal(await preferenceTotal(), 0);
+  const consent = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-con-00001',
+      channel_label: 'Parish notice',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  assert.equal(consent.response.status, 400);
+  assert.equal(await preferenceTotal(), 0);
+  const blankChannel = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-chn-00001',
+      channel_label: '',
+      timing_label: 'Friday timing',
+      timezone_label: 'Sandbox zone',
+      consent_given: true
+    }
+  });
+  assert.equal(blankChannel.response.status, 400);
+  assert.equal(await preferenceTotal(), 0);
+  const body = {
+    request_id: 'aprf-art-http1',
+    channel_label: 'Parish notice',
+    timing_label: 'Friday timing',
+    timezone_label: 'Sandbox zone',
+    consent_given: true
+  };
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'aprf-buyer-001', handle: 'aprf-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'aprf-blogin-001', handle: 'aprf-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'aprf-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'aprf-buyer-002', channel_label: 'Buyer notice'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await preferenceTotal(), 1);
+  const created = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await preferenceTotal(), 2);
+  const replay = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await preferenceTotal(), 2);
+  const owner = await env.DB.prepare(
+    `SELECT owner_subject FROM adoration_reminder_preferences WHERE channel_label='Parish notice'`
+  ).first();
+  const buyerRead = await call(env, '/api/app/adoration-scheduler/preferences/recorded?request_id=aprf-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/adoration-scheduler/preferences/recorded?request_id=aprf-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/adoration-scheduler/preferences/recorded?request_id=aprf-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/adoration-scheduler/preferences/recorded?request_id=aprf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.consent_given, true);
+  assert.equal(read.payload.opted_out, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ado-prf-'), false);
+  assert.equal(hidden.includes(owner.owner_subject), false);
+  assert.equal(hidden.includes('Parish notice'), false);
+  assert.equal(hidden.includes('Friday timing'), false);
+  assert.equal(hidden.includes('Sandbox zone'), false);
+  const later = await call(env, '/api/app/adoration-scheduler/preferences', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'aprf-upd-00001', channel_label: 'Changed notice'}
+  });
+  assert.equal(later.response.status, 201);
+  assert.equal(await preferenceTotal(), 2);
+  const laterRead = await call(env, '/api/app/adoration-scheduler/preferences/recorded?request_id=aprf-upd-00001', {
+    token: login.payload.token
+  });
+  assert.equal(laterRead.response.status, 404);
+  const originalRead = await call(env, '/api/app/adoration-scheduler/preferences/recorded?request_id=aprf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(originalRead.response.status, 404);
+  const command = await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=aprf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.consent_given, true);
+  assert.equal(command.payload.opted_out, false);
+  assert.equal(command.payload.channel_label, 'Parish notice');
+  assert.equal(command.payload.timezone_label, 'Sandbox zone');
+  assert.equal(JSON.stringify(command.payload).includes('Friday timing'), false);
+  assert.equal(JSON.stringify(command.payload).includes('Changed notice'), false);
+});
+
 test('recorded adoration reservation is read after the reservation POST', async () => {
   const {env} = await fixture();
   const commitmentTotal = async () => Number((await env.DB.prepare(

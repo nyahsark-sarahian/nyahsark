@@ -98,6 +98,14 @@
       <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
       <button class="button" type="submit">Save preference</button>
     </form>
+    <form id="adoration-preference-recorded-read-form" class="panel">
+      <h2>Read a stored reminder preference</h2>
+      <p>Owner only. Reads the first stored active preference. Consent stays recorded and the preference stays opted in. The channel, timing, and owner stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored preference</button>
+    </form>
     <form id="preference-command-read-form" class="panel">
       <label>Preference request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -2186,6 +2186,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/adoration-scheduler/commitment',
   '/api/app/adoration-scheduler/preferences',
   '/api/app/adoration-scheduler/preferences/command',
+  '/api/app/adoration-scheduler/preferences/recorded',
   '/api/app/adoration-scheduler/preference',
   '/api/app/adoration-scheduler/reminders',
   '/api/app/adoration-scheduler/reminders/command',
@@ -2994,6 +2995,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/adoration-scheduler/commitments/command',
   '/api/app/adoration-scheduler/commitments/recorded',
   '/api/app/adoration-scheduler/preferences/command',
+  '/api/app/adoration-scheduler/preferences/recorded',
   '/api/app/adoration-scheduler/reminders/command',
   '/api/app/adoration-scheduler/substitutes/command',
   '/api/app/adoration-scheduler/offers/command',
@@ -50983,6 +50985,80 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('preference_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/preferences/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.status, p.consent_given, p.opted_out, p.faith_scope
+       FROM adoration_reminder_preferences p
+       JOIN adoration_commands k
+         ON k.action='SET_REMINDER_PREFERENCE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.preference_id')=p.id
+        AND json_extract(k.result_json, '$.consent_given')=1
+        AND json_extract(k.result_json, '$.opted_out')=0
+        AND json_extract(k.result_json, '$.channel_label') IS NOT NULL
+        AND json_extract(k.result_json, '$.timing_label') IS NOT NULL
+        AND json_extract(k.result_json, '$.timezone_label') IS NOT NULL
+        AND json_extract(k.result_json, '$.schedule_id') IS NULL
+        AND json_extract(k.result_json, '$.commitment_id') IS NULL
+        AND json_extract(k.result_json, '$.holder_subject') IS NULL
+        AND json_extract(k.result_json, '$.confirmation') IS NULL
+        AND json_extract(k.result_json, '$.hour_label') IS NULL
+        AND json_extract(k.result_json, '$.content_hash')=p.content_hash
+       WHERE p.status='ACTIVE'
+         AND p.consent_given=1
+         AND p.opted_out=0
+         AND p.faith_scope='CATHOLIC'
+         AND NOT EXISTS (
+           SELECT 1 FROM adoration_commands earlier
+           WHERE earlier.action='SET_REMINDER_PREFERENCE'
+             AND json_extract(earlier.result_json, '$.preference_id')=p.id
+             AND earlier.rowid < k.rowid
+         )`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'ACTIVE'
+      || Number(rows[0].consent_given) !== 1
+      || Number(rows[0].opted_out) !== 0
+      || rows[0].faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Reminder preference not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      consent_given: true,
+      opted_out: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/preferences/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -886,6 +886,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-caption-recorded-read-form/);
   assert.match(family, /family-tv-caption-read-form/);
   assert.match(family, /family-tv-preview-form/);
+  assert.match(family, /family-tv-preview-recorded-read-form/);
   assert.match(family, /family-tv-preview-read-form/);
   assert.match(family, /family-tv-pairing-form/);
   assert.match(family, /family-tv-pairing-command-read-form/);
@@ -2798,6 +2799,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const familyTvPreviewRecord = await proxyPublicRequest(
+    request('/api/app/family/tv/rooms/recording-preview/recorded?request_id=pre-fam-http01'),
+    env
+  );
+  assert.equal(familyTvPreviewRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/recording-preview/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=pre-fam-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/recording-preview/recorded?request_id=pre-fam-http01&foo=1'), env)).status, 404);
   const previewRead = await proxyPublicRequest(request('/api/app/family/tv/rooms/recording-preview?request_id=http-fam-tv-prev-0001'), env);
   assert.equal(previewRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/recording-preview');

@@ -1333,6 +1333,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms/captions',
   '/api/app/family/tv/rooms/captions/recorded',
   '/api/app/family/tv/rooms/recording-preview',
+  '/api/app/family/tv/rooms/recording-preview/recorded',
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',
   '/api/app/family/tv/pairing/revoke',
@@ -2241,6 +2242,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/tv/rooms/captions',
   '/api/app/family/tv/rooms/captions/recorded',
   '/api/app/family/tv/rooms/recording-preview',
+  '/api/app/family/tv/rooms/recording-preview/recorded',
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',
   '/api/app/family/tv/pairing/revoke',
@@ -13972,6 +13974,57 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms/recording-preview/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'execute_live_recording', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('execute_live_recording') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, live recording, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT v.status, v.live_recording_executed, s.recording_default_off
+       FROM family_tv_room_recording_previews v
+       JOIN family_tv_privacy_commands c
+         ON c.action='RECORDING_PREVIEW'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.preview_id')=v.id
+       JOIN family_tv_room_privacy_settings s ON s.room_id=v.room_id
+       WHERE v.status='PREVIEW_ONLY'
+         AND v.live_recording_executed=0
+         AND s.recording_default_off=1`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'PREVIEW_ONLY'
+      || Number(rows[0].live_recording_executed) !== 0
+      || Number(rows[0].recording_default_off) !== 1
+    ) {
+      throw new HttpError(404, 'TV recording preview not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PREVIEW_ONLY',
+      recording_default_off: true,
+      live_recording_executed: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms/recording-preview') {
     const requestId = url.searchParams.get('request_id');

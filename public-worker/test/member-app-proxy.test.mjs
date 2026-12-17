@@ -1739,6 +1739,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(evangelPages, /resource-command-read-form/);
   assert.match(evangelPages, /question-command-read-form/);
   assert.match(evangelPages, /packet-command-read-form/);
+  assert.match(evangelPages, /publish-command-read-form/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/resource/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/questions/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/packets/);
@@ -7567,6 +7568,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?entry_id=frm-ent-entry-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entry?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entries?foo=1', {method: 'POST'}), env)).status, 404);
+  const evangelPublishCommand = await proxyPublicRequest(request('/api/app/evangelization/publish/command?request_id=http-eva-pub-000000001'), env);
+  assert.equal(evangelPublishCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/publish/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eva-pub-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/publish/command?request_id=http-eva-pub-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/publish/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/publish?request_id=http-eva-pub-000000001'), env)).status, 404);
   const evangelPacketCommand = await proxyPublicRequest(request('/api/app/evangelization/packets/command?request_id=http-eva-pkt-000000001'), env);
   assert.equal(evangelPacketCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/packets/command');

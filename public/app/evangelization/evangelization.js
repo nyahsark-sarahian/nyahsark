@@ -219,6 +219,27 @@ document.getElementById('packet-form')?.addEventListener('submit', async (event)
   'packet_id');
 });
 
+document.getElementById('publish-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const publishRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/publish/command?request_id=${encodeURIComponent(publishRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('packet-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Publish command read. The competing qualification stays hidden. The review-ready packet command stays unreviewed.'
+        : (payload?.error || 'The publish command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publish-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -91,6 +91,13 @@
       <label>Packet id <input name="packet_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Publish packet</button>
     </form>
+    <form id="publish-command-read-form" class="panel">
+      <label>Publish request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read publish command</button>
+      <p class="form-note">The competing qualification stays hidden. The review-ready packet command stays unreviewed.</p>
+    </form>
     <section id="question-list" class="panel" data-state="empty">
       <h2>Questions</h2>
       <p id="question-list-copy" data-surface-copy>No research questions are listed. Answers are never fabricated.</p>

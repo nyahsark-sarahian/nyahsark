@@ -694,6 +694,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           if (recorded.actor_subject && selectedStatusEvent?.actor_subject && selectedStatusEvent.actor_subject !== recorded.actor_subject) {
             throw new Error('Parish assistance app refused automated aid.');
           }
+          if (recorded.from_status && selectedStatusEvent?.from_status && selectedStatusEvent.from_status !== recorded.from_status) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
           route = 'status-event';
         } else {
           route = 'request-detail';

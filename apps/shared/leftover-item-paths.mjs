@@ -360,6 +360,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/facilities-management/work-orders/command',
   '/api/app/fact-checker/claim',
   '/api/app/fact-checker/claims/command',
+  '/api/app/fact-checker/claims/recorded',
   '/api/app/fact-checker/review',
   '/api/app/fact-checker/reviews/command',
   '/api/app/fact-checker/source',

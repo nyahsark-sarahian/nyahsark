@@ -191,6 +191,13 @@
       </label>
       <button class="button" type="submit">Record message</button>
     </form>
+    <form id="message-command-read-form" class="panel">
+      <label>Message request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read message command</button>
+      <p class="form-note">The message, permission, author, and summary stay hidden. This recorded message is not the submitted permission and it is not the later grant. The submitted permission command stays submitted.</p>
+    </form>
     <form id="decide-form" class="panel" hidden>
       <h2>Decide a request</h2>
       <p>Owner-only. A human must grant or deny.</p>

@@ -1586,6 +1586,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /evidence-command-read-form/);
   assert.match(rights, /review-command-read-form/);
   assert.match(rights, /permission-command-read-form/);
+  assert.match(rights, /message-command-read-form/);
   assert.match(rights, /\/api\/app\/archive-rights\/works/);
   assert.match(rights, /\/api\/app\/archive-rights\/work/);
   assert.match(rights, /\/api\/app\/archive-rights\/assertions/);
@@ -6740,6 +6741,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(rightsPermissionRow.status, 200);
   assert.equal(new URL(observed.url).search, '?permission_request_id=rgt-prm-perm-00000000001');
+  const rightsMessageCommand = await proxyPublicRequest(request('/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001'), env);
+  assert.equal(rightsMessageCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/messages/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rgt-msg-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/messages/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/messages?request_id=http-rgt-msg-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/message?request_id=http-rgt-msg-000000001'), env)).status, 404);
   const rightsMessageRow = await proxyPublicRequest(
     request('/api/app/archive-rights/message?message_id=rgt-msg-message-00000001'),
     env

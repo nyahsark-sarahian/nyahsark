@@ -35729,6 +35729,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(reviewCommandAfterPermissionRead.payload.status, 'DISPUTED');
   assert.equal(reviewCommandAfterPermissionRead.payload.legal_ownership_claimed, false);
   assert.equal(JSON.stringify(reviewCommandAfterPermissionRead.payload).includes('OPEN_PERMISSION_REQUEST'), false);
+  assert.equal((await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rgt-msg-000000002',
+      permission_request_id: rightsPermissionHttp.payload.permission_request_id,
+      message_summary: 'A buyer may not record this message.'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-msg-000000002').first(), null);
   const rightsMessageHttp = await call(env, '/api/app/archive-rights/messages', {
     method: 'POST',
     token: ownerToken,
@@ -35759,6 +35771,103 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(rightsMessageGet.payload.message_summary.includes('exhibit'), true);
+  const rightsMessageStored = await env.DB.prepare(
+    'SELECT action, result_json FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-msg-000000001').first();
+  const rightsMessagePrior = JSON.parse(rightsMessageStored.result_json);
+  assert.equal(rightsMessageStored.action, 'ADD_REQUEST_MESSAGE');
+  assert.equal(rightsMessagePrior.status, 'RECORDED');
+  assert.equal(rightsMessagePrior.faith_scope, 'CATHOLIC');
+  assert.equal(rightsMessagePrior.message_summary, 'Please confirm the exhibit date.');
+  assert.equal(rightsMessagePrior.message_id, rightsMessageHttp.payload.message_id);
+  assert.equal(rightsMessagePrior.permission_request_id, rightsPermissionHttp.payload.permission_request_id);
+  assert.equal(typeof rightsMessagePrior.author_subject, 'string');
+  assert.equal(typeof rightsMessagePrior.content_hash, 'string');
+  assert.equal(rightsMessagePrior.legal_ownership_claimed, undefined);
+  assert.equal(rightsMessagePrior.legal_guarantee, undefined);
+  assert.equal(rightsMessagePrior.confession_content, undefined);
+  assert.equal(rightsMessagePrior.eligibility_implied, undefined);
+  assert.equal(rightsMessagePrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-prm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-msg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/messages?request_id=http-rgt-msg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/message?request_id=http-rgt-msg-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readRightsMessageCommand = await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001', {token: ownerToken});
+  assert.equal(readRightsMessageCommand.response.status, 200);
+  assert.equal(readRightsMessageCommand.payload.found, true);
+  assert.equal(readRightsMessageCommand.payload.action, 'ADD_REQUEST_MESSAGE');
+  assert.equal(readRightsMessageCommand.payload.status, 'RECORDED');
+  assert.equal(readRightsMessageCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readRightsMessageCommand.payload.legal_guarantee, false);
+  assert.equal(readRightsMessageCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRightsMessageCommand.payload.eligibility_implied, false);
+  assert.equal(readRightsMessageCommand.payload.confession_content, false);
+  assert.equal(readRightsMessageCommand.payload.autonomous, false);
+  assert.equal(readRightsMessageCommand.payload.autonomous_theology, false);
+  assert.equal(readRightsMessageCommand.payload.teaching_authority, false);
+  assert.equal(readRightsMessageCommand.payload.canonical_outcome, false);
+  assert.equal(readRightsMessageCommand.payload.live_email, false);
+  assert.equal(readRightsMessageCommand.payload.live_email_sent, false);
+  assert.equal(readRightsMessageCommand.payload.internal_notes_exposed, false);
+  assert.equal(readRightsMessageCommand.payload.public, false);
+  assert.equal(readRightsMessageCommand.payload.faith_inferred, false);
+  assert.equal(readRightsMessageCommand.payload.photo_attached, false);
+  assert.equal(readRightsMessageCommand.payload.payment_executed, false);
+  assert.equal(readRightsMessageCommand.payload.catalog_published, false);
+  assert.equal(readRightsMessageCommand.payload.theology_decided, false);
+  assert.equal(readRightsMessageCommand.payload.mark_paid, false);
+  assert.equal(readRightsMessageCommand.payload.emergency_dispatch, false);
+  assert.equal(readRightsMessageCommand.payload.identity_verified, false);
+  assert.equal(readRightsMessageCommand.payload.kyc_live, false);
+  assert.equal(readRightsMessageCommand.payload.payments_enabled, false);
+  assert.equal(readRightsMessageCommand.payload.file_uploaded, false);
+  assert.equal(readRightsMessageCommand.payload.live_storage, false);
+  assert.equal(readRightsMessageCommand.payload.money_moved, false);
+  assert.equal(readRightsMessageCommand.payload.can_publish, false);
+  assert.equal(readRightsMessageCommand.payload.binding_determination, false);
+  assert.equal(readRightsMessageCommand.payload.message_id, undefined);
+  assert.equal(readRightsMessageCommand.payload.permission_request_id, undefined);
+  assert.equal(readRightsMessageCommand.payload.author_subject, undefined);
+  assert.equal(readRightsMessageCommand.payload.message_summary, undefined);
+  assert.equal(readRightsMessageCommand.payload.content_hash, undefined);
+  assert.equal(readRightsMessageCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenRightsMessage = JSON.stringify(readRightsMessageCommand.payload);
+  assert.equal(typeof rightsMessagePrior.message_id, 'string');
+  assert.equal(typeof rightsMessagePrior.permission_request_id, 'string');
+  assert.equal(typeof rightsMessagePrior.author_subject, 'string');
+  assert.equal(hiddenRightsMessage.includes(rightsMessagePrior.message_id), false);
+  assert.equal(hiddenRightsMessage.includes(rightsMessagePrior.permission_request_id), false);
+  assert.equal(hiddenRightsMessage.includes(rightsMessagePrior.author_subject), false);
+  assert.equal(hiddenRightsMessage.includes('Please confirm the exhibit date.'), false);
+  assert.equal(hiddenRightsMessage.includes('exhibit'), false);
+  assert.equal(hiddenRightsMessage.includes(rightsMessagePrior.content_hash), false);
+  assert.equal(hiddenRightsMessage.includes('SUBMITTED'), false);
+  assert.equal(hiddenRightsMessage.includes('NEGOTIATION'), false);
+  assert.equal(hiddenRightsMessage.includes('GRANTED'), false);
+  assert.equal(hiddenRightsMessage.includes('OPEN_PERMISSION_REQUEST'), false);
+  assert.equal(hiddenRightsMessage.includes('CATALOG_APPROVED'), false);
+  assert.equal(readRightsMessageCommand.payload.status === 'SUBMITTED', false);
+  assert.equal(readRightsMessageCommand.payload.status === 'NEGOTIATION', false);
+  assert.equal(readRightsMessageCommand.payload.status === 'GRANTED', false);
+  const rightsMessageList = await call(env, '/api/app/archive-rights/messages', {token: ownerToken});
+  assert.equal(rightsMessageList.response.status, 200);
+  assert.equal(JSON.stringify(rightsMessageList.payload).includes('Please confirm the exhibit date.'), false);
+  const permissionCommandAfterMessageRead = await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001', {token: ownerToken});
+  assert.equal(permissionCommandAfterMessageRead.response.status, 200);
+  assert.equal(permissionCommandAfterMessageRead.payload.action, 'OPEN_PERMISSION_REQUEST');
+  assert.equal(permissionCommandAfterMessageRead.payload.status, 'SUBMITTED');
+  assert.equal(JSON.stringify(permissionCommandAfterMessageRead.payload).includes('ADD_REQUEST_MESSAGE'), false);
   const rightsDecideHttp = await call(env, '/api/app/archive-rights/decide', {
     method: 'POST',
     token: ownerToken,
@@ -35783,6 +35892,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(permissionAfterDecision.response.status, 200);
   assert.equal(permissionAfterDecision.payload.status, 'GRANTED');
+  const messageCommandAfterDecision = await call(env, '/api/app/archive-rights/messages/command?request_id=http-rgt-msg-000000001', {token: ownerToken});
+  assert.equal(messageCommandAfterDecision.response.status, 200);
+  assert.equal(messageCommandAfterDecision.payload.action, 'ADD_REQUEST_MESSAGE');
+  assert.equal(messageCommandAfterDecision.payload.status, 'RECORDED');
+  assert.equal(JSON.stringify(messageCommandAfterDecision.payload).includes('GRANTED'), false);
+  assert.equal(JSON.stringify(messageCommandAfterDecision.payload).includes('DECIDE_PERMISSION'), false);
+  assert.equal(JSON.stringify(messageCommandAfterDecision.payload).includes('SUBMITTED'), false);
   const rightsLicenseHttp = await call(env, '/api/app/archive-rights/licenses', {
     method: 'POST',
     token: ownerToken,

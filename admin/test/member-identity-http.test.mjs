@@ -762,6 +762,185 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded charity comparison is read after the comparison POST', async () => {
+  const {env} = await fixture();
+  const comparisonTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM charity_comparison_snapshots`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ccmp-boot-0001', handle: 'ccmp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ccmp-login-001', handle: 'ccmp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ccmp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const pair = ['ccmp-chr-miss1', 'ccmp-chr-miss2'];
+  const hebrew = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-heb-00001', charity_ids: pair, storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await comparisonTotal(), 0);
+  const yiddish = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-yid-00001', charity_ids: pair, storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await comparisonTotal(), 0);
+  const photo = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-photo-001', charity_ids: pair, photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const one = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-one-00001', charity_ids: ['ccmp-chr-one01']}
+  });
+  assert.equal(one.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const repeated = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-dup-00001', charity_ids: ['ccmp-chr-dup01', 'ccmp-chr-dup01']}
+  });
+  assert.equal(repeated.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const missing = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-mis-00001', charity_ids: pair}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await comparisonTotal(), 0);
+  const publish = async (requestId, slug, name) => {
+    const created = await call(env, '/api/app/catholic-charities', {
+      method: 'POST',
+      token: login.payload.token,
+      body: {
+        request_id: requestId,
+        public_slug: slug,
+        display_name: name,
+        mission_summary: 'Alpha mission',
+        focus_area: 'OTHER',
+        region_code: 'US'
+      }
+    });
+    assert.equal(created.response.status, 201);
+    return created.payload.charity_id;
+  };
+  const alpha = await publish('ccmp-chr-00001', 'sandbox-alpha', 'Alpha charity');
+  const beta = await publish('ccmp-chr-00002', 'sandbox-beta', 'Beta charity');
+  const gamma = await publish('ccmp-chr-00003', 'sandbox-gamma', 'Gamma charity');
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-buyer-001', handle: 'ccmp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ccmp-blogin-01', handle: 'ccmp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ccmp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'ccmp-buyer-002', charity_ids: [alpha, beta]}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await comparisonTotal(), 1);
+  const created = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-art-http1', charity_ids: [alpha, beta]}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await comparisonTotal(), 2);
+  const replay = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-art-http1', charity_ids: [beta, alpha]}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await comparisonTotal(), 2);
+  const changedSet = await call(env, '/api/app/catholic-charities/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ccmp-art-http1', charity_ids: [alpha, gamma]}
+  });
+  assert.equal(changedSet.response.status, 409);
+  assert.equal(await comparisonTotal(), 2);
+  const buyerRead = await call(env, '/api/app/catholic-charities/comparisons/recorded?request_id=ccmp-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/catholic-charities/comparisons/recorded?request_id=ccmp-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/catholic-charities/comparisons/recorded?request_id=ccmp-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/catholic-charities/comparisons/recorded?request_id=ccmp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'COMPARE');
+  assert.equal(read.payload.charity_count, 2);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.aid_promised, false);
+  assert.equal(read.payload.eligibility_guaranteed, false);
+  assert.equal(read.payload.live_payment, false);
+  assert.equal(read.payload.file_uploaded, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('chn-cmp-'), false);
+  assert.equal(hidden.includes('chn-chr-'), false);
+  assert.equal(hidden.includes('sandbox-alpha'), false);
+  assert.equal(hidden.includes('sandbox-beta'), false);
+  assert.equal(hidden.includes('Alpha charity'), false);
+  assert.equal(hidden.includes('Beta charity'), false);
+  const command = await call(env, '/api/app/catholic-charities/comparisons/command?request_id=ccmp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.action, 'COMPARE');
+  assert.equal(command.payload.charity_count, 2);
+  assert.equal(command.payload.faith_scope, 'CATHOLIC');
+  assert.equal(command.payload.aid_promised, false);
+  assert.equal(JSON.stringify(command.payload).includes('Alpha charity'), false);
+});
+
 test('recorded charity program is read after the program POST', async () => {
   const {env} = await fixture();
   const programTotal = async () => Number((await env.DB.prepare(

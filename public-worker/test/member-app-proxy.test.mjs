@@ -1477,6 +1477,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /program-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/program/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparisons/);
+  assert.match(charities, /charity-comparison-recorded-read-form/);
   assert.match(charities, /comparison-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparison/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiries/);
@@ -5521,6 +5522,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const charityComparisons = await proxyPublicRequest(request('/api/app/catholic-charities/comparisons'), env);
   assert.equal(charityComparisons.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons?request_id=http-chn-cmp-0000001'), env)).status, 404);
+  const charityComparisonRecord = await proxyPublicRequest(
+    request('/api/app/catholic-charities/comparisons/recorded?request_id=ccmp-art-http1'),
+    env
+  );
+  assert.equal(charityComparisonRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/comparisons/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ccmp-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/comparisons/recorded?request_id=ccmp-art-http1&foo=1'), env)).status, 404);
   const charityComparisonCommand = await proxyPublicRequest(
     request('/api/app/catholic-charities/comparisons/command?request_id=http-chn-cmp-0000001'),
     env

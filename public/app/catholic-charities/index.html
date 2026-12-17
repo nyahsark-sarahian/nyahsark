@@ -137,6 +137,14 @@
       <input name="charity_id_b" type="hidden">
       <button class="button" type="submit">Compare missions</button>
     </form>
+    <form id="charity-comparison-recorded-read-form" class="panel">
+      <h2>Read a stored charity comparison</h2>
+      <p>Owner only. Reads the stored comparison of two published charities. The comparison, the charities, and their names stay hidden. Aid is not promised. Eligibility is not guaranteed. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored comparison</button>
+    </form>
     <form id="comparison-command-read-form" class="panel">
       <h2>Read a comparison command</h2>
       <p>Owner only. Reads a sandbox comparison that was already recorded. A charity, a program, and an inquiry stay off this read. The comparison list stays a list. The comparison, requester, charities, and account stay hidden. This comparison has no published status and is not an artisan catalog approval. Aid is not promised. Eligibility is not guaranteed. Live payment is off. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

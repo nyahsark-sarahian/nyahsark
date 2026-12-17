@@ -352,6 +352,27 @@ document.getElementById('publish-program-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('charity-comparison-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/catholic-charities/comparisons/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('comparison-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored charity comparison read. The comparison, the charities, and their names stay hidden. Aid is not promised. Eligibility is not guaranteed. No file is uploaded.'
+        : (payload?.error || 'The stored charity comparison could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('comparison-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

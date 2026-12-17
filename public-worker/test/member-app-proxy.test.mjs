@@ -1324,6 +1324,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /agreement-recorded-read-form/);
   assert.match(artisan, /agreement-command-read-form/);
   assert.match(artisan, /earnings-list/);
+  assert.match(artisan, /earnings-recorded-read-form/);
   assert.match(artisan, /earnings-command-read-form/);
   assert.match(artisan, /earnings-approval-command-read-form/);
   assert.match(artisan, /earnings-approve-form/);
@@ -4129,6 +4130,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(messagesPost.status, 200);
   const earningsList = await proxyPublicRequest(request('/api/app/artisan/earnings'), env);
   assert.equal(earningsList.status, 200);
+  const artisanEarningsRecord = await proxyPublicRequest(
+    request('/api/app/artisan/earnings/recorded?request_id=ern-art-http01'),
+    env
+  );
+  assert.equal(artisanEarningsRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/earnings/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ern-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/earnings/recorded?request_id=ern-art-http01&foo=1'), env)).status, 404);
   const earningsCommand = await proxyPublicRequest(
     request('/api/app/artisan/earnings?request_id=http-artisan-earn-0001'),
     env

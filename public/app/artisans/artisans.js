@@ -1289,6 +1289,27 @@ async function openSupportMessage(messageId) {
   );
 }
 
+document.getElementById('earnings-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/earnings/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('earnings-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored earnings entry read. The entry, participant, agreement, source, and amount stay hidden. Nothing is marked paid.'
+        : (payload?.error || 'The stored earnings entry could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('earnings-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

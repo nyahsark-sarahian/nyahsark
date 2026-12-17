@@ -450,6 +450,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/ocia/inquiries/command',
   '/api/app/ocia/plan',
   '/api/app/ocia/plans/clear',
+  '/api/app/ocia/plans/clear/command',
   '/api/app/ocia/plans/command',
   '/api/app/ocia/program',
   '/api/app/ocia/programs/command',

@@ -1561,6 +1561,9 @@ export function createMyWorksShell({
         if (created.external_contact_sent != null && selectedSignup?.external_contact_sent != null && selectedSignup.external_contact_sent !== created.external_contact_sent) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.notification_sent != null && selectedSignup?.notification_sent != null && selectedSignup.notification_sent !== created.notification_sent) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

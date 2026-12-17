@@ -1528,6 +1528,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(toolkit), false);
   assert.match(volunteer, /\/api\/app\/volunteer\/applications/);
   assert.match(volunteer, /application-command-read-form/);
+  assert.match(volunteer, /volunteer-training-recorded-read-form/);
   assert.match(volunteer, /training-command-read-form/);
   assert.match(volunteer, /completion-command-read-form/);
   assert.match(volunteer, /notification-command-read-form/);
@@ -5864,6 +5865,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?required=1');
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training?request_id=http-vol-trn-0000001'), env)).status, 404);
+  const volunteerTrainingRecord = await proxyPublicRequest(
+    request('/api/app/volunteer/training/recorded?request_id=vtrn-art-http1'),
+    env
+  );
+  assert.equal(volunteerTrainingRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/training/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=vtrn-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/training/recorded?request_id=vtrn-art-http1&foo=1'), env)).status, 404);
   const volunteerTrainingCommand = await proxyPublicRequest(
     request('/api/app/volunteer/training/command?request_id=http-vol-trn-0000001'),
     env

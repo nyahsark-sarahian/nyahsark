@@ -762,6 +762,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded volunteer training is read after the training POST', async () => {
+  const {env} = await fixture();
+  const trainingTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM volunteer_training_modules`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vtrn-boot-0001', handle: 'vtrn-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vtrn-login-001', handle: 'vtrn-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vtrn-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'vtrn-art-http1',
+    public_slug: 'sandbox-training',
+    title: 'Sandbox training',
+    required: false,
+    renew_every_days: 365
+  };
+  const hebrew = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await trainingTotal(), 0);
+  const yiddish = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await trainingTotal(), 0);
+  const photo = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await trainingTotal(), 0);
+  const slug = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-slug-0001', public_slug: 'Bad-Slug'}
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await trainingTotal(), 0);
+  const blank = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-ttl-00001', title: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await trainingTotal(), 0);
+  const shortRenewal = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-day-00001', renew_every_days: 29}
+  });
+  assert.equal(shortRenewal.response.status, 400);
+  assert.equal(await trainingTotal(), 0);
+  const longRenewal = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-day-00002', renew_every_days: 1826}
+  });
+  assert.equal(longRenewal.response.status, 400);
+  assert.equal(await trainingTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vtrn-buyer-001', handle: 'vtrn-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vtrn-blogin-01', handle: 'vtrn-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vtrn-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'vtrn-buyer-002', public_slug: 'buyer-training'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await trainingTotal(), 0);
+  const created = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await trainingTotal(), 1);
+  const replay = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await trainingTotal(), 1);
+  const changedTitle = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed training'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await trainingTotal(), 1);
+  const duplicate = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vtrn-dup-00001', title: 'Other training'}
+  });
+  assert.equal(duplicate.response.status, 409);
+  assert.equal(await trainingTotal(), 1);
+  const buyerRead = await call(env, '/api/app/volunteer/training/recorded?request_id=vtrn-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/volunteer/training/recorded?request_id=vtrn-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/volunteer/training/recorded?request_id=vtrn-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/volunteer/training/recorded?request_id=vtrn-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.required, false);
+  assert.equal(read.payload.renew_every_days, 365);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.safeguarding_guaranteed, false);
+  assert.equal(read.payload.employment_decision, false);
+  assert.equal(read.payload.background_check_adjudicated, false);
+  assert.equal(read.payload.file_uploaded, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vol-trn-'), false);
+  assert.equal(hidden.includes('sandbox-training'), false);
+  assert.equal(hidden.includes('Sandbox'), false);
+  const command = await call(env, '/api/app/volunteer/training/command?request_id=vtrn-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.required, false);
+  assert.equal(command.payload.renew_every_days, 365);
+  assert.equal(command.payload.safeguarding_guaranteed, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+});
+
 test('recorded toolkit support request is read after the request POST', async () => {
   const {env} = await fixture();
   const supportTotal = async () => Number((await env.DB.prepare(

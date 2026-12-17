@@ -381,3 +381,185 @@ test('recorded memorial gift command is read after the public memorial POST', as
   });
   assert.equal(unknown.response.status, 404);
 });
+
+async function pastoralSubmitCount(DB, requestId) {
+  const row = await DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_pastoral_resource_events WHERE request_id=? AND action='SUBMIT'`
+  ).bind(requestId).first();
+  return Number(row.n);
+}
+
+test('recorded pastoral request command is read after the public pastoral POST', async () => {
+  const {register} = await import('node:module');
+  try { register(new URL('./sql-text-loader.mjs', import.meta.url)); } catch { /* already registered in this process */ }
+  const entrypoint = await import('../src/entrypoint.js');
+  entrypoint.resetEntrypointReadinessForTest();
+  const {DB} = await setup();
+  const env = memberEnv(DB);
+  const requestId = 'offertory-pastoral-pub-0001';
+  const token = 'NA-REQ-ffffffffffffffffffffffff';
+  const summary = 'A private pastoral summary';
+  const postRequest = async (body) => {
+    const response = await entrypoint.default.fetch(new Request(MEMBER_ORIGIN + '/api/offertory/pastoral-requests', {
+      method: 'POST',
+      headers: {Origin: MEMBER_ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }), env);
+    let payload = null;
+    try { payload = await response.json(); } catch { payload = null; }
+    return {response, payload};
+  };
+  const hebrew = await postRequest({
+    request_id: 'offertory-pastoral-hebr-01',
+    request_kind: 'PASTORAL',
+    summary,
+    anonymous_token: token,
+    storefront_key: 'HEBREW_JEWISH'
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await pastoralSubmitCount(DB, 'offertory-pastoral-hebr-01'), 0);
+  const yiddish = await postRequest({
+    request_id: 'offertory-pastoral-yid-001',
+    request_kind: 'PASTORAL',
+    summary,
+    anonymous_token: token,
+    storefront_key: 'yiddish'
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await pastoralSubmitCount(DB, 'offertory-pastoral-yid-001'), 0);
+  const photo = await postRequest({
+    request_id: 'offertory-pastoral-photo01',
+    request_kind: 'PASTORAL',
+    summary,
+    anonymous_token: token,
+    photo: 'note.jpg'
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await pastoralSubmitCount(DB, 'offertory-pastoral-photo01'), 0);
+  const created = await postRequest({
+    request_id: requestId,
+    request_kind: 'PASTORAL',
+    summary,
+    anonymous_token: token
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.response.headers.get('X-Offertory-Scope'), 'CATHOLIC');
+  assert.equal(created.payload.status, 'SUBMITTED');
+  assert.equal(created.payload.dispatch_promised, false);
+  assert.equal(created.payload.emergency_dispatch, false);
+  assert.equal(await pastoralSubmitCount(DB, requestId), 1);
+  const boot = await memberCall(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: MEMBER_BOOTSTRAP,
+    body: {request_id: 'offpast-boot-00000001', handle: 'pastoral-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'offpast-login-000001', handle: 'pastoral-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'offpast-pw-000000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const buyer = await memberCall(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offpast-buyer-000001', handle: 'pastoral-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'offpast-buyer-ln0001', handle: 'pastoral-buyer', password: 'TemporaryPass-12'}
+  });
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'offpast-buyer-pw0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const denied = await memberCall(env, `/api/app/offertory/pastoral-requests/command?request_id=${requestId}`, {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(denied.response.status, 403);
+  const read = await memberCall(env, `/api/app/offertory/pastoral-requests/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'SUBMIT');
+  assert.equal(read.payload.entity_type, 'REQUEST');
+  assert.equal(read.payload.request_kind, 'PASTORAL');
+  assert.equal(read.payload.preferred_contact, 'IN_APP');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.version, 1);
+  assert.equal(read.payload.dispatch_promised, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const shown = JSON.stringify(read.payload);
+  assert.equal(shown.includes(created.payload.pastoral_request_id), false);
+  assert.equal(shown.includes(token), false);
+  assert.equal(shown.includes(summary), false);
+  assert.equal(Object.hasOwn(read.payload, 'summary'), false);
+  assert.equal(Object.hasOwn(read.payload, 'notice'), false);
+  const memorialRead = await memberCall(env, '/api/app/offertory/pastoral-requests/command?request_id=offertory-memorial-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(memorialRead.response.status, 404);
+  const accountRequest = 'offertory-pastoral-acct-01';
+  const accountSubmit = await memberCall(env, '/api/app/offertory/pastoral-requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: accountRequest, request_kind: 'PASTORAL', summary: 'An account pastoral summary'}
+  });
+  assert.equal(accountSubmit.response.status, 201);
+  const cancelled = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offertory-pastoral-can-001', pastoral_request_id: accountSubmit.payload.pastoral_request_id}
+  });
+  assert.equal(cancelled.response.status, 201);
+  assert.equal(cancelled.payload.status, 'CANCELLED');
+  const afterCancel = await memberCall(env, `/api/app/offertory/pastoral-requests/command?request_id=${accountRequest}`, {
+    token: login.payload.token
+  });
+  assert.equal(afterCancel.payload.status, 'SUBMITTED');
+  assert.equal(afterCancel.payload.version, 1);
+  const cancelRead = await memberCall(env, '/api/app/offertory/pastoral-requests/command?request_id=offertory-pastoral-can-001', {
+    token: login.payload.token
+  });
+  assert.equal(cancelRead.response.status, 404);
+  const replay = await postRequest({
+    request_id: requestId,
+    request_kind: 'PASTORAL',
+    summary,
+    anonymous_token: token
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await pastoralSubmitCount(DB, requestId), 1);
+  const changed = await postRequest({
+    request_id: requestId,
+    request_kind: 'PASTORAL',
+    summary: 'A different private summary',
+    anonymous_token: token
+  });
+  assert.equal(changed.response.status, 409);
+  assert.equal(await pastoralSubmitCount(DB, requestId), 1);
+  const flags = await memberCall(env, `/api/app/offertory/pastoral-requests/command?request_id=${requestId}&emergency_dispatch=true`, {
+    token: login.payload.token
+  });
+  assert.equal(flags.response.status, 400);
+  const unknown = await memberCall(env, `/api/app/offertory/pastoral-requests/command?request_id=${requestId}&church=1`, {
+    token: login.payload.token
+  });
+  assert.equal(unknown.response.status, 404);
+});

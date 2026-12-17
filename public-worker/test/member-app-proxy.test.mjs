@@ -896,6 +896,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/home-parish\/command\?request_id=/);
   const offertoryGive = readFileSync(new URL('../../public/offertory/give/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/offertory/give/give.js', import.meta.url), 'utf8');
+  assert.match(offertoryGive, /id="pastoral-request-command-read-form"/);
+  assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-requests\/command\?request_id=/);
   assert.match(offertoryGive, /id="support-message-command-read-form"/);
   assert.match(offertoryGive, /\/api\/app\/offertory\/support\/cases\/messages\/command\?request_id=/);
   assert.match(offertoryGive, /id="support-case-command-read-form"/);
@@ -2717,6 +2719,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/home-parish/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-member-home-set-00001');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&foo=1'), env)).status, 404);
+  const offertoryPastoralCommand = await proxyPublicRequest(request('/api/app/offertory/pastoral-requests/command?request_id=offertory-pastoral-pub-0001'), env);
+  assert.equal(offertoryPastoralCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/pastoral-requests/command');
+  assert.equal(new URL(observed.url).search, '?request_id=offertory-pastoral-pub-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/pastoral-requests/command?request_id=offertory-pastoral-pub-0001&foo=1'), env)).status, 404);
   const supportMessageCommand = await proxyPublicRequest(request('/api/app/offertory/support/cases/messages/command?request_id=offsup-http-msg-0001'), env);
   assert.equal(supportMessageCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/support/cases/messages/command');

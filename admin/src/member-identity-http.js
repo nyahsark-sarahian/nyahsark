@@ -1077,6 +1077,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/offertory/support/cases/command',
   '/api/app/offertory/support/cases/messages/command',
+  '/api/app/offertory/pastoral-requests/command',
   '/api/app/offertory/home-parish/clear',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-requests',
@@ -2104,6 +2105,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/offertory/support/cases/command',
   '/api/app/offertory/support/cases/messages/command',
+  '/api/app/offertory/pastoral-requests/command',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-request',
   '/api/app/myworks/profile/command',
@@ -4429,6 +4431,72 @@ async function dispatchMember(request, env, url) {
       catalog_published: false,
       mark_paid: false,
       emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/pastoral-requests/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, entity_type, result_json FROM offertory_pastoral_resource_events WHERE request_id=? AND action='SUBMIT'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const kinds = new Set(['PASTORAL', 'SACRAMENTAL']);
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'SUBMIT'
+      || prior?.entity_type !== 'REQUEST'
+      || !kinds.has(saved.request_kind)
+      || saved.preferred_contact !== 'IN_APP'
+      || saved.status !== 'SUBMITTED'
+      || saved.version !== 1
+      || saved.dispatch_promised !== false
+      || saved.emergency_dispatch !== false
+      || saved.faith_scope !== 'CATHOLIC'
+      || typeof saved.pastoral_request_id !== 'string'
+      || typeof saved.summary !== 'string'
+      || typeof saved.notice !== 'string'
+    ) {
+      throw new HttpError(404, 'Pastoral request command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'SUBMIT',
+      entity_type: 'REQUEST',
+      request_kind: saved.request_kind,
+      preferred_contact: 'IN_APP',
+      status: 'SUBMITTED',
+      version: 1,
+      dispatch_promised: false,
+      emergency_dispatch: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      charged: false,
+      catalog_published: false,
+      mark_paid: false,
+      live_email_sent: false,
       faith_inferred: false,
       photo_attached: false,
       identity_verified: false,

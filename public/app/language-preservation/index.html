@@ -43,6 +43,14 @@
       <label>Sensitivity <input name="sensitivity_label" type="text" required minlength="1" maxlength="120"></label>
       <button class="button" type="submit">Preserve resource</button>
     </form>
+    <form id="language-resource-recorded-read-form" class="panel">
+      <h2>Read a stored language resource</h2>
+      <p>Owner only. Reads the stored preserved resource. Speaker consent stays recorded. The resource, title, and provenance stay hidden. The resource is not public by default.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored resource</button>
+    </form>
     <form id="resource-command-read-form" class="panel">
       <label>Resource request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

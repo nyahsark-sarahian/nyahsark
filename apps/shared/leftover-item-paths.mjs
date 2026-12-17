@@ -334,6 +334,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/ethics/comparisons/command',
   '/api/app/ethics/document',
   '/api/app/ethics/documents/command',
+  '/api/app/ethics/documents/recorded',
   '/api/app/ethics/project',
   '/api/app/ethics/projects/command',
   '/api/app/ethics/projects/recorded',

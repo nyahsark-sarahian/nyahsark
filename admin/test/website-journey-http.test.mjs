@@ -15791,6 +15791,96 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(declinedDetail.response.status, 200);
   assert.equal(declinedDetail.payload.status, 'DECLINED');
+  const declineCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM artisan_assignment_commands WHERE request_id=? AND action='DECLINE'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['http-artisan-dec-hebrew1', {storefront: 'HEBREW_JEWISH'}],
+    ['http-artisan-dec-yiddish1', {storefront_key: 'ייִדיש'}],
+    ['http-artisan-dec-photo001', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/artisan/assignments/respond', {
+      method: 'POST',
+      token: maker.token,
+      body: {
+        request_id: requestId,
+        assignment_id: declined.payload.assignment_id,
+        action: 'DECLINE',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await declineCommandCount(requestId), 0, requestId);
+  }
+  const reopened = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-dec-00001',
+      assignment_id: declined.payload.assignment_id,
+      action: 'ACCEPT'
+    }
+  });
+  assert.equal(reopened.response.status, 409);
+  const laterDecline = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-dec-00002',
+      assignment_id: declined.payload.assignment_id,
+      action: 'DECLINE'
+    }
+  });
+  assert.equal(laterDecline.response.status, 409);
+  assert.equal(await declineCommandCount('http-artisan-dec-00001'), 1);
+  assert.equal(await declineCommandCount('http-artisan-dec-00002'), 0);
+  assert.equal((await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001', {
+    token: maker.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-help-00001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-acc-00001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const readAssignmentDecline = await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001', {
+    token: ownerToken
+  });
+  assert.equal(readAssignmentDecline.response.status, 200);
+  assert.equal(readAssignmentDecline.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(readAssignmentDecline.payload, {
+    found: true,
+    request_id: 'http-artisan-dec-00001',
+    action: 'DECLINE',
+    status: 'DECLINED',
+    support_needed: false,
+    identity_verified: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    photo_attached: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    theology_decided: false
+  });
+  const declineText = JSON.stringify(readAssignmentDecline.payload);
+  assert.equal(declineText.includes(declined.payload.assignment_id), false);
+  assert.equal(declineText.includes(declined.payload.participant_id), false);
+  assert.equal(declineText.includes('HTTP declined task'), false);
+  assert.equal(declineText.includes('HEBREW_JEWISH'), false);
+  const acceptanceStill = await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001', {token: ownerToken});
+  assert.equal(acceptanceStill.response.status, 200);
+  assert.equal(acceptanceStill.payload.status, 'ACCEPTED');
   const offerBody = {
     request_id: 'http-asg-offer-0001',
     participant_id: profiled.payload.participant.participant_id,

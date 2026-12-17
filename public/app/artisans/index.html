@@ -98,6 +98,14 @@
       </label>
       <button class="button" type="submit">Read offer</button>
     </form>
+    <form id="assignment-decline-command-read-form" class="panel">
+      <h2>Read an assignment decline</h2>
+      <p>Owner only. Reads a sandbox decline that was already recorded. An offer, an acceptance, and a help request stay off this read. The assignment, participant, and title stay hidden. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred and no email is sent. The assignment list stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read decline</button>
+    </form>
     <form id="assignment-accept-read-form" class="panel">
       <h2>Read an assignment acceptance</h2>
       <p>Owner only. Reads a sandbox acceptance that was already recorded. A decline and a help request stay off this read. The assignment, participant, and title stay hidden. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred and no email is sent. The assignment list stays in place.</p>

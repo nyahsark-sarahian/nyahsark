@@ -415,6 +415,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const memberCommand = readFileSync(new URL('../../public/app/member-command.js', import.meta.url), 'utf8');
   assert.match(html, /id="member-create-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/members\/command\?request_id=/);
+  assert.match(html, /id="member-audit-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/members\/audit\?request_id=/);
   assert.match(html, /id="sign-out-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/session\/sign-out\/command\?request_id=/);
   assert.match(html, /id="sign-out-audit-command-read-form"/);
@@ -2795,6 +2797,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/members/command');
   assert.equal(new URL(observed.url).search, '?request_id=member-http-buyer-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/members/command?request_id=member-http-buyer-0001&foo=1'), env)).status, 404);
+  const memberAuditCommand = await proxyPublicRequest(request('/api/app/members/audit?request_id=audit-member-http-01'), env);
+  assert.equal(memberAuditCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/members/audit');
+  assert.equal(new URL(observed.url).search, '?request_id=audit-member-http-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/members/audit?request_id=audit-member-http-01&foo=1'), env)).status, 404);
   const homeClearCommand = await proxyPublicRequest(request('/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-clear-001'), env);
   assert.equal(homeClearCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/home-parish/clear/command');

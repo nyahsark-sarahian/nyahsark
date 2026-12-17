@@ -13464,6 +13464,80 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       pack_id: packed.payload.pack_id
     }
   })).response.status, 404);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_assignment_instruction_commands WHERE request_id='http-artisan-ipack-pub-0001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM artisan_assignment_instruction_commands WHERE request_id='http-artisan-ipack-00001'`
+  ).first()).action, 'CREATE_PACK');
+  for (const refusedPublish of [
+    'http-artisan-ipack-pub-0002',
+    'http-artisan-ipack-pub-0003',
+    'http-artisan-ipack-pub-empty'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM artisan_assignment_instruction_commands WHERE request_id=?'
+    ).bind(refusedPublish).first()).n, 0);
+  }
+  const publishCommandPath = '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001';
+  assert.equal((await call(env, publishCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, publishCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-pub-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const publishCommand = await call(env, publishCommandPath, {token: ownerToken});
+  assert.equal(publishCommand.response.status, 200);
+  assert.equal(publishCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(publishCommand.payload.found, true);
+  assert.equal(publishCommand.payload.action, 'PUBLISH_PACK');
+  assert.equal(publishCommand.payload.status, 'PUBLISHED');
+  assert.equal(publishCommand.payload.format, 'STEPPED');
+  assert.equal(publishCommand.payload.step_count, 1);
+  assert.equal(publishCommand.payload.content_version, 2);
+  assert.equal(publishCommand.payload.catalog_published, false);
+  assert.equal(publishCommand.payload.payment_executed, false);
+  assert.equal(publishCommand.payload.mark_paid, false);
+  assert.equal(publishCommand.payload.emergency_dispatch, false);
+  assert.equal(publishCommand.payload.identity_verified, false);
+  assert.equal(publishCommand.payload.title, undefined);
+  assert.equal(publishCommand.payload.pack_id, undefined);
+  assert.equal(publishCommand.payload.content_hash, undefined);
+  const publishText = JSON.stringify(publishCommand.payload);
+  const storedPublish = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM artisan_assignment_instruction_commands WHERE request_id='http-artisan-ipack-pub-0001'`
+  ).first()).result_json);
+  assert.equal(storedPublish.steps ?? null, null);
+  assert.equal(storedPublish.account_subject ?? null, null);
+  assert.equal(publishText.includes(storedPublish.content_hash), false);
+  assert.equal(publishText.includes(storedPublish.pack_id), false);
+  assert.equal(publishText.includes(storedPublish.assignment_id), false);
+  assert.equal(publishText.includes(storedPublish.title), false);
+  assert.equal(publishText.includes('Tape the first edge'), false);
+  assert.equal(publishText.includes('Use the large grip'), false);
+  assert.equal(publishText.includes('CREATE_PACK'), false);
+  assert.equal(publishText.includes('DRAFT'), false);
+  assert.equal(publishText.includes('content_hash'), false);
+  assert.equal(publishText.includes('HEBREW'), false);
+  assert.equal(publishText.includes('Yiddish'), false);
+  const publishCommandAgain = await call(env, publishCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(publishCommandAgain.payload), publishText);
+  const draftPackAfterPublish = await call(env, '/api/app/artisan/instructions?request_id=http-artisan-ipack-00001', {token: ownerToken});
+  assert.equal(draftPackAfterPublish.response.status, 200);
+  assert.equal(draftPackAfterPublish.payload.found, true);
+  assert.equal(draftPackAfterPublish.payload.status, 'DRAFT');
+  assert.equal(draftPackAfterPublish.payload.format, 'STEPPED');
+  assert.equal(draftPackAfterPublish.payload.catalog_published, false);
+  assert.equal(JSON.stringify(draftPackAfterPublish.payload).includes('PUBLISH_PACK'), false);
+  assert.equal(JSON.stringify(draftPackAfterPublish.payload).includes('PUBLISHED'), false);
+  assert.equal(JSON.stringify(draftPackAfterPublish.payload).includes('Studio edge steps'), false);
+  assert.equal(JSON.stringify(draftPackAfterPublish.payload).includes('Tape the first edge'), false);
   assert.equal((await call(env, '/api/app/artisan/skills/programs', {
     method: 'POST',
     token: maker.token,

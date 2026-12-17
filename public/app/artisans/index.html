@@ -619,6 +619,14 @@
       <input name="pack_id" type="hidden">
       <button class="button" type="submit">Publish instruction pack</button>
     </form>
+    <form id="instruction-publish-command-read-form" class="panel">
+      <h2>Read an instruction publish command</h2>
+      <p>Owner only. Reads a sandbox instruction pack that was already published. The title and step text stay hidden. The draft command stays a draft. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read instruction publish</button>
+    </form>
     <section id="skills-program-list" class="panel" data-state="empty">
       <h2>Skills program list</h2>
       <p id="skills-program-list-copy" data-surface-copy>No skills programs are listed yet.</p>

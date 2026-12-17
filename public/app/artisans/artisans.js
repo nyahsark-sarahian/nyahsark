@@ -2710,6 +2710,27 @@ document.getElementById('assessment-submit-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('instruction-publish-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/instructions/publish/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('instruction-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Instruction publish command read. The title and step text stay hidden. The draft command stays a draft. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The instruction publish could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('instruction-publish-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

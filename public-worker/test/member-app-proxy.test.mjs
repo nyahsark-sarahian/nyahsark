@@ -983,6 +983,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /assessment-submit-form/);
   assert.match(artisan, /Submit assessment/);
   assert.match(artisan, /\/api\/app\/artisan\/assessments\/submit/);
+  assert.match(artisan, /instruction-publish-command-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/instructions\/publish\/command\?request_id=/);
+  assert.match(artisan, /The title and step text stay hidden/);
   assert.match(artisan, /instruction-publish-form/);
   assert.match(artisan, /Publish instruction pack/);
   assert.match(artisan, /\/api\/app\/artisan\/instructions\/publish/);
@@ -2841,6 +2844,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(assessmentsSubmit.status, 200);
+  const instructionPublishCommand = await proxyPublicRequest(request('/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001'), env);
+  assert.equal(instructionPublishCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/instructions/publish/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-ipack-pub-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/instructions/publish/command?request_id=http-artisan-ipack-pub-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/instructions/publish?foo=1', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -47196,6 +47196,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(adorationPreferenceReplay.response.status, 200);
   assert.equal(adorationPreferenceReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-prf-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/adoration-scheduler/preference?preference_id=${adorationPreferenceHttp.payload.preference_id}`,
@@ -47213,6 +47216,90 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       consent_given: false
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-prf-000000003').first()).n, 0);
+  const adorationPreferenceStored = await env.DB.prepare(
+    'SELECT action, result_json FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-prf-000000001').first();
+  const adorationPreferencePrior = JSON.parse(adorationPreferenceStored.result_json);
+  assert.equal(adorationPreferenceStored.action, 'SET_REMINDER_PREFERENCE');
+  assert.equal(adorationPreferencePrior.status, 'ACTIVE');
+  assert.equal(adorationPreferencePrior.consent_given, true);
+  assert.equal(adorationPreferencePrior.opted_out, false);
+  assert.equal(adorationPreferencePrior.channel_label, 'IN_APP');
+  assert.equal(adorationPreferencePrior.timing_label, '24h-before');
+  assert.equal(adorationPreferencePrior.timezone_label, 'America/New_York');
+  assert.equal(adorationPreferencePrior.preference_id, adorationPreferenceHttp.payload.preference_id);
+  assert.equal(typeof adorationPreferencePrior.owner_subject, 'string');
+  assert.equal(typeof adorationPreferencePrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-cmt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-prf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=http-ado-prf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-ado-prf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences?request_id=http-ado-prf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preference?request_id=http-ado-prf-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAdorationPreferenceCommand = await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001', {token: ownerToken});
+  assert.equal(readAdorationPreferenceCommand.response.status, 200);
+  assert.equal(readAdorationPreferenceCommand.payload.found, true);
+  assert.equal(readAdorationPreferenceCommand.payload.action, 'SET_REMINDER_PREFERENCE');
+  assert.equal(readAdorationPreferenceCommand.payload.status, 'ACTIVE');
+  assert.equal(readAdorationPreferenceCommand.payload.consent_given, true);
+  assert.equal(readAdorationPreferenceCommand.payload.opted_out, false);
+  assert.equal(readAdorationPreferenceCommand.payload.channel_label, 'IN_APP');
+  assert.equal(readAdorationPreferenceCommand.payload.timezone_label, 'America/New_York');
+  assert.equal(readAdorationPreferenceCommand.payload.live_email, false);
+  assert.equal(readAdorationPreferenceCommand.payload.public_roster, false);
+  assert.equal(readAdorationPreferenceCommand.payload.emergency_dispatch, false);
+  assert.equal(readAdorationPreferenceCommand.payload.timing_label, undefined);
+  assert.equal(readAdorationPreferenceCommand.payload.preference_id, undefined);
+  assert.equal(readAdorationPreferenceCommand.payload.owner_subject, undefined);
+  assert.equal(readAdorationPreferenceCommand.payload.content_hash, undefined);
+  assert.equal(readAdorationPreferenceCommand.payload.legal_copy, undefined);
+  assert.equal(readAdorationPreferenceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenAdorationPreference = JSON.stringify(readAdorationPreferenceCommand.payload);
+  assert.equal(hiddenAdorationPreference.includes(adorationPreferencePrior.preference_id), false);
+  assert.equal(hiddenAdorationPreference.includes(adorationPreferencePrior.owner_subject), false);
+  assert.equal(hiddenAdorationPreference.includes(adorationPreferencePrior.content_hash), false);
+  assert.equal(hiddenAdorationPreference.includes('24h-before'), false);
+  assert.equal(hiddenAdorationPreference.includes('RESERVE_HOUR'), false);
+  assert.equal(hiddenAdorationPreference.includes('RESERVED'), false);
+  assert.equal(hiddenAdorationPreference.includes('OPEN_SCHEDULE'), false);
+  assert.equal(hiddenAdorationPreference.includes('12:00'), false);
+  assert.equal(hiddenAdorationPreference.includes('QUEUED'), false);
+  assert.equal(hiddenAdorationPreference.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenAdorationPreference.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenAdorationPreference.includes('legal advice'), false);
+  assert.equal(readAdorationPreferenceCommand.payload.consent_given === false, false);
+  assert.equal(readAdorationPreferenceCommand.payload.opted_out === true, false);
+  assert.equal(readAdorationPreferenceCommand.payload.public_roster === true, false);
+  const adorationPreferenceAgain = await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(adorationPreferenceAgain.payload), JSON.stringify(readAdorationPreferenceCommand.payload));
+  const adorationCommitmentAfterPreference = await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001', {token: ownerToken});
+  assert.equal(adorationCommitmentAfterPreference.payload.action, 'RESERVE_HOUR');
+  assert.equal(adorationCommitmentAfterPreference.payload.status, 'RESERVED');
+  assert.equal(adorationCommitmentAfterPreference.payload.confirmation, true);
+  assert.equal(adorationCommitmentAfterPreference.payload.schedule_id, undefined);
+  const adorationScheduleAfterPreference = await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=http-ado-sch-000000001', {token: ownerToken});
+  assert.equal(adorationScheduleAfterPreference.payload.action, 'OPEN_SCHEDULE');
+  assert.equal(adorationScheduleAfterPreference.payload.status, 'OPEN');
+  assert.equal(adorationScheduleAfterPreference.payload.capacity, 1);
+  assert.equal(JSON.stringify(adorationScheduleAfterPreference.payload).includes('12:00'), false);
+  const journalReadingAfterPreference = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterPreference.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterPreference.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterPreference.payload.public_metadata_leaked, false);
   assert.equal((await call(env, '/api/app/adoration-scheduler/reminders', {
     method: 'POST',
     token: buyer.token,

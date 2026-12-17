@@ -82,6 +82,13 @@
       <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
       <button class="button" type="submit">Save preference</button>
     </form>
+    <form id="preference-command-read-form" class="panel">
+      <label>Preference request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read preference command</button>
+      <p class="form-note">The timing label stays hidden. The reserved hour command stays reserved.</p>
+    </form>
     <form id="reminder-form" class="panel" hidden>
       <h2>Queue a reminder</h2>
       <p>Owner-only. Status is QUEUED. Email is not sent.</p>

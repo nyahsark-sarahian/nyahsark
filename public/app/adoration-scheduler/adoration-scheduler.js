@@ -188,6 +188,27 @@ document.getElementById('reserve-form')?.addEventListener('submit', async (event
   'commitment_id');
 });
 
+document.getElementById('preference-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const preferenceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/preferences/command?request_id=${encodeURIComponent(preferenceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('preference-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Preference command read. The timing label stays hidden. The reserved hour command stays reserved.'
+        : (payload?.error || 'The preference command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('preference-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

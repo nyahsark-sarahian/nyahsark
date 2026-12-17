@@ -689,6 +689,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.category_id != null && selected?.category_id != null && selected.category_id !== recorded.category_id) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.requester_subject != null && selected?.requester_subject != null && selected.requester_subject !== recorded.requester_subject) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         const cancelledEvent = [...(selected.status_events || [])].reverse().find((item) => item.to_status === 'CANCELLED');
         if (recorded.event_id && cancelledEvent?.event_id && cancelledEvent.event_id !== recorded.event_id) {

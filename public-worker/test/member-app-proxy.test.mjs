@@ -1728,6 +1728,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accommodate, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accommodate), false);
   assert.match(finance, /\/api\/app\/financial-integrity\/funds/);
+  assert.match(finance, /finance-fund-recorded-read-form/);
   assert.match(finance, /fund-command-read-form/);
   assert.match(finance, /batch-command-read-form/);
   assert.match(finance, /report-command-read-form/);
@@ -7146,6 +7147,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const financeFunds = await proxyPublicRequest(request('/api/app/financial-integrity/funds'), env);
   assert.equal(financeFunds.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/funds?request_id=http-fin-fnd-000000001'), env)).status, 404);
+  const financeFundRecord = await proxyPublicRequest(
+    request('/api/app/financial-integrity/funds/recorded?request_id=ffnd-art-http1'),
+    env
+  );
+  assert.equal(financeFundRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/funds/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ffnd-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/funds/recorded?request_id=ffnd-art-http1&foo=1'), env)).status, 404);
   const financeFundCommand = await proxyPublicRequest(request('/api/app/financial-integrity/funds/command?request_id=http-fin-fnd-000000001'), env);
   assert.equal(financeFundCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/funds/command');

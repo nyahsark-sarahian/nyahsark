@@ -47,6 +47,14 @@
       </label>
       <button class="button" type="submit">Register fund</button>
     </form>
+    <form id="finance-fund-recorded-read-form" class="panel">
+      <h2>Read a stored designated fund</h2>
+      <p>Owner only. Reads the stored active fund. The fund, slug, and restriction stay hidden. Money is not moved. A silent move stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored fund</button>
+    </form>
     <form id="fund-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

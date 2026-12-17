@@ -148,6 +148,27 @@ async function loadFinance() {
   await loadAnomalies();
 }
 
+document.getElementById('finance-fund-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/financial-integrity/funds/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('fund-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored designated fund read. The fund, slug, and restriction stay hidden. Money was not moved. A silent move stays off.'
+        : (payload?.error || 'The stored designated fund could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('fund-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

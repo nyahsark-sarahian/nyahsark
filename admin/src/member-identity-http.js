@@ -1820,6 +1820,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/financial-integrity/anomalies/resolve/command',
   '/api/app/financial-integrity/funds',
   '/api/app/financial-integrity/funds/command',
+  '/api/app/financial-integrity/funds/recorded',
   '/api/app/financial-integrity/fund',
   '/api/app/financial-integrity/fund/activity',
   '/api/app/ecumenical-research/projects',
@@ -2831,6 +2832,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/disability-accommodation/resources/command',
   '/api/app/disability-accommodation/resources/recorded',
   '/api/app/financial-integrity/funds/command',
+  '/api/app/financial-integrity/funds/recorded',
   '/api/app/financial-integrity/batches/command',
   '/api/app/financial-integrity/reports/command',
   '/api/app/financial-integrity/anomalies/command',
@@ -35836,6 +35838,54 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/funds/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT f.status, f.faith_scope
+       FROM designated_funds f
+       JOIN financial_integrity_commands c
+         ON c.action='REGISTER_FUND'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.fund_id')=f.id
+       WHERE f.status='ACTIVE'
+         AND f.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Designated fund not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      silent_move_allowed: false,
+      money_moved: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/financial-integrity/funds/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

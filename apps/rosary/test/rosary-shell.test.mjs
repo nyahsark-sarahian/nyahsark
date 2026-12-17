@@ -8796,6 +8796,147 @@ test('Rosary weekly reminder save refuses a different cadence', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary weekly reminder reload refuses a different content version', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 1,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 2,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveWeeklyReminders();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary weekly reminder reload refuses a content version marked zero', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 0,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 1,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveWeeklyReminders();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary weekly reminder reload keeps the preference when the content version is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 1,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'WEEKLY',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const done = await shell.saveWeeklyReminders();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Weekly reminder schedule saved with delivery off/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary weekly reminder reload refuses a different account', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

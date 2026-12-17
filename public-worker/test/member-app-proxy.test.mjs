@@ -2135,6 +2135,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(facilitiesPages, /report-command-read-form/);
   assert.match(facilitiesPages, /work-order-command-read-form/);
   assert.match(facilitiesPages, /transition-command-read-form/);
+  assert.match(facilitiesPages, /facilities-meter-recorded-read-form/);
   assert.match(facilitiesPages, /meter-command-read-form/);
   assert.match(facilitiesPages, /reading-command-read-form/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/reports/);
@@ -9511,6 +9512,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/readings/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/readings?request_id=http-fac-rdg-000000001'), env)).status, 404);
+  const facilitiesMeterRecord = await proxyPublicRequest(
+    request('/api/app/facilities-management/meters/recorded?request_id=fmtr-art-http1'),
+    env
+  );
+  assert.equal(facilitiesMeterRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/meters/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=fmtr-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters/recorded?request_id=fmtr-art-http1&foo=1'), env)).status, 404);
   const facilitiesMeterCommand = await proxyPublicRequest(request('/api/app/facilities-management/meters/command?request_id=http-fac-mtr-000000001'), env);
   assert.equal(facilitiesMeterCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/meters/command');

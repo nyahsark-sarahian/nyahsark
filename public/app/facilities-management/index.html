@@ -120,6 +120,14 @@
       <label>Baseline <input name="baseline_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Register meter</button>
     </form>
+    <form id="facilities-meter-recorded-read-form" class="panel">
+      <h2>Read a stored meter</h2>
+      <p>Owner only. Reads the stored active meter. Surveillance and control stay off. The meter, source, interval, and baseline stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored meter</button>
+    </form>
     <form id="meter-command-read-form" class="panel">
       <label>Meter request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -240,6 +240,27 @@ document.getElementById('transition-form')?.addEventListener('submit', async (ev
   'transition_id');
 });
 
+document.getElementById('facilities-meter-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/meters/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('meter-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored meter read. Surveillance and control stay off. The meter, source, interval, and baseline stay hidden.'
+        : (payload?.error || 'The stored meter could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('meter-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

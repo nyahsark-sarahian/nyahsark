@@ -762,6 +762,205 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded triage decision is read after the decision POST', async () => {
+  const {env} = await fixture();
+  const decisionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM triage_decisions`
+  ).first())?.n || 0);
+  const hash = 'e'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO assistance_triage_requests(
+      id, requester_subject, parish_id, need_summary, safe_contact_preference,
+      risk_screen, status, faith_scope, content_hash
+    ) VALUES(?, 'triage-subject-01', 'triage-parish-01', 'Sandbox need', 'Sandbox contact', 'CLEAR', 'SUBMITTED', 'CATHOLIC', ?)`
+  ).bind('triage-req-000001', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'triage-dec-boot-001', handle: 'triage-dec-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'triage-dec-login-01', handle: 'triage-dec-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-hebrew-01',
+      triage_request_id: 'triage-req-000001',
+      rationale: 'Sandbox rationale',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await decisionTotal(), 0);
+  const yiddish = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-yid-0001',
+      triage_request_id: 'triage-req-000001',
+      rationale: 'Sandbox rationale',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await decisionTotal(), 0);
+  const photo = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-photo-001',
+      triage_request_id: 'triage-req-000001',
+      rationale: 'Sandbox rationale',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const missing = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-absent-01',
+      triage_request_id: 'triage-req-absent1',
+      rationale: 'Sandbox rationale'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await decisionTotal(), 0);
+  const created = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-http-0001',
+      triage_request_id: 'triage-req-000001',
+      rationale: 'Sandbox rationale'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await decisionTotal(), 1);
+  const replay = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-http-0001',
+      triage_request_id: 'triage-req-000001',
+      rationale: 'Sandbox rationale'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await decisionTotal(), 1);
+  const changedRationale = await call(env, '/api/app/assistance-triage/decisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-http-0001',
+      triage_request_id: 'triage-req-000001',
+      rationale: 'Changed rationale'
+    }
+  });
+  assert.equal(changedRationale.response.status, 409);
+  assert.equal(await decisionTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-dec-buyer-001',
+      handle: 'triage-dec-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'triage-dec-blogin-01', handle: 'triage-dec-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'triage-dec-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/assistance-triage/decisions/recorded?request_id=triage-dec-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/assistance-triage/decisions/recorded?request_id=triage-dec-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/assistance-triage/decisions/recorded?request_id=triage-dec-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/assistance-triage/decisions/recorded?request_id=triage-dec-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/assistance-triage/decisions/recorded?request_id=triage-dec-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.aid_promised, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'triage-dec-http-0001');
+  assert.equal(read.payload.rationale, undefined);
+  assert.equal(read.payload.decision_id, undefined);
+  assert.equal(read.payload.triage_request_id, undefined);
+  assert.equal(read.payload.ministry_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox rationale'), false);
+  assert.equal(text.includes('Sandbox need'), false);
+  assert.equal(text.includes('Sandbox contact'), false);
+  assert.equal(text.includes('triage-req-'), false);
+  assert.equal(text.includes('triage-parish-'), false);
+  assert.equal(text.includes('triage-subject-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/assistance-triage/decisions/command?request_id=triage-dec-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'RECORD_TRIAGE');
+  assert.equal(commandStill.payload.status, 'RECORDED');
+  assert.equal(commandStill.payload.autonomous, false);
+  const stored = await env.DB.prepare(
+    `SELECT status, autonomous, faith_scope, rationale FROM triage_decisions WHERE request_id=?`
+  ).bind('triage-req-000001').first();
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(Number(stored.autonomous), 0);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.rationale, 'Sandbox rationale');
+});
+
 test('recorded sacramental slot offer is read after the offer POST', async () => {
   const {env} = await fixture();
   const offerTotal = async () => Number((await env.DB.prepare(

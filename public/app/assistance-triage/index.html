@@ -108,6 +108,14 @@
       </label>
       <button class="button" type="submit">Record decision</button>
     </form>
+    <form id="decision-recorded-read-form" class="panel">
+      <h2>Read a stored triage decision</h2>
+      <p>Owner only. Reads the stored Catholic triage decision for a sandbox request. The rationale, the decision, the request, and the ministry stay hidden. The match is not autonomous. Aid is not promised. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored decision</button>
+    </form>
     <form id="decision-command-read-form" class="panel">
       <label>Recorded decision
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -263,6 +263,27 @@ document.getElementById('ministry-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('decision-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/assistance-triage/decisions/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('decision-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored triage decision read. The rationale, decision, request, and ministry stay hidden. The match is not autonomous.'
+        : (payload?.error || 'The stored triage decision could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('decision-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Triage decision record read | Triage decision record read | LOCAL_TESTED |
 | Sacramental slot offer read | Sacramental slot offer read | LOCAL_TESTED |
 | Sacramental preparation item read | Sacramental preparation item read | LOCAL_TESTED |
 | Artisan schedule change record read | Artisan schedule change record read | LOCAL_TESTED |

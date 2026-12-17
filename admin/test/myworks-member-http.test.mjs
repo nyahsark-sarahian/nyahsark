@@ -1486,6 +1486,89 @@ test('authenticated Parish Assistance requests stay private, principal-owned, an
   assert.equal(commandText.includes('content_hash'), false);
   assert.equal(commandText.includes('HEBREW_JEWISH'), false);
   assert.equal(cancelledDetail.payload.status, 'CANCELLED');
+
+  const cancelCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM parish_status_commands WHERE request_cmd_id=? AND action='RECORD_STATUS'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['parish-cancel-hebrew-00001', {storefront: 'HEBREW_JEWISH'}],
+    ['parish-cancel-yiddish-0001', {storefront_key: 'ייִדיש'}],
+    ['parish-cancel-photo-000001', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/parish-assistance/request/cancel', {
+      method: 'POST',
+      token: buyer.token,
+      body: {request_id: requestId, assistance_request_id: created.payload.request_id, ...extra}
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await cancelCommandCount(requestId), 0, requestId);
+  }
+  const laterCancel = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'parish-member-cancel-command-02',
+      assistance_request_id: created.payload.request_id
+    }
+  });
+  assert.equal(laterCancel.response.status, 409);
+  assert.equal(await cancelCommandCount('parish-member-cancel-command-01'), 1);
+  assert.equal(await cancelCommandCount('parish-member-cancel-command-02'), 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-cancel-command-01', {
+    token: buyer.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-create-command-001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-status-command-01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-cancel-command-01&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel?request_id=parish-member-cancel-command-01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-cancel-command-01&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-cancel-command-01&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const cancellation = await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-member-cancel-command-01', {
+    token: ownerToken
+  });
+  assert.equal(cancellation.response.status, 200);
+  assert.equal(cancellation.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(cancellation.payload, {
+    found: true,
+    request_id: 'parish-member-cancel-command-01',
+    action: 'RECORD_STATUS',
+    from_status: 'ASSIGNED',
+    to_status: 'CANCELLED',
+    faith_scope: 'CATHOLIC',
+    live_email_sent: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    faith_inferred: false,
+    photo_attached: false,
+    identity_verified: false,
+    dispatch: false
+  });
+  const cancellationText = JSON.stringify(cancellation.payload);
+  assert.equal(cancellationText.includes(created.payload.request_id), false);
+  assert.equal(cancellationText.includes(buyer.subject), false);
+  assert.equal(cancellationText.includes('Cancelled by requester'), false);
+  assert.equal(cancellationText.includes('Please ask a parish responder to contact me.'), false);
+  assert.equal(cancellationText.includes('content_hash'), false);
+  assert.equal(cancellationText.includes('HEBREW_JEWISH'), false);
+  const createStillSubmitted = await call(env, '/api/app/parish-assistance/requests/command?request_id=parish-member-create-command-001', {
+    token: ownerToken
+  });
+  assert.equal(createStillSubmitted.payload.action, 'CREATE');
+  assert.equal(createStillSubmitted.payload.status, 'SUBMITTED');
 });
 
 test('authenticated Offertory members own the complete private saved and home parish lifecycle', async () => {

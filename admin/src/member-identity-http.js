@@ -1102,6 +1102,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/controls',
   '/api/app/cart/controls/item',
   '/api/app/cart/controls/reserve',
+  '/api/app/cart/controls/reserve/command',
   '/api/app/cart/controls/quote',
   '/api/app/cart/controls/event',
   '/api/app/cart/controls/recovery',
@@ -2215,6 +2216,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/quote',
   '/api/app/cart/lines',
   '/api/app/cart/controls/item',
+  '/api/app/cart/controls/reserve/command',
   '/api/app/cart/retention',
   '/api/app/cart/retention/run',
   '/api/app/cart/switch/checks',
@@ -12617,6 +12619,75 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/reserve/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM commerce_cart_control_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'RESERVE'
+      || saved.status !== 'ACTIVE'
+      || saved.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || !Number.isInteger(saved.quantity)
+      || saved.quantity < 1
+      || saved.quantity > 1000000
+      || !Number.isInteger(saved.reserved_units)
+      || saved.reserved_units < 0
+      || saved.reserved_units > 1000000
+      || !Number.isInteger(saved.available_units)
+      || saved.available_units < 0
+      || saved.available_units > 1000000
+      || saved.live_payment_executed !== false
+      || saved.hebrew_goods_invented !== false
+      || typeof saved.sku_id !== 'string'
+      || typeof saved.sku_code !== 'string'
+      || typeof saved.reservation_id !== 'string'
+    ) {
+      throw new HttpError(404, 'Reserve command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'RESERVE',
+      status: 'ACTIVE',
+      quantity: saved.quantity,
+      reserved_units: saved.reserved_units,
+      available_units: saved.available_units,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      live_payment_executed: false,
+      hebrew_goods_invented: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      live_email_sent: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/reserve') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

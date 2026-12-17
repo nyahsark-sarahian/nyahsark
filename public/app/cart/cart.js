@@ -556,6 +556,27 @@ controlStockForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('control-reserve-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cart/controls/reserve/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('control-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stock reserve command read. The SKU stays hidden. No payment was taken.'
+        : (payload?.error || 'The stock reserve could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 controlReserveForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = controlReserveForm.querySelector('button[type="submit"]');

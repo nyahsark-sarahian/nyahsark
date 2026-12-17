@@ -448,6 +448,31 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(seeded.response.status, 201);
   assert.equal(seeded.payload.available_units, 1);
   assert.equal(seeded.payload.live_payment_executed, false);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-cctrl-rsv-maker', sku_id: seeded.payload.sku_id, quantity: 1}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-rsv-hebr',
+      sku_id: seeded.payload.sku_id,
+      quantity: 1,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-rsv-pay',
+      sku_id: seeded.payload.sku_id,
+      quantity: 1,
+      live_payment_executed: true
+    }
+  })).response.status, 400);
   const reserved = await call(env, '/api/app/cart/controls/reserve', {
     method: 'POST',
     token: buyer.token,
@@ -455,12 +480,72 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(reserved.response.status, 201);
   assert.equal(reserved.payload.available_units, 0);
+  const reserveHeld = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-rsv-0001', sku_id: seeded.payload.sku_id, quantity: 1}
+  });
+  assert.equal(reserveHeld.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-rsv-0001'`
+  ).first()).n, 1);
+  for (const refusedReserve of ['http-cctrl-rsv-maker', 'http-cctrl-rsv-hebr', 'http-cctrl-rsv-pay', 'http-cctrl-rsv-oversell']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id=?'
+    ).bind(refusedReserve).first()).n, 0);
+  }
+  const reserveCommandPath = '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001';
+  assert.equal((await call(env, reserveCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, reserveCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-seed-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const reserveCommand = await call(env, reserveCommandPath, {token: ownerToken});
+  assert.equal(reserveCommand.response.status, 200);
+  assert.equal(reserveCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(reserveCommand.payload.found, true);
+  assert.equal(reserveCommand.payload.action, 'RESERVE');
+  assert.equal(reserveCommand.payload.status, 'ACTIVE');
+  assert.equal(reserveCommand.payload.quantity, 1);
+  assert.equal(reserveCommand.payload.reserved_units, 1);
+  assert.equal(reserveCommand.payload.available_units, 0);
+  assert.equal(reserveCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(reserveCommand.payload.live_payment_executed, false);
+  assert.equal(reserveCommand.payload.hebrew_goods_invented, false);
+  assert.equal(reserveCommand.payload.payment_executed, false);
+  assert.equal(reserveCommand.payload.mark_paid, false);
+  assert.equal(reserveCommand.payload.sku_id, undefined);
+  assert.equal(reserveCommand.payload.sku_code, undefined);
+  assert.equal(reserveCommand.payload.reservation_id, undefined);
+  const reserveText = JSON.stringify(reserveCommand.payload);
+  const storedReserve = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_cart_control_commands WHERE request_id='http-cctrl-rsv-0001'`
+  ).first()).result_json);
+  assert.equal(storedReserve.action ?? null, null);
+  assert.equal(reserveText.includes(storedReserve.sku_id), false);
+  assert.equal(reserveText.includes(storedReserve.sku_code), false);
+  assert.equal(reserveText.includes(storedReserve.reservation_id), false);
+  assert.equal(reserveText.includes('ROSARY-HTTP-001'), false);
+  assert.equal(reserveText.includes('HEBREW_JEWISH'), false);
+  assert.equal(reserveText.includes('Yiddish'), false);
+  assert.equal(reserveText.includes('USD'), false);
+  const reserveCommandAgain = await call(env, reserveCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(reserveCommandAgain.payload), reserveText);
   const oversell = await call(env, '/api/app/cart/controls/reserve', {
     method: 'POST',
     token: buyer.token,
     body: {request_id: 'http-cctrl-rsv-oversell', sku_id: seeded.payload.sku_id, quantity: 1}
   });
   assert.equal(oversell.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-rsv-oversell'`
+  ).first()).n, 0);
   const quoted = await call(env, '/api/app/cart/controls/quote', {
     method: 'POST',
     token: buyer.token,
@@ -497,6 +582,23 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(cancelled.response.status, 201);
   assert.equal(cancelled.payload.reservation_status, 'RELEASED');
+  const reserveReplay = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-rsv-0001', sku_id: seeded.payload.sku_id, quantity: 1}
+  });
+  assert.equal(reserveReplay.response.status, 200);
+  assert.equal(reserveReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-rsv-0001'`
+  ).first()).n, 1);
+  const reserveAfterRelease = await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001', {token: ownerToken});
+  assert.equal(reserveAfterRelease.response.status, 200);
+  assert.equal(reserveAfterRelease.payload.action, 'RESERVE');
+  assert.equal(reserveAfterRelease.payload.status, 'ACTIVE');
+  assert.equal(reserveAfterRelease.payload.quantity, 1);
+  assert.equal(reserveAfterRelease.payload.reserved_units, 1);
+  assert.equal(reserveAfterRelease.payload.available_units, 0);
   const outOfOrder = await call(env, '/api/app/cart/controls/event', {
     method: 'POST',
     token: buyer.token,

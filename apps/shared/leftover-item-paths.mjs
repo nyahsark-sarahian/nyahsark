@@ -757,6 +757,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/session/sign-out/command',
   '/api/app/support-toolkit/guide',
   '/api/app/support-toolkit/guides/command',
+  '/api/app/support-toolkit/guides/recorded',
   '/api/app/support-toolkit/request',
   '/api/app/support-toolkit/requests/command',
   '/api/app/support-toolkit/resource',

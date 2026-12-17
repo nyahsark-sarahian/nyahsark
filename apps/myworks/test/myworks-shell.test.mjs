@@ -7875,6 +7875,129 @@ test('MyWorks testimony withdraw search keeps the testimony when the title is om
   assert.equal(testimonyReads, 1);
 });
 
+test('MyWorks testimony withdraw reload refuses a receipt subject tag list', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  let searches = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async withdrawTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          subject_tags: ['faith'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          withdrawn: true
+        };
+      },
+      async getTestimony() {
+        reads += 1;
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          subject_tags: ['hope'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          withdrawn: true
+        };
+      },
+      async searchTestimonies() {
+        searches += 1;
+        return {dispatch: false, live_email: false, items: []};
+      }
+    }
+  });
+  const withdrawn = shell.withdrawTestimony('testimony-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await withdrawn;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+  assert.equal(searches, 0);
+});
+
+test('MyWorks testimony withdraw reload refuses a receipt subject tag list marked empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  let searches = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async withdrawTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          subject_tags: [],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          withdrawn: true
+        };
+      },
+      async getTestimony() {
+        reads += 1;
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          subject_tags: ['faith'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          withdrawn: true
+        };
+      },
+      async searchTestimonies() {
+        searches += 1;
+        return {dispatch: false, live_email: false, items: []};
+      }
+    }
+  });
+  const withdrawn = shell.withdrawTestimony('testimony-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await withdrawn;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+  assert.equal(searches, 0);
+});
+
+test('MyWorks testimony withdraw reload keeps the testimony when the receipt subject tags are omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  let searches = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async withdrawTestimony() {
+        return {testimony_id: 'testimony-aaaaaaaa', dispatch: false, live_email: false, published: false, withdrawn: true};
+      },
+      async getTestimony() {
+        reads += 1;
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          subject_tags: ['faith'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          withdrawn: true
+        };
+      },
+      async searchTestimonies() {
+        searches += 1;
+        return {dispatch: false, live_email: false, items: []};
+      }
+    }
+  });
+  const done = await shell.withdrawTestimony('testimony-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Testimony withdrawn/i);
+  assert.equal(reads, 1);
+  assert.equal(searches, 1);
+});
+
 test('MyWorks testimony withdraw reload refuses a different media ref', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

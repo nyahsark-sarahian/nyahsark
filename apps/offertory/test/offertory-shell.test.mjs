@@ -28026,6 +28026,168 @@ test('Offertory failed payment reload refuses a different content hash', async (
   assert.equal(reads, 1);
 });
 
+test('Offertory failed payment list refuses a different timezone', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async recordFailedPayment() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: 'WEEKLY',
+          next_due_date: '2026-12-20',
+          status: 'ACTIVE',
+          last_payment_status: 'FAILED',
+          timezone: 'America/New_York',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-general',
+            cadence: 'WEEKLY',
+            next_due_date: '2026-12-20',
+            status: 'ACTIVE',
+            last_payment_status: 'FAILED',
+            timezone: 'America/Chicago',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: 'WEEKLY',
+          next_due_date: '2026-12-20',
+          status: 'ACTIVE',
+          last_payment_status: 'FAILED',
+          timezone: 'America/New_York',
+          charged: false
+        };
+      }
+    }
+  });
+  const failed = shell.recordFailedPayment('plan-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory failed payment reload refuses a different timezone', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async recordFailedPayment() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: 'WEEKLY',
+          next_due_date: '2026-12-20',
+          status: 'ACTIVE',
+          last_payment_status: 'FAILED',
+          timezone: 'America/New_York',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-general',
+            cadence: 'WEEKLY',
+            next_due_date: '2026-12-20',
+            status: 'ACTIVE',
+            last_payment_status: 'FAILED',
+            timezone: 'America/New_York',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: 'WEEKLY',
+          next_due_date: '2026-12-20',
+          status: 'ACTIVE',
+          last_payment_status: 'FAILED',
+          timezone: 'America/Chicago',
+          charged: false
+        };
+      }
+    }
+  });
+  const failed = shell.recordFailedPayment('plan-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory budget save refuses settled cents', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

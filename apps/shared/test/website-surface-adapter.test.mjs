@@ -2064,6 +2064,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/appointment-dossiers/findings/command',
     '/api/app/appointment-dossiers/stages/command',
     '/api/app/appointment-dossiers/transitions/command',
+    '/api/app/synodal-consultation/consultations/command',
+    '/api/app/synodal-consultation/grants/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

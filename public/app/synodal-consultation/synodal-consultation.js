@@ -204,6 +204,27 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }, 'consultation-result', 'Recording grant…', 'The grant could not be recorded.', showConsultation, 'consultation_id');
 });
 
+document.getElementById('response-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const responseRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/responses/command?request_id=${encodeURIComponent(responseRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('response-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Response command read. The participant and the acknowledgment stay hidden. The answer stays on the response detail. Faith is not inferred. A later withdrawal does not change this command.'
+        : (payload?.error || 'The response command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('response-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

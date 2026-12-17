@@ -107,6 +107,13 @@
       </label>
       <button class="button" type="submit">Submit response</button>
     </form>
+    <form id="response-command-read-form" class="panel">
+      <label>Response request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read response command</button>
+      <p class="form-note">The response, the consultation, the participant, and the acknowledgment stay hidden. The answer stays on the response detail. This submitted response is not a withdrawal. Faith is not inferred. A later withdrawal does not change this command.</p>
+    </form>
     <form id="withdraw-form" class="panel" hidden>
       <h2>Withdraw a response</h2>
       <p>Owner-only. Withdrawal is explained and preserves required audit.</p>

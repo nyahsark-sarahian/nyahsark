@@ -460,6 +460,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Appointment transition command read | Appointment transition command read | FamilyTies HTTP 1/1 |
 | Synodal consultation command read | Synodal consultation command read | FamilyTies HTTP 1/1 |
 | Synodal grant command read | Synodal grant command read | FamilyTies HTTP 1/1 |
+| Synodal response command read | Synodal response command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

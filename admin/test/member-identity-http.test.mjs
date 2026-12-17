@@ -762,6 +762,200 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan material reservation is read after the material POST', async () => {
+  const {env} = await fixture();
+  const reservationTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_material_reservations`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mat-boot-00001', handle: 'mat-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mat-login-0001', handle: 'mat-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mat-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'mat-art-http01',
+    template_id: 'mat-tpl-miss1',
+    sku_label: 'Sandbox sku',
+    quantity: 1
+  };
+  const hebrew = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mat-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reservationTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mat-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reservationTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mat-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reservationTotal(), 0);
+  const emailed = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mat-mail-00001', live_email_sent: true}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await reservationTotal(), 0);
+  const zero = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mat-qty-000001', quantity: 0}
+  });
+  assert.equal(zero.response.status, 400);
+  assert.equal(await reservationTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await reservationTotal(), 0);
+  const template = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mat-tpl-000001',
+      title: 'Sandbox template',
+      content_classification: 'NEUTRAL',
+      steps_summary: 'Sandbox steps',
+      kit_items_summary: 'Sandbox kit',
+      accommodations_summary: 'Sandbox access'
+    }
+  });
+  assert.equal(template.response.status, 201);
+  const created = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, template_id: template.payload.template_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await reservationTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, template_id: template.payload.template_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reservationTotal(), 1);
+  const changedSku = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, template_id: template.payload.template_id, sku_label: 'Changed sku'}
+  });
+  assert.equal(changedSku.response.status, 409);
+  assert.equal(await reservationTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mat-buyer-0001', handle: 'mat-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mat-blogin-001', handle: 'mat-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mat-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/materials', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'mat-buyer-0002', template_id: template.payload.template_id}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await reservationTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/materials/recorded?request_id=mat-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/materials/recorded?request_id=mat-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/materials/recorded?request_id=mat-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/materials/recorded?request_id=mat-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/materials/recorded?request_id=mat-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RESERVED');
+  assert.equal(read.payload.quantity, 1);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.assignment_attached, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'mat-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, template_id, assignment_id, sku_label, quantity, status, faith_scope
+     FROM artisan_material_reservations`
+  ).first();
+  assert.equal(stored.status, 'RESERVED');
+  assert.equal(Number(stored.quantity), 1);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.assignment_id, null);
+  assert.equal(stored.sku_label, 'Sandbox sku');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.template_id), false);
+  assert.equal(text.includes(stored.sku_label), false);
+  assert.equal(text.includes('artisan-mat-'), false);
+  assert.equal(text.includes('artisan-tpl-'), false);
+  assert.equal(text.includes('Sandbox template'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/materials?request_id=mat-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'RESERVED');
+  assert.equal(commandStill.payload.quantity, 1);
+  assert.equal(commandStill.payload.faith_scope, 'CATHOLIC');
+  const commandText = JSON.stringify(commandStill.payload);
+  assert.equal(commandText.includes(stored.sku_label), false);
+  assert.equal(commandText.includes(stored.id), false);
+  assert.equal(commandText.includes(stored.template_id), false);
+});
+
 test('recorded artisan assignment template is read after the template POST', async () => {
   const {env} = await fixture();
   const templateTotal = async () => Number((await env.DB.prepare(

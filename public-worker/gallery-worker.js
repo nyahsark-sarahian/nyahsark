@@ -925,6 +925,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/templates/recorded': ['GET'],
       '/api/app/artisan/template': ['GET'],
       '/api/app/artisan/materials': ['GET', 'POST'],
+      '/api/app/artisan/materials/recorded': ['GET'],
       '/api/app/artisan/material': ['GET'],
       '/api/app/artisan/incidents': ['GET', 'POST'],
       '/api/app/artisan/incident': ['GET'],
@@ -6592,6 +6593,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!templateId || params.getAll('template_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(templateId)) return null;
     return `?template_id=${encodeURIComponent(templateId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/materials/recorded') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/materials') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;

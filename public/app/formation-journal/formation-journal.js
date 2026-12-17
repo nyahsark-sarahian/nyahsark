@@ -198,6 +198,27 @@ document.getElementById('entry-form')?.addEventListener('submit', async (event) 
   }, 'entry-result', 'Storing entry…', 'The entry could not be stored.', showEntry, 'entry_id');
 });
 
+document.getElementById('seal-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const sealRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/seal/command?request_id=${encodeURIComponent(sealRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('entry-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Seal command read. The ciphertext stays hidden. The server cannot read plaintext. A later reading item does not change this command.'
+        : (payload?.error || 'The seal command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('seal-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

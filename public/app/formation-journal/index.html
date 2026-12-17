@@ -55,6 +55,13 @@
       </label>
       <button class="button" type="submit">Seal entry</button>
     </form>
+    <form id="seal-command-read-form" class="panel">
+      <label>Seal request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read seal command</button>
+      <p class="form-note">The entry, the member, the ciphertext, and the key envelope stay hidden. The server cannot read plaintext. A later reading item does not change this command.</p>
+    </form>
     <section id="entry-list" class="panel" data-state="empty">
       <h2>Entries</h2>
       <p id="entry-list-copy" data-surface-copy>No encrypted entries are listed. The server cannot read plaintext.</p>

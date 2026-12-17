@@ -1051,6 +1051,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.assignment_id && selectedAssignment?.assignment_id && selectedAssignment.assignment_id !== created.assignment_id) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.responder_subject && selectedAssignment?.responder_subject && selectedAssignment.responder_subject !== created.responder_subject) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         returnRoute = 'queue';
         route = 'assignment';
         phase = queueHasWork() ? 'success' : 'empty';

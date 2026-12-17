@@ -1732,6 +1732,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(finance, /fund-command-read-form/);
   assert.match(finance, /batch-command-read-form/);
   assert.match(finance, /report-command-read-form/);
+  assert.match(finance, /finance-anomaly-recorded-read-form/);
   assert.match(finance, /anomaly-command-read-form/);
   assert.match(finance, /resolve-command-read-form/);
   assert.match(finance, /fund-activity-form/);
@@ -7216,6 +7217,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const financeAnomalies = await proxyPublicRequest(request('/api/app/financial-integrity/anomalies'), env);
   assert.equal(financeAnomalies.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/anomalies?request_id=http-fin-anm-000000001'), env)).status, 404);
+  const financeAnomalyRecord = await proxyPublicRequest(
+    request('/api/app/financial-integrity/anomalies/recorded?request_id=fanm-art-http1'),
+    env
+  );
+  assert.equal(financeAnomalyRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/anomalies/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=fanm-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/financial-integrity/anomalies/recorded?request_id=fanm-art-http1&foo=1'), env)).status, 404);
   const financeAnomalyCommand = await proxyPublicRequest(request('/api/app/financial-integrity/anomalies/command?request_id=http-fin-anm-000000001'), env);
   assert.equal(financeAnomalyCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/financial-integrity/anomalies/command');

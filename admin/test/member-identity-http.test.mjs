@@ -762,6 +762,215 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded financial anomaly is read after the anomaly POST', async () => {
+  const {env} = await fixture();
+  const anomalyTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM financial_anomaly_candidates`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fanm-boot-0001', handle: 'fanm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fanm-login-001', handle: 'fanm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fanm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fanm-heb-00001',
+      transaction_id: 'missing-txn-01',
+      rule_version: 'r1',
+      rationale: 'Sandbox rationale',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await anomalyTotal(), 0);
+  const yiddish = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fanm-yid-00001',
+      transaction_id: 'missing-txn-01',
+      rule_version: 'r1',
+      rationale: 'Sandbox rationale',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await anomalyTotal(), 0);
+  const photo = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fanm-photo-001',
+      transaction_id: 'missing-txn-01',
+      rule_version: 'r1',
+      rationale: 'Sandbox rationale',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await anomalyTotal(), 0);
+  const autonomous = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fanm-aut-00001',
+      transaction_id: 'missing-txn-01',
+      rule_version: 'r1',
+      rationale: 'Sandbox rationale',
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await anomalyTotal(), 0);
+  const imported = await call(env, '/api/app/financial-integrity/batches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fanm-imp-00001',
+      org_id: 'org-sandbox-01',
+      period_label: 'Sandbox period',
+      source_checksum: 'ab'.repeat(32),
+      transactions: [{direction: 'INFLOW', amount_cents: 100, memo: 'Sandbox memo'}]
+    }
+  });
+  assert.equal(imported.response.status, 201);
+  const txn = await env.DB.prepare(
+    `SELECT id FROM financial_transactions WHERE org_id=?`
+  ).bind('org-sandbox-01').first();
+  assert.match(txn.id, /^fin-txn-/);
+  const shortTxn = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fanm-txn-00001', transaction_id: 'short', rule_version: 'r1', rationale: 'Sandbox rationale'}
+  });
+  assert.equal(shortTxn.response.status, 400);
+  assert.equal(await anomalyTotal(), 0);
+  const missing = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fanm-mis-00001', transaction_id: 'missing-txn-01', rule_version: 'r1', rationale: 'Sandbox rationale'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await anomalyTotal(), 0);
+  const blankRationale = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fanm-rat-00001', transaction_id: txn.id, rule_version: 'r1', rationale: ''}
+  });
+  assert.equal(blankRationale.response.status, 400);
+  assert.equal(await anomalyTotal(), 0);
+  const body = {
+    request_id: 'fanm-art-http1',
+    transaction_id: txn.id,
+    rule_version: 'r1',
+    rationale: 'Sandbox rationale'
+  };
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fanm-buyer-001', handle: 'fanm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fanm-blogin-001', handle: 'fanm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fanm-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fanm-buyer-002', rationale: 'Buyer rationale stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await anomalyTotal(), 0);
+  const created = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await anomalyTotal(), 1);
+  const replay = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await anomalyTotal(), 1);
+  const changedRationale = await call(env, '/api/app/financial-integrity/anomalies', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, rationale: 'Changed rationale'}
+  });
+  assert.equal(changedRationale.response.status, 409);
+  assert.equal(await anomalyTotal(), 1);
+  const buyerRead = await call(env, '/api/app/financial-integrity/anomalies/recorded?request_id=fanm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/financial-integrity/anomalies/recorded?request_id=fanm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/financial-integrity/anomalies/recorded?request_id=fanm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/financial-integrity/anomalies/recorded?request_id=fanm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.conclusive, false);
+  assert.equal(read.payload.automated_accusation, false);
+  assert.equal(read.payload.money_moved, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('fin-anm-'), false);
+  assert.equal(hidden.includes('fin-txn-'), false);
+  assert.equal(hidden.includes('Sandbox rationale'), false);
+  assert.equal(hidden.includes('Sandbox memo'), false);
+  const command = await call(env, '/api/app/financial-integrity/anomalies/command?request_id=fanm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.conclusive, false);
+  assert.equal(command.payload.automated_accusation, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox rationale'), false);
+});
+
 test('recorded designated fund is read after the fund POST', async () => {
   const {env} = await fixture();
   const fundTotal = async () => Number((await env.DB.prepare(

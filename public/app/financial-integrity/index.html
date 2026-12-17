@@ -156,6 +156,14 @@
       </label>
       <button class="button" type="submit">Flag anomaly</button>
     </form>
+    <form id="finance-anomaly-recorded-read-form" class="panel">
+      <h2>Read a stored financial anomaly</h2>
+      <p>Owner only. Reads the stored open anomaly. The rationale stays hidden. The flag is not conclusive. Money is not moved. An automated accusation stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored anomaly</button>
+    </form>
     <form id="anomaly-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

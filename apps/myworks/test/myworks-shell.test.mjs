@@ -6655,6 +6655,117 @@ test('MyWorks testimony archive reload refuses a different testimony', async () 
   assert.equal(reads, 0);
 });
 
+test('MyWorks testimony archive reload refuses a different speaker role', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async archiveTestimony() {
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          speaker_role: 'lay-witness',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async getTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async listArchives() {
+        return {dispatch: false, live_email: false, published: false, consented_archive: true, preserve_for_future: true, items: []};
+      },
+      async getArchive() {
+        reads += 1;
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          speaker_role: 'other-witness',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true
+        };
+      }
+    }
+  });
+  const archived = shell.archiveTestimony('testimony-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await archived;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks testimony archive reload allows an omitted speaker role', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async archiveTestimony() {
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          speaker_role: 'lay-witness',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async getTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async listArchives() {
+        return {dispatch: false, live_email: false, published: false, consented_archive: true, preserve_for_future: true, items: []};
+      },
+      async getArchive() {
+        reads += 1;
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true
+        };
+      }
+    }
+  });
+  const done = await shell.archiveTestimony('testimony-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Consented archive copy/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks testimony archive reload refuses a different title', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

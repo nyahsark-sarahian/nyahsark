@@ -43106,6 +43106,168 @@ test('Offertory support reload refuses a different donation reference', async ()
   assert.equal(reads, 1);
 });
 
+test('Offertory support list refuses a different receipt version', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'Need a receipt copy.',
+          subject_summary: 'Receipt copy',
+          details_summary: 'The January receipt is missing.',
+          donation_reference: 'gift-aaaaaaaa',
+          receipt_version: 1,
+          owner_subject: 'donor-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          created_at: 1700000000000,
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        return {
+          items: [{
+            case_id: 'support-aaaaaaaa',
+            category: 'RECEIPT',
+            summary: 'Need a receipt copy.',
+            subject_summary: 'Receipt copy',
+            details_summary: 'The January receipt is missing.',
+            donation_reference: 'gift-aaaaaaaa',
+            receipt_version: 2,
+            owner_subject: 'donor-aaaaaaaa',
+            account_subject: 'donor-aaaaaaaa',
+            created_at: 1700000000000,
+            state: 'OPEN',
+            charged: false,
+            live_email: false,
+            automated_resolution: false,
+            human_handling: true
+          }],
+          charged: false,
+          live_email: false,
+          human_handling: true
+        };
+      },
+      async getSupport() {
+        reads += 1;
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'Need a receipt copy.',
+          subject_summary: 'Receipt copy',
+          details_summary: 'The January receipt is missing.',
+          donation_reference: 'gift-aaaaaaaa',
+          receipt_version: 1,
+          owner_subject: 'donor-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          created_at: 1700000000000,
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory support reload refuses a different receipt version', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'Need a receipt copy.',
+          subject_summary: 'Receipt copy',
+          details_summary: 'The January receipt is missing.',
+          donation_reference: 'gift-aaaaaaaa',
+          receipt_version: 1,
+          owner_subject: 'donor-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          created_at: 1700000000000,
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        return {
+          items: [{
+            case_id: 'support-aaaaaaaa',
+            category: 'RECEIPT',
+            summary: 'Need a receipt copy.',
+            subject_summary: 'Receipt copy',
+            details_summary: 'The January receipt is missing.',
+            donation_reference: 'gift-aaaaaaaa',
+            receipt_version: 1,
+            owner_subject: 'donor-aaaaaaaa',
+            account_subject: 'donor-aaaaaaaa',
+            created_at: 1700000000000,
+            state: 'OPEN',
+            charged: false,
+            live_email: false,
+            automated_resolution: false,
+            human_handling: true
+          }],
+          charged: false,
+          live_email: false,
+          human_handling: true
+        };
+      },
+      async getSupport() {
+        reads += 1;
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'RECEIPT',
+          summary: 'Need a receipt copy.',
+          subject_summary: 'Receipt copy',
+          details_summary: 'The January receipt is missing.',
+          donation_reference: 'gift-aaaaaaaa',
+          receipt_version: 2,
+          owner_subject: 'donor-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          created_at: 1700000000000,
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory support save refuses a case that is already closed', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

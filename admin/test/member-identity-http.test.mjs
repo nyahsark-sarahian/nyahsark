@@ -174,6 +174,107 @@ test('bootstrap, password change, and authorized home use real member APIs', asy
   assert.equal(buyerHome.response.status, 200);
   assert.equal(buyerHome.payload.state, 'empty');
   assert.deepEqual(buyerHome.payload.roles, ['BUYER']);
+  const replayed = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-buyer-0001',
+      handle: 'sandbox-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(replayed.response.status, 200);
+  assert.equal(replayed.payload.idempotent, true);
+  const conflict = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-buyer-0001',
+      handle: 'sandbox-other',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(conflict.response.status, 409);
+  for (const [requestId, extra] of [
+    ['member-http-hebr-00001', {storefront: 'HEBREW_JEWISH'}],
+    ['member-http-yidd-00001', {storefront_key: 'YIDDISH'}],
+    ['member-http-photo-0001', {photo: 'member-photo'}]
+  ]) {
+    const refused = await call(env, '/api/app/members', {
+      method: 'POST',
+      token: login.payload.token,
+      body: {
+        request_id: requestId,
+        handle: 'sandbox-refused',
+        password: 'TemporaryPass-12',
+        role: 'BUYER',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, 400);
+    assert.equal((await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=? AND action='CREATE_MEMBER'`
+  ).bind('member-http-buyer-0001').first()).n, 1);
+  const buyerRead = await call(env, '/api/app/members/command?request_id=member-http-buyer-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missing = await call(env, '/api/app/members/command?request_id=member-http-boot-0001', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const unknown = await call(env, '/api/app/members/command?request_id=member-http-buyer-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(unknown.response.status, 404);
+  const queriedPost = await call(env, '/api/app/members?request_id=member-http-buyer-0001', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-buyer-0001',
+      handle: 'sandbox-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(queriedPost.response.status, 404);
+  const paid = await call(env, '/api/app/members/command?request_id=member-http-buyer-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const mailed = await call(env, '/api/app/members/command?request_id=member-http-buyer-0001&live_email_sent=true', {
+    token: login.payload.token
+  });
+  assert.equal(mailed.response.status, 400);
+  const photoQuery = await call(env, '/api/app/members/command?request_id=member-http-buyer-0001&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoQuery.response.status, 400);
+  const read = await call(env, '/api/app/members/command?request_id=member-http-buyer-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.action, 'CREATE_MEMBER');
+  assert.equal(read.payload.role, 'BUYER');
+  assert.equal(read.payload.provider, 'LOCAL_ARGON2ID');
+  assert.equal(read.payload.verifier, 'ARGON2ID');
+  assert.equal(read.payload.must_change_password, true);
+  assert.equal(read.payload.managed_identity_linked, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.response.headers.get('x-storefront-scope'), 'CATHOLIC_CHRISTIAN');
+  const readText = JSON.stringify(read.payload);
+  assert.equal(readText.includes('sandbox-buyer'), false);
+  assert.equal(readText.includes('account_subject'), false);
+  assert.equal(readText.includes('account_id'), false);
+  assert.equal(readText.includes('TemporaryPass'), false);
+  assert.equal(readText.includes('phc'), false);
+  assert.equal(readText.includes('HEBREW_JEWISH'), false);
   const forbidden = await call(env, '/api/app/members', {
     method: 'POST',
     token: buyerLogin.payload.token,

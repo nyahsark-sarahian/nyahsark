@@ -2567,6 +2567,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.fee_cents != null && matched?.fee_cents != null && Number(matched.fee_cents) !== Number(created.fee_cents)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fee_covered != null && matched?.fee_covered != null && matched.fee_covered !== created.fee_covered) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectNamedIntent(await client.getIntent(created.intent_id), {display: 'PENDING'});
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -2596,6 +2599,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.fee_cents != null && selectedIntent?.fee_cents != null && Number(selectedIntent.fee_cents) !== Number(created.fee_cents)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.fee_covered != null && selectedIntent?.fee_covered != null && selectedIntent.fee_covered !== created.fee_covered) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'intent';

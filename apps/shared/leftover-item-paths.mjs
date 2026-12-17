@@ -306,6 +306,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/curial-drafting/revisions/command',
   '/api/app/cyber-coach/check',
   '/api/app/cyber-coach/checks/command',
+  '/api/app/cyber-coach/checks/recorded',
   '/api/app/cyber-coach/guidance',
   '/api/app/cyber-coach/guidance/command',
   '/api/app/cyber-coach/guidance/recorded',

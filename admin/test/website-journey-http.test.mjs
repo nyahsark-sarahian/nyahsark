@@ -5278,6 +5278,57 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     resolution: 'RETURN_REVIEW',
     details: 'Please review this Catholic order.'
   }, {subject: buyerSubject});
+  const returnReviewBody = {
+    request_id: 'http-return-req-0001',
+    order_ref: 'HTTP-ORDER-0001',
+    expected_version: 1,
+    resolution: 'RETURN_REVIEW',
+    details: 'Please review this Catholic order.'
+  };
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...returnReviewBody, request_id: 'http-return-req-refund', resolution: 'REFUND'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...returnReviewBody, request_id: 'http-return-req-hebr', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...returnReviewBody, request_id: 'http-return-req-yidd', storefront_key: 'YIDDISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...returnReviewBody, request_id: 'http-return-req-photo', photo: 'box.jpg'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...returnReviewBody, request_id: 'http-return-req-ai', ai_determination: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: maker.token,
+    body: {...returnReviewBody, request_id: 'http-return-req-maker'}
+  })).response.status, 404);
+  const replayedReturnReview = await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: returnReviewBody
+  });
+  assert.equal(replayedReturnReview.response.status, 200);
+  assert.equal(replayedReturnReview.payload.state, 'REQUESTED');
+  assert.equal(replayedReturnReview.payload.idempotent, true);
+  assert.equal(replayedReturnReview.payload.live_refund_executed, false);
+  assert.equal((await call(env, '/api/app/orders/return-reviews', {
+    method: 'POST',
+    token: buyer.token,
+    body: {...returnReviewBody, details: 'Please review this Catholic order again.'}
+  })).response.status, 409);
   assert.equal((await call(env, '/api/app/orders/return-reviews', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/orders/return-reviews/decision', {
     method: 'POST',
@@ -5344,6 +5395,55 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(reviewQueue.payload.items[0].state, 'NEEDS_INFORMATION');
   assert.equal(reviewQueue.payload.live_refund_executed, false);
   assert.equal((await call(env, '/api/app/orders/return-reviews?foo=1', {token: ownerToken})).response.status, 404);
+  for (const requestId of [
+    'http-return-req-refund',
+    'http-return-req-hebr',
+    'http-return-req-yidd',
+    'http-return-req-photo',
+    'http-return-req-ai',
+    'http-return-req-maker'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_customer_order_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_customer_order_commands WHERE request_id=?'
+  ).bind('http-return-req-0001').first()).n, 1);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-decide-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/decision?request_id=http-return-req-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readReturnReview = await call(env, '/api/app/orders/return-reviews/command?request_id=http-return-req-0001', {token: ownerToken});
+  assert.equal(readReturnReview.response.status, 200);
+  assert.equal(readReturnReview.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readReturnReview.payload.found, true);
+  assert.equal(readReturnReview.payload.action, 'REQUEST_RETURN_REVIEW');
+  assert.equal(readReturnReview.payload.state, 'REQUESTED');
+  assert.equal(readReturnReview.payload.status, 'received');
+  assert.equal(readReturnReview.payload.live_refund_executed, false);
+  assert.equal(readReturnReview.payload.live_email_sent, false);
+  assert.equal(readReturnReview.payload.payment_executed, false);
+  assert.equal(readReturnReview.payload.catalog_published, false);
+  assert.equal(readReturnReview.payload.mark_paid, false);
+  assert.equal(readReturnReview.payload.emergency_dispatch, false);
+  assert.equal(readReturnReview.payload.faith_inferred, false);
+  assert.equal(readReturnReview.payload.theology_decided, false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('review_id'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('order_reference'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('operation_reference'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('Please review this Catholic order'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('NEEDS_INFORMATION'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('HEBREW_JEWISH'), false);
+  assert.equal(JSON.stringify(readReturnReview.payload).includes('content_hash'), false);
   const openedCase = await call(env, '/api/app/orders/support-cases', {
     method: 'POST',
     token: buyer.token,

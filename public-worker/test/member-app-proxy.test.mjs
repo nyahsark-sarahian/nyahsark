@@ -584,7 +584,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/boundaries\/publication-target/);
   assert.match(orders, /Catholic target recorded/);
   assert.match(orders, /review-decision-form/);
+  assert.match(orders, /return-review-command-read-form/);
   assert.match(orders, /review-decision-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/return-reviews\/command\?request_id=/);
   assert.match(orders, /\/api\/app\/orders\/return-reviews\/decision/);
   assert.match(orders, /Decision recorded/);
   assert.match(orders, /support-resolve-form/);
@@ -9528,6 +9530,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const returnReviewCommand = await proxyPublicRequest(request('/api/app/orders/return-reviews/command?request_id=http-return-req-0001', {headers}), env);
+  assert.equal(returnReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/return-reviews/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-return-req-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/return-reviews/command?request_id=http-return-req-0001&foo=1', {headers}), env)).status, 404);
   const returnDecisionRead = await proxyPublicRequest(request('/api/app/orders/return-reviews/decision?request_id=http-return-decide-0001', {headers}), env);
   assert.equal(returnDecisionRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/return-reviews/decision');

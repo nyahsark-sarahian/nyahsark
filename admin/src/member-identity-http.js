@@ -1148,6 +1148,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/checkout/command',
   '/api/app/orders/item',
   '/api/app/orders/return-reviews',
+  '/api/app/orders/return-reviews/command',
   '/api/app/orders/return-reviews/decision',
   '/api/app/orders/operation',
   '/api/app/orders/support-case',
@@ -2205,6 +2206,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/materials',
   '/api/app/orders/work-dates',
   '/api/app/orders/stock-policies',
+  '/api/app/orders/return-reviews/command',
   '/api/app/orders/return-reviews/decision',
   '/api/app/orders/support-cases',
   '/api/app/orders/support-cases/resolve',
@@ -4947,6 +4949,62 @@ async function dispatchMember(request, env, url) {
       subject: principal.subject,
       ownerSubject: env.ownerSubject || env.SARAH_AUTH_SUB
     }), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/return-reviews/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM commerce_customer_order_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'REQUEST_RETURN_REVIEW'
+      || saved.state !== 'REQUESTED'
+      || saved.status !== 'received'
+      || saved.live_refund_executed !== false
+      || saved.live_email_sent !== false
+      || typeof saved.review_id !== 'string'
+      || typeof saved.order_reference !== 'string'
+      || typeof saved.operation_reference !== 'string'
+    ) {
+      throw new HttpError(404, 'Return review command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'REQUEST_RETURN_REVIEW',
+      state: 'REQUESTED',
+      status: 'received',
+      live_refund_executed: false,
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/return-reviews') {
     if (url.search) throw new HttpError(404, 'Not found');

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Return review command read | Return review command read | LOCAL_TESTED |
 | Variant command read | Variant command read | LOCAL_TESTED |
 | Product kind command read | Product kind command read | LOCAL_TESTED |
 | Stock seed command read | Stock seed command read | LOCAL_TESTED |

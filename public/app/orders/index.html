@@ -102,6 +102,14 @@
       </label>
       <button class="button" type="submit">Record decision</button>
     </form>
+    <form id="return-review-command-read-form" class="panel">
+      <h2>Read a return review request</h2>
+      <p>Owner only. Reads a sandbox review request that was already recorded. The review, the order, and the note stay hidden. No refund is taken and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read review request</button>
+    </form>
     <form id="review-decision-read-form" class="panel">
       <h2>Read a return decision</h2>
       <p>Owner only. Reads a sandbox decision that was already recorded. The note and the order stay hidden. No refund is taken and no email is sent.</p>

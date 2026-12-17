@@ -402,6 +402,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/language-preservation/contribution',
   '/api/app/language-preservation/publication',
   '/api/app/language-preservation/resource',
+  '/api/app/language-preservation/resources/command',
   '/api/app/language-preservation/review',
   '/api/app/liturgical-rubrics/applicability',
   '/api/app/liturgical-rubrics/applicability/command',

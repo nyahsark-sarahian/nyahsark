@@ -1011,6 +1011,9 @@ export function createMyWorksShell({
         if (created.emergency_guidance_shown != null && selectedRequest?.emergency_guidance_shown != null && selectedRequest.emergency_guidance_shown !== created.emergency_guidance_shown) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.emergency_guidance && selectedRequest?.emergency_guidance && selectedRequest.emergency_guidance !== created.emergency_guidance) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (selectedRequest?.summary && selectedRequest.summary !== sentSummary) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }

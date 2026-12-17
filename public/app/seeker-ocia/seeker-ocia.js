@@ -231,6 +231,27 @@ document.getElementById('topic-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('ocia-program-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/programs/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('program-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored OCIA program read. The program, slug, and parish label stay hidden. Location was not retained. No file was uploaded.'
+        : (payload?.error || 'The stored OCIA program could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('program-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

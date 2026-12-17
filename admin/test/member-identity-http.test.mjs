@@ -762,6 +762,178 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded OCIA program is read after the program POST', async () => {
+  const {env} = await fixture();
+  const programTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ocia_programs`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'oprg-boot-0001', handle: 'oprg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'oprg-login-001', handle: 'oprg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'oprg-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'oprg-art-http1',
+    public_slug: 'sandbox-program',
+    parish_label: 'Sandbox parish',
+    region_code: 'us',
+    schedule_summary: 'Sandbox schedule',
+    accessibility_summary: 'Sandbox access',
+    contact_summary: 'Sandbox contact',
+    verified_at: 1700000000
+  };
+  const hebrew = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await programTotal(), 0);
+  const yiddish = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await programTotal(), 0);
+  const photo = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await programTotal(), 0);
+  const slug = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-slg-00001', public_slug: 'Bad-Slug'}
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await programTotal(), 0);
+  const blankParish = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-par-00001', parish_label: ''}
+  });
+  assert.equal(blankParish.response.status, 400);
+  assert.equal(await programTotal(), 0);
+  const staleDate = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-ver-00001', verified_at: -1}
+  });
+  assert.equal(staleDate.response.status, 400);
+  assert.equal(await programTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'oprg-buyer-001', handle: 'oprg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'oprg-blogin-001', handle: 'oprg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'oprg-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'oprg-buyer-002', public_slug: 'buyer-program'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await programTotal(), 0);
+  const created = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await programTotal(), 1);
+  const replay = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await programTotal(), 1);
+  const changedParish = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, parish_label: 'Changed parish'}
+  });
+  assert.equal(changedParish.response.status, 409);
+  assert.equal(await programTotal(), 1);
+  const sameSlug = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'oprg-slg-00002', parish_label: 'Second parish'}
+  });
+  assert.equal(sameSlug.response.status, 409);
+  assert.equal(await programTotal(), 1);
+  const buyerRead = await call(env, '/api/app/ocia/programs/recorded?request_id=oprg-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ocia/programs/recorded?request_id=oprg-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ocia/programs/recorded?request_id=oprg-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ocia/programs/recorded?request_id=oprg-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.location_retained, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ocia-prg-'), false);
+  assert.equal(hidden.includes('sandbox-program'), false);
+  assert.equal(hidden.includes('Sandbox parish'), false);
+  assert.equal(hidden.includes('Sandbox schedule'), false);
+  assert.equal(hidden.includes('Sandbox contact'), false);
+  assert.equal(hidden.includes('Sandbox access'), false);
+  const command = await call(env, '/api/app/ocia/programs/command?request_id=oprg-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.location_retained, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox parish'), false);
+});
+
 test('recorded formation topic is read after the topic POST', async () => {
   const {env} = await fixture();
   const topicTotal = async () => Number((await env.DB.prepare(

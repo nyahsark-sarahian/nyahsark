@@ -514,6 +514,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Adoration preference command read | Adoration preference command read | FamilyTies HTTP 1/1 |
 | Adoration reminder command read | Adoration reminder command read | FamilyTies HTTP 1/1 |
 | Adoration substitute command read | Adoration substitute command read | FamilyTies HTTP 1/1 |
+| Adoration acceptance command read | Adoration acceptance command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

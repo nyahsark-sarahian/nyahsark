@@ -289,6 +289,27 @@ document.getElementById('substitute-form')?.addEventListener('submit', async (ev
   'substitute_request_id');
 });
 
+document.getElementById('offer-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const acceptanceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/offers/command?request_id=${encodeURIComponent(acceptanceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offer-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Acceptance command read. The volunteer stays hidden. The open substitute command stays open.'
+        : (payload?.error || 'The acceptance command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offer-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

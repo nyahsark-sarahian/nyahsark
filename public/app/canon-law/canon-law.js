@@ -334,6 +334,27 @@ document.getElementById('flag-form')?.addEventListener('submit', async (event) =
   }, 'flag-result', 'Recording flag…', 'The flag could not be recorded.', showFlag, 'flag_id');
 });
 
+document.getElementById('dispose-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const dispositionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/dispose/command?request_id=${encodeURIComponent(dispositionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('flag-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Disposition command read. The flag stays hidden. This is not a finding and is not legal advice. A later photo refusal does not change this command.'
+        : (payload?.error || 'The disposition command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('dispose-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

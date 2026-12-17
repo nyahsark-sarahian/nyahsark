@@ -210,6 +210,13 @@
       </label>
       <button class="button" type="submit">Record disposition</button>
     </form>
+    <form id="dispose-command-read-form" class="panel">
+      <label>Disposition request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read disposition command</button>
+      <p class="form-note">The flag stays hidden. This dismissed flag is not a finding and is not legal advice. A later photo refusal does not change this command.</p>
+    </form>
     <section id="flag-list" class="panel" data-state="empty">
       <h2>Issue flags</h2>
       <p id="flag-list-copy" data-surface-copy>No potential issues are listed. Issue flags are never findings.</p>

@@ -1252,6 +1252,7 @@ function publicRoute(pathname, method) {
       '/api/app/canon-law/flags/command': ['GET'],
       '/api/app/canon-law/flag': ['GET'],
       '/api/app/canon-law/dispose': ['POST'],
+      '/api/app/canon-law/dispose/command': ['GET'],
       '/api/app/homily-research/editions': ['GET', 'POST'],
       '/api/app/homily-research/edition': ['GET'],
       '/api/app/homily-research/passages': ['GET', 'POST'],
@@ -2550,6 +2551,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/canon-law/dispose/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/canon-law/flags/command') {

@@ -445,6 +445,7 @@
 | Canon licensed decision command read | Canon licensed decision command read | LOCAL_TESTED |
 | Canon matter command read | Canon matter command read | LOCAL_TESTED |
 | Canon flag command read | Canon flag command read | LOCAL_TESTED |
+| Canon disposition command read | Canon disposition command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

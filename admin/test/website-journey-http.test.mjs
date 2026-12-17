@@ -39923,6 +39923,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(canonFlagGet.payload.evidence_summary.includes('515'), true);
+  assert.equal((await call(env, '/api/app/canon-law/dispose', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-can-dsp-000000002',
+      flag_id: canonFlagHttp.payload.flag_id,
+      status: 'DISMISSED'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-dsp-000000002').first(), null);
   const canonDisposedHttp = await call(env, '/api/app/canon-law/dispose', {
     method: 'POST',
     token: ownerToken,
@@ -39947,6 +39959,110 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(canonMatterAfterDispose.payload.action, 'OPEN_MATTER');
   assert.equal(canonMatterAfterDispose.payload.status, 'OPEN');
   assert.equal(canonMatterAfterDispose.payload.document_version_label, 'v1');
+  const canonDisposeReplay = await call(env, '/api/app/canon-law/dispose', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-dsp-000000001',
+      flag_id: canonFlagHttp.payload.flag_id,
+      status: 'DISMISSED'
+    }
+  });
+  assert.equal(canonDisposeReplay.response.status, 200);
+  assert.equal(canonDisposeReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-dsp-000000001').first()).n, 1);
+  const canonDisposeStored = await env.DB.prepare(
+    'SELECT action, result_json FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-dsp-000000001').first();
+  const canonDisposePrior = JSON.parse(canonDisposeStored.result_json);
+  assert.equal(canonDisposeStored.action, 'DISPOSE_ISSUE_FLAG');
+  assert.equal(canonDisposePrior.status, 'DISMISSED');
+  assert.equal(canonDisposePrior.is_finding, false);
+  assert.equal(canonDisposePrior.faith_scope, 'CATHOLIC');
+  assert.equal(canonDisposePrior.flag_id, canonFlagHttp.payload.flag_id);
+  assert.equal(typeof canonDisposePrior.content_hash, 'string');
+  assert.equal(canonDisposePrior.legal_advice, undefined);
+  assert.equal(canonDisposePrior.outcome_predicted, undefined);
+  assert.equal(canonDisposePrior.faith_inferred, undefined);
+  assert.equal(canonDisposePrior.issue_summary, undefined);
+  assert.equal(canonDisposePrior.evidence_summary, undefined);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-flg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/flags/command?request_id=http-can-dsp-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose?request_id=http-can-dsp-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCanonDisposeCommand = await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001', {token: ownerToken});
+  assert.equal(readCanonDisposeCommand.response.status, 200);
+  assert.equal(readCanonDisposeCommand.payload.found, true);
+  assert.equal(readCanonDisposeCommand.payload.action, 'DISPOSE_ISSUE_FLAG');
+  assert.equal(readCanonDisposeCommand.payload.status, 'DISMISSED');
+  assert.equal(readCanonDisposeCommand.payload.is_finding, false);
+  assert.equal(readCanonDisposeCommand.payload.legal_advice, false);
+  assert.equal(readCanonDisposeCommand.payload.outcome_predicted, false);
+  assert.equal(readCanonDisposeCommand.payload.faith_inferred, false);
+  assert.equal(readCanonDisposeCommand.payload.ai_final_conclusion, false);
+  assert.equal(readCanonDisposeCommand.payload.file_uploaded, false);
+  assert.equal(readCanonDisposeCommand.payload.suitability_scored, false);
+  assert.equal(readCanonDisposeCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readCanonDisposeCommand.payload.legal_guarantee, false);
+  assert.equal(readCanonDisposeCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCanonDisposeCommand.payload.eligibility_implied, false);
+  assert.equal(readCanonDisposeCommand.payload.confession_content, false);
+  assert.equal(readCanonDisposeCommand.payload.autonomous, false);
+  assert.equal(readCanonDisposeCommand.payload.autonomous_theology, false);
+  assert.equal(readCanonDisposeCommand.payload.teaching_authority, false);
+  assert.equal(readCanonDisposeCommand.payload.canonical_outcome, false);
+  assert.equal(readCanonDisposeCommand.payload.live_email, false);
+  assert.equal(readCanonDisposeCommand.payload.live_email_sent, false);
+  assert.equal(readCanonDisposeCommand.payload.email_sent, false);
+  assert.equal(readCanonDisposeCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCanonDisposeCommand.payload.public, false);
+  assert.equal(readCanonDisposeCommand.payload.photo_attached, false);
+  assert.equal(readCanonDisposeCommand.payload.payment_executed, false);
+  assert.equal(readCanonDisposeCommand.payload.live_payment, false);
+  assert.equal(readCanonDisposeCommand.payload.catalog_published, false);
+  assert.equal(readCanonDisposeCommand.payload.theology_decided, false);
+  assert.equal(readCanonDisposeCommand.payload.mark_paid, false);
+  assert.equal(readCanonDisposeCommand.payload.emergency_dispatch, false);
+  assert.equal(readCanonDisposeCommand.payload.identity_verified, false);
+  assert.equal(readCanonDisposeCommand.payload.kyc_live, false);
+  assert.equal(readCanonDisposeCommand.payload.payments_enabled, false);
+  assert.equal(readCanonDisposeCommand.payload.live_storage, false);
+  assert.equal(readCanonDisposeCommand.payload.money_moved, false);
+  assert.equal(readCanonDisposeCommand.payload.can_publish, false);
+  assert.equal(readCanonDisposeCommand.payload.binding_determination, false);
+  assert.equal(readCanonDisposeCommand.payload.flag_id, undefined);
+  assert.equal(readCanonDisposeCommand.payload.content_hash, undefined);
+  assert.equal(readCanonDisposeCommand.payload.issue_summary, undefined);
+  assert.equal(readCanonDisposeCommand.payload.evidence_summary, undefined);
+  assert.equal(readCanonDisposeCommand.payload.legal_copy, undefined);
+  assert.equal(readCanonDisposeCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenCanonDispose = JSON.stringify(readCanonDisposeCommand.payload);
+  assert.equal(hiddenCanonDispose.includes(canonDisposePrior.flag_id), false);
+  assert.equal(hiddenCanonDispose.includes(canonDisposePrior.content_hash), false);
+  assert.equal(hiddenCanonDispose.includes('CREATE_ISSUE_FLAG'), false);
+  assert.equal(hiddenCanonDispose.includes('OPEN_MATTER'), false);
+  assert.equal(hiddenCanonDispose.includes('OPEN'), false);
+  assert.equal(hiddenCanonDispose.includes('Potential parish-statute'), false);
+  assert.equal(hiddenCanonDispose.includes('Compared against c. 515'), false);
+  assert.equal(hiddenCanonDispose.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenCanonDispose.includes('does not constitute legal advice'), false);
+  assert.equal(readCanonDisposeCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readCanonDisposeCommand.payload.status === 'OPEN', false);
+  assert.equal(readCanonDisposeCommand.payload.is_finding === true, false);
+  const canonDisposeAfterReplay = await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(canonDisposeAfterReplay.payload), JSON.stringify(readCanonDisposeCommand.payload));
   assert.equal((await call(
     env,
     `/api/app/canon-law/source?source_id=${canonSourceHttp.payload.source_id}&storefront_key=HEBREW_JEWISH`,
@@ -39964,6 +40080,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'canon.png'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-src-000000008').first(), null);
+  const canonDisposeAfterPhoto = await call(env, '/api/app/canon-law/dispose/command?request_id=http-can-dsp-000000001', {token: ownerToken});
+  assert.equal(canonDisposeAfterPhoto.response.status, 200);
+  assert.equal(canonDisposeAfterPhoto.payload.action, 'DISPOSE_ISSUE_FLAG');
+  assert.equal(canonDisposeAfterPhoto.payload.status, 'DISMISSED');
+  assert.equal(canonDisposeAfterPhoto.payload.is_finding, false);
+  assert.equal(JSON.stringify(canonDisposeAfterPhoto.payload).includes('Photos are refused'), false);
+  assert.equal(JSON.stringify(canonDisposeAfterPhoto.payload).includes('photo-refused-can'), false);
+  const canonFlagAfterPhoto = await call(env, '/api/app/canon-law/flags/command?request_id=http-can-flg-000000001', {token: ownerToken});
+  assert.equal(canonFlagAfterPhoto.payload.action, 'CREATE_ISSUE_FLAG');
+  assert.equal(canonFlagAfterPhoto.payload.status, 'OPEN');
+  assert.equal(canonFlagAfterPhoto.payload.is_finding, false);
   assert.equal((await call(env, '/api/app/canon-law/source', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/canon-law/source?source_id=can-src-missing-source-0002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/canon-law/sources?foo=1', {

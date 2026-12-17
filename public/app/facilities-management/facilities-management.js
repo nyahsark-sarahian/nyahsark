@@ -297,6 +297,27 @@ document.getElementById('meter-form')?.addEventListener('submit', async (event) 
   'meter_id');
 });
 
+document.getElementById('facilities-reading-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/readings/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reading-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored meter reading read. The reading is not flagged and was not reviewed. The reading and the meter stay hidden.'
+        : (payload?.error || 'The stored meter reading could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('reading-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

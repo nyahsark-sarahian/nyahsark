@@ -143,6 +143,14 @@
       <label>Quality <input name="quality_label" type="text" required minlength="1" maxlength="80" value="valid"></label>
       <button class="button" type="submit">Record reading</button>
     </form>
+    <form id="facilities-reading-recorded-read-form" class="panel">
+      <h2>Read a stored meter reading</h2>
+      <p>Owner only. Reads the stored recorded reading. The reading is not flagged and was not reviewed. The reading and the meter stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored reading</button>
+    </form>
     <form id="reading-command-read-form" class="panel">
       <label>Reading request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

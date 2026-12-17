@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Meter reading read | Meter reading read | LOCAL_TESTED |
 | Meter read | Meter read | LOCAL_TESTED |
 | Maintenance report read | Maintenance report read | LOCAL_TESTED |
 | Manuscript work read | Manuscript work read | LOCAL_TESTED |

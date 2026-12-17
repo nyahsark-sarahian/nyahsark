@@ -5,6 +5,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/accessibility/request',
   '/api/app/accessibility/requests/command',
   '/api/app/adoration-scheduler/commitment',
+  '/api/app/adoration-scheduler/commitments/command',
   '/api/app/adoration-scheduler/offer',
   '/api/app/adoration-scheduler/preference',
   '/api/app/adoration-scheduler/reminder',

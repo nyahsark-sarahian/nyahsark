@@ -2167,7 +2167,8 @@ export function createOffertoryShell({client, session} = {}) {
           policyVersion: paused.policy_version,
           dstObserved: paused.dst_observed,
           monthEndAdjusted: paused.month_end_adjusted,
-          idempotent: paused.idempotent
+          idempotent: paused.idempotent,
+          action: paused.action
         });
       });
     },

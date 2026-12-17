@@ -2313,6 +2313,9 @@ export function createRosaryShell({session, client} = {}) {
         if (prayer.mystery_set && expectedMystery && prayer.mystery_set !== expectedMystery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (reconciled.account_id && prayer?.account_id && prayer.account_id !== reconciled.account_id) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'pray';
         phase = prayer?.session_id ? 'success' : 'empty';
         status = prayer?.session_id

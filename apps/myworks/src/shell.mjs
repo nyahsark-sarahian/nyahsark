@@ -2088,6 +2088,9 @@ export function createMyWorksShell({
         if (created.parish_id && selectedCharity?.parish_id && selectedCharity.parish_id !== created.parish_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.fund_id && selectedCharity?.fund_id && selectedCharity.fund_id !== created.fund_id) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (selectedCharity?.amount_cents != null && Number(selectedCharity.amount_cents) !== sentAmount) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }

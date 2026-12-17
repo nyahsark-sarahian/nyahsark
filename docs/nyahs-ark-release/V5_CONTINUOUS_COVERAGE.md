@@ -472,6 +472,7 @@
 | Formation journal check-in command read | Formation journal check-in command read | LOCAL_TESTED |
 | Formation journal status command read | Formation journal status command read | LOCAL_TESTED |
 | Evangelization resource command read | Evangelization resource command read | LOCAL_TESTED |
+| Evangelization question command read | Evangelization question command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

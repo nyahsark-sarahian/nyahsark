@@ -63,6 +63,13 @@
       <label>Question <textarea name="question_text" required minlength="1" maxlength="800"></textarea></label>
       <button class="button" type="submit">Open question</button>
     </form>
+    <form id="question-command-read-form" class="panel">
+      <label>Question request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read question command</button>
+      <p class="form-note">The question text stays hidden. A later packet does not change this command.</p>
+    </form>
     <form id="packet-form" class="panel" hidden>
       <h2>Create a research packet</h2>
       <p>Owner-only. Cited sources only. Fabricated answers are refused.</p>

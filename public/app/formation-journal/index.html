@@ -173,6 +173,13 @@
       </label>
       <button class="button" type="submit">Update goal</button>
     </form>
+    <form id="status-command-read-form" class="panel">
+      <label>Status request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read status command</button>
+      <p class="form-note">The goal title stays hidden. The original goal command stays active.</p>
+    </form>
     <section id="goal-list" class="panel" data-state="empty">
       <h2>Goals</h2>
       <p id="goal-list-copy" data-surface-copy>No formation goals are listed. Spiritual state is never inferred.</p>

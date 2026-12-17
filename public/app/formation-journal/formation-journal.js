@@ -353,6 +353,27 @@ document.getElementById('checkin-form')?.addEventListener('submit', async (event
   }, 'checkin-result', 'Recording check-in…', 'The check-in could not be recorded.', showCheckin, 'checkin_id');
 });
 
+document.getElementById('status-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const statusRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/status/command?request_id=${encodeURIComponent(statusRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('goal-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Status command read. The goal title stays hidden. The original goal command stays active.'
+        : (payload?.error || 'The status command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('status-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

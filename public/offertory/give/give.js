@@ -96,3 +96,23 @@ document.getElementById('memorial-gift-command-read-form')?.addEventListener('su
     button.disabled = false;
   }
 });
+
+document.getElementById('travel-visit-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('travel-visit-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/travel-visits/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Travel visit command read. The parish and note stay hidden.'
+        : (payload?.error || 'The travel visit command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

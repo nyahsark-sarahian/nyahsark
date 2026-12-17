@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
+import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {
   listTravelVisits,
@@ -206,4 +207,224 @@ test('travel visits record support for visited parishes without staff grants', a
   assert.throws(() => sqlite.prepare('DELETE FROM offertory_travel_visits').run(), /OFFERTORY_TRAVEL_VISIT_RETAINED/);
   assert.throws(() => sqlite.prepare("UPDATE offertory_travel_visit_events SET action='CREATE'").run(), /OFFERTORY_TRAVEL_VISIT_EVENT_IMMUTABLE/);
   assert.throws(() => sqlite.prepare("UPDATE offertory_travel_visits SET grants_staff_access=1,version=version+1").run(), /CHECK|constraint|REMOVED/i);
+});
+
+const MEMBER_ORIGIN = 'https://nyahsark.com';
+const MEMBER_BOOTSTRAP = 'local-member-bootstrap-secret-32chars';
+const MEMBER_PEPPER = 'local-member-session-pepper-32chars!!';
+
+function memberEnv(DB) {
+  return {
+    DB,
+    STOREFRONT_ORIGIN: MEMBER_ORIGIN,
+    MEMBER_BOOTSTRAP_SECRET: MEMBER_BOOTSTRAP,
+    MEMBER_SESSION_PEPPER: MEMBER_PEPPER,
+    MEMBER_ARGON2_MEMORY: '8192',
+    MEMBER_ARGON2_PASSES: '1',
+    STAGING_ENABLED: 'yes'
+  };
+}
+
+async function memberCall(env, path, {method = 'GET', body, token, bootstrap} = {}) {
+  const requestHeaders = {Origin: MEMBER_ORIGIN};
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (bootstrap) requestHeaders['X-Nyahsark-Bootstrap'] = bootstrap;
+  const request = new Request(MEMBER_ORIGIN + path, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const response = await handleMemberAppRequest(request, env, new URL(request.url));
+  let payload = null;
+  try { payload = await response.json(); } catch { payload = null; }
+  return {response, payload};
+}
+
+async function createCount(DB, requestId) {
+  const row = await DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_travel_visit_events WHERE request_id=? AND action='CREATE'`
+  ).bind(requestId).first();
+  return Number(row.n);
+}
+
+test('recorded travel visit command is read after the public visit POST', async () => {
+  const {register} = await import('node:module');
+  register(new URL('./sql-text-loader.mjs', import.meta.url));
+  const entrypoint = await import('../src/entrypoint.js');
+  entrypoint.resetEntrypointReadinessForTest();
+  const {DB, owner, ie} = await setup();
+  const env = memberEnv(DB);
+  const postVisit = async (body) => {
+    const response = await entrypoint.default.fetch(new Request(MEMBER_ORIGIN + '/api/offertory/travel-visits', {
+      method: 'POST',
+      headers: {Origin: MEMBER_ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }), env);
+    let payload = null;
+    try { payload = await response.json(); } catch { payload = null; }
+    return {response, payload};
+  };
+  const requestId = 'offertory-travel-http-0001';
+  const donorReference = 'NA-DON-eeeeeeeeeeeeeeeeeeeeeeee';
+  const hebrew = await postVisit({
+    request_id: 'offertory-travel-hebrew-01',
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12',
+    storefront: 'HEBREW_JEWISH'
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await createCount(DB, 'offertory-travel-hebrew-01'), 0);
+  const yiddish = await postVisit({
+    request_id: 'offertory-travel-yiddish1',
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12',
+    storefront_key: 'yiddish'
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await createCount(DB, 'offertory-travel-yiddish1'), 0);
+  const photo = await postVisit({
+    request_id: 'offertory-travel-photo-001',
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12',
+    photo: 'visit.jpg'
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await createCount(DB, 'offertory-travel-photo-001'), 0);
+  const created = await postVisit({
+    request_id: requestId,
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12',
+    note: 'A private travel note'
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.response.headers.get('X-Offertory-Scope'), 'CATHOLIC');
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.grants_staff_access, false);
+  assert.equal(await createCount(DB, requestId), 1);
+  const boot = await memberCall(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: MEMBER_BOOTSTRAP,
+    body: {request_id: 'travel-http-boot-000001', handle: 'travel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'travel-http-login-00001', handle: 'travel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'travel-http-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const buyer = await memberCall(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'travel-http-buyer-00001', handle: 'travel-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'travel-http-buyer-ln001', handle: 'travel-buyer', password: 'TemporaryPass-12'}
+  });
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'travel-http-buyer-pw001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const denied = await memberCall(env, `/api/app/offertory/travel-visits/command?request_id=${requestId}`, {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(denied.response.status, 403);
+  const read = await memberCall(env, `/api/app/offertory/travel-visits/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'CREATE');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.visitor_kind, 'DONOR_REFERENCE');
+  assert.equal(read.payload.grants_staff_access, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const shown = JSON.stringify(read.payload);
+  assert.equal(shown.includes(created.payload.visit_id), false);
+  assert.equal(shown.includes(ie.parish_id), false);
+  assert.equal(shown.includes(created.payload.parish_name), false);
+  assert.equal(shown.includes(created.payload.parish_slug), false);
+  assert.equal(shown.includes('A private travel note'), false);
+  assert.equal(shown.includes(donorReference), false);
+  assert.equal(Object.hasOwn(read.payload, 'note'), false);
+  assert.equal(Object.hasOwn(read.payload, 'visited_on'), false);
+  const removed = await removeTravelVisit(DB, {
+    requestId: 'offertory-travel-http-remove',
+    visitId: created.payload.visit_id,
+    expectedVersion: 1,
+    donorReference
+  });
+  assert.equal(removed.status, 'REMOVED');
+  const afterRemove = await memberCall(env, `/api/app/offertory/travel-visits/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(afterRemove.payload.status, 'ACTIVE');
+  const removeRead = await memberCall(env, '/api/app/offertory/travel-visits/command?request_id=offertory-travel-http-remove', {
+    token: login.payload.token
+  });
+  assert.equal(removeRead.response.status, 404);
+  const replay = await postVisit({
+    request_id: requestId,
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12',
+    note: 'A private travel note'
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await createCount(DB, requestId), 1);
+  const changed = await postVisit({
+    request_id: requestId,
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12',
+    note: 'A different travel note'
+  });
+  assert.equal(changed.response.status, 409);
+  assert.equal(await createCount(DB, requestId), 1);
+  const sameDay = await postVisit({
+    request_id: 'offertory-travel-http-0002',
+    parish_id: ie.parish_id,
+    donor_reference: donorReference,
+    visited_on: '2026-12-12'
+  });
+  assert.equal(sameDay.response.status, 409);
+  assert.equal(await createCount(DB, 'offertory-travel-http-0002'), 0);
+  const account = await recordTravelVisit(DB, {
+    requestId: 'offertory-travel-account-01',
+    parishId: ie.parish_id,
+    visitedOn: '2026-12-13'
+  }, {subject: 'traveler-subject-0001', ownerSubject: owner.ownerSubject});
+  assert.equal(account.visitor_kind, 'ACCOUNT');
+  const accountRead = await memberCall(env, '/api/app/offertory/travel-visits/command?request_id=offertory-travel-account-01', {
+    token: login.payload.token
+  });
+  assert.equal(accountRead.response.status, 404);
+  const flags = await memberCall(env, `/api/app/offertory/travel-visits/command?request_id=${requestId}&payment_executed=true`, {
+    token: login.payload.token
+  });
+  assert.equal(flags.response.status, 400);
+  const unknown = await memberCall(env, `/api/app/offertory/travel-visits/command?request_id=${requestId}&church=1`, {
+    token: login.payload.token
+  });
+  assert.equal(unknown.response.status, 404);
 });

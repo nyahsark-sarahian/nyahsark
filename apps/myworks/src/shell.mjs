@@ -1244,6 +1244,9 @@ export function createMyWorksShell({
         if (cancelled.content_hash && selectedRequest?.content_hash && selectedRequest.content_hash !== cancelled.content_hash) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (cancelled.requester_subject != null && selectedRequest?.requester_subject != null && selectedRequest.requester_subject !== cancelled.requester_subject) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,

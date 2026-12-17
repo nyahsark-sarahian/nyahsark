@@ -769,6 +769,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/controls\/reconcile/);
   assert.match(cart, /Shared stock and reconciliation/);
   assert.match(cart, /retention-list/);
+  assert.match(cart, /retention-mark-recorded-read-form/);
   assert.match(cart, /retention-recorded-read-form/);
   assert.match(cart, /retention-read-form/);
   assert.match(cart, /switch-check-read-form/);
@@ -4200,6 +4201,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const retentionList = await proxyPublicRequest(request('/api/app/cart/retention', {headers}), env);
   assert.equal(retentionList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/cart/retention?foo=1', {headers}), env)).status, 404);
+  const retentionMarkRecord = await proxyPublicRequest(request('/api/app/cart/retention/mark/recorded?request_id=ret-mark-http-01', {headers}), env);
+  assert.equal(retentionMarkRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/retention/mark/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ret-mark-http-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/retention/mark/recorded?request_id=ret-mark-http-01&foo=1', {headers}), env)).status, 404);
   const retentionRunRecord = await proxyPublicRequest(request('/api/app/cart/retention/recorded?request_id=ret-run-http-001', {headers}), env);
   assert.equal(retentionRunRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/cart/retention/recorded');

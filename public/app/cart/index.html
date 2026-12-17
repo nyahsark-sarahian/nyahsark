@@ -287,6 +287,14 @@
       </label>
       <button class="button" type="submit">Mark abandoned carts</button>
     </form>
+    <form id="retention-mark-recorded-read-form" class="panel">
+      <h2>Read a stored retention mark</h2>
+      <p>Owner only. Reads the stored Catholic retention mark for a sandbox request. The cart id stays hidden. This does not delete the cart or take a payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored mark</button>
+    </form>
     <form id="retention-recorded-read-form" class="panel">
       <h2>Read a stored retention run</h2>
       <p>Owner only. Reads the stored Catholic retention run for a sandbox request. Cart ids stay hidden. This does not delete rows or take a payment.</p>

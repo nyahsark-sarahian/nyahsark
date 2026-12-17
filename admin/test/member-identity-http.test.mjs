@@ -762,6 +762,167 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded cart retention mark is read after the expire POST', async () => {
+  const {env} = await fixture();
+  const markTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_retention_marks`
+  ).first())?.n || 0);
+  await env.DB.prepare(
+    `INSERT INTO commerce_storefront_carts(id, storefront_id, owner_key, status, expires_at)
+     VALUES('cret-cart-0001', '00000000-0000-5100-8000-000000000001', 'cret-own-0001', 'active', 1699999999)`
+  ).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ret-mark-boot-01', handle: 'ret-mark-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ret-mark-login1', handle: 'ret-mark-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ret-mark-pw-0001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {request_id: 'ret-mark-http-01', as_of: 1700000000};
+  const hebrew = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ret-mark-heb-001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await markTotal(), 0);
+  const yiddish = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ret-mark-yid-001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await markTotal(), 0);
+  const photo = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ret-mark-photo01', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await markTotal(), 0);
+  const paid = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ret-mark-paid-01', payment_executed: true}
+  });
+  assert.equal(paid.response.status, 400);
+  assert.equal(await markTotal(), 0);
+  const created = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await markTotal(), 1);
+  const replay = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await markTotal(), 1);
+  const changedTime = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, as_of: 1700000001}
+  });
+  assert.equal(changedTime.response.status, 409);
+  assert.equal(await markTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ret-mark-buyer01',
+      handle: 'ret-mark-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ret-mark-blogin', handle: 'ret-mark-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ret-mark-bpw-01',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/cart/retention', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'ret-mark-buyer02', as_of: 1700000000}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await markTotal(), 1);
+  const buyerRead = await call(env, '/api/app/cart/retention/mark/recorded?request_id=ret-mark-http-01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/cart/retention/mark/recorded?request_id=ret-mark-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/cart/retention/mark/recorded?request_id=ret-mark-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/cart/retention/mark/recorded?request_id=ret-mark-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/cart/retention/mark/recorded?request_id=ret-mark-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.expired_count, 1);
+  assert.equal(read.payload.rows_deleted, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'ret-mark-http-01');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('cret-cart-'), false);
+  assert.equal(text.includes('cret-own-'), false);
+  assert.equal(text.includes('cartmark-'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/cart/retention?request_id=ret-mark-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(commandStill.payload.expired_count, 1);
+  assert.equal(commandStill.payload.rows_deleted, false);
+  const cart = await env.DB.prepare(
+    `SELECT status FROM commerce_storefront_carts WHERE id='cret-cart-0001'`
+  ).first();
+  assert.equal(cart.status, 'active');
+  assert.equal(await markTotal(), 1);
+});
+
 test('recorded cart retention run is read after the expire POST', async () => {
   const {env} = await fixture();
   const runTotal = async () => Number((await env.DB.prepare(

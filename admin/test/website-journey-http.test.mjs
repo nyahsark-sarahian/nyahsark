@@ -781,6 +781,38 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(quoteAfterEvent.response.status, 200);
   assert.equal(quoteAfterEvent.payload.action, 'QUOTE');
   assert.equal(quoteAfterEvent.payload.total_cents, 12300);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-cctrl-recv-maker',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'CANCELLATION',
+      provider_event_key: 'http-prov-cancel-maker1'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-recv-hebr',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'CANCELLATION',
+      provider_event_key: 'http-prov-cancel-hebr01',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-recv-pay',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'CANCELLATION',
+      provider_event_key: 'http-prov-cancel-pay001',
+      live_payment_executed: true
+    }
+  })).response.status, 400);
   const cancelled = await call(env, '/api/app/cart/controls/recovery', {
     method: 'POST',
     token: buyer.token,
@@ -793,6 +825,66 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(cancelled.response.status, 201);
   assert.equal(cancelled.payload.reservation_status, 'RELEASED');
+  const cancelRepeat = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-cancel-0001',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'CANCELLATION',
+      provider_event_key: 'http-prov-cancel-0001'
+    }
+  });
+  assert.equal(cancelRepeat.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-cancel-0001'`
+  ).first()).n, 1);
+  for (const refusedRecovery of ['http-cctrl-recv-maker', 'http-cctrl-recv-hebr', 'http-cctrl-recv-pay']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id=?'
+    ).bind(refusedRecovery).first()).n, 0);
+  }
+  const recoveryCommandPath = '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001';
+  assert.equal((await call(env, recoveryCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, recoveryCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-event-timeout', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-cancel-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const recoveryCommand = await call(env, recoveryCommandPath, {token: ownerToken});
+  assert.equal(recoveryCommand.response.status, 200);
+  assert.equal(recoveryCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(recoveryCommand.payload.found, true);
+  assert.equal(recoveryCommand.payload.action, 'RECOVERY');
+  assert.equal(recoveryCommand.payload.kind, 'CANCELLATION');
+  assert.equal(recoveryCommand.payload.reservation_status, 'RELEASED');
+  assert.equal(recoveryCommand.payload.tracking_invented, false);
+  assert.equal(recoveryCommand.payload.live_carrier_tracking, false);
+  assert.equal(recoveryCommand.payload.live_payment_executed, false);
+  assert.equal(recoveryCommand.payload.payment_executed, false);
+  assert.equal(recoveryCommand.payload.mark_paid, false);
+  assert.equal(recoveryCommand.payload.reservation_id, undefined);
+  assert.equal(recoveryCommand.payload.provider_event_key, undefined);
+  const recoveryText = JSON.stringify(recoveryCommand.payload);
+  const storedRecovery = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_cart_control_commands WHERE request_id='http-cctrl-cancel-0001'`
+  ).first()).result_json);
+  assert.equal(recoveryText.includes(storedRecovery.reservation_id), false);
+  assert.equal(recoveryText.includes(storedRecovery.provider_event_key), false);
+  assert.equal(recoveryText.includes('http-prov-cancel-0001'), false);
+  assert.equal(recoveryText.includes('HEBREW_JEWISH'), false);
+  assert.equal(recoveryText.includes('Yiddish'), false);
+  const recoveryCommandAgain = await call(env, recoveryCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(recoveryCommandAgain.payload), recoveryText);
+  const eventAfterRecovery = await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout', {token: ownerToken});
+  assert.equal(eventAfterRecovery.response.status, 200);
+  assert.equal(eventAfterRecovery.payload.kind, 'TIMEOUT');
   const reserveReplay = await call(env, '/api/app/cart/controls/reserve', {
     method: 'POST',
     token: buyer.token,
@@ -847,6 +939,16 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(failedShip.response.status, 201);
   assert.equal(failedShip.payload.tracking_invented, false);
+  const failedShipCommand = await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-fail-ship', {token: ownerToken});
+  assert.equal(failedShipCommand.response.status, 200);
+  assert.equal(failedShipCommand.payload.action, 'RECOVERY');
+  assert.equal(failedShipCommand.payload.kind, 'FAILED_SHIPMENT');
+  assert.equal(failedShipCommand.payload.tracking_invented, false);
+  assert.equal(JSON.stringify(failedShipCommand.payload).includes('http-prov-fail-ship-0001'), false);
+  const cancellationAfterFailure = await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001', {token: ownerToken});
+  assert.equal(cancellationAfterFailure.response.status, 200);
+  assert.equal(cancellationAfterFailure.payload.kind, 'CANCELLATION');
+  assert.equal(cancellationAfterFailure.payload.reservation_status, 'RELEASED');
   const catholicRecon = await call(env, '/api/app/cart/controls/reconcile', {
     method: 'POST',
     token: buyer.token,

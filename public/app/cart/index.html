@@ -178,6 +178,14 @@
       <label>Provider event key <input name="provider_event_key" maxlength="80" required></label>
       <button class="button light" type="submit">Record recovery</button>
     </form>
+    <form id="control-recovery-command-read-form" class="panel">
+      <h2>Read a recovery command</h2>
+      <p>Owner only. Reads a sandbox recovery that was already recorded. The reservation and the provider key stay hidden. No tracking is invented and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recovery command</button>
+    </form>
     <form id="control-reconcile-form" class="panel" hidden>
       <h2>Per-store reconciliation</h2>
       <p>Hebrew reconciliation stays empty and does not invent goods. Live refund stays off.</p>

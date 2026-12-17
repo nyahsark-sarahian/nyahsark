@@ -699,6 +699,27 @@ controlEventForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('control-recovery-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cart/controls/recovery/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('control-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Recovery command read. The reservation stays hidden. No tracking was invented.'
+        : (payload?.error || 'The recovery could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 controlRecoveryForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = controlRecoveryForm.querySelector('button[type="submit"]');

@@ -683,6 +683,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /control-recovery-command-read-form/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/recovery\/command\?request_id=/);
+  assert.match(cart, /No tracking is invented and no payment is taken/);
   assert.match(cart, /control-event-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/event\/command\?request_id=/);
   assert.match(cart, /The reservation and the provider key stay hidden/);
@@ -3630,6 +3633,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartEventPost.status, 200);
+  const cartRecoveryCommand = await proxyPublicRequest(
+    request('/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001'),
+    env
+  );
+  assert.equal(cartRecoveryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/recovery/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cctrl-cancel-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001&foo=1'), env)).status, 404);
   const cartRecoveryPost = await proxyPublicRequest(request('/api/app/cart/controls/recovery', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

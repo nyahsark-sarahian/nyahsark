@@ -737,6 +737,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/rooms/privacy': ['GET', 'POST'],
       '/api/app/family/tv/rooms/privacy/recorded': ['GET'],
       '/api/app/family/tv/rooms/captions': ['GET', 'POST'],
+      '/api/app/family/tv/rooms/captions/recorded': ['GET'],
       '/api/app/family/tv/rooms/recording-preview': ['GET', 'POST'],
       '/api/app/family/tv/pairing': ['GET', 'POST'],
       '/api/app/family/tv/pairing/approve': ['GET', 'POST'],
@@ -2901,6 +2902,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (params.has('storefront')) output.push(`storefront=${encodeURIComponent(storefront)}`);
     if (params.has('storefront_key')) output.push(`storefront_key=${encodeURIComponent(storefront)}`);
     return `?${output.join('&')}`;
+  }
+  if (url.pathname === '/api/app/family/tv/rooms/captions/recorded') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/tv/rooms/captions' && method === 'GET') {
     const requestId = params.get('request_id');

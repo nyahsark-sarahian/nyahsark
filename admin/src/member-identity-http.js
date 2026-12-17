@@ -1331,6 +1331,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/rooms/privacy/recorded',
   '/api/app/family/tv/rooms/captions',
+  '/api/app/family/tv/rooms/captions/recorded',
   '/api/app/family/tv/rooms/recording-preview',
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',
@@ -2238,6 +2239,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/tv/rooms/privacy',
   '/api/app/family/tv/rooms/privacy/recorded',
   '/api/app/family/tv/rooms/captions',
+  '/api/app/family/tv/rooms/captions/recorded',
   '/api/app/family/tv/rooms/recording-preview',
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',
@@ -13838,6 +13840,50 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms/captions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'media_bytes', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('media_bytes') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, caption media, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT t.language_code, t.status
+       FROM family_tv_room_caption_tracks t
+       JOIN family_tv_privacy_commands c
+         ON c.action='PUBLISH_CAPTION'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.caption_track_id')=t.id
+       WHERE t.status='PUBLISHED'
+         AND t.language_code='en'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'PUBLISHED' || rows[0].language_code !== 'en') {
+      throw new HttpError(404, 'TV caption not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PUBLISHED',
+      language_code: 'en',
+      media_bytes_stored: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/tv/rooms/captions') {
     const requestId = url.searchParams.get('request_id');

@@ -1894,7 +1894,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
   const {client, fetched} = adapter();
   assert.ok(LEFTOVER_ITEM_PATHS.length > 200);
   assert.equal(new Set(LEFTOVER_ITEM_PATHS).size, LEFTOVER_ITEM_PATHS.length);
-  const fileBytes = /manuscript-transcription\/(?!works\/command$|pages\/command$|transcriptions\/command$|verify\/command$)|vault\/(?:archives|archive|backups(?!\/command$|\/verify$)|backup(?!s\/command$|s\/verify$)|documents(?!\/command$)|document(?!s\/command$|\/submit$|\/archive$|\/restore$))|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
+  const fileBytes = /manuscript-transcription\/(?!works\/command$|pages\/command$|transcriptions\/command$|translations\/command$|verify\/command$)|vault\/(?:archives|archive|backups(?!\/command$|\/verify$)|backup(?!s\/command$|s\/verify$)|documents(?!\/command$)|document(?!s\/command$|\/submit$|\/archive$|\/restore$))|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
   for (const path of LEFTOVER_ITEM_PATHS) {
     assert.match(path, /^\/api\/app\//);
     assert.doesNotMatch(path, fileBytes);
@@ -2130,6 +2130,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/manuscript-transcription/pages/command',
     '/api/app/manuscript-transcription/transcriptions/command',
     '/api/app/manuscript-transcription/verify/command',
+    '/api/app/manuscript-transcription/translations/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

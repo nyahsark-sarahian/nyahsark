@@ -4679,6 +4679,50 @@ test('MyWorks event unsubscribe reload refuses a different body', async () => {
   assert.equal(reads, 1);
 });
 
+test('MyWorks event unsubscribe reload refuses a different event date', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', event_date: '2026-12-17', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', event_date: '2026-01-01', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks event unsubscribe reload allows an omitted event date', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', event_date: '2026-12-17', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks event unsubscribe reload allows an omitted body', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

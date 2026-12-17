@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Literacy attempt read | Literacy attempt read | LOCAL_TESTED |
 | Literacy exercise read | Literacy exercise read | LOCAL_TESTED |
 | Literacy lesson read | Literacy lesson read | LOCAL_TESTED |
 | Literacy course read | Literacy course read | LOCAL_TESTED |

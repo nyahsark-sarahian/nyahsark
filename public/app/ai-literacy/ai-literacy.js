@@ -364,6 +364,27 @@ document.getElementById('exercise-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('literacy-attempt-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ai-literacy/attempts/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('attempt-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored literacy attempt read. The critique stays hidden. The attempt stays private. A fabricated citation was recognized.'
+        : (payload?.error || 'The stored literacy attempt could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('attempt-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

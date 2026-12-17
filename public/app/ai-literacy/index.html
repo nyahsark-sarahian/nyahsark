@@ -168,6 +168,14 @@
       </label>
       <button class="button" type="submit">Submit attempt</button>
     </form>
+    <form id="literacy-attempt-recorded-read-form" class="panel">
+      <h2>Read a stored literacy attempt</h2>
+      <p>Owner only. Reads the stored submitted attempt. The critique stays hidden. The attempt stays private. A fabricated citation was recognized.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored attempt</button>
+    </form>
     <form id="attempt-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

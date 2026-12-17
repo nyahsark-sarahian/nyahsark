@@ -1772,6 +1772,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /lesson-command-read-form/);
   assert.match(literacy, /literacy-exercise-recorded-read-form/);
   assert.match(literacy, /exercise-command-read-form/);
+  assert.match(literacy, /literacy-attempt-recorded-read-form/);
   assert.match(literacy, /attempt-command-read-form/);
   assert.match(literacy, /This is not autonomous theology/);
   assert.match(literacy, /This is website remaining PRD, not the Parish assistance mobile app/);
@@ -7451,6 +7452,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(literacyAttempts.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts');
   assert.equal(new URL(observed.url).search, '');
+  const literacyAttemptRecord = await proxyPublicRequest(
+    request('/api/app/ai-literacy/attempts/recorded?request_id=latt-art-http1'),
+    env
+  );
+  assert.equal(literacyAttemptRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=latt-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempts/recorded?request_id=latt-art-http1&foo=1'), env)).status, 404);
   const literacyAttemptCommand = await proxyPublicRequest(request('/api/app/ai-literacy/attempts/command?request_id=http-ail-att-000000001'), env);
   assert.equal(literacyAttemptCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts/command');

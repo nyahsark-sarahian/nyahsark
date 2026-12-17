@@ -1593,6 +1593,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /decision-recorded-read-form/);
   assert.match(triage, /decision-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
+  assert.match(triage, /referral-recorded-read-form/);
   assert.match(triage, /referral-command-read-form/);
   assert.match(triage, /decide-command-read-form/);
   assert.match(triage, /Aid is not promised/);
@@ -6175,6 +6176,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const triageReferrals = await proxyPublicRequest(request('/api/app/assistance-triage/referrals'), env);
   assert.equal(triageReferrals.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals?request_id=http-triage-ref-0000001'), env)).status, 404);
+  const triageReferralRecord = await proxyPublicRequest(request('/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001'), env);
+  assert.equal(triageReferralRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=triage-ref-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001&foo=1'), env)).status, 404);
   const triageReferralCommand = await proxyPublicRequest(request('/api/app/assistance-triage/referrals/command?request_id=http-triage-ref-0000001'), env);
   assert.equal(triageReferralCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals/command');

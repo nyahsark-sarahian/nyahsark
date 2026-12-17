@@ -762,6 +762,226 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded triage referral is read after the referral POST', async () => {
+  const {env} = await fixture();
+  const referralTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM assistance_triage_referrals`
+  ).first())?.n || 0);
+  const hash = 'f'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO assistance_triage_requests(
+      id, requester_subject, parish_id, need_summary, safe_contact_preference,
+      risk_screen, status, faith_scope, content_hash
+    ) VALUES(?, 'triage-subject-02', 'triage-parish-02', 'Sandbox need', 'Sandbox contact', 'CLEAR', 'SUBMITTED', 'CATHOLIC', ?)`
+  ).bind('triage-req-ref-0001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO ministry_profiles(
+      id, public_slug, parish_id, display_name, service_area, capacity_note,
+      verified_at, status, faith_scope, content_hash
+    ) VALUES(?, 'sandbox-ministry', 'triage-parish-02', 'Sandbox ministry', 'Sandbox area', 'Sandbox capacity', 1, 'PUBLISHED', 'CATHOLIC', ?)`
+  ).bind('triage-min-000001', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'triage-ref-boot-001', handle: 'triage-ref-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'triage-ref-login-01', handle: 'triage-ref-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-hebrew-01',
+      triage_request_id: 'triage-req-ref-0001',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v1',
+      shared_fields: ['parish_id'],
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await referralTotal(), 0);
+  const yiddish = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-yid-00001',
+      triage_request_id: 'triage-req-ref-0001',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v1',
+      shared_fields: ['parish_id'],
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await referralTotal(), 0);
+  const photo = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-photo-001',
+      triage_request_id: 'triage-req-ref-0001',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v1',
+      shared_fields: ['parish_id'],
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await referralTotal(), 0);
+  const missing = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-absent-01',
+      triage_request_id: 'triage-req-missing1',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v1',
+      shared_fields: ['parish_id']
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await referralTotal(), 0);
+  const created = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-http-0001',
+      triage_request_id: 'triage-req-ref-0001',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v1',
+      shared_fields: ['parish_id']
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await referralTotal(), 1);
+  const replay = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-http-0001',
+      triage_request_id: 'triage-req-ref-0001',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v1',
+      shared_fields: ['parish_id']
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await referralTotal(), 1);
+  const changedConsent = await call(env, '/api/app/assistance-triage/referrals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-http-0001',
+      triage_request_id: 'triage-req-ref-0001',
+      ministry_id: 'triage-min-000001',
+      consent_version: 'consent-v2',
+      shared_fields: ['parish_id']
+    }
+  });
+  assert.equal(changedConsent.response.status, 409);
+  assert.equal(await referralTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'triage-ref-buyer-001',
+      handle: 'triage-ref-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'triage-ref-blogin-01', handle: 'triage-ref-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'triage-ref-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PENDING_CONSENT');
+  assert.equal(read.payload.consent_version, 'consent-v1');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.aid_promised, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'triage-ref-http-0001');
+  assert.equal(read.payload.referral_id, undefined);
+  assert.equal(read.payload.triage_request_id, undefined);
+  assert.equal(read.payload.ministry_id, undefined);
+  assert.equal(read.payload.shared_fields, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox need'), false);
+  assert.equal(text.includes('Sandbox contact'), false);
+  assert.equal(text.includes('Sandbox ministry'), false);
+  assert.equal(text.includes('Sandbox area'), false);
+  assert.equal(text.includes('triage-req-'), false);
+  assert.equal(text.includes('triage-min-'), false);
+  assert.equal(text.includes('triage-parish-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/assistance-triage/referrals/command?request_id=triage-ref-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'CREATE_REFERRAL');
+  assert.equal(commandStill.payload.status, 'PENDING_CONSENT');
+  assert.equal(commandStill.payload.aid_promised, false);
+  const stored = await env.DB.prepare(
+    `SELECT status, consent_version, faith_scope, shared_fields_json FROM assistance_triage_referrals WHERE request_id=?`
+  ).bind('triage-req-ref-0001').first();
+  assert.equal(stored.status, 'PENDING_CONSENT');
+  assert.equal(stored.consent_version, 'consent-v1');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.shared_fields_json.includes('triage-parish-02'), true);
+});
+
 test('recorded triage decision is read after the decision POST', async () => {
   const {env} = await fixture();
   const decisionTotal = async () => Number((await env.DB.prepare(

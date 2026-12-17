@@ -1678,6 +1678,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/assistance-triage/decision',
   '/api/app/assistance-triage/referrals',
   '/api/app/assistance-triage/referrals/command',
+  '/api/app/assistance-triage/referrals/recorded',
   '/api/app/assistance-triage/referral',
   '/api/app/assistance-triage/referrals/decide',
   '/api/app/assistance-triage/referrals/decide/command',
@@ -2596,6 +2597,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/assistance-triage/decisions/command',
   '/api/app/assistance-triage/decisions/recorded',
   '/api/app/assistance-triage/referrals/command',
+  '/api/app/assistance-triage/referrals/recorded',
   '/api/app/assistance-triage/referrals/decide/command',
   '/api/app/disability-accommodation/profiles/command',
   '/api/app/disability-accommodation/requests/command',
@@ -28576,6 +28578,62 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/referrals/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const referral = await env.DB.prepare(
+      `SELECT r.status, r.faith_scope, r.consent_version, r.id, r.request_id, r.ministry_id
+       FROM assistance_triage_commands c
+       JOIN assistance_triage_referrals r
+         ON r.id = json_extract(c.result_json, '$.referral_id')
+        AND r.request_id = json_extract(c.result_json, '$.triage_request_id')
+       WHERE c.request_id=? AND c.action='CREATE_REFERRAL'`
+    ).bind(requestId).first();
+    if (
+      !referral
+      || referral.status !== 'PENDING_CONSENT'
+      || referral.faith_scope !== 'CATHOLIC'
+      || referral.consent_version !== 'consent-v1'
+    ) {
+      throw new HttpError(404, 'Triage referral not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PENDING_CONSENT',
+      consent_version: 'consent-v1',
+      faith_scope: 'CATHOLIC',
+      aid_promised: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/assistance-triage/referrals/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -164,6 +164,14 @@
       <button class="button" type="submit">Read recorded approval</button>
       <p class="form-note">The referral and shared fields stay hidden. This approval is not the pending create. Aid is not promised. Faith is not inferred.</p>
     </form>
+    <form id="referral-recorded-read-form" class="panel">
+      <h2>Read a stored triage referral</h2>
+      <p>Owner only. Reads the stored Catholic triage referral for a sandbox request. The shared fields, the referral, the request, and the ministry stay hidden. Consent stays pending. Aid is not promised. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored referral</button>
+    </form>
     <form id="referral-command-read-form" class="panel">
       <label>Recorded referral
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

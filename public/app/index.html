@@ -87,6 +87,16 @@
       </nav>
     </details>
 
+    <form id="sign-in-command-read-form" class="catalog-filters" dir="ltr">
+      <h2>Read a sign-in</h2>
+      <p>Owner only. Reads a sign-in that was already recorded. The handle, the session, and the password stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button type="submit" class="button">Read sign-in</button>
+      <p id="sign-in-command-status" role="status"></p>
+    </form>
+
     <form id="member-create-command-read-form" class="catalog-filters" dir="ltr">
       <h2>Read a created member</h2>
       <p>Owner only. Reads a member creation that was already recorded. The handle and the password stay hidden.</p>

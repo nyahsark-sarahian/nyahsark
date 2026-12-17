@@ -1,5 +1,25 @@
 import {authorizedJson, requireSession} from './journey.js';
 
+document.getElementById('sign-in-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('sign-in-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/session/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Sign-in command read. The handle and the session stay hidden.'
+        : (payload?.error || 'The sign-in command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('member-create-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const commandForm = event.currentTarget;

@@ -275,6 +275,72 @@ test('bootstrap, password change, and authorized home use real member APIs', asy
   assert.equal(readText.includes('TemporaryPass'), false);
   assert.equal(readText.includes('phc'), false);
   assert.equal(readText.includes('HEBREW_JEWISH'), false);
+  const signInAgain = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-http-login-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-9'}
+  });
+  assert.equal(signInAgain.response.status, 401);
+  const signInConflict = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-http-login-0001', handle: 'sandbox-other', password: 'CorrectHorseBattery-9'}
+  });
+  assert.equal(signInConflict.response.status, 409);
+  for (const [requestId, extra] of [
+    ['member-http-signin-hebr01', {storefront: 'HEBREW_JEWISH'}],
+    ['member-http-signin-yidd01', {storefront_key: 'YIDDISH'}],
+    ['member-http-signin-photo1', {photo: 'sign-in-photo'}]
+  ]) {
+    const refused = await call(env, '/api/app/session', {
+      method: 'POST',
+      body: {
+        request_id: requestId,
+        handle: 'sandbox-owner',
+        password: 'CorrectHorseBattery-9',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, 400);
+    assert.equal((await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=? AND action='SIGN_IN'`
+  ).bind('member-http-login-0001').first()).n, 1);
+  const buyerSignIn = await call(env, '/api/app/session/command?request_id=member-http-login-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerSignIn.response.status, 403);
+  const createOnSignIn = await call(env, '/api/app/session/command?request_id=member-http-buyer-0001', {
+    token: login.payload.token
+  });
+  assert.equal(createOnSignIn.response.status, 404);
+  const signInFoo = await call(env, '/api/app/session/command?request_id=member-http-login-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(signInFoo.response.status, 404);
+  const signInPaid = await call(env, '/api/app/session/command?request_id=member-http-login-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(signInPaid.response.status, 400);
+  const signInRead = await call(env, '/api/app/session/command?request_id=member-http-login-0001', {
+    token: login.payload.token
+  });
+  assert.equal(signInRead.response.status, 200);
+  assert.equal(signInRead.payload.action, 'SIGN_IN');
+  assert.equal(signInRead.payload.role, 'OWNER_SUPERADMIN');
+  assert.equal(signInRead.payload.provider, 'LOCAL_ARGON2ID');
+  assert.equal(signInRead.payload.must_change_password, true);
+  assert.equal(signInRead.payload.mark_paid, false);
+  const liveSession = await call(env, '/api/app/session', {token: login.payload.token});
+  assert.equal(liveSession.payload.must_change_password, false);
+  const signInText = JSON.stringify(signInRead.payload);
+  assert.equal(signInText.includes('sandbox-owner'), false);
+  assert.equal(signInText.includes('session_id'), false);
+  assert.equal(signInText.includes('account_subject'), false);
+  assert.equal(signInText.includes('account_id'), false);
+  assert.equal(signInText.includes('CorrectHorse'), false);
+  assert.equal(signInText.includes('HEBREW_JEWISH'), false);
   const forbidden = await call(env, '/api/app/members', {
     method: 'POST',
     token: buyerLogin.payload.token,

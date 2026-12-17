@@ -1834,6 +1834,27 @@ document.getElementById('assignment-decision-command-read-form')?.addEventListen
   }
 });
 
+document.getElementById('assignment-offer-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/assignments/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assignment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored assignment offer read. The assignment, participant, and title stay hidden. Nothing was marked paid.'
+        : (payload?.error || 'The stored assignment offer could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assignment-offer-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

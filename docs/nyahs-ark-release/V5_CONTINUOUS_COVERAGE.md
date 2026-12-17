@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan assignment offer read | Artisan assignment offer read | LOCAL_TESTED |
 | Family TV media grant read | Family TV media grant read | LOCAL_TESTED |
 | Family TV preview read | Family TV preview read | LOCAL_TESTED |
 | Family TV caption read | Family TV caption read | LOCAL_TESTED |

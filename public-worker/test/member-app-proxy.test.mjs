@@ -1445,6 +1445,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /report-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/report/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resources/);
+  assert.match(safeguarding, /safeguarding-resource-recorded-read-form/);
   assert.match(safeguarding, /resource-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resource/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referrals/);
@@ -5296,6 +5297,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?jurisdiction_code=US-NY');
   assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources?request_id=http-safe-res-0000002'), env)).status, 404);
+  const safeguardingResourceRecord = await proxyPublicRequest(
+    request('/api/app/safeguarding/resources/recorded?request_id=sres-art-http1'),
+    env
+  );
+  assert.equal(safeguardingResourceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/resources/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=sres-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources/recorded?request_id=sres-art-http1&foo=1'), env)).status, 404);
   const safeguardingResourceCommand = await proxyPublicRequest(
     request('/api/app/safeguarding/resources/command?request_id=http-safe-res-0000002'),
     env

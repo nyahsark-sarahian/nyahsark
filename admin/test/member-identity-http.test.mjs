@@ -762,6 +762,190 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded safeguarding resource is read after the resource POST', async () => {
+  const {env} = await fixture();
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM safeguarding_resources`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sres-boot-0001', handle: 'sres-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sres-login-001', handle: 'sres-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sres-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'sres-art-http1',
+    public_slug: 'sandbox-resource',
+    title: 'Sandbox resource',
+    audience: 'PUBLIC',
+    jurisdiction_code: 'US',
+    summary: 'Sandbox summary',
+    resource_url: 'https://example.com/safe'
+  };
+  const hebrew = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const photo = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const slug = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-slug-0001', public_slug: 'Bad-Slug'}
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const jurisdiction = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-jur-00001', jurisdiction_code: 'bad'}
+  });
+  assert.equal(jurisdiction.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const audience = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-aud-00001', audience: 'PRIVATE'}
+  });
+  assert.equal(audience.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const blank = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-ttl-00001', title: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const address = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-url-00001', resource_url: 'http://example.com/safe'}
+  });
+  assert.equal(address.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sres-buyer-001', handle: 'sres-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sres-blogin-01', handle: 'sres-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sres-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'sres-buyer-002', public_slug: 'buyer-resource'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const created = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await resourceTotal(), 1);
+  const replay = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await resourceTotal(), 1);
+  const changedTitle = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed resource'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const duplicate = await call(env, '/api/app/safeguarding/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sres-dup-00001', title: 'Other resource'}
+  });
+  assert.equal(duplicate.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/safeguarding/resources/recorded?request_id=sres-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/safeguarding/resources/recorded?request_id=sres-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/safeguarding/resources/recorded?request_id=sres-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/safeguarding/resources/recorded?request_id=sres-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.audience, 'PUBLIC');
+  assert.equal(read.payload.jurisdiction_code, 'US');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.file_uploaded, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('safe-res-'), false);
+  assert.equal(hidden.includes('sandbox-resource'), false);
+  assert.equal(hidden.includes('Sandbox'), false);
+  assert.equal(hidden.includes('example.com'), false);
+  const command = await call(env, '/api/app/safeguarding/resources/command?request_id=sres-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.audience, 'PUBLIC');
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  assert.equal(JSON.stringify(command.payload).includes('example.com'), false);
+});
+
 test('recorded safeguarding report is read after the report POST', async () => {
   const {env} = await fixture();
   const reportTotal = async () => Number((await env.DB.prepare(

@@ -1211,6 +1211,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (activated.responder_role && listedActivated?.responder_role && listedActivated.responder_role !== activated.responder_role) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (activated.created_at != null && listedActivated?.created_at != null && Number(listedActivated.created_at) !== Number(activated.created_at)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'assignment';
         phase = 'success';
         status = 'Scheduler-active assignment. Restricted notes only. IN_SERVICE is not recorded.';

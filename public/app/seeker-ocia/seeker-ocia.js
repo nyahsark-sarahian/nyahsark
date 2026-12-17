@@ -314,6 +314,27 @@ document.getElementById('plan-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('clear-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/plans/clear/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Cleared plan command read. The plan command stays active. The inquiry command stays submitted. The plan and interests stay hidden. Faith was not inferred.'
+        : (payload?.error || 'The cleared plan could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('clear-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

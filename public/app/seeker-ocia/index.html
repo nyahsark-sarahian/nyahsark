@@ -138,6 +138,14 @@
       </label>
       <button class="button" type="submit">Clear plan</button>
     </form>
+    <form id="clear-command-read-form" class="panel">
+      <h2>Read a cleared plan command</h2>
+      <p>Owner only. Reads a sandbox plan that was already cleared. The plan command stays active. The inquiry command stays submitted. The plan and interests stay hidden. Enrollment is not automatic. Faith is not inferred. Software has no teaching authority. No file is uploaded. The catalog stays unpublished. Nothing is marked paid.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read cleared plan</button>
+    </form>
     <section id="plan-list" class="panel" data-state="empty">
       <h2>Your plans</h2>
       <p id="plan-list-copy" data-surface-copy>No formation plans are listed. Enrollment is not automatic.</p>

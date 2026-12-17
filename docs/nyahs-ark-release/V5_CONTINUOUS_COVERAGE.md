@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Cleared plan command read | Cleared plan command read | LOCAL_TESTED |
 | Rights command read | Rights command read | LOCAL_TESTED |
 | Support revoke command read | Support revoke command read | LOCAL_TESTED |
 | Help acknowledgment command read | Help acknowledgment command read | LOCAL_TESTED |

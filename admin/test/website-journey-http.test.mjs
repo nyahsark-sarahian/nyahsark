@@ -26329,6 +26329,103 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(replayedClearedOciaPlan.response.status, 200);
   assert.equal(replayedClearedOciaPlan.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-clr-hebr0001',
+      plan_id: ociaPlan.payload.plan_id,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ocia-clr-photo001',
+      plan_id: ociaPlan.payload.plan_id,
+      photo: 'plan.png'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear?foo=1', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-ocia-clr-query001', plan_id: ociaPlan.payload.plan_id}
+  })).response.status, 404);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM seeker_ocia_commands WHERE request_id='http-ocia-clr-00000001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM seeker_ocia_commands WHERE request_id='http-ocia-pln-00000001'`
+  ).first()).action, 'CREATE_PLAN');
+  for (const refusedClear of ['http-ocia-clr-hebr0001', 'http-ocia-clr-photo001', 'http-ocia-clr-query001']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM seeker_ocia_commands WHERE request_id=?'
+    ).bind(refusedClear).first()).n, 0);
+  }
+  const clearCommandPath = '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001';
+  assert.equal((await call(env, clearCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, clearCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, clearCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-pln-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans/command?request_id=http-ocia-clr-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/command?request_id=http-ocia-clr-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/clear/command?request_id=http-ocia-clr-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  const clearCommand = await call(env, clearCommandPath, {token: ownerToken});
+  assert.equal(clearCommand.response.status, 200);
+  assert.equal(clearCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(clearCommand.payload.found, true);
+  assert.equal(clearCommand.payload.action, 'CLEAR_PLAN');
+  assert.equal(clearCommand.payload.status, 'CLEARED');
+  assert.equal(clearCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(clearCommand.payload.automatic_enrollment, false);
+  assert.equal(clearCommand.payload.file_uploaded, false);
+  assert.equal(clearCommand.payload.catalog_published, false);
+  assert.equal(clearCommand.payload.teaching_authority, false);
+  assert.equal(clearCommand.payload.payment_executed, false);
+  assert.equal(clearCommand.payload.mark_paid, false);
+  assert.equal(clearCommand.payload.plan_id, undefined);
+  assert.equal(clearCommand.payload.interests, undefined);
+  assert.equal(clearCommand.payload.content_hash, undefined);
+  const clearText = JSON.stringify(clearCommand.payload);
+  const storedClear = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM seeker_ocia_commands WHERE request_id='http-ocia-clr-00000001'`
+  ).first()).result_json);
+  assert.equal(storedClear.cross_parish_sharing ?? null, null);
+  assert.equal(storedClear.title ?? null, null);
+  assert.equal(Array.isArray(storedClear.interests) && storedClear.interests.length === 0, true);
+  assert.equal(clearText.includes(storedClear.content_hash), false);
+  assert.equal(clearText.includes(storedClear.plan_id), false);
+  assert.equal(clearText.includes('HTTP seeker plan'), false);
+  assert.equal(clearText.includes('ACTIVE'), false);
+  assert.equal(clearText.includes('CREATE_PLAN'), false);
+  assert.equal(clearText.includes('SUBMITTED'), false);
+  assert.equal(clearText.includes('HEBREW'), false);
+  assert.equal(clearText.includes('Yiddish'), false);
+  const clearCommandAgain = await call(env, clearCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(clearCommandAgain.payload), clearText);
+  const planAfterClearCommand = await call(env, '/api/app/ocia/plans/command?request_id=http-ocia-pln-00000001', {token: ownerToken});
+  assert.equal(planAfterClearCommand.response.status, 200);
+  assert.equal(planAfterClearCommand.payload.found, true);
+  assert.equal(planAfterClearCommand.payload.status, 'ACTIVE');
+  assert.equal(planAfterClearCommand.payload.automatic_enrollment, false);
+  assert.equal(JSON.stringify(planAfterClearCommand.payload).includes('CLEARED'), false);
+  assert.equal(JSON.stringify(planAfterClearCommand.payload).includes('CLEAR_PLAN'), false);
+  assert.equal(JSON.stringify(planAfterClearCommand.payload).includes('HTTP seeker plan'), false);
+  const inquiryAfterClearCommand = await call(env, '/api/app/ocia/inquiries/command?request_id=http-ocia-inq-00000001', {token: ownerToken});
+  assert.equal(inquiryAfterClearCommand.response.status, 200);
+  assert.equal(inquiryAfterClearCommand.payload.found, true);
+  assert.equal(inquiryAfterClearCommand.payload.status, 'SUBMITTED');
+  assert.equal(JSON.stringify(inquiryAfterClearCommand.payload).includes('CLEARED'), false);
+  assert.equal(JSON.stringify(inquiryAfterClearCommand.payload).includes('CLEAR_PLAN'), false);
+  assert.equal(JSON.stringify(inquiryAfterClearCommand.payload).includes('learn more about OCIA'), false);
   assert.equal((await call(env, '/api/app/ocia/inquiries', {
     method: 'POST',
     token: buyer.token,

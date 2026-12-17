@@ -423,6 +423,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(memberCommand, /\/api\/app\/bootstrap\/command\?request_id=/);
   assert.match(html, /id="sign-in-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/session\/command\?request_id=/);
+  assert.match(html, /id="denied-sign-in-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/session\/denied\/command\?request_id=/);
   assert.match(html, /href="\/app\/orders"/);
   assert.match(html, /href="\/app\/privacy"/);
   assert.match(html, /href="\/app\/ops-health"/);
@@ -2706,6 +2708,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/session/command');
   assert.equal(new URL(observed.url).search, '?request_id=member-http-login-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/session/command?request_id=member-http-login-0001&foo=1'), env)).status, 404);
+  const deniedSignInCommand = await proxyPublicRequest(request('/api/app/session/denied/command?request_id=member-deny-http-0001'), env);
+  assert.equal(deniedSignInCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/session/denied/command');
+  assert.equal(new URL(observed.url).search, '?request_id=member-deny-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/session/denied/command?request_id=member-deny-http-0001&foo=1'), env)).status, 404);
   const memberCreateCommand = await proxyPublicRequest(request('/api/app/members/command?request_id=member-http-buyer-0001'), env);
   assert.equal(memberCreateCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/members/command');

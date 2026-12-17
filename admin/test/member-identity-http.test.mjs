@@ -612,3 +612,151 @@ test('bootstrap, password change, and authorized home use real member APIs', asy
   assert.equal(signOutText.includes('sandbox-owner'), false);
   assert.equal(signOutText.includes('HEBREW_JEWISH'), false);
 });
+
+test('recorded denied sign-in command is read after the failed session POST', async () => {
+  const {env} = await fixture();
+  const deniedCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_audit_events WHERE request_id=? AND action='AUTH_DENIED'`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'member-deny-boot-0001', handle: 'deny-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-deny-login-001', handle: 'deny-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-deny-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-deny-buyer-001',
+      handle: 'deny-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-deny-blogin-01', handle: 'deny-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'member-deny-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const hebrew = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'member-deny-hebrew-01',
+      handle: 'missing-member',
+      password: 'WrongPassword-1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await deniedCount('member-deny-hebrew-01'), 0);
+  const yiddish = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'member-deny-yiddish-1',
+      handle: 'missing-member',
+      password: 'WrongPassword-1',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await deniedCount('member-deny-yiddish-1'), 0);
+  const photo = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'member-deny-photo-001',
+      handle: 'missing-member',
+      password: 'WrongPassword-1',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await deniedCount('member-deny-photo-001'), 0);
+  const denied = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-deny-http-0001', handle: 'missing-member', password: 'WrongPassword-1'}
+  });
+  assert.equal(denied.response.status, 401);
+  assert.equal(await deniedCount('member-deny-http-0001'), 1);
+  const buyerRead = await call(env, '/api/app/session/denied/command?request_id=member-deny-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missing = await call(env, '/api/app/session/denied/command?request_id=member-deny-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const extra = await call(env, '/api/app/session/denied/command?request_id=member-deny-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/session/denied/command?request_id=member-deny-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/session/denied/command?request_id=member-deny-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.action, 'AUTH_DENIED');
+  assert.equal(read.payload.session_issued, false);
+  assert.equal(read.payload.authentication_failed, true);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('missing-member'), false);
+  assert.equal(text.includes('WrongPassword-1'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const signInOnDenied = await call(env, '/api/app/session/command?request_id=member-deny-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(signInOnDenied.response.status, 404);
+  const deniedOnSignIn = await call(env, '/api/app/session/denied/command?request_id=member-deny-login-001', {
+    token: login.payload.token
+  });
+  assert.equal(deniedOnSignIn.response.status, 404);
+  const signInStill = await call(env, '/api/app/session/command?request_id=member-deny-login-001', {
+    token: login.payload.token
+  });
+  assert.equal(signInStill.response.status, 200);
+  assert.equal(signInStill.payload.action, 'SIGN_IN');
+  const again = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-deny-http-0001', handle: 'missing-member', password: 'WrongPassword-1'}
+  });
+  assert.equal(again.response.status, 401);
+  assert.equal(await deniedCount('member-deny-http-0001'), 1);
+  const still = await call(env, '/api/app/session/denied/command?request_id=member-deny-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.action, 'AUTH_DENIED');
+});

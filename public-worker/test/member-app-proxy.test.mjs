@@ -1495,6 +1495,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cyber, /module-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/module/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/guidance/);
+  assert.match(cyber, /cyber-guidance-recorded-read-form/);
   assert.match(cyber, /guidance-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/guide/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/checks/);
@@ -5647,6 +5648,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(cyberGuidanceRisk.status, 200);
   assert.equal(new URL(observed.url).search, '?risk_level=HIGH');
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/guidance?request_id=http-cyc-gde-0000001'), env)).status, 404);
+  const cyberGuidanceRecord = await proxyPublicRequest(
+    request('/api/app/cyber-coach/guidance/recorded?request_id=cgde-art-http1'),
+    env
+  );
+  assert.equal(cyberGuidanceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/guidance/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=cgde-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/guidance/recorded?request_id=cgde-art-http1&foo=1'), env)).status, 404);
   const cyberGuidanceCommand = await proxyPublicRequest(
     request('/api/app/cyber-coach/guidance/command?request_id=http-cyc-gde-0000001'),
     env

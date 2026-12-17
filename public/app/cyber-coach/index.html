@@ -108,6 +108,14 @@
       </label>
       <button class="button" type="submit">Publish guidance</button>
     </form>
+    <form id="cyber-guidance-recorded-read-form" class="panel">
+      <h2>Read stored cyber guidance</h2>
+      <p>Owner only. Reads the stored published guidance. The guidance, slug, title, and body stay hidden. Safety is not guaranteed. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored guidance</button>
+    </form>
     <form id="guidance-command-read-form" class="panel">
       <h2>Read a guidance command</h2>
       <p>Owner only. Reads sandbox guidance that was already recorded. A learning module and a message check stay off this read. The guidance list stays a list. The guidance, slug, title, body, and account stay hidden. The risk level stays with the command. This published guidance is not an artisan catalog approval. Safety is not guaranteed. No account action runs. No exploit payload is returned. Dispatch is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

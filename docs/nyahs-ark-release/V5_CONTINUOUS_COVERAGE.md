@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Cyber guidance read | Cyber guidance read | LOCAL_TESTED |
 | Cyber module read | Cyber module read | LOCAL_TESTED |
 | Charity inquiry read | Charity inquiry read | LOCAL_TESTED |
 | Charity comparison read | Charity comparison read | LOCAL_TESTED |

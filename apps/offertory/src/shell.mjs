@@ -2245,7 +2245,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day, planStatus: changed.status, effectiveFrom: changed.effective_from, lastPaymentStatus: changed.last_payment_status, contentHash: changed.content_hash, timezone: changed.timezone, policyVersion: changed.policy_version, dstObserved: changed.dst_observed, monthEndAdjusted: changed.month_end_adjusted, idempotent: changed.idempotent});
+        await refreshPlanList(planId, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day, planStatus: changed.status, effectiveFrom: changed.effective_from, lastPaymentStatus: changed.last_payment_status, contentHash: changed.content_hash, timezone: changed.timezone, policyVersion: changed.policy_version, dstObserved: changed.dst_observed, monthEndAdjusted: changed.month_end_adjusted, idempotent: changed.idempotent, action: changed.action});
       });
     },
     async changeFirstPlanAmount() {

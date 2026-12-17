@@ -1030,6 +1030,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        const listedAssignment = (queue.proposed_assignments || []).find((item) => item?.assignment_id === created.assignment_id);
+        if (created.responder_subject && listedAssignment?.responder_subject && listedAssignment.responder_subject !== created.responder_subject) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedAssignment = await client.getAssignment(created.assignment_id);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');

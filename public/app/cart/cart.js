@@ -1009,6 +1009,27 @@ document.getElementById('retention-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('retention-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/cart/retention/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('retention-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored retention run read. Cart ids stay hidden, the other cart stays, and no payment was taken.'
+        : (result?.error || 'The stored retention run could not be read.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('retention-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

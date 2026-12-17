@@ -5116,6 +5116,90 @@ test('Parish assistance referral create refuses an approved status', async () =>
   assert.equal(reads, 0);
 });
 
+test('Parish assistance accommodation reload refuses a different parish', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitAccommodation() {
+        return {
+          accommodation_id: 'acc-aaaaaaaa',
+          parish_public_id: 'parish-aaaaaaaa',
+          status: 'SUBMITTED',
+          preferred_contact: 'in-app',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          need_summary: 'Need a quieter seat when a minister is available.',
+          availability_promised: false,
+          live_email: false
+        };
+      },
+      async getAccommodation() {
+        reads += 1;
+        return {
+          accommodation_id: 'acc-aaaaaaaa',
+          parish_public_id: 'parish-other',
+          status: 'SUBMITTED',
+          preferred_contact: 'in-app',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          need_summary: 'Need a quieter seat when a minister is available.',
+          availability_promised: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a quieter seat when a minister is available.');
+  const created = shell.submitAccommodation();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /availability promise/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance accommodation reload keeps the request when the parish is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitAccommodation() {
+        return {
+          accommodation_id: 'acc-aaaaaaaa',
+          parish_public_id: 'parish-aaaaaaaa',
+          status: 'SUBMITTED',
+          preferred_contact: 'in-app',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          need_summary: 'Need a quieter seat when a minister is available.',
+          availability_promised: false,
+          live_email: false
+        };
+      },
+      async getAccommodation() {
+        return {
+          accommodation_id: 'acc-aaaaaaaa',
+          status: 'SUBMITTED',
+          preferred_contact: 'in-app',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          need_summary: 'Need a quieter seat when a minister is available.',
+          availability_promised: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a quieter seat when a minister is available.');
+  const done = await shell.submitAccommodation();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Accommodation request submitted/i);
+});
+
 test('Parish assistance accommodation reload refuses a different accommodation', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

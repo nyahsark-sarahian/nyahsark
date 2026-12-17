@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Substitute request read | Substitute request read | LOCAL_TESTED |
 | Adoration reminder read | Adoration reminder read | LOCAL_TESTED |
 | Reminder preference read | Reminder preference read | LOCAL_TESTED |
 | Adoration reservation read | Adoration reservation read | LOCAL_TESTED |

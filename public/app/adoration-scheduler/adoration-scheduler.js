@@ -341,6 +341,27 @@ document.getElementById('reminder-form')?.addEventListener('submit', async (even
   'reminder_id');
 });
 
+document.getElementById('adoration-substitute-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/substitutes/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('substitute-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored substitute request read. Identity stays private. The requester and the hour stay hidden.'
+        : (payload?.error || 'The stored substitute request could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('substitute-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

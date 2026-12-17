@@ -158,6 +158,14 @@
       <label>Commitment id <input name="commitment_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Request substitute</button>
     </form>
+    <form id="adoration-substitute-recorded-read-form" class="panel">
+      <h2>Read a stored substitute request</h2>
+      <p>Owner only. Reads the stored open substitute request. Identity stays private. The requester and the hour stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored substitute request</button>
+    </form>
     <form id="substitute-command-read-form" class="panel">
       <label>Substitute request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

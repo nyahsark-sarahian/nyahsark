@@ -762,6 +762,232 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded substitute request is read after the substitute POST', async () => {
+  const {env} = await fixture();
+  const substituteTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM adoration_substitute_requests`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'asub-boot-0001', handle: 'asub-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'asub-login-001', handle: 'asub-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asub-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-mis-00001', commitment_id: 'asub-missing1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await substituteTotal(), 0);
+  const exposed = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-exp-00001', commitment_id: 'asub-missing1', public_identity_exposed: true}
+  });
+  assert.equal(exposed.response.status, 400);
+  assert.equal(await substituteTotal(), 0);
+  const hebrew = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-heb-00001', commitment_id: 'asub-missing1', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await substituteTotal(), 0);
+  const yiddish = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-yid-00001', commitment_id: 'asub-missing1', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await substituteTotal(), 0);
+  const photo = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-photo-001', commitment_id: 'asub-missing1', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await substituteTotal(), 0);
+  const autonomous = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-aut-00001', commitment_id: 'asub-missing1', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await substituteTotal(), 0);
+  const ownerSchedule = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asub-sch-00001',
+      public_slug: 'sandbox-owner-hour',
+      title: 'Owner hour',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  assert.equal(ownerSchedule.response.status, 201);
+  const ownerCommitment = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-cmt-00001', schedule_id: ownerSchedule.payload.schedule_id}
+  });
+  assert.equal(ownerCommitment.response.status, 201);
+  const holderSchedule = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asub-sch-00002',
+      public_slug: 'sandbox-holder-hour',
+      title: 'Holder hour',
+      hour_label: 'Saturday hour',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  assert.equal(holderSchedule.response.status, 201);
+  const holder = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-holder-01', handle: 'asub-holder', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(holder.response.status, 201);
+  const holderLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'asub-hlogin-01', handle: 'asub-holder', password: 'TemporaryPass-12'}
+  });
+  assert.equal(holderLogin.response.status, 201);
+  const holderChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: holderLogin.payload.token,
+    body: {
+      request_id: 'asub-hpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(holderChanged.response.status, 200);
+  const holderCommitment = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: holderLogin.payload.token,
+    body: {request_id: 'asub-cmt-00002', schedule_id: holderSchedule.payload.schedule_id}
+  });
+  assert.equal(holderCommitment.response.status, 201);
+  const outsider = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asub-out-00001', handle: 'asub-outsider', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(outsider.response.status, 201);
+  const outsiderLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'asub-ologin-01', handle: 'asub-outsider', password: 'TemporaryPass-12'}
+  });
+  assert.equal(outsiderLogin.response.status, 201);
+  const outsiderChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: outsiderLogin.payload.token,
+    body: {
+      request_id: 'asub-opw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(outsiderChanged.response.status, 200);
+  const outsiderPost = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: outsiderLogin.payload.token,
+    body: {request_id: 'asub-out-00002', commitment_id: ownerCommitment.payload.commitment_id}
+  });
+  assert.equal(outsiderPost.response.status, 403);
+  assert.equal(await substituteTotal(), 0);
+  const holderPost = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: holderLogin.payload.token,
+    body: {request_id: 'asub-hold-0001', commitment_id: holderCommitment.payload.commitment_id}
+  });
+  assert.equal(holderPost.response.status, 201);
+  assert.equal(await substituteTotal(), 1);
+  const body = {request_id: 'asub-art-http1', commitment_id: ownerCommitment.payload.commitment_id};
+  const created = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await substituteTotal(), 2);
+  const ownerStatus = await env.DB.prepare(
+    `SELECT status FROM adoration_commitments WHERE id=?`
+  ).bind(ownerCommitment.payload.commitment_id).first();
+  const holderStatus = await env.DB.prepare(
+    `SELECT status FROM adoration_commitments WHERE id=?`
+  ).bind(holderCommitment.payload.commitment_id).first();
+  assert.equal(ownerStatus?.status, 'RESERVED');
+  assert.equal(holderStatus?.status, 'RESERVED');
+  const replay = await call(env, '/api/app/adoration-scheduler/substitutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await substituteTotal(), 2);
+  const outsiderRead = await call(env, '/api/app/adoration-scheduler/substitutes/recorded?request_id=asub-art-http1', {
+    token: outsiderLogin.payload.token
+  });
+  assert.equal(outsiderRead.response.status, 403);
+  const holderRead = await call(env, '/api/app/adoration-scheduler/substitutes/recorded?request_id=asub-art-http1', {
+    token: holderLogin.payload.token
+  });
+  assert.equal(holderRead.response.status, 403);
+  const absent = await call(env, '/api/app/adoration-scheduler/substitutes/recorded?request_id=asub-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/adoration-scheduler/substitutes/recorded?request_id=asub-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/adoration-scheduler/substitutes/recorded?request_id=asub-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.public_identity_exposed, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const requester = await env.DB.prepare(
+    `SELECT requester_subject FROM adoration_substitute_requests WHERE commitment_id=?`
+  ).bind(ownerCommitment.payload.commitment_id).first();
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ado-sub-'), false);
+  assert.equal(hidden.includes('ado-cmt-'), false);
+  assert.equal(hidden.includes(String(requester?.requester_subject || 'missing-requester')), false);
+  const command = await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=asub-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.public_identity_exposed, false);
+  assert.equal(JSON.stringify(command.payload).includes(String(requester?.requester_subject || 'missing-requester')), false);
+});
+
 test('recorded adoration reminder is read after the reminder POST', async () => {
   const {env} = await fixture();
   const reminderTotal = async () => Number((await env.DB.prepare(

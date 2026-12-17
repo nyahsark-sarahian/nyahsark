@@ -690,6 +690,7 @@ function publicRoute(pathname, method) {
       '/api/app/parish-assistance/request/status-events': ['GET'],
       '/api/app/parish-assistance/request/cancel': ['POST'],
       '/api/app/parish-assistance/request/cancel/command': ['GET'],
+      '/api/app/parish-assistance/request/cancel/recorded': ['GET'],
       '/api/app/family': ['GET'],
       '/api/app/family/invitations': ['GET', 'POST'],
       '/api/app/family/invitations/accept': ['GET', 'POST'],
@@ -2327,6 +2328,13 @@ function sanitizedParishAssistanceMemberSearch(pathname, params) {
   if (!pathname.startsWith('/api/app/parish-assistance/')) return undefined;
   const entries = [...params];
   if (pathname === '/api/app/parish-assistance/request/cancel/command') {
+    if (entries.length !== 1 || entries[0][0] !== 'request_id') return null;
+    const requestId = entries[0][1];
+    return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)
+      ? `?request_id=${encodeURIComponent(requestId)}`
+      : null;
+  }
+  if (pathname === '/api/app/parish-assistance/request/cancel/recorded') {
     if (entries.length !== 1 || entries[0][0] !== 'request_id') return null;
     const requestId = entries[0][1];
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)

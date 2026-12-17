@@ -1104,6 +1104,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/parish-assistance/requests',
   '/api/app/parish-assistance/requests/command',
   '/api/app/parish-assistance/request/cancel/command',
+  '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/request',
   '/api/app/parish-assistance/request/status-events',
   '/api/app/parish-assistance/request/cancel',
@@ -2151,6 +2152,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/volunteer-signup',
   '/api/app/parish-assistance/requests/command',
   '/api/app/parish-assistance/request/cancel/command',
+  '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/request',
   '/api/app/parish-assistance/request/status-events',
   '/api/app/family/tree',
@@ -5443,6 +5445,62 @@ async function dispatchMember(request, env, url) {
       request_id: requestId,
       action: 'RECORD_STATUS',
       from_status: saved.from_status,
+      to_status: 'CANCELLED',
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/request/cancel/recorded') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT e.from_status, e.to_status, e.faith_scope, e.note, e.actor_subject, e.id, e.request_id
+       FROM parish_status_commands c
+       JOIN parish_request_status_events e ON e.id = c.event_id
+       WHERE c.request_cmd_id=? AND c.action='RECORD_STATUS'`
+    ).bind(requestId).first();
+    if (
+      !prior
+      || !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(prior.from_status)
+      || prior.to_status !== 'CANCELLED'
+      || prior.faith_scope !== 'CATHOLIC'
+      || typeof prior.note !== 'string'
+      || prior.note.length < 1
+      || typeof prior.actor_subject !== 'string'
+      || prior.actor_subject.length < 1
+      || typeof prior.id !== 'string'
+      || typeof prior.request_id !== 'string'
+    ) {
+      throw new HttpError(404, 'Parish assistance cancellation event not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      from_status: prior.from_status,
       to_status: 'CANCELLED',
       faith_scope: 'CATHOLIC',
       live_email_sent: false,

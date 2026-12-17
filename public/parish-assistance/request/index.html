@@ -45,6 +45,15 @@
       <button class="button" type="submit">Read cancellation</button>
       <p id="assistance-cancel-command-status" role="status"></p>
     </form>
+    <form id="assistance-cancel-recorded-read-form" class="panel">
+      <h2>Read a recorded cancellation event</h2>
+      <p>Owner only. Reads the Catholic cancellation event that was already recorded. The request, the requester, and the note stay hidden. This is not an assignment. Live email stays off. Payments stay off. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read cancellation event</button>
+      <p id="assistance-cancel-recorded-status" role="status"></p>
+    </form>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/parish-assistance/">Categories</a><a href="/">Choose another storefront</a></div></div></footer>
   <script type="module" src="/parish-assistance/request/request.js"></script>

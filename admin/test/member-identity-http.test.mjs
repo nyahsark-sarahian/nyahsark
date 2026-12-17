@@ -4,6 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
+import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -759,6 +760,228 @@ test('recorded denied sign-in command is read after the failed session POST', as
   });
   assert.equal(still.response.status, 200);
   assert.equal(still.payload.action, 'AUTH_DENIED');
+});
+
+test('recorded parish cancellation event is read after the cancel POST', async () => {
+  const {env} = await fixture();
+  const eventCount = async (assistanceRequestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM parish_request_status_events WHERE request_id=?`
+  ).bind(assistanceRequestId).first())?.n || 0);
+  const category = await createParishServiceCategory(env.DB, {
+    requestId: 'parish-evt-cat-000001',
+    publicCode: 'sandbox-visit',
+    displayName: 'Sandbox visit',
+    sortOrder: 1
+  }, {
+    subject: 'parish-evt-seed-owner-0001',
+    ownerSubject: 'parish-evt-seed-owner-0001'
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'parish-evt-boot-00001', handle: 'parish-evt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'parish-evt-login-0001', handle: 'parish-evt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-hebrew-001',
+      assistance_request_id: 'parish-evt-absent-0001',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await eventCount('parish-evt-absent-0001'), 0);
+  const yiddish = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-yiddish-01',
+      assistance_request_id: 'parish-evt-absent-0001',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await eventCount('parish-evt-absent-0001'), 0);
+  const photo = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-photo-0001',
+      assistance_request_id: 'parish-evt-absent-0001',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await eventCount('parish-evt-absent-0001'), 0);
+  const missing = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-missing-01',
+      assistance_request_id: 'parish-evt-absent-0001'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await eventCount('parish-evt-absent-0001'), 0);
+  const created = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-req-000001',
+      category_id: category.category_id,
+      summary: 'Sandbox parish summary',
+      for_self: true
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const other = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-req-000002',
+      category_id: category.category_id,
+      summary: 'Sandbox parish summary',
+      for_self: true
+    }
+  });
+  assert.equal(other.response.status, 201);
+  const cancelled = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-http-000001',
+      assistance_request_id: created.payload.request_id
+    }
+  });
+  assert.equal(cancelled.response.status, 201);
+  assert.equal(await eventCount(created.payload.request_id), 1);
+  const replay = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-http-000001',
+      assistance_request_id: created.payload.request_id
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventCount(created.payload.request_id), 1);
+  const conflict = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-http-000001',
+      assistance_request_id: other.payload.request_id
+    }
+  });
+  assert.equal(conflict.response.status, 409);
+  assert.equal(await eventCount(created.payload.request_id), 1);
+  assert.equal(await eventCount(other.payload.request_id), 0);
+  const later = await call(env, '/api/app/parish-assistance/request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-later-0001',
+      assistance_request_id: created.payload.request_id
+    }
+  });
+  assert.equal(later.response.status, 409);
+  assert.equal(await eventCount(created.payload.request_id), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'parish-evt-buyer-0001',
+      handle: 'parish-evt-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'parish-evt-blogin-001', handle: 'parish-evt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'parish-evt-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/parish-assistance/request/cancel/recorded?request_id=parish-evt-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/parish-assistance/request/cancel/recorded?request_id=parish-evt-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/parish-assistance/request/cancel/recorded?request_id=parish-evt-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/parish-assistance/request/cancel/recorded?request_id=parish-evt-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/parish-assistance/request/cancel/recorded?request_id=parish-evt-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.from_status, 'SUBMITTED');
+  assert.equal(read.payload.to_status, 'CANCELLED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.dispatch, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'parish-evt-http-000001');
+  assert.equal(read.payload.note, undefined);
+  assert.equal(read.payload.actor_subject, undefined);
+  assert.equal(read.payload.event_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(created.payload.request_id), false);
+  assert.equal(text.includes('Sandbox parish summary'), false);
+  assert.equal(text.includes('Cancelled by requester'), false);
+  assert.equal(text.includes('Sandbox visit'), false);
+  assert.equal(text.includes('parish-req-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/parish-assistance/request/cancel/command?request_id=parish-evt-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.to_status, 'CANCELLED');
+  assert.equal(commandStill.payload.from_status, 'SUBMITTED');
+  const stored = await env.DB.prepare(
+    `SELECT from_status, to_status, faith_scope, note FROM parish_request_status_events WHERE request_id=?`
+  ).bind(created.payload.request_id).first();
+  assert.equal(stored.from_status, 'SUBMITTED');
+  assert.equal(stored.to_status, 'CANCELLED');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.note, 'Cancelled by requester');
 });
 
 test('recorded contractor availability is read after the availability POST', async () => {

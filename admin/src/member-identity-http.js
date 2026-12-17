@@ -1466,6 +1466,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/independent-agreement',
   '/api/app/artisan/independent-agreements/catalog',
   '/api/app/artisan/recognitions',
+  '/api/app/artisan/recognitions/recorded',
   '/api/app/artisan/recognition',
   '/api/app/artisan/recognitions/consent',
   '/api/app/artisan/portfolio',
@@ -2513,6 +2514,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/independent-agreement',
   '/api/app/artisan/independent-agreements/catalog',
   '/api/app/artisan/recognitions',
+  '/api/app/artisan/recognitions/recorded',
   '/api/app/artisan/recognition',
   '/api/app/artisan/recognitions/consent',
   '/api/app/artisan/portfolio',
@@ -22362,6 +22364,59 @@ async function dispatchMember(request, env, url) {
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/recognitions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.status, r.public_share_consent, r.faith_scope
+       FROM artisan_recognitions r
+       JOIN artisan_support_surface_commands c
+         ON c.action='OFFER_RECOGNITION'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.recognition_id')=r.id
+       WHERE r.status='OFFERED'
+         AND r.public_share_consent=0
+         AND r.comparison_rank IS NULL
+         AND r.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'OFFERED'
+      || Number(rows[0].public_share_consent) !== 0
+      || rows[0].faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Recognition not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'OFFERED',
+      public_share_consent: false,
+      punitive_comparison: false,
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/recognitions') {
     if (url.searchParams.has('request_id')) {
       const requestId = url.searchParams.get('request_id');
@@ -22432,6 +22487,9 @@ async function dispatchMember(request, env, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.photo || body?.file || body?.object_key) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
     const result = await offerMemberArtisanRecognition(env.DB, principal, {
       requestId: body.request_id,
       participantId: body.participant_id,

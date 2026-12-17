@@ -1293,6 +1293,14 @@
       <h2>Recognition</h2>
       <p id="recognition-list-copy" data-surface-copy>No recognition is listed. Ranking stays off. Public share needs consent. Live email stays off.</p>
     </section>
+    <form id="recognition-recorded-read-form" class="panel">
+      <h2>Read a stored recognition</h2>
+      <p>Owner only. Reads the stored offer. The recognition, participant, and title stay hidden. Ranking stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored recognition</button>
+    </form>
     <form id="recognition-command-read-form" class="panel">
       <h2>Read a recognition offer</h2>
       <p>Owner only. Reads a sandbox recognition that was already offered. A consent command stays off this read. The recognition, participant, and title stay hidden. Ranking stays off. Faith is not inferred and no email is sent. The recognition list stays in place.</p>

@@ -1289,6 +1289,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /recognition-consent-form/);
   assert.match(artisan, /recognition-consent-command-read-form/);
   assert.match(artisan, /recognition-list/);
+  assert.match(artisan, /recognition-recorded-read-form/);
   assert.match(artisan, /recognition-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/recognitions/);
   assert.match(artisan, /Ranking stays off/);
@@ -3864,6 +3865,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   }), env)).status, 404);
   const recognitionList = await proxyPublicRequest(request('/api/app/artisan/recognitions'), env);
   assert.equal(recognitionList.status, 200);
+  const artisanRecognitionRecord = await proxyPublicRequest(
+    request('/api/app/artisan/recognitions/recorded?request_id=rec-art-http01'),
+    env
+  );
+  assert.equal(artisanRecognitionRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/recognitions/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=rec-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/recognitions/recorded?request_id=rec-art-http01&foo=1'), env)).status, 404);
   const recognitionCommand = await proxyPublicRequest(
     request('/api/app/artisan/recognitions?request_id=http-artisan-rec-0001'),
     env

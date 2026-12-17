@@ -269,6 +269,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   }, 'work-result', 'Publishing work…', 'The work could not be published.', showWork, 'work_id');
 });
 
+document.getElementById('patristic-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const patristicRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/patristic-passages/command?request_id=${encodeURIComponent(patristicRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('patristic-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Patristic command read. The summary stays hidden. Scripture is not invented. A later context note does not change this command.'
+        : (payload?.error || 'The patristic command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('patristic-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

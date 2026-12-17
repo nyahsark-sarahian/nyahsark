@@ -1120,6 +1120,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (canceled.event_date != null && selectedPost?.event_date != null && selectedPost.event_date !== canceled.event_date) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (canceled.start_minute != null && selectedPost?.start_minute != null && Number(selectedPost.start_minute) !== Number(canceled.start_minute)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedParish?.public_slug) {
           const payload = await client.getPosts(selectedParish.public_slug, postsFrom);
           if (payload?.live_email || payload?.charged || payload?.payment_attempted || payload?.email_sent) {
@@ -1136,6 +1139,9 @@ export function createOffertoryShell({client, session} = {}) {
             throw new Error('Offertory app refused a charged or emailed response');
           }
           if (posts.some((item) => item?.post_id === value && canceled.event_date != null && item.event_date != null && item.event_date !== canceled.event_date)) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (posts.some((item) => item?.post_id === value && canceled.start_minute != null && item.start_minute != null && Number(item.start_minute) !== Number(canceled.start_minute))) {
             throw new Error('Offertory app refused a charged or emailed response');
           }
         }

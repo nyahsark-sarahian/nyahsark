@@ -556,6 +556,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/order': ['GET', 'POST'],
       '/api/app/catalog/lifecycle': ['GET', 'POST'],
       '/api/app/catalog/seo': ['GET', 'POST'],
+      '/api/app/catalog/seo/recorded': ['GET'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/checkout/command': ['GET'],
@@ -5026,6 +5027,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     }
     if ([...params].length !== 1) return null;
     return `?membership_id=${encodeURIComponent(membershipId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/seo/recorded') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/catalog/seo') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

@@ -762,6 +762,185 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded catalog search-text event is read after the seo POST', async () => {
+  const {env} = await fixture();
+  const eventTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM catalog_membership_seo_events`
+  ).first())?.n || 0);
+  const hash = 'a'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO catalog_artworks(id, stable_id) VALUES('seo-art-000001', 'seo-stable-01')`
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO catalog_memberships(
+      id, artwork_id, storefront_id, storefront_slug, public_title, public_description,
+      publication_state, offered_for_sale, locale, direction, content_version, content_hash
+    ) VALUES(
+      'seo-mem-000001', 'seo-art-000001', '00000000-0000-5100-8000-000000000001',
+      'seo-draft-01', 'Draft listing', '', 'DRAFT', 0, 'en', 'ltr', 1, ?
+    )`
+  ).bind(hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'seo-evt-boot-0001', handle: 'seo-evt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'seo-evt-login-001', handle: 'seo-evt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'seo-evt-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const seoBody = {
+    request_id: 'seo-evt-http-0001',
+    membership_id: 'seo-mem-000001',
+    expected_content_version: 1,
+    expected_content_hash: hash,
+    seo_title: 'Sandbox title',
+    meta_description: 'Sandbox search text'
+  };
+  const hebrew = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...seoBody, request_id: 'seo-evt-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const yiddish = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...seoBody, request_id: 'seo-evt-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const photo = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...seoBody, request_id: 'seo-evt-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const missing = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...seoBody, request_id: 'seo-evt-absent-01', membership_id: 'seo-mem-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await eventTotal(), 0);
+  const stale = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...seoBody, request_id: 'seo-evt-stale-001', expected_content_hash: 'b'.repeat(64)}
+  });
+  assert.equal(stale.response.status, 409);
+  assert.equal(await eventTotal(), 0);
+  const created = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: seoBody
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await eventTotal(), 1);
+  const replay = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: seoBody
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventTotal(), 1);
+  const changedTitle = await call(env, '/api/app/catalog/seo', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...seoBody, seo_title: 'Changed title'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await eventTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'seo-evt-buyer-001',
+      handle: 'seo-evt-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'seo-evt-blogin-01', handle: 'seo-evt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'seo-evt-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/catalog/seo/recorded?request_id=seo-evt-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/catalog/seo/recorded?request_id=seo-evt-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/catalog/seo/recorded?request_id=seo-evt-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/catalog/seo/recorded?request_id=seo-evt-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/catalog/seo/recorded?request_id=seo-evt-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'CREATE');
+  assert.equal(read.payload.seo_version, 1);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.request_id, 'seo-evt-http-0001');
+  assert.equal(read.payload.membership_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox title'), false);
+  assert.equal(text.includes('Sandbox search'), false);
+  assert.equal(text.includes('seo-mem-'), false);
+  assert.equal(text.includes('seo-art-'), false);
+  assert.equal(text.includes(hash), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/catalog/seo?request_id=seo-evt-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'CREATE');
+  assert.equal(commandStill.payload.seo_version, 1);
+  const stored = await env.DB.prepare(
+    `SELECT action, to_seo_version, command_id FROM catalog_membership_seo_events`
+  ).first();
+  assert.equal(stored.action, 'CREATE');
+  assert.equal(stored.to_seo_version, 1);
+  assert.equal(stored.command_id, 'seo-evt-http-0001');
+});
+
 test('recorded catalog restore is read after the restore POST', async () => {
   const {env} = await fixture();
   const restoreTotal = async () => Number((await env.DB.prepare(

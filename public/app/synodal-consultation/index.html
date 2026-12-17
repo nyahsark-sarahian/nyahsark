@@ -225,6 +225,13 @@
       <label><input name="human_approved" type="checkbox" value="true" required> Human approved</label>
       <button class="button" type="submit">Approve synthesis</button>
     </form>
+    <form id="approve-command-read-form" class="panel">
+      <label>Approval request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read approval command</button>
+      <p class="form-note">The synthesis stays hidden. This human approval is not the draft. An AI conclusion stays false. The draft command stays a draft.</p>
+    </form>
     <section id="synthesis-list" class="panel" data-state="empty">
       <h2>Synthesis runs</h2>
       <p id="synthesis-list-copy" data-surface-copy>No synthesis drafts are listed. AI cannot author a final consultation conclusion.</p>

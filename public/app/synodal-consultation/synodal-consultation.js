@@ -368,6 +368,27 @@ document.getElementById('synthesis-form')?.addEventListener('submit', async (eve
   }, 'synthesis-result', 'Creating synthesis…', 'The synthesis could not be created.', showSynthesis, 'synthesis_run_id');
 });
 
+document.getElementById('approve-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const approvalRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/approve/command?request_id=${encodeURIComponent(approvalRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('synthesis-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Approval command read. The synthesis stays hidden. An AI conclusion stays false. The draft command stays a draft.'
+        : (payload?.error || 'The approval command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('approve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

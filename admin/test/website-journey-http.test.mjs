@@ -38729,6 +38729,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM synod_consultation_commands WHERE request_id=?'
   ).bind('http-syn-apr-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-syn-apr-000000003',
+      synthesis_run_id: synthesisHttp.payload.synthesis_run_id,
+      human_approved: true
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM synod_consultation_commands WHERE request_id=?'
+  ).bind('http-syn-apr-000000003').first(), null);
   const approvedHttp = await call(env, '/api/app/synodal-consultation/approve', {
     method: 'POST',
     token: ownerToken,
@@ -38759,6 +38771,99 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(synodMaterialAfterApproval.payload.status, 'APPROVED');
   assert.equal(synodMaterialAfterApproval.payload.language_tag, 'en');
   assert.equal(synodMaterialAfterApproval.payload.version_number, 1);
+  const synodApprovalStored = await env.DB.prepare(
+    'SELECT action, result_json FROM synod_consultation_commands WHERE request_id=?'
+  ).bind('http-syn-apr-000000001').first();
+  const synodApprovalPrior = JSON.parse(synodApprovalStored.result_json);
+  assert.equal(synodApprovalStored.action, 'APPROVE_SYNTHESIS');
+  assert.equal(synodApprovalPrior.status, 'APPROVED');
+  assert.equal(synodApprovalPrior.ai_final_conclusion, false);
+  assert.equal(synodApprovalPrior.human_approved, true);
+  assert.equal(synodApprovalPrior.faith_scope, 'CATHOLIC');
+  assert.equal(synodApprovalPrior.synthesis_run_id, synthesisHttp.payload.synthesis_run_id);
+  assert.equal(typeof synodApprovalPrior.content_hash, 'string');
+  assert.equal(synodApprovalPrior.method_summary, undefined);
+  assert.equal(synodApprovalPrior.coverage_summary, undefined);
+  assert.equal(synodApprovalPrior.minority_themes_summary, undefined);
+  assert.equal(synodApprovalPrior.theme_label, undefined);
+  assert.equal(synodApprovalPrior.faith_inferred, undefined);
+  assert.equal(synodApprovalPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-syn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/synthesis/command?request_id=http-syn-apr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve?request_id=http-syn-apr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSynodApprovalCommand = await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001', {token: ownerToken});
+  assert.equal(readSynodApprovalCommand.response.status, 200);
+  assert.equal(readSynodApprovalCommand.payload.found, true);
+  assert.equal(readSynodApprovalCommand.payload.action, 'APPROVE_SYNTHESIS');
+  assert.equal(readSynodApprovalCommand.payload.status, 'APPROVED');
+  assert.equal(readSynodApprovalCommand.payload.ai_final_conclusion, false);
+  assert.equal(readSynodApprovalCommand.payload.human_approved, true);
+  assert.equal(readSynodApprovalCommand.payload.faith_inferred, false);
+  assert.equal(readSynodApprovalCommand.payload.file_uploaded, false);
+  assert.equal(readSynodApprovalCommand.payload.suitability_scored, false);
+  assert.equal(readSynodApprovalCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readSynodApprovalCommand.payload.legal_guarantee, false);
+  assert.equal(readSynodApprovalCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSynodApprovalCommand.payload.eligibility_implied, false);
+  assert.equal(readSynodApprovalCommand.payload.confession_content, false);
+  assert.equal(readSynodApprovalCommand.payload.autonomous, false);
+  assert.equal(readSynodApprovalCommand.payload.autonomous_theology, false);
+  assert.equal(readSynodApprovalCommand.payload.teaching_authority, false);
+  assert.equal(readSynodApprovalCommand.payload.canonical_outcome, false);
+  assert.equal(readSynodApprovalCommand.payload.live_email, false);
+  assert.equal(readSynodApprovalCommand.payload.live_email_sent, false);
+  assert.equal(readSynodApprovalCommand.payload.email_sent, false);
+  assert.equal(readSynodApprovalCommand.payload.internal_notes_exposed, false);
+  assert.equal(readSynodApprovalCommand.payload.public, false);
+  assert.equal(readSynodApprovalCommand.payload.photo_attached, false);
+  assert.equal(readSynodApprovalCommand.payload.payment_executed, false);
+  assert.equal(readSynodApprovalCommand.payload.live_payment, false);
+  assert.equal(readSynodApprovalCommand.payload.catalog_published, false);
+  assert.equal(readSynodApprovalCommand.payload.theology_decided, false);
+  assert.equal(readSynodApprovalCommand.payload.mark_paid, false);
+  assert.equal(readSynodApprovalCommand.payload.emergency_dispatch, false);
+  assert.equal(readSynodApprovalCommand.payload.identity_verified, false);
+  assert.equal(readSynodApprovalCommand.payload.kyc_live, false);
+  assert.equal(readSynodApprovalCommand.payload.payments_enabled, false);
+  assert.equal(readSynodApprovalCommand.payload.live_storage, false);
+  assert.equal(readSynodApprovalCommand.payload.money_moved, false);
+  assert.equal(readSynodApprovalCommand.payload.can_publish, false);
+  assert.equal(readSynodApprovalCommand.payload.binding_determination, false);
+  assert.equal(readSynodApprovalCommand.payload.synthesis_run_id, undefined);
+  assert.equal(readSynodApprovalCommand.payload.method_summary, undefined);
+  assert.equal(readSynodApprovalCommand.payload.content_hash, undefined);
+  assert.equal(readSynodApprovalCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenSynodApproval = JSON.stringify(readSynodApprovalCommand.payload);
+  assert.equal(typeof synodApprovalPrior.synthesis_run_id, 'string');
+  assert.equal(hiddenSynodApproval.includes(synodApprovalPrior.synthesis_run_id), false);
+  assert.equal(hiddenSynodApproval.includes(synodApprovalPrior.content_hash), false);
+  assert.equal(hiddenSynodApproval.includes('CREATE_SYNTHESIS'), false);
+  assert.equal(hiddenSynodApproval.includes('DRAFT'), false);
+  assert.equal(hiddenSynodApproval.includes('Theme coding with minority retention'), false);
+  assert.equal(hiddenSynodApproval.includes('Accessibility'), false);
+  assert.equal(hiddenSynodApproval.includes('CATALOG_APPROVED'), false);
+  assert.equal(readSynodApprovalCommand.payload.status === 'DRAFT', false);
+  assert.equal(readSynodApprovalCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readSynodApprovalCommand.payload.ai_final_conclusion === true, false);
+  assert.equal(readSynodApprovalCommand.payload.human_approved === false, false);
+  const synodDraftAfterApprovalRead = await call(env, '/api/app/synodal-consultation/synthesis/command?request_id=http-syn-syn-000000001', {token: ownerToken});
+  assert.equal(synodDraftAfterApprovalRead.response.status, 200);
+  assert.equal(synodDraftAfterApprovalRead.payload.action, 'CREATE_SYNTHESIS');
+  assert.equal(synodDraftAfterApprovalRead.payload.status, 'DRAFT');
+  assert.equal(synodDraftAfterApprovalRead.payload.ai_final_conclusion, false);
+  assert.equal(synodDraftAfterApprovalRead.payload.human_approved, false);
   assert.equal((await call(
     env,
     `/api/app/synodal-consultation/consultation?consultation_id=${consultationHttp.payload.consultation_id}&storefront_key=HEBREW_JEWISH`,
@@ -38776,6 +38881,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       photo: 'synod.png'
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM synod_consultation_commands WHERE request_id=?'
+  ).bind('http-syn-con-000000008').first(), null);
+  const synodApprovalAfterPhoto = await call(env, '/api/app/synodal-consultation/approve/command?request_id=http-syn-apr-000000001', {token: ownerToken});
+  assert.equal(synodApprovalAfterPhoto.response.status, 200);
+  assert.equal(synodApprovalAfterPhoto.payload.action, 'APPROVE_SYNTHESIS');
+  assert.equal(synodApprovalAfterPhoto.payload.status, 'APPROVED');
+  assert.equal(synodApprovalAfterPhoto.payload.ai_final_conclusion, false);
+  assert.equal(synodApprovalAfterPhoto.payload.human_approved, true);
+  const synodDraftAfterPhoto = await call(env, '/api/app/synodal-consultation/synthesis/command?request_id=http-syn-syn-000000001', {token: ownerToken});
+  assert.equal(synodDraftAfterPhoto.response.status, 200);
+  assert.equal(synodDraftAfterPhoto.payload.action, 'CREATE_SYNTHESIS');
+  assert.equal(synodDraftAfterPhoto.payload.status, 'DRAFT');
+  assert.equal(synodDraftAfterPhoto.payload.human_approved, false);
   assert.equal((await call(env, '/api/app/synodal-consultation/consultation', {token: buyer.token})).response.status, 400);
   assert.equal((await call(env, '/api/app/synodal-consultation/consultation?consultation_id=syn-con-missing-consult-0002', {token: buyer.token})).response.status, 404);
   assert.equal((await call(env, '/api/app/synodal-consultation/consultations?foo=1', {

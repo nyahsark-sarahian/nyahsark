@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Tribunal status event read | Tribunal status event read | Member HTTP 1/1 |
 | Staff export audit read | Staff export audit read | Member HTTP 1/1 |
 | Staff fulfillment audit read | Staff fulfillment audit read | Member HTTP 1/1 |
 | Catalog search-text event read | Catalog search-text event read | Member HTTP 1/1 |

@@ -163,6 +163,14 @@
       </label>
       <button class="button" type="submit">Record notice</button>
     </form>
+    <form id="event-recorded-read-form" class="panel">
+      <h2>Read a stored status event</h2>
+      <p>Owner only. Reads the stored Catholic tribunal status event for a sandbox request. The case and the disclosure label stay hidden. The notice stays queued. No email is sent and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored status</button>
+    </form>
     <form id="event-command-read-form" class="panel">
       <h2>Read a status command</h2>
       <p>Owner only. Reads a sandbox tribunal status notice that was already recorded. A filing stays off this read. The notice list stays a list. The notice, case, and disclosure label stay hidden. This pending notice is not a filing and it is not a sent email. The notice stays queued. Canonical outcome stays off. Live email stays off. Software has no teaching authority. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

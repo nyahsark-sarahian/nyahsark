@@ -1531,6 +1531,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /document-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/document/);
   assert.match(tribunal, /\/api\/app\/tribunal\/events/);
+  assert.match(tribunal, /event-recorded-read-form/);
   assert.match(tribunal, /event-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/event/);
   assert.match(tribunal, /Filings stay private/);
@@ -5765,6 +5766,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const tribunalEvents = await proxyPublicRequest(request('/api/app/tribunal/events'), env);
   assert.equal(tribunalEvents.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events?request_id=http-tri-evt-00000001'), env)).status, 404);
+  const tribunalEventRecord = await proxyPublicRequest(
+    request('/api/app/tribunal/events/recorded?request_id=trb-evt-http-0001'),
+    env
+  );
+  assert.equal(tribunalEventRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/events/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=trb-evt-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/events/recorded?request_id=trb-evt-http-0001&foo=1'), env)).status, 404);
   const tribunalEventCommand = await proxyPublicRequest(
     request('/api/app/tribunal/events/command?request_id=http-tri-evt-00000001'),
     env

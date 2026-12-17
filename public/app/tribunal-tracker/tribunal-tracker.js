@@ -305,6 +305,27 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('event-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/tribunal/events/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('event-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored status event read. The case and the disclosure label stay hidden. The notice stays queued and no email was sent.'
+        : (payload?.error || 'The stored status event could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('event-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

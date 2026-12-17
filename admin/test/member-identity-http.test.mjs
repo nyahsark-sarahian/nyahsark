@@ -762,6 +762,183 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded tribunal status event is read after the status POST', async () => {
+  const {env} = await fixture();
+  const eventTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM tribunal_status_events`
+  ).first())?.n || 0);
+  await env.DB.prepare(
+    `INSERT INTO tribunal_cases(
+      id, tribunal_id, public_ref, case_type, procedural_status, disclosure_label,
+      status, faith_scope, content_hash
+    ) VALUES(
+      'trb-cas-000001', 'trb-trl-000001', 'trb-ref-0001', 'OTHER', 'INTAKE',
+      'Intake label', 'OPEN', 'CATHOLIC', ?
+    )`
+  ).bind('d'.repeat(64)).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'trb-evt-boot-0001', handle: 'trb-evt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'trb-evt-login-001', handle: 'trb-evt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'trb-evt-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'trb-evt-http-0001',
+    case_id: 'trb-cas-000001',
+    procedural_status: 'PENDING',
+    disclosure_label: 'Sandbox label'
+  };
+  const hebrew = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'trb-evt-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const yiddish = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'trb-evt-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const photo = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'trb-evt-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const missing = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'trb-evt-absent-01', case_id: 'trb-cas-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await eventTotal(), 0);
+  const created = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await eventTotal(), 1);
+  const replay = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventTotal(), 1);
+  const changedLabel = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, disclosure_label: 'Changed label'}
+  });
+  assert.equal(changedLabel.response.status, 409);
+  assert.equal(await eventTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'trb-evt-buyer-001',
+      handle: 'trb-evt-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'trb-evt-blogin-01', handle: 'trb-evt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'trb-evt-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/tribunal/events', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'trb-evt-bpost-001'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await eventTotal(), 1);
+  const buyerRead = await call(env, '/api/app/tribunal/events/recorded?request_id=trb-evt-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/tribunal/events/recorded?request_id=trb-evt-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/tribunal/events/recorded?request_id=trb-evt-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/tribunal/events/recorded?request_id=trb-evt-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/tribunal/events/recorded?request_id=trb-evt-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.procedural_status, 'PENDING');
+  assert.equal(read.payload.notification_status, 'QUEUED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.canonical_outcome, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.request_id, 'trb-evt-http-0001');
+  assert.equal(read.payload.case_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox label'), false);
+  assert.equal(text.includes('trb-cas-'), false);
+  assert.equal(text.includes('trb-trl-'), false);
+  assert.equal(text.includes('trb-ref-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/tribunal/events/command?request_id=trb-evt-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.procedural_status, 'PENDING');
+  assert.equal(commandStill.payload.notification_status, 'QUEUED');
+  assert.equal(commandStill.payload.case_status, 'OPEN');
+  const stored = await env.DB.prepare(
+    `SELECT procedural_status, notification_status, faith_scope FROM tribunal_status_events`
+  ).first();
+  assert.equal(stored.procedural_status, 'PENDING');
+  assert.equal(stored.notification_status, 'QUEUED');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  const tribunalCase = await env.DB.prepare(
+    `SELECT procedural_status, status FROM tribunal_cases WHERE id='trb-cas-000001'`
+  ).first();
+  assert.equal(tribunalCase.procedural_status, 'PENDING');
+  assert.equal(tribunalCase.status, 'OPEN');
+});
+
 test('recorded staff export audit is read after the export POST', async () => {
   const {env} = await fixture();
   const auditTotal = async () => Number((await env.DB.prepare(

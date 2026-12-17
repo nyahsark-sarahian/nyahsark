@@ -1859,6 +1859,9 @@ export function createMyWorksShell({
         if (saved.created_at != null && settings?.created_at != null && Number(settings.created_at) !== Number(saved.created_at)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (saved.updated_at != null && settings?.updated_at != null && Number(settings.updated_at) !== Number(saved.updated_at)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'settings';
         const kept = Boolean(settings?.profile_id);
         phase = kept ? 'success' : 'empty';

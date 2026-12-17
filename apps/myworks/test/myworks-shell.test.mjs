@@ -13968,6 +13968,52 @@ test('MyWorks signup cancel refuses a different opportunity', async () => {
   assert.equal(signupReads, before);
 });
 
+test('MyWorks signup cancel reload refuses a receipt opportunity', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-bbbbbbbb', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      }
+    }
+  });
+  const cancelled = shell.cancelSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks signup cancel reload keeps the signup when the receipt opportunity is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() {
+        return {signup_id: 'signup-aaaaaaaa', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'CANCELLED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: false};
+      }
+    }
+  });
+  const done = await shell.cancelSignup('signup-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Volunteer signup cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks signup cancel reload refuses a different opportunity', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

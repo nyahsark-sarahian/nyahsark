@@ -52,6 +52,13 @@
       </label>
       <button class="button" type="submit">Save preferences</button>
     </form>
+    <form id="preference-command-read-form" class="panel">
+      <label>Preference request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read preference command</button>
+      <p class="form-note">The account subject stays hidden. The recorded review command stays recorded.</p>
+    </form>
     <form id="revoke-form" class="panel" hidden>
       <h2>Revoke marketing and last-store</h2>
       <p>Clears marketing, directory, and last-store preference. Reduced motion is kept.</p>

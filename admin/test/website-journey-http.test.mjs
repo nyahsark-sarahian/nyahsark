@@ -49945,6 +49945,71 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(revoked.response.status, 201);
   assert.equal(revoked.payload.marketing_opt_in, false);
   assert.equal(revoked.payload.last_storefront_preference, null);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-set-00000001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-hebrew-00001'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-religion-0001'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-skip-00000001'`
+  ).first()).n, 0);
+  const buyerAfterRevoke = await call(env, '/api/app/privacy/preferences', {token: buyer.token});
+  assert.equal(buyerAfterRevoke.payload.marketing_opt_in, false);
+  assert.equal(buyerAfterRevoke.payload.last_storefront_preference, null);
+  const preferenceCommandPath = '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001';
+  assert.equal((await call(env, preferenceCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, preferenceCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-revoke-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences?request_id=http-priv-set-00000001', {token: buyer.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  const preferenceCommand = await call(env, preferenceCommandPath, {token: ownerToken});
+  assert.equal(preferenceCommand.response.status, 200);
+  assert.equal(preferenceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(preferenceCommand.payload.found, true);
+  assert.equal(preferenceCommand.payload.action, 'SET_PREFERENCES');
+  assert.equal(preferenceCommand.payload.state, 'ready');
+  assert.equal(preferenceCommand.payload.account_self, true);
+  assert.equal(preferenceCommand.payload.marketing_opt_in, true);
+  assert.equal(preferenceCommand.payload.directory_opt_in, false);
+  assert.equal(preferenceCommand.payload.reduced_motion_pref, true);
+  assert.equal(preferenceCommand.payload.last_storefront_preference, 'CATHOLIC_CHRISTIAN');
+  assert.equal(preferenceCommand.payload.skip_selector, false);
+  assert.equal(preferenceCommand.payload.never_skips_root, true);
+  assert.equal(preferenceCommand.payload.data_minimized, true);
+  assert.equal(preferenceCommand.payload.religious_profile, false);
+  assert.equal(preferenceCommand.payload.faith_inferred, false);
+  assert.equal(preferenceCommand.payload.live_email_sent, false);
+  assert.equal(preferenceCommand.payload.payment_executed, false);
+  assert.equal(preferenceCommand.payload.emergency_dispatch, false);
+  assert.equal(preferenceCommand.payload.mark_paid, false);
+  assert.equal(preferenceCommand.payload.catalog_published, false);
+  const preferenceText = JSON.stringify(preferenceCommand.payload);
+  const storedPreference = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id='http-priv-set-00000001'`
+  ).first()).result_json);
+  assert.equal(storedPreference.account_subject ?? null, null);
+  assert.equal(preferenceText.includes(storedPreference.preference_id), false);
+  assert.equal(preferenceText.includes('account_subject'), false);
+  assert.equal(preferenceText.includes('HEBREW'), false);
+  assert.equal(preferenceText.includes('Yiddish'), false);
+  assert.equal(preferenceText.includes('Catholic'), false);
+  assert.equal(preferenceText.includes('REVOKE'), false);
+  assert.equal(preferenceText.includes('REVIEW_CONTRIBUTION'), false);
+  assert.equal(preferenceText.includes('RECORDED'), false);
+  assert.equal(preferenceText.includes('APPROVE'), false);
+  const preferenceCommandAgain = await call(env, preferenceCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(preferenceCommandAgain.payload), preferenceText);
 
   const makerPrivacy = await call(env, '/api/app/privacy/preferences', {token: maker.token});
   assert.equal(makerPrivacy.response.status, 200);

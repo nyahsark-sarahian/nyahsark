@@ -55,6 +55,29 @@ async function loadWorkspace() {
   renderJourneyState('ready', 'Privacy preferences are ready. Faith is never inferred.');
 }
 
+const preferenceCommandForm = document.getElementById('preference-command-read-form');
+if (preferenceCommandForm) {
+  preferenceCommandForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = preferenceCommandForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const preferenceRequestId = preferenceCommandForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/privacy/preferences/command?request_id=${encodeURIComponent(preferenceRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('preference-result'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Preference command read. The account subject stays hidden. The recorded review command stays recorded.'
+          : (payload?.error || 'The preference command could not be opened.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const preferenceForm = document.getElementById('preference-form');
 if (preferenceForm) {
   preferenceForm.addEventListener('submit', async (event) => {

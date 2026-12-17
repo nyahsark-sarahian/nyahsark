@@ -1109,6 +1109,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/retention',
   '/api/app/cart/retention/run',
   '/api/app/privacy/preferences',
+  '/api/app/privacy/preferences/command',
   '/api/app/privacy/preferences/revoke',
   '/api/app/privacy/accessibility',
   '/api/app/ops-health/status',
@@ -2577,6 +2578,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/language-preservation/publications/command',
   '/api/app/language-preservation/contributions/command',
   '/api/app/language-preservation/reviews/command',
+  '/api/app/privacy/preferences/command',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -12424,6 +12426,7 @@ async function dispatchMember(request, env, url) {
     });
   }
   if (request.method === 'GET' && url.pathname === '/api/app/privacy/preferences') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberPrivacyPreferences(env.DB, principal), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
@@ -12432,6 +12435,129 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/privacy/accessibility') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(getMemberPrivacyAccessibility(principal), 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/privacy/preferences/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      'SELECT action, result_json FROM commerce_privacy_health_commands WHERE request_id=? ORDER BY created_at DESC LIMIT 1'
+    ).bind(requestId).first();
+    const prior = row?.result_json ? JSON.parse(row.result_json) : null;
+    if (
+      row?.action !== 'SET_PREFERENCES'
+      || prior?.state !== 'ready'
+      || prior?.marketing_opt_in !== true
+      || prior?.directory_opt_in !== false
+      || prior?.reduced_motion_pref !== true
+      || prior?.last_storefront_preference !== 'CATHOLIC_CHRISTIAN'
+      || prior?.skip_selector !== false
+      || prior?.never_skips_root !== true
+      || prior?.account_self !== true
+      || prior?.faith_inferred !== false
+      || prior?.religious_profile !== false
+      || prior?.live_email_sent !== false
+      || prior?.data_minimized !== true
+      || typeof prior?.preference_id !== 'string'
+      || prior?.account_subject != null
+      || prior?.note_text != null
+      || prior?.decision != null
+      || prior?.religion != null
+      || prior?.vault_bytes === true
+      || prior?.emergency_dispatch === true
+      || prior?.is_finding === true
+      || prior?.legal_advice === true
+      || prior?.outcome_predicted === true
+      || prior?.ai_final_conclusion === true
+      || prior?.file_uploaded === true
+      || prior?.suitability_scored === true
+      || prior?.legal_ownership_claimed === true
+      || prior?.legal_guarantee === true
+      || prior?.confession_content === true
+      || prior?.eligibility_implied === true
+      || prior?.autonomous_theology === true
+      || prior?.autonomous === true
+      || prior?.binding_determination === true
+      || prior?.money_moved === true
+      || prior?.public === true
+      || prior?.live_storage === true
+      || prior?.payment_executed === true
+    ) throw new HttpError(404, 'Not found');
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'SET_PREFERENCES',
+      state: 'ready',
+      account_self: true,
+      marketing_opt_in: true,
+      directory_opt_in: false,
+      reduced_motion_pref: true,
+      last_storefront_preference: 'CATHOLIC_CHRISTIAN',
+      skip_selector: false,
+      never_skips_root: true,
+      data_minimized: true,
+      religious_profile: false,
+      source_altered: false,
+      vault_bytes: false,
+      emergency_dispatch: false,
+      surveillance_or_control: false,
+      public_roster: false,
+      public_identity_exposed: false,
+      suitability_recommendation: false,
+      promise_made: false,
+      ranking_inferred: false,
+      giving_or_purchase_involved: false,
+      is_finding: false,
+      legal_advice: false,
+      outcome_predicted: false,
+      faith_inferred: false,
+      ai_final_conclusion: false,
+      file_uploaded: false,
+      suitability_scored: false,
+      legal_ownership_claimed: false,
+      legal_guarantee: false,
+      faith_scope: 'CATHOLIC',
+      eligibility_implied: false,
+      confession_content: false,
+      autonomous: false,
+      autonomous_theology: false,
+      teaching_authority: false,
+      canonical_outcome: false,
+      live_email: false,
+      live_email_sent: false,
+      email_sent: false,
+      internal_notes_exposed: false,
+      public: false,
+      photo_attached: false,
+      payment_executed: false,
+      live_payment: false,
+      catalog_published: false,
+      theology_decided: false,
+      mark_paid: false,
+      identity_verified: false,
+      kyc_live: false,
+      payments_enabled: false,
+      live_storage: false,
+      money_moved: false,
+      can_publish: false,
+      binding_determination: false
+    }, 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }

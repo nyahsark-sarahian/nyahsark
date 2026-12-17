@@ -415,6 +415,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /href="\/app\/orders"/);
   assert.match(html, /href="\/app\/privacy"/);
   assert.match(html, /href="\/app\/ops-health"/);
+  assert.match(privacy, /preference-command-read-form/);
+  assert.match(privacy, /\/api\/app\/privacy\/preferences\/command\?request_id=/);
+  assert.match(privacy, /The account subject stays hidden/);
   assert.match(privacy, /\/api\/app\/privacy\/preferences/);
   assert.match(privacy, /\/api\/app\/privacy\/accessibility/);
   assert.match(privacy, /\/api\/app\/privacy\/preferences\/revoke/);
@@ -3560,6 +3563,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(switchPost.status, 200);
+  const preferenceCommand = await proxyPublicRequest(request('/api/app/privacy/preferences/command?request_id=http-priv-set-00000001'), env);
+  assert.equal(preferenceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/privacy/preferences/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-priv-set-00000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/privacy/preferences/command?request_id=http-priv-set-00000001&foo=1'), env)).status, 404);
   const privacyGet = await proxyPublicRequest(request('/api/app/privacy/preferences'), env);
   assert.equal(privacyGet.status, 200);
   const privacyAccess = await proxyPublicRequest(request('/api/app/privacy/accessibility'), env);

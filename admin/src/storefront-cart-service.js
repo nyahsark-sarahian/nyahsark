@@ -599,6 +599,46 @@ export async function deriveStorefrontGuestCartOperationIdentity(
   };
 }
 
+export async function readCatholicGuestCartOpenCommand(database, guestCapability, idempotencyKeyValue) {
+  const storefrontKey = 'CATHOLIC_CHRISTIAN';
+  const capabilityBytes = decodeCapability(guestCapability);
+  const key = idempotencyKey(idempotencyKeyValue);
+  const owner = await ownerHash(storefrontKey, capabilityBytes);
+  databaseReady(database);
+  const storefront = await loadStorefront(database, storefrontKey);
+  const keyHash = await operationKeyHash(storefrontKey, 'OPEN_CART', owner, key);
+  const row = await one(database.prepare(
+    `SELECT operation, expected_version, target_version, expiration_policy_version
+     FROM commerce_server_cart_commands
+     WHERE storefront_id=? AND operation='OPEN_CART' AND owner_hash=? AND idempotency_key_hash=?`
+  ).bind(storefront.id, owner, keyHash));
+  if (
+    !row
+    || row.operation !== 'OPEN_CART'
+    || Number(row.expected_version) !== 0
+    || Number(row.target_version) !== 1
+    || row.expiration_policy_version !== 'guest-cart-fixed-v1'
+  ) {
+    throw new HttpError(404, 'Cart open command not found');
+  }
+  return {
+    found: true,
+    operation: 'OPEN_CART',
+    expected_version: 0,
+    target_version: 1,
+    expiration_policy_version: 'guest-cart-fixed-v1',
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    payment_executed: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    emergency_dispatch: false,
+    catalog_published: false,
+    mark_paid: false,
+    identity_verified: false,
+    theology_decided: false
+  };
+}
+
 export async function readStorefrontCartQuoteSnapshot(
   database, storefrontKeyValue, guestCapability, cartIdValue, expectedVersionValue, contextValue
 ) {

@@ -760,3 +760,147 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.response.status, 200);
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
+
+test('recorded guest cart open command is read after the public cart POST', async () => {
+  const {register} = await import('node:module');
+  try { register(new URL('./sql-text-loader.mjs', import.meta.url)); } catch {}
+  const entrypoint = await import('../src/entrypoint.js');
+  const {env} = await fixture();
+  env.STAGING_ENABLED = 'yes';
+  entrypoint.resetEntrypointReadinessForTest();
+  const capability = Buffer.alloc(32, 7).toString('base64url');
+  const otherCapability = Buffer.alloc(32, 9).toString('base64url');
+  const openCount = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_server_cart_commands WHERE operation='OPEN_CART'`
+  ).first())?.n || 0);
+  const openCart = (key, extra = {}) => entrypoint.default.fetch(new Request(ORIGIN + '/api/storefronts/catholic-christian/cart', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'X-Nyahsark-Cart-Capability': capability
+    },
+    body: JSON.stringify({idempotency_key: key, ...extra})
+  }), env);
+  assert.equal(await openCount(), 0);
+  const hebrew = await openCart('guest-open-hebrew-01', {storefront_key: 'HEBREW_JEWISH'});
+  assert.equal(hebrew.status, 400);
+  assert.equal(await openCount(), 0);
+  const yiddish = await openCart('guest-open-yiddish-1', {storefront_key: 'yiddish'});
+  assert.equal(yiddish.status, 400);
+  assert.equal(await openCount(), 0);
+  const photo = await openCart('guest-open-photo-001', {photo: 'portrait.png'});
+  assert.equal(photo.status, 400);
+  assert.equal(await openCount(), 0);
+  const opened = await openCart('guest-open-http-0001');
+  assert.equal(opened.status, 201);
+  const openedBody = await opened.json();
+  assert.equal(openedBody.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(await openCount(), 1);
+  const replay = await openCart('guest-open-http-0001');
+  assert.equal(replay.status, 200);
+  assert.equal(await openCount(), 1);
+  const secondKey = await openCart('guest-open-other-0001');
+  assert.equal(secondKey.status, 200);
+  assert.equal(await openCount(), 1);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cart-open-boot-00001', handle: 'cart-open-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cart-open-login-0001', handle: 'cart-open-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cart-open-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cart-open-buyer-0001',
+      handle: 'cart-open-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cart-open-blogin-001', handle: 'cart-open-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cart-open-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001', {
+    token: buyerLogin.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missingCapability = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(missingCapability.response.status, 404);
+  const otherGuest = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': otherCapability}
+  });
+  assert.equal(otherGuest.response.status, 404);
+  const secondRead = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-other-0001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(secondRead.response.status, 404);
+  const extra = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001&foo=1', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(extra.response.status, 404);
+  const hebrewQuery = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001&storefront_key=HEBREW_JEWISH', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(hebrewQuery.response.status, 404);
+  const paid = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001&payment_executed=true', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/cart/open/command?idempotency_key=guest-open-http-0001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.operation, 'OPEN_CART');
+  assert.equal(read.payload.expected_version, 0);
+  assert.equal(read.payload.target_version, 1);
+  assert.equal(read.payload.expiration_policy_version, 'guest-cart-fixed-v1');
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(openedBody.cart_id), false);
+  assert.equal(text.includes(capability), false);
+  assert.equal(text.includes('guest-open-http-0001'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  assert.equal(await openCount(), 1);
+});

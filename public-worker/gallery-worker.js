@@ -499,6 +499,7 @@ function publicRoute(pathname, method) {
       '/api/app/cart/lines': ['GET', 'POST'],
       '/api/app/cart/lines/quantity': ['POST'],
       '/api/app/cart/lines/quantity/command': ['GET'],
+      '/api/app/cart/open/command': ['GET'],
       '/api/app/cart/lines/remove': ['POST'],
       '/api/app/cart/quote': ['GET', 'POST'],
       '/api/app/cart/switch': ['GET'],
@@ -8341,6 +8342,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
+  if (url.pathname === '/api/app/cart/open/command') {
+    if (method !== 'GET') return null;
+    const idempotencyKey = params.get('idempotency_key');
+    if (!idempotencyKey || params.getAll('idempotency_key').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,159}$/.test(idempotencyKey)) return null;
+    if ([...params.keys()].some((key) => key !== 'idempotency_key')) return null;
+    return `?idempotency_key=${encodeURIComponent(idempotencyKey)}`;
+  }
   if (url.pathname === '/api/app/cart/lines') {
     const lineId = params.get('line_id');
     if (!lineId || params.getAll('line_id').length !== 1) return null;
@@ -10129,6 +10138,12 @@ export async function proxyPublicRequest(request, env) {
   if (route.kind === 'member-app' || route.kind === 'artisan-application') {
     const authorization = request.headers.get('Authorization');
     if (authorization && route.kind === 'member-app') headers.set('Authorization', authorization);
+    if (route.kind === 'member-app' && url.pathname === '/api/app/cart/open/command') {
+      const cartCapability = request.headers.get('X-Nyahsark-Cart-Capability');
+      if (typeof cartCapability === 'string' && /^[A-Za-z0-9_-]{43}$/.test(cartCapability)) {
+        headers.set('X-Nyahsark-Cart-Capability', cartCapability);
+      }
+    }
     const cookie = request.headers.get('Cookie');
     if (cookie && route.kind === 'member-app') headers.set('Cookie', cookie);
     const bootstrap = request.headers.get('X-Nyahsark-Bootstrap');

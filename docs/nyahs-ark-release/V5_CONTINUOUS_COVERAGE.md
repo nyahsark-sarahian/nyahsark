@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Healthcare directive read | Healthcare directive read | LOCAL_TESTED |
 | Healthcare project read | Healthcare project read | LOCAL_TESTED |
 | Translation term read | Translation term read | LOCAL_TESTED |
 | Translation source read | Translation source read | LOCAL_TESTED |

@@ -434,6 +434,14 @@
       </label>
       <button class="button" type="submit">Save store order</button>
     </form>
+    <form id="store-order-recorded-read-form" class="panel">
+      <h2>Read a stored store order</h2>
+      <p>Owner only. Reads the stored Catholic store-order command for a sandbox request. Artwork ids stay hidden. This does not publish a listing, take payment, or upload a photo.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored store order</button>
+    </form>
     <form id="store-order-read-form" class="panel">
       <h2>Read the Catholic store order</h2>
       <p>Owner only. Reads a sandbox store order that was already recorded. This does not show artwork ids, publish a listing, or take payment.</p>

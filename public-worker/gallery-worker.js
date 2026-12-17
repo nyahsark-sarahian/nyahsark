@@ -608,6 +608,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/archive/draft': ['GET', 'POST'],
       '/api/app/orders/reconciliation': ['GET'],
       '/api/app/orders/store-order': ['GET', 'POST'],
+      '/api/app/orders/store-order/recorded': ['GET'],
       '/api/app/orders/draft-check': ['GET', 'POST'],
       '/api/app/orders/ai-budget': ['GET'],
       '/api/app/orders/ai-budget/policy': ['GET'],
@@ -5534,6 +5535,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'storefront_key')) return null;
     if (!/^[A-Z][A-Z_]{2,40}$/.test(storefrontKey)) return null;
     return `?storefront_key=${encodeURIComponent(storefrontKey)}`;
+  }
+  if (url.pathname === '/api/app/orders/store-order/recorded') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/store-order') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

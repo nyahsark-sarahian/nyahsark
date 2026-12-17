@@ -3483,6 +3483,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.created_at != null && listedMemorial?.created_at != null && Number(listedMemorial.created_at) !== Number(created.created_at)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fund_id && listedMemorial?.fund_id && listedMemorial.fund_id !== created.fund_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedMemorial = rejectCharged(await client.getMemorial(created.memorial_id || created.intent_id));
         if (selectedMemorial.charged || selectedMemorial.live_email || (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE')) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -3515,6 +3518,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.created_at != null && selectedMemorial?.created_at != null && Number(selectedMemorial.created_at) !== Number(created.created_at)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.fund_id && selectedMemorial?.fund_id && selectedMemorial.fund_id !== created.fund_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'memorial';

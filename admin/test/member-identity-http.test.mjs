@@ -341,6 +341,92 @@ test('bootstrap, password change, and authorized home use real member APIs', asy
   assert.equal(signInText.includes('account_id'), false);
   assert.equal(signInText.includes('CorrectHorse'), false);
   assert.equal(signInText.includes('HEBREW_JEWISH'), false);
+  const bootAgain = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'member-http-boot-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(bootAgain.response.status, 200);
+  assert.equal(bootAgain.payload.idempotent, true);
+  const bootConflict = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'member-http-boot-0001', handle: 'sandbox-other', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(bootConflict.response.status, 409);
+  const secondOwner = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'member-http-boot-0002', handle: 'sandbox-second', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(secondOwner.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+  ).bind('member-http-boot-0002').first()).n, 0);
+  for (const [requestId, extra] of [
+    ['member-http-boot-hebr001', {storefront: 'HEBREW_JEWISH'}],
+    ['member-http-boot-yidd001', {storefront_key: 'YIDDISH'}],
+    ['member-http-boot-photo01', {photo: 'bootstrap-photo'}]
+  ]) {
+    const refused = await call(env, '/api/app/bootstrap', {
+      method: 'POST',
+      bootstrap: BOOTSTRAP,
+      body: {
+        request_id: requestId,
+        handle: 'sandbox-owner',
+        password: 'CorrectHorseBattery-1',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, 400);
+    assert.equal((await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=? AND action='BOOTSTRAP'`
+  ).bind('member-http-boot-0001').first()).n, 1);
+  const buyerBoot = await call(env, '/api/app/bootstrap/command?request_id=member-http-boot-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerBoot.response.status, 403);
+  const signInOnBoot = await call(env, '/api/app/bootstrap/command?request_id=member-http-login-0001', {
+    token: login.payload.token
+  });
+  assert.equal(signInOnBoot.response.status, 404);
+  const bootFoo = await call(env, '/api/app/bootstrap/command?request_id=member-http-boot-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(bootFoo.response.status, 404);
+  const bootQuery = await call(env, '/api/app/bootstrap?request_id=member-http-boot-0001', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'member-http-boot-0001', handle: 'sandbox-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(bootQuery.response.status, 404);
+  const bootPaid = await call(env, '/api/app/bootstrap/command?request_id=member-http-boot-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(bootPaid.response.status, 400);
+  const bootRead = await call(env, '/api/app/bootstrap/command?request_id=member-http-boot-0001', {
+    token: login.payload.token
+  });
+  assert.equal(bootRead.response.status, 200);
+  assert.equal(bootRead.payload.action, 'BOOTSTRAP');
+  assert.equal(bootRead.payload.role, 'OWNER_SUPERADMIN');
+  assert.equal(bootRead.payload.provider, 'LOCAL_ARGON2ID');
+  assert.equal(bootRead.payload.must_change_password, true);
+  assert.equal(bootRead.payload.managed_identity_linked, false);
+  assert.equal(bootRead.payload.mark_paid, false);
+  const bootLive = await call(env, '/api/app/session', {token: login.payload.token});
+  assert.equal(bootLive.payload.must_change_password, false);
+  const bootText = JSON.stringify(bootRead.payload);
+  assert.equal(bootText.includes('sandbox-owner'), false);
+  assert.equal(bootText.includes('account_subject'), false);
+  assert.equal(bootText.includes('account_id'), false);
+  assert.equal(bootText.includes('CorrectHorse'), false);
+  assert.equal(bootText.includes('phc'), false);
+  assert.equal(bootText.includes('HEBREW_JEWISH'), false);
   const forbidden = await call(env, '/api/app/members', {
     method: 'POST',
     token: buyerLogin.payload.token,

@@ -2180,7 +2180,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (resumed?.effective_from != null && resumed.effective_from !== effectiveFrom) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.', 'ACTIVE', {effectiveFrom, amountCents: resumed.amount_cents, weekday: resumed.weekday, monthDay: resumed.month_day, lastPaymentStatus: resumed.last_payment_status, version: resumed.version, parishId: resumed.parish_id, donorSubject: resumed.donor_subject, fundId: resumed.fund_id, cadence: resumed.cadence, nextDueDate: resumed.next_due_date, planStatus: resumed.status, contentHash: resumed.content_hash, timezone: resumed.timezone, policyVersion: resumed.policy_version});
+        await refreshPlanList(planId, 'Plan resumed. Scheduled charge stays disabled.', 'ACTIVE', {effectiveFrom, amountCents: resumed.amount_cents, weekday: resumed.weekday, monthDay: resumed.month_day, lastPaymentStatus: resumed.last_payment_status, version: resumed.version, parishId: resumed.parish_id, donorSubject: resumed.donor_subject, fundId: resumed.fund_id, cadence: resumed.cadence, nextDueDate: resumed.next_due_date, planStatus: resumed.status, contentHash: resumed.content_hash, timezone: resumed.timezone, policyVersion: resumed.policy_version, dstObserved: resumed.dst_observed});
       });
     },
     async recordFailedPayment(planId) {

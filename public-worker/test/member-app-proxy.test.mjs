@@ -1632,6 +1632,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(tribunal), false);
   assert.match(translation, /\/api\/app\/translation\/sources/);
+  assert.match(translation, /translation-source-recorded-read-form/);
   assert.match(translation, /source-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/source/);
   assert.match(translation, /\/api\/app\/translation\/projects/);
@@ -6510,6 +6511,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const translationSources = await proxyPublicRequest(request('/api/app/translation/sources'), env);
   assert.equal(translationSources.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/translation/sources?request_id=http-trn-src-00000001'), env)).status, 404);
+  const translationSourceRecord = await proxyPublicRequest(
+    request('/api/app/translation/sources/recorded?request_id=tsrc-art-http1'),
+    env
+  );
+  assert.equal(translationSourceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/sources/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=tsrc-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/sources/recorded?request_id=tsrc-art-http1&foo=1'), env)).status, 404);
   const translationSourceCommand = await proxyPublicRequest(
     request('/api/app/translation/sources/command?request_id=http-trn-src-00000001'),
     env

@@ -60,6 +60,14 @@
       </label>
       <button class="button" type="submit">Register source</button>
     </form>
+    <form id="translation-source-recorded-read-form" class="panel">
+      <h2>Read a stored translation source</h2>
+      <p>Owner only. Reads the stored ready Latin source. The source, slug, title, and checksum stay hidden. No file was uploaded. Machine output was not approved.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored source</button>
+    </form>
     <form id="source-command-read-form" class="panel">
       <h2>Read a source command</h2>
       <p>Owner only. Reads a sandbox translation source that was already recorded. A project stays off this read. The source list stays a list. The source, slug, title, and checksum stay hidden. This ready source is not an open project and it is not an uploaded file. Rights stay cleared. Machine output is never approved. Software has no teaching authority. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

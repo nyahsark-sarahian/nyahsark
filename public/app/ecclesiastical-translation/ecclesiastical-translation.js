@@ -160,6 +160,27 @@ async function loadTranslation() {
   if (query.get('issue_id')) await showIssue(query.get('issue_id'));
 }
 
+document.getElementById('translation-source-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/translation/sources/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored translation source read. The source, slug, title, and checksum stay hidden. No file was uploaded. Machine output was not approved.'
+        : (payload?.error || 'The stored translation source could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('source-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

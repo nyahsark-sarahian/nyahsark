@@ -2138,6 +2138,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/privacy/preferences/command',
     '/api/app/privacy/preferences/revoke/command',
     '/api/app/ops-health/snapshots/command',
+    '/api/app/ops-health/alerts/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

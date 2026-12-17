@@ -1513,6 +1513,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guides/);
   assert.match(toolkit, /toolkit-guide-recorded-read-form/);
   assert.match(toolkit, /guide-command-read-form/);
+  assert.match(toolkit, /toolkit-support-recorded-read-form/);
   assert.match(toolkit, /request-command-read-form/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guide/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/requests/);
@@ -5787,6 +5788,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const toolkitRequests = await proxyPublicRequest(request('/api/app/support-toolkit/requests'), env);
   assert.equal(toolkitRequests.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests?request_id=http-pct-sup-0000001'), env)).status, 404);
+  const toolkitSupportRecord = await proxyPublicRequest(
+    request('/api/app/support-toolkit/requests/recorded?request_id=tsup-art-http1'),
+    env
+  );
+  assert.equal(toolkitSupportRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/requests/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=tsup-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/requests/recorded?request_id=tsup-art-http1&foo=1'), env)).status, 404);
   const toolkitRequestCommand = await proxyPublicRequest(
     request('/api/app/support-toolkit/requests/command?request_id=http-pct-sup-0000001'),
     env

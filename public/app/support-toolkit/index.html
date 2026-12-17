@@ -141,6 +141,14 @@
       </label>
       <button class="button" type="submit" aria-describedby="support-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
+    <form id="toolkit-support-recorded-read-form" class="panel">
+      <h2>Read a stored support request</h2>
+      <p>Owner only. Reads the stored submitted request. The request, the requester, and the need stay hidden. Anonymity is not promised. Safety is not guaranteed. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored request</button>
+    </form>
     <form id="request-command-read-form" class="panel">
       <h2>Read a support request command</h2>
       <p>Owner only. Reads a sandbox support request that was already recorded. A communication guide and a toolkit resource stay off this read. The request list stays a list. The support request, requester, and need summary stay hidden. This submitted request is not a published guide and it is not catalog approval. Safety is not guaranteed. Dispatch is not promised. Anonymity is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred. Law evasion stays off.</p>

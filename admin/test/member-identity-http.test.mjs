@@ -762,6 +762,220 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded sacramental slot offer is read after the offer POST', async () => {
+  const {env} = await fixture();
+  const offerTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM sacramental_appointment_offers`
+  ).first())?.n || 0);
+  const hash = 'd'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO sacrament_offerings(
+      id, parish_id, public_slug, sacrament_type, title, preparation_version, preparation_summary,
+      capacity_per_slot, status, faith_scope, content_hash
+    ) VALUES(?, ?, 'sandbox-slot', 'BAPTISM', 'Sandbox baptism', 'v1', 'Sandbox packet', 2, 'PUBLISHED', 'CATHOLIC', ?)`
+  ).bind('sac-slot-off-00001', 'sac-slot-parish-01', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO sacramental_appointment_requests(
+      id, requester_subject, offering_id, candidate_given_name, candidate_family_name,
+      preference_window, authority_basis, status, faith_scope, content_hash
+    ) VALUES(?, 'sac-slot-subject1', ?, 'Sandbox given', 'Sandbox family', 'Sandbox window', 'PARENT_GUARDIAN', 'SUBMITTED', 'CATHOLIC', ?)`
+  ).bind('sac-slot-req-00001', 'sac-slot-off-00001', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sac-slot-boot-00001', handle: 'sac-slot-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sac-slot-login-0001', handle: 'sac-slot-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-hebrew-001',
+      appointment_request_id: 'sac-slot-req-00001',
+      slot_start_at: 1800007200,
+      expires_at: 1800010800,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await offerTotal(), 0);
+  const yiddish = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-yiddish-01',
+      appointment_request_id: 'sac-slot-req-00001',
+      slot_start_at: 1800007200,
+      expires_at: 1800010800,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await offerTotal(), 0);
+  const photo = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-photo-0001',
+      appointment_request_id: 'sac-slot-req-00001',
+      slot_start_at: 1800007200,
+      expires_at: 1800010800,
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await offerTotal(), 0);
+  const missing = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-absent-001',
+      appointment_request_id: 'sac-slot-req-absent',
+      slot_start_at: 1800007200,
+      expires_at: 1800010800
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await offerTotal(), 0);
+  const created = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-http-00001',
+      appointment_request_id: 'sac-slot-req-00001',
+      slot_start_at: 1800007200,
+      expires_at: 1800010800
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await offerTotal(), 1);
+  const replay = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-http-00001',
+      appointment_request_id: 'sac-slot-req-00001',
+      slot_start_at: 1800007200,
+      expires_at: 1800010800
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await offerTotal(), 1);
+  const changedExpiry = await call(env, '/api/app/sacramental-scheduling/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-http-00001',
+      appointment_request_id: 'sac-slot-req-00001',
+      slot_start_at: 1800007200,
+      expires_at: 1800014400
+    }
+  });
+  assert.equal(changedExpiry.response.status, 409);
+  assert.equal(await offerTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sac-slot-buyer-0001',
+      handle: 'sac-slot-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sac-slot-blogin-0001', handle: 'sac-slot-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sac-slot-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/sacramental-scheduling/offers/recorded?request_id=sac-slot-http-00001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/sacramental-scheduling/offers/recorded?request_id=sac-slot-absent-001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/sacramental-scheduling/offers/recorded?request_id=sac-slot-http-00001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/sacramental-scheduling/offers/recorded?request_id=sac-slot-http-00001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/sacramental-scheduling/offers/recorded?request_id=sac-slot-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OFFERED');
+  assert.equal(read.payload.notification_status, 'QUEUED');
+  assert.equal(read.payload.slot_start_at, 1800007200);
+  assert.equal(read.payload.expires_at, 1800010800);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.live_email, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'sac-slot-http-00001');
+  assert.equal(read.payload.offer_id, undefined);
+  assert.equal(read.payload.appointment_request_id, undefined);
+  assert.equal(read.payload.offering_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox given'), false);
+  assert.equal(text.includes('Sandbox family'), false);
+  assert.equal(text.includes('Sandbox window'), false);
+  assert.equal(text.includes('Sandbox baptism'), false);
+  assert.equal(text.includes('sac-slot-req-'), false);
+  assert.equal(text.includes('sac-slot-off-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/sacramental-scheduling/offers/command?request_id=sac-slot-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'OFFERED');
+  assert.equal(commandStill.payload.notification_status, 'QUEUED');
+  const stored = await env.DB.prepare(
+    `SELECT status, notification_status, slot_start_at, expires_at, faith_scope
+     FROM sacramental_appointment_offers WHERE request_id=?`
+  ).bind('sac-slot-req-00001').first();
+  assert.equal(stored.status, 'OFFERED');
+  assert.equal(stored.notification_status, 'QUEUED');
+  assert.equal(Number(stored.slot_start_at), 1800007200);
+  assert.equal(Number(stored.expires_at), 1800010800);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+});
+
 test('recorded sacramental preparation item is read after the request POST', async () => {
   const {env} = await fixture();
   const prepTotal = async () => Number((await env.DB.prepare(

@@ -194,6 +194,14 @@
       </label>
       <button class="button" type="submit">Read acceptance command</button>
     </form>
+    <form id="offer-recorded-read-form" class="panel">
+      <h2>Read a recorded slot offer</h2>
+      <p>Owner only. Reads the stored Catholic slot offer for a sandbox request. The offer, the appointment request, and the offering stay hidden. Notification stays queued. Live email stays off. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recorded offer</button>
+    </form>
     <form id="offer-command-read-form" class="panel">
       <h2>Read an offer command</h2>
       <p>Owner only. Reads a sandbox sacramental slot offer that was already recorded. Preparation stays off this read. The offer list stays a list. The offer, appointment request, offering, and slot times stay hidden. This offered slot is not preparation and it is not a sent email. Notification stays queued. Live email stays off. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

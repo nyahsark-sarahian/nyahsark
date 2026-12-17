@@ -371,6 +371,27 @@ document.getElementById('prep-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('offer-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/offers/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offer-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Recorded slot offer read. The offer, appointment request, and offering stay hidden. Notification stays queued. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The recorded slot offer could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offer-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

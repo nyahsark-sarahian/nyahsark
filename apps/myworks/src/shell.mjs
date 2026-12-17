@@ -1231,6 +1231,9 @@ export function createMyWorksShell({
         requests = Array.isArray(listed.items) ? listed.items : [];
         const stillOpen = requests.find((item) => item?.request_id === value);
         rejectPastoralWrite(stillOpen, {status: 'CANCELLED'});
+        if (cancelled.created_at != null && stillOpen?.created_at != null && Number(stillOpen.created_at) !== Number(cancelled.created_at)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = rejectPastoralWrite(await client.getRequest(value), {status: 'CANCELLED'});
         if (selectedRequest?.request_id && selectedRequest.request_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');

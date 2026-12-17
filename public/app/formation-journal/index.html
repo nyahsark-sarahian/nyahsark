@@ -135,6 +135,13 @@
       </label>
       <button class="button" type="submit">Create goal</button>
     </form>
+    <form id="goal-command-read-form" class="panel">
+      <label>Goal request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read goal command</button>
+      <p class="form-note">The title and the summary stay hidden. A later check-in does not change this command.</p>
+    </form>
     <form id="checkin-form" class="panel" hidden>
       <h2>Record a check-in</h2>
       <label>Goal id

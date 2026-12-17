@@ -291,6 +291,27 @@ document.getElementById('progress-form')?.addEventListener('submit', async (even
   }, 'progress-result', 'Recording progress…', 'The progress could not be recorded.', showProgress, 'progress_id');
 });
 
+document.getElementById('goal-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const goalRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/goals/command?request_id=${encodeURIComponent(goalRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('goal-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Goal command read. The title and the summary stay hidden. A later check-in does not change this command.'
+        : (payload?.error || 'The goal command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('goal-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

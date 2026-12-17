@@ -468,6 +468,7 @@
 | Formation journal seal command read | Formation journal seal command read | LOCAL_TESTED |
 | Formation journal reading command read | Formation journal reading command read | LOCAL_TESTED |
 | Formation journal progress command read | Formation journal progress command read | LOCAL_TESTED |
+| Formation journal goal command read | Formation journal goal command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -1711,6 +1711,9 @@ export function createMyWorksShell({
         if (archived.speaker_role && listedArchive?.speaker_role && listedArchive.speaker_role !== archived.speaker_role) {
           throw new Error('MyWorks app refused a published archive.');
         }
+        if (archived.media_ref && listedArchive?.media_ref && listedArchive.media_ref !== archived.media_ref) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         selectedArchive = await client.getArchive(archived.archive_id);
         if (selectedArchive.dispatch || selectedArchive.live_email || selectedArchive.published || selectedArchive.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');

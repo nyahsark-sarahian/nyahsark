@@ -111,6 +111,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('report-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const reportRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/reports/command?request_id=${encodeURIComponent(reportRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('report-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Report command read. The description stays hidden. Human triage is required. This is not emergency dispatch.'
+        : (payload?.error || 'The report command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('report-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

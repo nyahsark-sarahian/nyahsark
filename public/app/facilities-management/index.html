@@ -41,6 +41,13 @@
       <label>Urgency <input name="urgency_label" type="text" required minlength="1" maxlength="80" value="High"></label>
       <button class="button" type="submit">Submit report</button>
     </form>
+    <form id="report-command-read-form" class="panel">
+      <label>Report request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read report command</button>
+      <p class="form-note">The description stays hidden. Human triage is required. This is not emergency dispatch.</p>
+    </form>
     <form id="work-order-form" class="panel" hidden>
       <h2>Open a work order</h2>
       <p>Owner-only. Human authorization is required.</p>

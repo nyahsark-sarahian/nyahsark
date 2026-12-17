@@ -47762,6 +47762,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(facilitiesReportReplay.response.status, 200);
   assert.equal(facilitiesReportReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-rpt-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/facilities-management/report?report_id=${facilitiesReportHttp.payload.report_id}`,
@@ -47832,6 +47835,81 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   )).payload.parts_label, 'Gasket kit');
   assert.equal('parts_label' in (await call(env, '/api/app/facilities-management/work-orders', {token: buyer.token})).payload.items[0], false);
+  const facilitiesReportStored = await env.DB.prepare(
+    'SELECT action, result_json FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-rpt-000000001').first();
+  const facilitiesReportPrior = JSON.parse(facilitiesReportStored.result_json);
+  assert.equal(facilitiesReportStored.action, 'SUBMIT_MAINTENANCE_REPORT');
+  assert.equal(facilitiesReportPrior.status, 'SUBMITTED');
+  assert.equal(facilitiesReportPrior.human_triage_required, true);
+  assert.equal(facilitiesReportPrior.report_id, facilitiesReportHttp.payload.report_id);
+  assert.equal(facilitiesReportPrior.reference, facilitiesReportHttp.payload.report_id);
+  assert.equal(facilitiesReportPrior.public_slug, 'boiler-leak-http');
+  assert.equal(typeof facilitiesReportPrior.safety_notice, 'string');
+  assert.equal(typeof facilitiesReportPrior.content_hash, 'string');
+  assert.equal(facilitiesReportPrior.description_text, undefined);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-wo-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-ado-off-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/offers/command?request_id=http-fac-rpt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-fac-rpt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports?request_id=http-fac-rpt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/report?request_id=http-fac-rpt-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFacilitiesReportCommand = await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001', {token: ownerToken});
+  assert.equal(readFacilitiesReportCommand.response.status, 200);
+  assert.equal(readFacilitiesReportCommand.payload.found, true);
+  assert.equal(readFacilitiesReportCommand.payload.action, 'SUBMIT_MAINTENANCE_REPORT');
+  assert.equal(readFacilitiesReportCommand.payload.status, 'SUBMITTED');
+  assert.equal(readFacilitiesReportCommand.payload.human_triage_required, true);
+  assert.equal(readFacilitiesReportCommand.payload.emergency_dispatch, false);
+  assert.equal(readFacilitiesReportCommand.payload.surveillance_or_control, false);
+  assert.equal(readFacilitiesReportCommand.payload.description_text, undefined);
+  assert.equal(readFacilitiesReportCommand.payload.safety_notice, undefined);
+  assert.equal(readFacilitiesReportCommand.payload.report_id, undefined);
+  assert.equal(readFacilitiesReportCommand.payload.public_slug, undefined);
+  assert.equal(readFacilitiesReportCommand.payload.reference, undefined);
+  assert.equal(readFacilitiesReportCommand.payload.content_hash, undefined);
+  assert.equal(readFacilitiesReportCommand.payload.legal_copy, undefined);
+  assert.equal(readFacilitiesReportCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenFacilitiesReport = JSON.stringify(readFacilitiesReportCommand.payload);
+  assert.equal(hiddenFacilitiesReport.includes(facilitiesReportPrior.report_id), false);
+  assert.equal(hiddenFacilitiesReport.includes(facilitiesReportPrior.public_slug), false);
+  assert.equal(hiddenFacilitiesReport.includes(facilitiesReportPrior.safety_notice), false);
+  assert.equal(hiddenFacilitiesReport.includes(facilitiesReportPrior.content_hash), false);
+  assert.equal(hiddenFacilitiesReport.includes('Visible drip'), false);
+  assert.equal(hiddenFacilitiesReport.includes('Parish hall'), false);
+  assert.equal(hiddenFacilitiesReport.includes('Boiler'), false);
+  assert.equal(hiddenFacilitiesReport.includes('emergency dispatch'), false);
+  assert.equal(hiddenFacilitiesReport.includes('ACCEPT_SUBSTITUTE'), false);
+  assert.equal(hiddenFacilitiesReport.includes('ACCEPTED'), false);
+  assert.equal(hiddenFacilitiesReport.includes('OPEN'), false);
+  assert.equal(hiddenFacilitiesReport.includes('OPEN_WORK_ORDER'), false);
+  assert.equal(hiddenFacilitiesReport.includes('Vendor'), false);
+  assert.equal(hiddenFacilitiesReport.includes('Gasket'), false);
+  assert.equal(hiddenFacilitiesReport.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenFacilitiesReport.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenFacilitiesReport.includes('legal advice'), false);
+  assert.equal(readFacilitiesReportCommand.payload.human_triage_required === false, false);
+  assert.equal(readFacilitiesReportCommand.payload.emergency_dispatch === true, false);
+  const facilitiesReportAgain = await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(facilitiesReportAgain.payload), JSON.stringify(readFacilitiesReportCommand.payload));
+  const adorationOfferAfterReport = await call(env, '/api/app/adoration-scheduler/offers/command?request_id=http-ado-off-000000001', {token: ownerToken});
+  assert.equal(adorationOfferAfterReport.payload.action, 'ACCEPT_SUBSTITUTE');
+  assert.equal(adorationOfferAfterReport.payload.status, 'ACCEPTED');
+  assert.equal(adorationOfferAfterReport.payload.volunteer_subject, undefined);
+  const journalReadingAfterReport = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterReport.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterReport.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterReport.payload.public_metadata_leaked, false);
   const facilitiesTransitionHttp = await call(env, '/api/app/facilities-management/transitions', {
     method: 'POST',
     token: ownerToken,

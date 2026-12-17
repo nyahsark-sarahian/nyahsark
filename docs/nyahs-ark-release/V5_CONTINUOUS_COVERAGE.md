@@ -447,6 +447,7 @@
 | Canon flag command read | Canon flag command read | LOCAL_TESTED |
 | Canon disposition command read | Canon disposition command read | LOCAL_TESTED |
 | Homily edition command read | Homily edition command read | LOCAL_TESTED |
+| Homily passage command read | Homily passage command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

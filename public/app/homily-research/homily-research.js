@@ -177,6 +177,27 @@ document.getElementById('edition-form')?.addEventListener('submit', async (event
   }, 'edition-result', 'Publishing edition…', 'The edition could not be published.', showEdition, 'edition_id');
 });
 
+document.getElementById('passage-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const passageRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/passages/command?request_id=${encodeURIComponent(passageRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('scripture-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Passage command read. The verse stays hidden. Scripture is not invented. A later work does not change this command.'
+        : (payload?.error || 'The passage command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('passage-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

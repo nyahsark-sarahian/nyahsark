@@ -474,6 +474,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Canon flag command read | Canon flag command read | FamilyTies HTTP 1/1 |
 | Canon disposition command read | Canon disposition command read | FamilyTies HTTP 1/1 |
 | Homily edition command read | Homily edition command read | FamilyTies HTTP 1/1 |
+| Homily passage command read | Homily passage command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

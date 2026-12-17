@@ -1768,6 +1768,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /Synthetic data only/);
   assert.match(literacy, /literacy-course-recorded-read-form/);
   assert.match(literacy, /course-command-read-form/);
+  assert.match(literacy, /literacy-lesson-recorded-read-form/);
   assert.match(literacy, /lesson-command-read-form/);
   assert.match(literacy, /exercise-command-read-form/);
   assert.match(literacy, /attempt-command-read-form/);
@@ -7391,6 +7392,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(literacyLessons.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/lessons');
   assert.equal(new URL(observed.url).search, '');
+  const literacyLessonRecord = await proxyPublicRequest(
+    request('/api/app/ai-literacy/lessons/recorded?request_id=llsn-art-http1'),
+    env
+  );
+  assert.equal(literacyLessonRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/lessons/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=llsn-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/lessons/recorded?request_id=llsn-art-http1&foo=1'), env)).status, 404);
   const literacyLessonCommand = await proxyPublicRequest(request('/api/app/ai-literacy/lessons/command?request_id=http-ail-lsn-000000001'), env);
   assert.equal(literacyLessonCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/lessons/command');

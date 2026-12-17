@@ -762,6 +762,280 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded literacy lesson is read after the lesson POST', async () => {
+  const {env} = await fixture();
+  const lessonTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ai_literacy_lessons`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'llsn-boot-0001', handle: 'llsn-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'llsn-login-001', handle: 'llsn-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-heb-00001',
+      course_id: 'missing-course-1',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await lessonTotal(), 0);
+  const yiddish = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-yid-00001',
+      course_id: 'missing-course-1',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await lessonTotal(), 0);
+  const photo = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-photo-001',
+      course_id: 'missing-course-1',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await lessonTotal(), 0);
+  const autonomous = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-aut-00001',
+      course_id: 'missing-course-1',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits',
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await lessonTotal(), 0);
+  const score = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-scr-00001',
+      course_id: 'missing-course-1',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits',
+      conformity_score: 1
+    }
+  });
+  assert.equal(score.response.status, 400);
+  assert.equal(await lessonTotal(), 0);
+  const course = await call(env, '/api/app/ai-literacy/courses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-crs-00001',
+      public_slug: 'sandbox-lesson-course',
+      title: 'Sandbox lesson course',
+      objectives_summary: 'Sandbox objectives',
+      sources_summary: 'Sandbox sources'
+    }
+  });
+  assert.equal(course.response.status, 201);
+  const courseRow = await env.DB.prepare(
+    `SELECT id FROM ai_literacy_courses WHERE public_slug=?`
+  ).bind('sandbox-lesson-course').first();
+  assert.match(courseRow.id, /^ail-crs-/);
+  const shortCourse = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-cid-00001',
+      course_id: 'short',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits'
+    }
+  });
+  assert.equal(shortCourse.response.status, 400);
+  assert.equal(await lessonTotal(), 0);
+  const missingCourse = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-mis-00001',
+      course_id: 'missing-course-1',
+      lesson_order: 1,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits'
+    }
+  });
+  assert.equal(missingCourse.response.status, 404);
+  assert.equal(await lessonTotal(), 0);
+  const badOrder = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-ord-00001',
+      course_id: courseRow.id,
+      lesson_order: 0,
+      title: 'Sandbox lesson',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits'
+    }
+  });
+  assert.equal(badOrder.response.status, 400);
+  assert.equal(await lessonTotal(), 0);
+  const blankTitle = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'llsn-ttl-00001',
+      course_id: courseRow.id,
+      lesson_order: 1,
+      title: '',
+      content_summary: 'Sandbox content',
+      ethical_limits_summary: 'Sandbox limits'
+    }
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await lessonTotal(), 0);
+  const body = {
+    request_id: 'llsn-art-http1',
+    course_id: courseRow.id,
+    lesson_order: 1,
+    title: 'Sandbox lesson',
+    content_summary: 'Sandbox content',
+    ethical_limits_summary: 'Sandbox limits'
+  };
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'llsn-buyer-001', handle: 'llsn-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'llsn-blogin-001', handle: 'llsn-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'llsn-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'llsn-buyer-002', title: 'Buyer lesson stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await lessonTotal(), 0);
+  const created = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await lessonTotal(), 1);
+  const replay = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await lessonTotal(), 1);
+  const changedTitle = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed lesson'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await lessonTotal(), 1);
+  const sameOrder = await call(env, '/api/app/ai-literacy/lessons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'llsn-ord-00002', title: 'Second lesson'}
+  });
+  assert.equal(sameOrder.response.status, 409);
+  assert.equal(await lessonTotal(), 1);
+  const buyerRead = await call(env, '/api/app/ai-literacy/lessons/recorded?request_id=llsn-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ai-literacy/lessons/recorded?request_id=llsn-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ai-literacy/lessons/recorded?request_id=llsn-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ai-literacy/lessons/recorded?request_id=llsn-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ail-lsn-'), false);
+  assert.equal(hidden.includes('ail-crs-'), false);
+  assert.equal(hidden.includes('Sandbox lesson'), false);
+  assert.equal(hidden.includes('Sandbox content'), false);
+  assert.equal(hidden.includes('Sandbox limits'), false);
+  const command = await call(env, '/api/app/ai-literacy/lessons/command?request_id=llsn-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.autonomous, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox lesson'), false);
+});
+
 test('recorded literacy course is read after the course POST', async () => {
   const {env} = await fixture();
   const courseTotal = async () => Number((await env.DB.prepare(

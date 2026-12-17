@@ -90,6 +90,14 @@
       </label>
       <button class="button" type="submit">Publish lesson</button>
     </form>
+    <form id="literacy-lesson-recorded-read-form" class="panel">
+      <h2>Read a stored literacy lesson</h2>
+      <p>Owner only. Reads the stored published lesson. The lesson and title stay hidden. The lesson does not grade itself.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored lesson</button>
+    </form>
     <form id="lesson-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

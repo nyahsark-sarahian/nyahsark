@@ -49317,6 +49317,12 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(languagePublicationReplay.response.status, 200);
   assert.equal(languagePublicationReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-pub-000000001').first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    'SELECT status FROM language_resources WHERE id=?'
+  ).bind(languageResourceHttp.payload.resource_id).first()).status, 'PRESERVED');
   assert.equal((await call(
     env,
     `/api/app/language-preservation/publication?publication_id=${languagePublicationHttp.payload.publication_id}`,
@@ -49444,6 +49450,90 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     `/api/app/language-preservation/publication?publication_id=${restrictedPublicationHttp.payload.publication_id}`,
     {token: buyer.token}
   )).response.status, 404);
+  const languagePublicationStored = await env.DB.prepare(
+    'SELECT action, result_json FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-pub-000000001').first();
+  const languagePublicationPrior = JSON.parse(languagePublicationStored.result_json);
+  assert.equal(languagePublicationStored.action, 'PUBLISH_RESOURCE_ACCESS');
+  assert.equal(languagePublicationPrior.status, 'APPROVED');
+  assert.equal(languagePublicationPrior.access_mode, 'PUBLIC_APPROVED');
+  assert.equal(languagePublicationPrior.publication_id, languagePublicationHttp.payload.publication_id);
+  assert.equal(languagePublicationPrior.resource_id, languageResourceHttp.payload.resource_id);
+  assert.equal(languagePublicationPrior.script_label, 'Latin');
+  assert.equal(languagePublicationPrior.transcript_or_captions, undefined);
+  assert.equal(languagePublicationPrior.coverage_honesty_note, undefined);
+  assert.equal(languagePublicationPrior.provenance_label, undefined);
+  assert.equal(languagePublicationPrior.source_altered, undefined);
+  assert.equal(typeof languagePublicationPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-pub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publications?request_id=http-lan-pub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publication?request_id=http-lan-pub-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLanguagePublicationCommand = await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001', {token: ownerToken});
+  assert.equal(readLanguagePublicationCommand.response.status, 200);
+  assert.equal(readLanguagePublicationCommand.payload.found, true);
+  assert.equal(readLanguagePublicationCommand.payload.action, 'PUBLISH_RESOURCE_ACCESS');
+  assert.equal(readLanguagePublicationCommand.payload.status, 'APPROVED');
+  assert.equal(readLanguagePublicationCommand.payload.access_mode, 'PUBLIC_APPROVED');
+  assert.equal(readLanguagePublicationCommand.payload.source_altered, false);
+  assert.equal(readLanguagePublicationCommand.payload.speaker_consent, false);
+  assert.equal(readLanguagePublicationCommand.payload.public_default, false);
+  assert.equal(readLanguagePublicationCommand.payload.vault_bytes, false);
+  assert.equal(readLanguagePublicationCommand.payload.emergency_dispatch, false);
+  assert.equal(readLanguagePublicationCommand.payload.script_label, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.transcript_or_captions, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.coverage_honesty_note, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.publication_id, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.resource_id, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.provenance_label, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.content_hash, undefined);
+  assert.equal(readLanguagePublicationCommand.payload.legal_copy, undefined);
+  assert.equal(readLanguagePublicationCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenLanguagePublication = JSON.stringify(readLanguagePublicationCommand.payload);
+  assert.equal(hiddenLanguagePublication.includes(languagePublicationPrior.publication_id), false);
+  assert.equal(hiddenLanguagePublication.includes(languagePublicationPrior.resource_id), false);
+  assert.equal(hiddenLanguagePublication.includes(languagePublicationPrior.content_hash), false);
+  assert.equal(hiddenLanguagePublication.includes('Latin'), false);
+  assert.equal(hiddenLanguagePublication.includes('Sample caption'), false);
+  assert.equal(hiddenLanguagePublication.includes('Partial dialect'), false);
+  assert.equal(hiddenLanguagePublication.includes('PRESERVE_RESOURCE'), false);
+  assert.equal(hiddenLanguagePublication.includes('PRESERVED'), false);
+  assert.equal(hiddenLanguagePublication.includes('Parish choir'), false);
+  assert.equal(hiddenLanguagePublication.includes('latin-chant-http'), false);
+  assert.equal(hiddenLanguagePublication.includes('CREATE_TRANSLATION'), false);
+  assert.equal(hiddenLanguagePublication.includes('REVIEWED'), false);
+  assert.equal(hiddenLanguagePublication.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenLanguagePublication.includes('legal advice'), false);
+  assert.equal(hiddenLanguagePublication.includes('emergency dispatch'), false);
+  assert.equal(readLanguagePublicationCommand.payload.status === 'PRESERVED', false);
+  assert.equal(readLanguagePublicationCommand.payload.action === 'PRESERVE_RESOURCE', false);
+  assert.equal(readLanguagePublicationCommand.payload.access_mode === 'COMMUNITY_RESTRICTED', false);
+  const languagePublicationAgain = await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(languagePublicationAgain.payload), JSON.stringify(readLanguagePublicationCommand.payload));
+  const languageResourceAfterPublication = await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001', {token: ownerToken});
+  assert.equal(languageResourceAfterPublication.payload.action, 'PRESERVE_RESOURCE');
+  assert.equal(languageResourceAfterPublication.payload.status, 'PRESERVED');
+  assert.equal(languageResourceAfterPublication.payload.source_altered, false);
+  assert.equal(languageResourceAfterPublication.payload.speaker_consent, true);
+  assert.equal(languageResourceAfterPublication.payload.public_default, false);
+  assert.equal(languageResourceAfterPublication.payload.provenance_label, undefined);
+  assert.equal(JSON.stringify(languageResourceAfterPublication.payload).includes('PUBLISH_RESOURCE_ACCESS'), false);
+  assert.equal(JSON.stringify(languageResourceAfterPublication.payload).includes('PUBLIC_APPROVED'), false);
+  assert.equal(JSON.stringify(languageResourceAfterPublication.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(languageResourceAfterPublication.payload).includes('Sample caption'), false);
+  assert.equal(JSON.stringify(languageResourceAfterPublication.payload).includes('Partial dialect'), false);
+  assert.equal(JSON.stringify(languageResourceAfterPublication.payload).includes('Parish choir'), false);
   const languageContributionHttp = await call(env, '/api/app/language-preservation/contributions', {
     method: 'POST',
     token: buyer.token,

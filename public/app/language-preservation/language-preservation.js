@@ -143,6 +143,27 @@ document.getElementById('resource-form')?.addEventListener('submit', async (even
   'resource_id');
 });
 
+document.getElementById('publication-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const publicationRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/language-preservation/publications/command?request_id=${encodeURIComponent(publicationRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('publication-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Publication command read. The caption text stays hidden. The preserved resource command stays preserved.'
+        : (payload?.error || 'The publication command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publication-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

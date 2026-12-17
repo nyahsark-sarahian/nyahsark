@@ -65,6 +65,13 @@
       </label>
       <button class="button" type="submit">Publish access</button>
     </form>
+    <form id="publication-command-read-form" class="panel">
+      <label>Publication request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read publication command</button>
+      <p class="form-note">The caption text stays hidden. The preserved resource command stays preserved.</p>
+    </form>
     <form id="contribution-form" class="panel" hidden>
       <h2>Submit a contribution</h2>
       <p>Consent is required. Review is human.</p>

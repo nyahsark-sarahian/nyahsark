@@ -2404,6 +2404,10 @@ export function createMyWorksShell({
         if (interviews.some((item) => item?.biographical === false || (item?.status && item.status !== 'DRAFT'))) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        const listedInterview = interviews.find((item) => item?.interview_id === created.interview_id);
+        if (created.created_at != null && listedInterview?.created_at != null && Number(listedInterview.created_at) !== Number(created.created_at)) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         selectedInterview = await client.getInterview(created.interview_id);
         if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published || selectedInterview.contributor_approved || selectedInterview.draft === false) {
           throw new Error('MyWorks app refused a published interview.');

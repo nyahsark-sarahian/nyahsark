@@ -149,6 +149,27 @@ async function loadEthicsResearch() {
   if (query.get('comparison_id')) await showComparison(query.get('comparison_id'));
 }
 
+document.getElementById('ethics-project-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ethics/projects/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('project-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ethics project read. The project, title, and question stay hidden. Personalized advice is refused. No file is uploaded.'
+        : (payload?.error || 'The stored ethics project could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('project-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

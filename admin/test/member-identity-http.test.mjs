@@ -762,6 +762,165 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded ethics project is read after the project POST', async () => {
+  const {env} = await fixture();
+  const projectTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ethics_projects`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'eprj-boot-0001', handle: 'eprj-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'eprj-login-001', handle: 'eprj-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'eprj-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'eprj-art-http1',
+    title: 'Sandbox title',
+    question_summary: 'A general research question stays hidden',
+    boundary_note: 'Sandbox boundary stays hidden'
+  };
+  const hebrew = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'eprj-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await projectTotal(), 0);
+  const yiddish = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'eprj-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await projectTotal(), 0);
+  const photo = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'eprj-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const blankTitle = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'eprj-ttl-00001', title: ''}
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const blankQuestion = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'eprj-qst-00001', question_summary: ''}
+  });
+  assert.equal(blankQuestion.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const personal = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'eprj-per-00001', question_summary: 'should i leave my spouse'}
+  });
+  assert.equal(personal.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'eprj-buyer-001', handle: 'eprj-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'eprj-blogin-01', handle: 'eprj-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'eprj-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'eprj-buyer-002', title: 'Buyer title'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await projectTotal(), 1);
+  const created = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await projectTotal(), 2);
+  const replay = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await projectTotal(), 2);
+  const changedTitle = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed title'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await projectTotal(), 2);
+  const buyerRead = await call(env, '/api/app/ethics/projects/recorded?request_id=eprj-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ethics/projects/recorded?request_id=eprj-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ethics/projects/recorded?request_id=eprj-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ethics/projects/recorded?request_id=eprj-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.personalized_advice, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.teaching_authority, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('eth-prj-'), false);
+  assert.equal(hidden.includes('Sandbox title'), false);
+  assert.equal(hidden.includes('research question'), false);
+  assert.equal(hidden.includes('Sandbox boundary'), false);
+  const command = await call(env, '/api/app/ethics/projects/command?request_id=eprj-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.personalized_advice, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox title'), false);
+});
+
 test('recorded authority source is read after the source POST', async () => {
   const {env} = await fixture();
   const sourceTotal = async () => Number((await env.DB.prepare(

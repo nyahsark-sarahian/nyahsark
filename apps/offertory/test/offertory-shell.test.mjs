@@ -41661,6 +41661,74 @@ test('Offertory pastoral reload refuses a different authority note', async () =>
   assert.equal(reads, 1);
 });
 
+test('Offertory pastoral list refuses different emergency guidance', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', authority_note: 'Household consent recorded.', emergency_guidance: 'Call the parish office.', emergency_guidance_shown: false});
+      },
+      async listPastoralRequests() {
+        return {
+          items: [pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', authority_note: 'Household consent recorded.', emergency_guidance: 'Call a different office.', emergency_guidance_shown: false})],
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', authority_note: 'Household consent recorded.', emergency_guidance: 'Call the parish office.', emergency_guidance_shown: false});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory pastoral reload refuses different emergency guidance', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', authority_note: 'Household consent recorded.', emergency_guidance: 'Call the parish office.', emergency_guidance_shown: false});
+      },
+      async listPastoralRequests() {
+        return {
+          items: [pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', authority_note: 'Household consent recorded.', emergency_guidance: 'Call the parish office.', emergency_guidance_shown: false})],
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', authority_note: 'Household consent recorded.', emergency_guidance: 'Call a different office.', emergency_guidance_shown: false});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory support save refuses a different category', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

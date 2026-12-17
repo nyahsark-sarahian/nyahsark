@@ -1240,6 +1240,9 @@ export function createMyWorksShell({
         if (cancelled.content_hash && stillOpen?.content_hash && stillOpen.content_hash !== cancelled.content_hash) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (cancelled.requester_subject != null && stillOpen?.requester_subject != null && stillOpen.requester_subject !== cancelled.requester_subject) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = rejectPastoralWrite(await client.getRequest(value), {status: 'CANCELLED'});
         if (selectedRequest?.request_id && selectedRequest.request_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');

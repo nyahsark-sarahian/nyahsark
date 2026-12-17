@@ -42,6 +42,13 @@
       <label>Dated <input name="dated_label" type="text" required minlength="1" maxlength="80"></label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <label>Resource request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read resource command</button>
+      <p class="form-note">The dated label stays hidden. This approval is not a catalog approval.</p>
+    </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Resources</h2>
       <p id="resource-list-copy" data-surface-copy>No approved formation resources are listed. Ranking is never inferred.</p>

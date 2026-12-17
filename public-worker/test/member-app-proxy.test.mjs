@@ -1736,6 +1736,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(journalPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(journalPages), false);
   assert.match(evangelPages, /\/api\/app\/evangelization\/resources/);
+  assert.match(evangelPages, /resource-command-read-form/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/resource/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/questions/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/packets/);
@@ -7564,6 +7565,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?entry_id=frm-ent-entry-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entry?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entries?foo=1', {method: 'POST'}), env)).status, 404);
+  const evangelResourceCommand = await proxyPublicRequest(request('/api/app/evangelization/resources/command?request_id=http-eva-res-000000001'), env);
+  assert.equal(evangelResourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/resources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-eva-res-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resources/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resources?request_id=http-eva-res-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resource?request_id=http-eva-res-000000001'), env)).status, 404);
   const evangelListProxy = await proxyPublicRequest(request('/api/app/evangelization/resources'), env);
   assert.equal(evangelListProxy.status, 200);
   const evangelResourceRow = await proxyPublicRequest(

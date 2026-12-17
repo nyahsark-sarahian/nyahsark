@@ -44721,6 +44721,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       dated_label: '2024 edition'
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM evangel_commands WHERE request_id=?'
+  ).bind('http-eva-res-000000003').first()).n, 0);
   assert.equal((await call(env, '/api/app/evangelization/resources', {
     method: 'POST',
     token: ownerToken,
@@ -44736,6 +44739,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       ranking_inferred: true
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM evangel_commands WHERE request_id=?'
+  ).bind('http-eva-res-000000002').first()).n, 0);
   const evangelResourceHttp = await call(env, '/api/app/evangelization/resources', {
     method: 'POST',
     token: ownerToken,
@@ -44775,6 +44781,151 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(evangelResourceGet.payload.dated_label, '2024 edition');
   assert.equal('dated_label' in (await call(env, '/api/app/evangelization/resources', {token: buyer.token})).payload.items[0], false);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM evangel_commands WHERE request_id=?'
+  ).bind('http-eva-res-000000001').first()).n, 1);
+  const evangelResourceStored = await env.DB.prepare(
+    'SELECT action, result_json FROM evangel_commands WHERE request_id=?'
+  ).bind('http-eva-res-000000001').first();
+  const evangelResourcePrior = JSON.parse(evangelResourceStored.result_json);
+  assert.equal(evangelResourceStored.action, 'PUBLISH_RESOURCE');
+  assert.equal(evangelResourcePrior.status, 'APPROVED');
+  assert.equal(evangelResourcePrior.ranking_inferred, false);
+  assert.equal(evangelResourcePrior.faith_scope, 'CATHOLIC');
+  assert.equal(evangelResourcePrior.title, 'A seeker guide');
+  assert.equal(evangelResourcePrior.dated_label, '2024 edition');
+  assert.equal(evangelResourcePrior.public_slug, 'seeker-guide-http');
+  assert.equal(evangelResourcePrior.resource_id, evangelResourceHttp.payload.resource_id);
+  assert.equal(typeof evangelResourcePrior.content_hash, 'string');
+  assert.equal(evangelResourcePrior.status === 'CATALOG_APPROVED', false);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-frm-sts-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/status/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/goals/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/progress/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/seal/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/entries/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resource?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readEvangelResourceCommand = await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: ownerToken});
+  assert.equal(readEvangelResourceCommand.response.status, 200);
+  assert.equal(readEvangelResourceCommand.payload.found, true);
+  assert.equal(readEvangelResourceCommand.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(readEvangelResourceCommand.payload.status, 'APPROVED');
+  assert.equal(readEvangelResourceCommand.payload.title, 'A seeker guide');
+  assert.equal(readEvangelResourceCommand.payload.ranking_inferred, false);
+  assert.equal(readEvangelResourceCommand.payload.fabricated_answer, false);
+  assert.equal(readEvangelResourceCommand.payload.giving_or_purchase_involved, false);
+  assert.equal(readEvangelResourceCommand.payload.is_finding, false);
+  assert.equal(readEvangelResourceCommand.payload.legal_advice, false);
+  assert.equal(readEvangelResourceCommand.payload.outcome_predicted, false);
+  assert.equal(readEvangelResourceCommand.payload.faith_inferred, false);
+  assert.equal(readEvangelResourceCommand.payload.ai_final_conclusion, false);
+  assert.equal(readEvangelResourceCommand.payload.file_uploaded, false);
+  assert.equal(readEvangelResourceCommand.payload.suitability_scored, false);
+  assert.equal(readEvangelResourceCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readEvangelResourceCommand.payload.legal_guarantee, false);
+  assert.equal(readEvangelResourceCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readEvangelResourceCommand.payload.eligibility_implied, false);
+  assert.equal(readEvangelResourceCommand.payload.confession_content, false);
+  assert.equal(readEvangelResourceCommand.payload.autonomous, false);
+  assert.equal(readEvangelResourceCommand.payload.autonomous_theology, false);
+  assert.equal(readEvangelResourceCommand.payload.teaching_authority, false);
+  assert.equal(readEvangelResourceCommand.payload.canonical_outcome, false);
+  assert.equal(readEvangelResourceCommand.payload.live_email, false);
+  assert.equal(readEvangelResourceCommand.payload.live_email_sent, false);
+  assert.equal(readEvangelResourceCommand.payload.email_sent, false);
+  assert.equal(readEvangelResourceCommand.payload.internal_notes_exposed, false);
+  assert.equal(readEvangelResourceCommand.payload.public, false);
+  assert.equal(readEvangelResourceCommand.payload.photo_attached, false);
+  assert.equal(readEvangelResourceCommand.payload.payment_executed, false);
+  assert.equal(readEvangelResourceCommand.payload.live_payment, false);
+  assert.equal(readEvangelResourceCommand.payload.catalog_published, false);
+  assert.equal(readEvangelResourceCommand.payload.theology_decided, false);
+  assert.equal(readEvangelResourceCommand.payload.mark_paid, false);
+  assert.equal(readEvangelResourceCommand.payload.emergency_dispatch, false);
+  assert.equal(readEvangelResourceCommand.payload.identity_verified, false);
+  assert.equal(readEvangelResourceCommand.payload.kyc_live, false);
+  assert.equal(readEvangelResourceCommand.payload.payments_enabled, false);
+  assert.equal(readEvangelResourceCommand.payload.live_storage, false);
+  assert.equal(readEvangelResourceCommand.payload.money_moved, false);
+  assert.equal(readEvangelResourceCommand.payload.can_publish, false);
+  assert.equal(readEvangelResourceCommand.payload.binding_determination, false);
+  assert.equal(readEvangelResourceCommand.payload.dated_label, undefined);
+  assert.equal(readEvangelResourceCommand.payload.resource_id, undefined);
+  assert.equal(readEvangelResourceCommand.payload.public_slug, undefined);
+  assert.equal(readEvangelResourceCommand.payload.source_label, undefined);
+  assert.equal(readEvangelResourceCommand.payload.accessibility_label, undefined);
+  assert.equal(readEvangelResourceCommand.payload.content_hash, undefined);
+  assert.equal(readEvangelResourceCommand.payload.legal_copy, undefined);
+  assert.equal(readEvangelResourceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenEvangelResource = JSON.stringify(readEvangelResourceCommand.payload);
+  assert.equal(hiddenEvangelResource.includes(evangelResourcePrior.resource_id), false);
+  assert.equal(hiddenEvangelResource.includes(evangelResourcePrior.content_hash), false);
+  assert.equal(hiddenEvangelResource.includes('2024 edition'), false);
+  assert.equal(hiddenEvangelResource.includes('seeker-guide-http'), false);
+  assert.equal(hiddenEvangelResource.includes('Catechism'), false);
+  assert.equal(hiddenEvangelResource.includes('Large print'), false);
+  assert.equal(hiddenEvangelResource.includes('Buyer cannot publish'), false);
+  assert.equal(hiddenEvangelResource.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenEvangelResource.includes('PAUSE_OR_COMPLETE_GOAL'), false);
+  assert.equal(hiddenEvangelResource.includes('CREATE_GOAL'), false);
+  assert.equal(hiddenEvangelResource.includes('CHECKIN_GOAL'), false);
+  assert.equal(hiddenEvangelResource.includes('Monday'), false);
+  assert.equal(hiddenEvangelResource.includes('Daily examen'), false);
+  assert.equal(hiddenEvangelResource.includes('COMPLETED'), false);
+  assert.equal(hiddenEvangelResource.includes('ACTIVE'), false);
+  assert.equal(hiddenEvangelResource.includes('RECORDED'), false);
+  assert.equal(hiddenEvangelResource.includes('QUEUED'), false);
+  assert.equal(hiddenEvangelResource.includes('SEALED'), false);
+  assert.equal(readEvangelResourceCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readEvangelResourceCommand.payload.status === 'PUBLISHED', false);
+  assert.equal(readEvangelResourceCommand.payload.status === 'ACTIVE', false);
+  assert.equal(readEvangelResourceCommand.payload.ranking_inferred === true, false);
+  const evangelResourceAfterReplay = await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(evangelResourceAfterReplay.payload), JSON.stringify(readEvangelResourceCommand.payload));
+  const journalStatusAfterResource = await call(env, '/api/app/formation-journal/status/command?request_id=http-frm-sts-000000001', {token: ownerToken});
+  assert.equal(journalStatusAfterResource.payload.action, 'PAUSE_OR_COMPLETE_GOAL');
+  assert.equal(journalStatusAfterResource.payload.status, 'COMPLETED');
+  assert.equal(journalStatusAfterResource.payload.punitive_streak, false);
+  assert.equal(journalStatusAfterResource.payload.spiritual_state_inferred, false);
+  const journalGoalAfterResource = await call(env, '/api/app/formation-journal/goals/command?request_id=http-frm-gol-000000001', {token: ownerToken});
+  assert.equal(journalGoalAfterResource.payload.action, 'CREATE_GOAL');
+  assert.equal(journalGoalAfterResource.payload.status, 'ACTIVE');
+  const journalCheckinAfterResource = await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001', {token: ownerToken});
+  assert.equal(journalCheckinAfterResource.payload.action, 'CHECKIN_GOAL');
+  assert.equal(journalCheckinAfterResource.payload.status, 'RECORDED');
+  assert.equal(JSON.stringify(journalCheckinAfterResource.payload).includes('Monday'), false);
+  const journalProgressAfterResource = await call(env, '/api/app/formation-journal/progress/command?request_id=http-frm-prg-000000001', {token: ownerToken});
+  assert.equal(journalProgressAfterResource.payload.action, 'UPDATE_READING_PROGRESS');
+  assert.equal(journalProgressAfterResource.payload.status, 'RECORDED');
+  assert.equal(journalProgressAfterResource.payload.reading_status, 'IN_PROGRESS');
+  assert.equal(journalProgressAfterResource.payload.progress_percent, 40);
+  const journalReadingAfterResource = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterResource.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterResource.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterResource.payload.public_metadata_leaked, false);
+  const journalSealAfterResource = await call(env, '/api/app/formation-journal/seal/command?request_id=http-frm-sel-000000001', {token: ownerToken});
+  assert.equal(journalSealAfterResource.payload.action, 'SEAL_ENTRY');
+  assert.equal(journalSealAfterResource.payload.status, 'SEALED');
+  assert.equal(journalSealAfterResource.payload.sealed, true);
+  const journalEntryAfterResource = await call(env, '/api/app/formation-journal/entries/command?request_id=http-frm-ent-000000001', {token: ownerToken});
+  assert.equal(journalEntryAfterResource.payload.action, 'CREATE_ENCRYPTED_ENTRY');
+  assert.equal(journalEntryAfterResource.payload.status, 'ACTIVE');
+  assert.equal(journalEntryAfterResource.payload.sealed, false);
   const evangelQuestionHttp = await call(env, '/api/app/evangelization/questions', {
     method: 'POST',
     token: buyer.token,
@@ -44786,6 +44937,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(evangelQuestionHttp.response.status, 201);
   assert.equal(evangelQuestionHttp.payload.status, 'OPEN');
+  const evangelResourceAfterQuestion = await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: ownerToken});
+  assert.equal(evangelResourceAfterQuestion.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(evangelResourceAfterQuestion.payload.status, 'APPROVED');
+  assert.equal(evangelResourceAfterQuestion.payload.title, 'A seeker guide');
+  assert.equal(evangelResourceAfterQuestion.payload.ranking_inferred, false);
+  assert.equal(evangelResourceAfterQuestion.payload.dated_label, undefined);
+  assert.equal(JSON.stringify(evangelResourceAfterQuestion.payload).includes('2024 edition'), false);
+  assert.equal(JSON.stringify(evangelResourceAfterQuestion.payload).includes('suffering'), false);
+  assert.equal(JSON.stringify(evangelResourceAfterQuestion.payload).includes('CATALOG_APPROVED'), false);
   const evangelQuestionReplay = await call(env, '/api/app/evangelization/questions', {
     method: 'POST',
     token: buyer.token,

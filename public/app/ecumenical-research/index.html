@@ -90,6 +90,14 @@
       </label>
       <button class="button" type="submit">Publish source</button>
     </form>
+    <form id="ecumenical-source-recorded-read-form" class="panel">
+      <h2>Read a stored ecumenical source</h2>
+      <p>Owner only. Reads the stored published source. The source, slug, and title stay hidden. The source stays verified. Traditions are not ranked or merged.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored source</button>
+    </form>
     <form id="source-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

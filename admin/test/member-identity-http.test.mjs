@@ -762,6 +762,183 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded formation plan is read after the plan POST', async () => {
+  const {env} = await fixture();
+  const planTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM formation_plans`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'opln-boot-0001', handle: 'opln-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'opln-login-001', handle: 'opln-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'opln-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const topic = await call(env, '/api/app/ocia/topics', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'opln-top-00001',
+      public_slug: 'sandbox-plan-topic',
+      title: 'Sandbox plan topic',
+      summary: 'Sandbox summary stays hidden',
+      sources_summary: 'Sandbox sources',
+      accessibility_formats: 'Sandbox formats'
+    }
+  });
+  assert.equal(topic.response.status, 201);
+  const topicId = topic.payload.topic_id;
+  const body = {
+    request_id: 'opln-art-http1',
+    title: 'Sandbox plan',
+    language_preference: 'en',
+    accessibility_needs: 'Sandbox access',
+    interests: [topicId]
+  };
+  const hebrew = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'opln-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const yiddish = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'opln-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const photo = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'opln-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const missing = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'opln-mis-00001', interests: ['missing-topic-01']}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await planTotal(), 0);
+  const interest = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'opln-int-00001', interests: ['short']}
+  });
+  assert.equal(interest.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const language = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'opln-lng-00001', language_preference: 'EN'}
+  });
+  assert.equal(language.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'opln-buyer-001', handle: 'opln-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'opln-blogin-001', handle: 'opln-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'opln-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'opln-buyer-002', title: 'Buyer plan'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await planTotal(), 1);
+  const created = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await planTotal(), 2);
+  const replay = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await planTotal(), 2);
+  const changedTitle = await call(env, '/api/app/ocia/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed plan'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await planTotal(), 2);
+  const buyerRead = await call(env, '/api/app/ocia/plans/recorded?request_id=opln-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ocia/plans/recorded?request_id=opln-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ocia/plans/recorded?request_id=opln-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ocia/plans/recorded?request_id=opln-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.automatic_enrollment, false);
+  assert.equal(read.payload.cross_parish_sharing, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ocia-pln-'), false);
+  assert.equal(hidden.includes('ocia-top-'), false);
+  assert.equal(hidden.includes('Sandbox plan'), false);
+  assert.equal(hidden.includes('Buyer plan'), false);
+  assert.equal(hidden.includes('sandbox-plan-topic'), false);
+  const command = await call(env, '/api/app/ocia/plans/command?request_id=opln-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.automatic_enrollment, false);
+  assert.equal(command.payload.cross_parish_sharing, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox plan'), false);
+});
+
 test('recorded OCIA program is read after the program POST', async () => {
   const {env} = await fixture();
   const programTotal = async () => Number((await env.DB.prepare(

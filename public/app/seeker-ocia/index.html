@@ -138,6 +138,14 @@
       </label>
       <button class="button" type="submit">Create plan</button>
     </form>
+    <form id="ocia-plan-recorded-read-form" class="panel">
+      <h2>Read a stored formation plan</h2>
+      <p>Owner only. Reads the stored active plan. The plan, title, and interests stay hidden. Enrollment is not automatic. The plan is not shared across parishes. No file was uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored plan</button>
+    </form>
     <form id="plan-command-read-form" class="panel">
       <h2>Read a plan command</h2>
       <p>Owner only. Reads a sandbox formation plan that was already recorded. A program stays off this read. A cleared plan stays off this read. The plan list stays a list. The plan, title, owner, and interests stay hidden. This active plan is not a program and it is not a cleared plan. Enrollment is not automatic. Parishes are not shared. Faith is not inferred. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid.</p>

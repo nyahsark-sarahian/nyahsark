@@ -305,6 +305,27 @@ document.getElementById('program-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('ocia-plan-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/plans/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored formation plan read. The plan, title, and interests stay hidden. Enrollment is not automatic. The plan is not shared across parishes. No file was uploaded.'
+        : (payload?.error || 'The stored formation plan could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('plan-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -2245,6 +2245,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (failed.template_code && selectedNotice?.template_code && selectedNotice.template_code !== failed.template_code) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (failed.safe_copy && selectedNotice?.safe_copy && selectedNotice.safe_copy !== failed.safe_copy) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'notice';
         phase = 'success';
         status = 'Notice delivery failed. Safe copy only. No live email was sent.';

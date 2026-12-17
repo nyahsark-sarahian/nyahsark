@@ -869,6 +869,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/abilities': ['GET', 'POST'],
       '/api/app/artisan/ability': ['GET'],
       '/api/app/artisan/instructions': ['GET', 'POST'],
+      '/api/app/artisan/instructions/recorded': ['GET'],
       '/api/app/artisan/instruction': ['GET'],
       '/api/app/artisan/assessments/submit': ['POST'],
       '/api/app/artisan/assessments/submit/command': ['GET'],
@@ -8808,6 +8809,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?assessment_id=${encodeURIComponent(assessmentId)}`;
   }
   if (url.pathname === '/api/app/artisan/instructions/publish/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/instructions/recorded') {
     if (method !== 'GET') return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

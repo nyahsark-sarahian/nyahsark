@@ -489,6 +489,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Sacred music work command read | Sacred music work command read | FamilyTies HTTP 1/1 |
 | Sacred music plan command read | Sacred music plan command read | FamilyTies HTTP 1/1 |
 | Sacred music resource command read | Sacred music resource command read | FamilyTies HTTP 1/1 |
+| Sacred music ensemble command read | Sacred music ensemble command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

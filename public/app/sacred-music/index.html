@@ -152,6 +152,13 @@
       </label>
       <button class="button" type="submit">Open ensemble</button>
     </form>
+    <form id="ensemble-command-read-form" class="panel">
+      <label>Ensemble request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read ensemble command</button>
+      <p class="form-note">The ensemble, the slug, and the title stay hidden. Choir rosters are never public. A later rehearsal does not change this command.</p>
+    </form>
     <form id="rehearsal-form" class="panel" hidden>
       <h2>Schedule a rehearsal</h2>
       <p>Owner-only. Preparation is never scored. Live email is not sent.</p>

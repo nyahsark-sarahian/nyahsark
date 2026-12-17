@@ -462,6 +462,7 @@
 | Sacred music work command read | Sacred music work command read | LOCAL_TESTED |
 | Sacred music plan command read | Sacred music plan command read | LOCAL_TESTED |
 | Sacred music resource command read | Sacred music resource command read | LOCAL_TESTED |
+| Sacred music ensemble command read | Sacred music ensemble command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

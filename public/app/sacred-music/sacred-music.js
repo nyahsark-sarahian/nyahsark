@@ -270,6 +270,27 @@ document.getElementById('resource-form')?.addEventListener('submit', async (even
   }, 'resource-result', 'Creating resource…', 'The resource could not be created.', showResource, 'resource_id');
 });
 
+document.getElementById('ensemble-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const ensembleRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/ensembles/command?request_id=${encodeURIComponent(ensembleRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('ensemble-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Ensemble command read. The title stays hidden. Choir rosters are never public. A later rehearsal does not change this command.'
+        : (payload?.error || 'The ensemble command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('ensemble-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

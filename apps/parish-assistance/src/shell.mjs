@@ -1752,6 +1752,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (cancelled.starts_at != null && appointment?.starts_at != null && Number(appointment.starts_at) !== Number(cancelled.starts_at)) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (cancelled.ends_at != null && appointment?.ends_at != null && Number(appointment.ends_at) !== Number(cancelled.ends_at)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = `${appointment.contact_mode} appointment is ${appointment.state}. No live email.`;

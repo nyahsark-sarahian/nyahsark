@@ -980,6 +980,9 @@ export function createRosaryShell({session, client} = {}) {
         if (saved?.quiet_hours_end != null && reminders?.quiet_hours_end != null && Number(reminders.quiet_hours_end) !== Number(saved.quiet_hours_end)) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (saved?.channel != null && reminders?.channel != null && reminders.channel !== saved.channel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminderCadence = reminders.cadence || reminderCadence;
         route = 'reminder';
         phase = 'success';

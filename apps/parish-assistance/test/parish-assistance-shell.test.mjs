@@ -2581,6 +2581,141 @@ test('Parish assignment, appointment, and status saves show loading then error',
   assert.equal(openedEvent.selectedStatusEvent.aid_promised, false);
 });
 
+test('Parish assistance completion event list refuses a different from-status', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'ASSIGNED',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          appointments: [],
+          status_events: [{
+            event_id: 'status-event-bbbbbbbb',
+            to_status: 'COMPLETED',
+            from_status: 'SCHEDULED',
+            actor_subject: 'member-aaaaaaaa',
+            note: 'Human minister recorded completion. No availability promise.'
+          }]
+        };
+      },
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          faith_scope: 'CATHOLIC',
+          actor_subject: 'member-aaaaaaaa',
+          note: 'Human minister recorded completion. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          faith_scope: 'CATHOLIC',
+          actor_subject: 'member-aaaaaaaa',
+          note: 'Human minister recorded completion. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  await shell.openNotices('req-aaaaaaaa');
+  const completed = shell.completeRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await completed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance completion event list keeps the request when the from-status is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'ASSIGNED',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          appointments: [],
+          status_events: [{
+            event_id: 'status-event-bbbbbbbb',
+            to_status: 'COMPLETED',
+            actor_subject: 'member-aaaaaaaa',
+            note: 'Human minister recorded completion. No availability promise.'
+          }]
+        };
+      },
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          faith_scope: 'CATHOLIC',
+          actor_subject: 'member-aaaaaaaa',
+          note: 'Human minister recorded completion. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          faith_scope: 'CATHOLIC',
+          actor_subject: 'member-aaaaaaaa',
+          note: 'Human minister recorded completion. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  await shell.openNotices('req-aaaaaaaa');
+  const done = await shell.completeRequest();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request completed/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance completion event list refuses a different actor', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

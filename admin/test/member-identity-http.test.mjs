@@ -762,6 +762,186 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan time entry is read after the time POST', async () => {
+  const {env} = await fixture();
+  const timeTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_time_entries`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'tim-boot-00001', handle: 'tim-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tim-login-0001', handle: 'tim-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tim-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tim-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const body = {
+    request_id: 'tim-art-http01',
+    started_at: 1700000000,
+    ended_at: 1700003600,
+    break_seconds: 0,
+    note: 'Sandbox time'
+  };
+  const hebrew = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tim-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await timeTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tim-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await timeTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tim-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await timeTotal(), 0);
+  const badStart = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tim-start-0001', started_at: -1}
+  });
+  assert.equal(badStart.response.status, 400);
+  assert.equal(await timeTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'tim-buyer-0001', handle: 'tim-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tim-blogin-001', handle: 'tim-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'tim-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tim-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await timeTotal(), 0);
+  const created = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await timeTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await timeTotal(), 1);
+  const changedNote = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, note: 'Changed time'}
+  });
+  assert.equal(changedNote.response.status, 409);
+  assert.equal(await timeTotal(), 1);
+  const overlap = await call(env, '/api/app/artisan/times', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tim-over-00001', started_at: 1700001000, ended_at: 1700004000}
+  });
+  assert.equal(overlap.response.status, 409);
+  assert.equal(await timeTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/times/recorded?request_id=tim-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/times/recorded?request_id=tim-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/times/recorded?request_id=tim-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/times/recorded?request_id=tim-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/times/recorded?request_id=tim-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.break_seconds, 0);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'tim-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, participant_id, note, status, break_seconds, started_at, ended_at
+     FROM artisan_time_entries`
+  ).first();
+  assert.equal(stored.status, 'DRAFT');
+  assert.equal(stored.note, 'Sandbox time');
+  assert.equal(Number(stored.break_seconds), 0);
+  assert.equal(Number(stored.started_at), 1700000000);
+  assert.equal(Number(stored.ended_at), 1700003600);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.participant_id), false);
+  assert.equal(text.includes(stored.note), false);
+  assert.equal(text.includes('artisan-time-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('1700000000'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/times?request_id=tim-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'DRAFT');
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.note), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+});
+
 test('recorded artisan assignment offer is read after the assignment POST', async () => {
   const {env} = await fixture();
   const offerTotal = async () => Number((await env.DB.prepare(

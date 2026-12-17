@@ -1405,6 +1405,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/assignments/owner-help/command',
   '/api/app/artisan/assignments/owner-decision',
   '/api/app/artisan/times',
+  '/api/app/artisan/times/recorded',
   '/api/app/artisan/submissions',
   '/api/app/artisan/submissions/queue',
   '/api/app/artisan/submission',
@@ -2456,6 +2457,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/assignments/owner-decision',
   '/api/app/artisan/time',
   '/api/app/artisan/times',
+  '/api/app/artisan/times/recorded',
   '/api/app/artisan/submissions',
   '/api/app/artisan/submissions/queue',
   '/api/app/artisan/helps',
@@ -19114,6 +19116,53 @@ async function dispatchMember(request, env, url) {
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/times/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT t.status, t.break_seconds
+       FROM artisan_time_entries t
+       JOIN artisan_time_commands c
+         ON c.action='CREATE'
+        AND c.request_id=?
+        AND c.time_entry_id=t.id
+       WHERE t.status='DRAFT'
+         AND t.break_seconds=0
+         AND t.ended_at IS NOT NULL`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'DRAFT'
+      || Number(rows[0].break_seconds) !== 0
+    ) {
+      throw new HttpError(404, 'Time entry not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'DRAFT',
+      break_seconds: 0,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/times') {
     if (url.searchParams.has('request_id')) {
       const requestId = url.searchParams.get('request_id');
@@ -19169,6 +19218,9 @@ async function dispatchMember(request, env, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.storefront || body?.storefront_key || body?.photo || body?.file || body?.object_key) {
+      throw new HttpError(400, 'Storefront, photos, and files stay off');
+    }
     const result = await createMemberArtisanTimeEntry(env.DB, principal, {
       requestId: body.request_id,
       assignmentId: body.assignment_id,

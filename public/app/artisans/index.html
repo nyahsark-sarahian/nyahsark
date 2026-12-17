@@ -158,6 +158,14 @@
       <h2>Time-entry list</h2>
       <p id="time-list-copy" data-surface-copy>No time entries are listed yet.</p>
     </section>
+    <form id="time-recorded-read-form" class="panel">
+      <h2>Read a stored time entry</h2>
+      <p>Owner only. Reads the stored draft. The time entry, participant, and note stay hidden. Nothing is marked paid.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored time entry</button>
+    </form>
     <form id="time-command-read-form" class="panel">
       <h2>Read a time-entry command</h2>
       <p>Owner only. Reads a sandbox time entry that was already recorded. A correction and a submission stay off this read. The time entry, participant, assignment, and note stay hidden. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred and no email is sent. The time-entry list stays in place.</p>

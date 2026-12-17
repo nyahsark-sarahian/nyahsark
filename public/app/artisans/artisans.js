@@ -1955,6 +1955,27 @@ async function openHelp(helpId) {
   );
 }
 
+document.getElementById('time-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/times/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('time-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored time entry read. The time entry, participant, and note stay hidden. Nothing was marked paid.'
+        : (payload?.error || 'The stored time entry could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('time-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

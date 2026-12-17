@@ -908,6 +908,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /artifact-form/);
   assert.match(artisan, /artifact-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts/);
+  assert.match(artisan, /rights-command-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/artifacts\/rights-clear\/command\?request_id=/);
+  assert.match(artisan, /The artifact command stays pending/);
   assert.match(artisan, /rights-clear-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/rights-clear/);
   assert.match(artisan, /publication-draft-form/);
@@ -2138,6 +2141,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-artisan-catalog-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/catalog-approve?request_id=http-artisan-catalog-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/catalog-approve'), env)).status, 404);
+  const rightsCommand = await proxyPublicRequest(
+    request('/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001'),
+    env
+  );
+  assert.equal(rightsCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/rights-clear/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rights-clear-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(
     request('/api/app/artisan/artifacts/rights-clear', {
       method: 'POST',

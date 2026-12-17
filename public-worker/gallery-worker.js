@@ -740,6 +740,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/artifacts/publications/approve': ['GET', 'POST'],
       '/api/app/artisan/artifacts/publications/catalog-approve': ['GET', 'POST'],
       '/api/app/artisan/artifacts/rights-clear': ['POST'],
+      '/api/app/artisan/artifacts/rights-clear/command': ['GET'],
       '/api/app/artisan/review': ['GET'],
       '/api/app/artisan/assignment': ['GET'],
       '/api/app/artisan/time': ['GET'],
@@ -2501,6 +2502,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/tv/rooms/recording-preview' && method === 'GET') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/artifacts/rights-clear/command') {
+    if (method !== 'GET') return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

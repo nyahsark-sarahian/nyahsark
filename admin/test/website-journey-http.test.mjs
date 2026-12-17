@@ -15019,6 +15019,81 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...rightsBody, artifact_id: otherRightsArtifact.artifact_id}
   })).response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_catalog_bridge_commands WHERE request_id='http-rights-clear-0001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM artisan_catalog_bridge_commands WHERE request_id='http-artisan-artf-0001'`
+  ).first()).action, 'CREATE_ARTIFACT');
+  for (const refusedRights of [
+    'http-rights-clear-miss',
+    'http-rights-clear-hebr',
+    'http-rights-clear-pay',
+    'http-rights-clear-mail'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM artisan_catalog_bridge_commands WHERE request_id=?'
+    ).bind(refusedRights).first()).n, 0);
+  }
+  const rightsCommandPath = '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001';
+  assert.equal((await call(env, rightsCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, rightsCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-artisan-artf-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts?request_id=http-rights-clear-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications?request_id=http-rights-clear-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/rights-clear/command?request_id=http-rights-clear-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const rightsCommand = await call(env, rightsCommandPath, {token: ownerToken});
+  assert.equal(rightsCommand.response.status, 200);
+  assert.equal(rightsCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(rightsCommand.payload.found, true);
+  assert.equal(rightsCommand.payload.action, 'CLEAR_RIGHTS');
+  assert.equal(rightsCommand.payload.rights_status, 'CLEARED');
+  assert.equal(rightsCommand.payload.consent_status, 'ITEM_SPECIFIC');
+  assert.equal(rightsCommand.payload.disability_exposed, false);
+  assert.equal(rightsCommand.payload.catalog_published, false);
+  assert.equal(rightsCommand.payload.faith_inferred, false);
+  assert.equal(rightsCommand.payload.payment_executed, false);
+  assert.equal(rightsCommand.payload.mark_paid, false);
+  assert.equal(rightsCommand.payload.emergency_dispatch, false);
+  assert.equal(rightsCommand.payload.artifact_id, undefined);
+  assert.equal(rightsCommand.payload.content_hash, undefined);
+  assert.equal(rightsCommand.payload.status, undefined);
+  const rightsText = JSON.stringify(rightsCommand.payload);
+  const storedRights = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM artisan_catalog_bridge_commands WHERE request_id='http-rights-clear-0001'`
+  ).first()).result_json);
+  assert.equal(storedRights.catalog_published ?? null, null);
+  assert.equal(storedRights.account_subject ?? null, null);
+  assert.equal(storedRights.public_title ?? null, null);
+  assert.equal(rightsText.includes(storedRights.content_hash), false);
+  assert.equal(rightsText.includes(storedRights.artifact_id), false);
+  assert.equal(rightsText.includes('HTTP practice panel'), false);
+  assert.equal(rightsText.includes('PENDING'), false);
+  assert.equal(rightsText.includes('CREATE_ARTIFACT'), false);
+  assert.equal(rightsText.includes('CATALOG_APPROVED'), false);
+  assert.equal(rightsText.includes('PUBLISHED'), false);
+  assert.equal(rightsText.includes('HEBREW'), false);
+  assert.equal(rightsText.includes('Yiddish'), false);
+  const rightsCommandAgain = await call(env, rightsCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(rightsCommandAgain.payload), rightsText);
+  const artifactAfterRightsCommand = await call(env, '/api/app/artisan/artifacts?request_id=http-artisan-artf-0001', {token: ownerToken});
+  assert.equal(artifactAfterRightsCommand.response.status, 200);
+  assert.equal(artifactAfterRightsCommand.payload.found, true);
+  assert.equal(artifactAfterRightsCommand.payload.rights_status, 'PENDING');
+  assert.equal(artifactAfterRightsCommand.payload.consent_status, 'NONE');
+  assert.equal(artifactAfterRightsCommand.payload.catalog_unassigned, true);
+  assert.equal(artifactAfterRightsCommand.payload.catalog_published, false);
+  assert.equal(JSON.stringify(artifactAfterRightsCommand.payload).includes('CLEARED'), false);
+  assert.equal(JSON.stringify(artifactAfterRightsCommand.payload).includes('ITEM_SPECIFIC'), false);
+  assert.equal(JSON.stringify(artifactAfterRightsCommand.payload).includes('CLEAR_RIGHTS'), false);
+  assert.equal(JSON.stringify(artifactAfterRightsCommand.payload).includes('HTTP practice panel'), false);
   const draftBody = {
     request_id: 'http-artisan-pub-0001',
     artifact_id: rightsArtifact.artifact_id,

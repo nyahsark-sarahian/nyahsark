@@ -1815,6 +1815,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(manuscriptPages, /page-command-read-form/);
   assert.match(manuscriptPages, /transcription-command-read-form/);
   assert.match(manuscriptPages, /verify-command-read-form/);
+  assert.match(manuscriptPages, /translation-command-read-form/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/works/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/work/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/pages/);
@@ -7907,6 +7908,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?report_id=fac-rpt-report-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/report?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/reports?foo=1', {method: 'POST'}), env)).status, 404);
+  const manuscriptTranslationCommand = await proxyPublicRequest(request('/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001'), env);
+  assert.equal(manuscriptTranslationCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/translations/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-mss-tl-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/translations/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/translations?request_id=http-mss-tl-000000001'), env)).status, 404);
   const manuscriptVerifyCommand = await proxyPublicRequest(request('/api/app/manuscript-transcription/verify/command?request_id=http-mss-vr-000000001'), env);
   assert.equal(manuscriptVerifyCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/verify/command');

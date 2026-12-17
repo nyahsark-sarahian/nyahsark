@@ -48917,6 +48917,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       human_reviewed: true
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-tl-000000002').first()).n, 0);
   const manuscriptTranslationHttp = await call(env, '/api/app/manuscript-transcription/translations', {
     method: 'POST',
     token: ownerToken,
@@ -48947,6 +48950,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(manuscriptTranslationReplay.response.status, 200);
   assert.equal(manuscriptTranslationReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-tl-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/manuscript-transcription/translation?translation_id=${manuscriptTranslationHttp.payload.translation_id}`,
@@ -49044,6 +49050,106 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(manuscriptPageAfterVerify.payload).includes('VERIFY_TRANSCRIPTION'), false);
   assert.equal(JSON.stringify(manuscriptPageAfterVerify.payload).includes('VERIFIED'), false);
   assert.equal(JSON.stringify(manuscriptPageAfterVerify.payload).includes('In nomine'), false);
+  const manuscriptTranslationStored = await env.DB.prepare(
+    'SELECT action, result_json FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-tl-000000001').first();
+  const manuscriptTranslationPrior = JSON.parse(manuscriptTranslationStored.result_json);
+  assert.equal(manuscriptTranslationStored.action, 'CREATE_TRANSLATION');
+  assert.equal(manuscriptTranslationPrior.status, 'REVIEWED');
+  assert.equal(manuscriptTranslationPrior.illegible_claim, false);
+  assert.equal(manuscriptTranslationPrior.human_reviewed, true);
+  assert.equal(manuscriptTranslationPrior.translation_id, manuscriptTranslationHttp.payload.translation_id);
+  assert.equal(manuscriptTranslationPrior.transcription_id, manuscriptTranscriptionHttp.payload.transcription_id);
+  assert.equal(manuscriptTranslationPrior.language_label, 'English');
+  assert.equal(manuscriptTranslationPrior.translation_text, undefined);
+  assert.equal(manuscriptTranslationPrior.uncertainty_note, undefined);
+  assert.equal(manuscriptTranslationPrior.diplomatic_text, undefined);
+  assert.equal(typeof manuscriptTranslationPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-vr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/verify/command?request_id=http-mss-tl-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/transcriptions/command?request_id=http-mss-tl-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations?request_id=http-mss-tl-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translation?request_id=http-mss-tl-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readManuscriptTranslationCommand = await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001', {token: ownerToken});
+  assert.equal(readManuscriptTranslationCommand.response.status, 200);
+  assert.equal(readManuscriptTranslationCommand.payload.found, true);
+  assert.equal(readManuscriptTranslationCommand.payload.action, 'CREATE_TRANSLATION');
+  assert.equal(readManuscriptTranslationCommand.payload.status, 'REVIEWED');
+  assert.equal(readManuscriptTranslationCommand.payload.illegible_claim, false);
+  assert.equal(readManuscriptTranslationCommand.payload.human_reviewed, true);
+  assert.equal(readManuscriptTranslationCommand.payload.machine_suggestion_only, false);
+  assert.equal(readManuscriptTranslationCommand.payload.source_altered, false);
+  assert.equal(readManuscriptTranslationCommand.payload.vault_bytes, false);
+  assert.equal(readManuscriptTranslationCommand.payload.emergency_dispatch, false);
+  assert.equal(readManuscriptTranslationCommand.payload.language_label, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.translation_text, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.uncertainty_note, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.translation_id, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.transcription_id, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.diplomatic_text, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.content_hash, undefined);
+  assert.equal(readManuscriptTranslationCommand.payload.legal_copy, undefined);
+  assert.equal(readManuscriptTranslationCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenManuscriptTranslation = JSON.stringify(readManuscriptTranslationCommand.payload);
+  assert.equal(hiddenManuscriptTranslation.includes(manuscriptTranslationPrior.translation_id), false);
+  assert.equal(hiddenManuscriptTranslation.includes(manuscriptTranslationPrior.transcription_id), false);
+  assert.equal(hiddenManuscriptTranslation.includes(manuscriptTranslationPrior.content_hash), false);
+  assert.equal(hiddenManuscriptTranslation.includes('English'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('In the name of the Lord'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('Literal'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('In nomine'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('Ligature'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('VERIFY_TRANSCRIPTION'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('VERIFIED'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('RECORD_TRANSCRIPTION'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('DRAFT'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('CAPTURE_PAGE'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('CAPTURED'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('4444'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('sRGB'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('1:1'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('QC'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('INGEST'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('1890'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('Demo codex'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('legal advice'), false);
+  assert.equal(hiddenManuscriptTranslation.includes('emergency dispatch'), false);
+  assert.equal(readManuscriptTranslationCommand.payload.status === 'VERIFIED', false);
+  assert.equal(readManuscriptTranslationCommand.payload.action === 'VERIFY_TRANSCRIPTION', false);
+  assert.equal(readManuscriptTranslationCommand.payload.illegible_claim === true, false);
+  const manuscriptTranslationAgain = await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(manuscriptTranslationAgain.payload), JSON.stringify(readManuscriptTranslationCommand.payload));
+  const manuscriptVerifyAfterTranslation = await call(env, '/api/app/manuscript-transcription/verify/command?request_id=http-mss-vr-000000001', {token: ownerToken});
+  assert.equal(manuscriptVerifyAfterTranslation.payload.action, 'VERIFY_TRANSCRIPTION');
+  assert.equal(manuscriptVerifyAfterTranslation.payload.status, 'VERIFIED');
+  assert.equal(manuscriptVerifyAfterTranslation.payload.human_verified, true);
+  assert.equal(manuscriptVerifyAfterTranslation.payload.diplomatic_text, undefined);
+  assert.equal(JSON.stringify(manuscriptVerifyAfterTranslation.payload).includes('CREATE_TRANSLATION'), false);
+  assert.equal(JSON.stringify(manuscriptVerifyAfterTranslation.payload).includes('REVIEWED'), false);
+  assert.equal(JSON.stringify(manuscriptVerifyAfterTranslation.payload).includes('English'), false);
+  assert.equal(JSON.stringify(manuscriptVerifyAfterTranslation.payload).includes('In the name of the Lord'), false);
+  assert.equal(JSON.stringify(manuscriptVerifyAfterTranslation.payload).includes('In nomine'), false);
+  const manuscriptTranscriptionAfterTranslation = await call(env, '/api/app/manuscript-transcription/transcriptions/command?request_id=http-mss-tr-000000001', {token: ownerToken});
+  assert.equal(manuscriptTranscriptionAfterTranslation.payload.action, 'RECORD_TRANSCRIPTION');
+  assert.equal(manuscriptTranscriptionAfterTranslation.payload.status, 'DRAFT');
+  assert.equal(manuscriptTranscriptionAfterTranslation.payload.machine_suggestion_only, true);
+  assert.equal(manuscriptTranscriptionAfterTranslation.payload.human_verified, false);
+  assert.equal(manuscriptTranscriptionAfterTranslation.payload.diplomatic_text, undefined);
+  assert.equal(JSON.stringify(manuscriptTranscriptionAfterTranslation.payload).includes('CREATE_TRANSLATION'), false);
+  assert.equal(JSON.stringify(manuscriptTranscriptionAfterTranslation.payload).includes('REVIEWED'), false);
+  assert.equal(JSON.stringify(manuscriptTranscriptionAfterTranslation.payload).includes('English'), false);
   assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
     method: 'POST',
     token: ownerToken,

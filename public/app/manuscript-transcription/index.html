@@ -116,6 +116,13 @@
       <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
       <button class="button" type="submit">Create translation</button>
     </form>
+    <form id="translation-command-read-form" class="panel">
+      <label>Translation request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read translation command</button>
+      <p class="form-note">The translation text stays hidden. The verified command stays verified.</p>
+    </form>
     <section id="transcription-list" class="panel" data-state="empty">
       <h2>Transcriptions</h2>
       <p id="transcription-list-copy" data-surface-copy>No transcriptions are listed. Machine text is suggestion-only.</p>

@@ -240,6 +240,27 @@ document.getElementById('verify-form')?.addEventListener('submit', async (event)
   'transcription_id');
 });
 
+document.getElementById('translation-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const translationRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/manuscript-transcription/translations/command?request_id=${encodeURIComponent(translationRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('translation-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Translation command read. The translation text stays hidden. The verified command stays verified.'
+        : (payload?.error || 'The translation command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('translation-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

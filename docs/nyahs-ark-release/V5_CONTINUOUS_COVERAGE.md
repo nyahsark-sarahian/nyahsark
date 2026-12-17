@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Volunteer application read | Volunteer application read | LOCAL_TESTED |
 | Volunteer training read | Volunteer training read | LOCAL_TESTED |
 | Toolkit support read | Toolkit support read | LOCAL_TESTED |
 | Toolkit guide read | Toolkit guide read | LOCAL_TESTED |

@@ -192,6 +192,27 @@ async function loadVolunteer() {
   if (query.get('notification_id')) await showNotification(query.get('notification_id'));
 }
 
+document.getElementById('volunteer-application-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/volunteer/applications/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('application-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored volunteer application read. The application, parish, and role stay hidden. Safeguarding is not guaranteed. No employment decision is made. No background check is adjudicated. No file is uploaded.'
+        : (payload?.error || 'The stored volunteer application could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('application-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -56,6 +56,13 @@
       </label>
       <button class="button" type="submit">Publish norm</button>
     </form>
+    <form id="norm-command-read-form" class="panel">
+      <label>Norm request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read norm command</button>
+      <p class="form-note">The norm, the slug, the title, the celebration, the rite, the jurisdiction, the edition, and the authority stay hidden. Jurisdiction is never chosen silently. A later passage does not change this command.</p>
+    </form>
     <section id="norm-list" class="panel" data-state="empty">
       <h2>Norms</h2>
       <p id="norm-list-copy" data-surface-copy>No verified liturgical norms are listed. Jurisdiction is never chosen silently.</p>

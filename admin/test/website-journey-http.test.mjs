@@ -41246,6 +41246,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       authority_label: 'USCCB demo'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-nrm-000000002').first(), null);
   const liturgyNormHttp = await call(env, '/api/app/liturgical-rubrics/norms', {
     method: 'POST',
     token: ownerToken,
@@ -41278,6 +41281,119 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(liturgyNormReplay.response.status, 200);
   assert.equal(liturgyNormReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-nrm-000000001').first()).n, 1);
+  const liturgyNormStored = await env.DB.prepare(
+    'SELECT action, result_json FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-nrm-000000001').first();
+  const liturgyNormPrior = JSON.parse(liturgyNormStored.result_json);
+  assert.equal(liturgyNormStored.action, 'PUBLISH_NORM');
+  assert.equal(liturgyNormPrior.status, 'VERIFIED');
+  assert.equal(liturgyNormPrior.effective_status, 'EFFECTIVE');
+  assert.equal(liturgyNormPrior.faith_scope, 'CATHOLIC');
+  assert.equal(liturgyNormPrior.norm_id, liturgyNormHttp.payload.norm_id);
+  assert.equal(liturgyNormPrior.public_slug, 'girm-http');
+  assert.equal(liturgyNormPrior.title, 'GIRM HTTP excerpt');
+  assert.equal(liturgyNormPrior.celebration_label, 'Sunday Mass');
+  assert.equal(liturgyNormPrior.rite_label, 'Roman Rite');
+  assert.equal(liturgyNormPrior.jurisdiction_label, 'United States');
+  assert.equal(liturgyNormPrior.edition_label, '2011');
+  assert.equal(liturgyNormPrior.authority_label, 'USCCB demo');
+  assert.equal(typeof liturgyNormPrior.content_hash, 'string');
+  assert.equal(liturgyNormPrior.silent_jurisdiction, undefined);
+  assert.equal(liturgyNormPrior.validity_guaranteed, undefined);
+  assert.equal(liturgyNormPrior.sacrament_validity, undefined);
+  assert.equal(liturgyNormPrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-hom-pkt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/packets/command?request_id=http-lit-nrm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms?request_id=http-lit-nrm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norm?request_id=http-lit-nrm-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLiturgyNormCommand = await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001', {token: ownerToken});
+  assert.equal(readLiturgyNormCommand.response.status, 200);
+  assert.equal(readLiturgyNormCommand.payload.found, true);
+  assert.equal(readLiturgyNormCommand.payload.action, 'PUBLISH_NORM');
+  assert.equal(readLiturgyNormCommand.payload.status, 'VERIFIED');
+  assert.equal(readLiturgyNormCommand.payload.effective_status, 'EFFECTIVE');
+  assert.equal(readLiturgyNormCommand.payload.silent_jurisdiction, false);
+  assert.equal(readLiturgyNormCommand.payload.validity_guaranteed, false);
+  assert.equal(readLiturgyNormCommand.payload.sacrament_validity, false);
+  assert.equal(readLiturgyNormCommand.payload.is_finding, false);
+  assert.equal(readLiturgyNormCommand.payload.legal_advice, false);
+  assert.equal(readLiturgyNormCommand.payload.outcome_predicted, false);
+  assert.equal(readLiturgyNormCommand.payload.faith_inferred, false);
+  assert.equal(readLiturgyNormCommand.payload.ai_final_conclusion, false);
+  assert.equal(readLiturgyNormCommand.payload.file_uploaded, false);
+  assert.equal(readLiturgyNormCommand.payload.suitability_scored, false);
+  assert.equal(readLiturgyNormCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readLiturgyNormCommand.payload.legal_guarantee, false);
+  assert.equal(readLiturgyNormCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readLiturgyNormCommand.payload.eligibility_implied, false);
+  assert.equal(readLiturgyNormCommand.payload.confession_content, false);
+  assert.equal(readLiturgyNormCommand.payload.autonomous, false);
+  assert.equal(readLiturgyNormCommand.payload.autonomous_theology, false);
+  assert.equal(readLiturgyNormCommand.payload.teaching_authority, false);
+  assert.equal(readLiturgyNormCommand.payload.canonical_outcome, false);
+  assert.equal(readLiturgyNormCommand.payload.live_email, false);
+  assert.equal(readLiturgyNormCommand.payload.live_email_sent, false);
+  assert.equal(readLiturgyNormCommand.payload.email_sent, false);
+  assert.equal(readLiturgyNormCommand.payload.internal_notes_exposed, false);
+  assert.equal(readLiturgyNormCommand.payload.public, false);
+  assert.equal(readLiturgyNormCommand.payload.photo_attached, false);
+  assert.equal(readLiturgyNormCommand.payload.payment_executed, false);
+  assert.equal(readLiturgyNormCommand.payload.live_payment, false);
+  assert.equal(readLiturgyNormCommand.payload.catalog_published, false);
+  assert.equal(readLiturgyNormCommand.payload.theology_decided, false);
+  assert.equal(readLiturgyNormCommand.payload.mark_paid, false);
+  assert.equal(readLiturgyNormCommand.payload.emergency_dispatch, false);
+  assert.equal(readLiturgyNormCommand.payload.identity_verified, false);
+  assert.equal(readLiturgyNormCommand.payload.kyc_live, false);
+  assert.equal(readLiturgyNormCommand.payload.payments_enabled, false);
+  assert.equal(readLiturgyNormCommand.payload.live_storage, false);
+  assert.equal(readLiturgyNormCommand.payload.money_moved, false);
+  assert.equal(readLiturgyNormCommand.payload.can_publish, false);
+  assert.equal(readLiturgyNormCommand.payload.binding_determination, false);
+  assert.equal(readLiturgyNormCommand.payload.norm_id, undefined);
+  assert.equal(readLiturgyNormCommand.payload.public_slug, undefined);
+  assert.equal(readLiturgyNormCommand.payload.title, undefined);
+  assert.equal(readLiturgyNormCommand.payload.celebration_label, undefined);
+  assert.equal(readLiturgyNormCommand.payload.rite_label, undefined);
+  assert.equal(readLiturgyNormCommand.payload.jurisdiction_label, undefined);
+  assert.equal(readLiturgyNormCommand.payload.edition_label, undefined);
+  assert.equal(readLiturgyNormCommand.payload.authority_label, undefined);
+  assert.equal(readLiturgyNormCommand.payload.content_hash, undefined);
+  assert.equal(readLiturgyNormCommand.payload.legal_copy, undefined);
+  assert.equal(readLiturgyNormCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenLiturgyNorm = JSON.stringify(readLiturgyNormCommand.payload);
+  assert.equal(hiddenLiturgyNorm.includes(liturgyNormPrior.norm_id), false);
+  assert.equal(hiddenLiturgyNorm.includes(liturgyNormPrior.content_hash), false);
+  assert.equal(hiddenLiturgyNorm.includes('girm-http'), false);
+  assert.equal(hiddenLiturgyNorm.includes('GIRM'), false);
+  assert.equal(hiddenLiturgyNorm.includes('Sunday'), false);
+  assert.equal(hiddenLiturgyNorm.includes('Roman'), false);
+  assert.equal(hiddenLiturgyNorm.includes('United States'), false);
+  assert.equal(hiddenLiturgyNorm.includes('2011'), false);
+  assert.equal(hiddenLiturgyNorm.includes('USCCB'), false);
+  assert.equal(hiddenLiturgyNorm.includes('ADD_RUBRIC_PASSAGE'), false);
+  assert.equal(hiddenLiturgyNorm.includes('ACTIVE'), false);
+  assert.equal(hiddenLiturgyNorm.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenLiturgyNorm.includes('CREATE_PACKET'), false);
+  assert.equal(readLiturgyNormCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readLiturgyNormCommand.payload.status === 'ACTIVE', false);
+  assert.equal(readLiturgyNormCommand.payload.silent_jurisdiction === true, false);
+  const liturgyNormAfterReplay = await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(liturgyNormAfterReplay.payload), JSON.stringify(readLiturgyNormCommand.payload));
   const liturgyNormGet = await call(
     env,
     `/api/app/liturgical-rubrics/norm?norm_id=${liturgyNormHttp.payload.norm_id}`,
@@ -41297,6 +41413,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(liturgyPassageHttp.response.status, 201);
+  const liturgyNormAfterPassage = await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001', {token: ownerToken});
+  assert.equal(liturgyNormAfterPassage.response.status, 200);
+  assert.equal(liturgyNormAfterPassage.payload.action, 'PUBLISH_NORM');
+  assert.equal(liturgyNormAfterPassage.payload.status, 'VERIFIED');
+  assert.equal(liturgyNormAfterPassage.payload.effective_status, 'EFFECTIVE');
+  assert.equal(liturgyNormAfterPassage.payload.silent_jurisdiction, false);
+  assert.equal(JSON.stringify(liturgyNormAfterPassage.payload).includes('ADD_RUBRIC_PASSAGE'), false);
+  assert.equal(JSON.stringify(liturgyNormAfterPassage.payload).includes('n. 43'), false);
+  assert.equal(JSON.stringify(liturgyNormAfterPassage.payload).includes('kneel'), false);
+  assert.equal(JSON.stringify(liturgyNormAfterPassage.payload).includes('CATALOG_APPROVED'), false);
   const liturgyPassageGet = await call(
     env,
     `/api/app/liturgical-rubrics/passage?passage_id=${liturgyPassageHttp.payload.passage_id}`,

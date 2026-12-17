@@ -1681,6 +1681,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(homilyPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(homilyPages), false);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norms/);
+  assert.match(liturgyPages, /norm-command-read-form/);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norm/);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/search/);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/applicability/);
@@ -7268,6 +7269,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?edition_id=hom-edt-edition-0000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/edition?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions?foo=1', {method: 'POST'}), env)).status, 404);
+  const liturgyNormCommand = await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001'), env);
+  assert.equal(liturgyNormCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/norms/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-lit-nrm-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms?request_id=http-lit-nrm-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norm?request_id=http-lit-nrm-000000001'), env)).status, 404);
   const liturgyListProxy = await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms'), env);
   assert.equal(liturgyListProxy.status, 200);
   const liturgyNormRow = await proxyPublicRequest(

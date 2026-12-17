@@ -145,6 +145,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('edition-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const editionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/editions/command?request_id=${encodeURIComponent(editionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('edition-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Edition command read. The title stays hidden. Scripture is not invented. A later passage does not change this command.'
+        : (payload?.error || 'The edition command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('edition-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

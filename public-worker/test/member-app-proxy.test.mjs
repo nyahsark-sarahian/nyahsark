@@ -1663,6 +1663,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(canonPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(canonPages), false);
   assert.match(homilyPages, /\/api\/app\/homily-research\/editions/);
+  assert.match(homilyPages, /edition-command-read-form/);
   assert.match(homilyPages, /\/api\/app\/homily-research\/edition/);
   assert.match(homilyPages, /\/api\/app\/homily-research\/scripture-search/);
   assert.match(homilyPages, /\/api\/app\/homily-research\/patristics-search/);
@@ -7156,6 +7157,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?source_id=can-src-source-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/source?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/sources?foo=1', {method: 'POST'}), env)).status, 404);
+  const homilyEditionCommand = await proxyPublicRequest(request('/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001'), env);
+  assert.equal(homilyEditionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/editions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-hom-edt-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions?request_id=http-hom-edt-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/edition?request_id=http-hom-edt-000000001'), env)).status, 404);
   const homilyListProxy = await proxyPublicRequest(request('/api/app/homily-research/editions'), env);
   assert.equal(homilyListProxy.status, 200);
   const homilyEditionRow = await proxyPublicRequest(

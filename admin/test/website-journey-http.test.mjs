@@ -40131,6 +40131,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       language_tag: 'en'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-edt-000000002').first(), null);
   const editionHttp = await call(env, '/api/app/homily-research/editions', {
     method: 'POST',
     token: ownerToken,
@@ -40155,6 +40158,103 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(editionReplay.response.status, 200);
   assert.equal(editionReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-edt-000000001').first()).n, 1);
+  const homilyEditionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-edt-000000001').first();
+  const homilyEditionPrior = JSON.parse(homilyEditionStored.result_json);
+  assert.equal(homilyEditionStored.action, 'PUBLISH_EDITION');
+  assert.equal(homilyEditionPrior.status, 'AUTHORIZED');
+  assert.equal(homilyEditionPrior.faith_scope, 'CATHOLIC');
+  assert.equal(homilyEditionPrior.edition_id, editionHttp.payload.edition_id);
+  assert.equal(homilyEditionPrior.public_slug, 'nabre-http');
+  assert.equal(homilyEditionPrior.title, 'NABRE HTTP');
+  assert.equal(homilyEditionPrior.language_tag, 'en');
+  assert.equal(typeof homilyEditionPrior.content_hash, 'string');
+  assert.equal(homilyEditionPrior.invented_or_conflated, undefined);
+  assert.equal(homilyEditionPrior.faith_inferred, undefined);
+  assert.equal(homilyEditionPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-can-dsp-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/dispose/command?request_id=http-hom-edt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/editions?request_id=http-hom-edt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/edition?request_id=http-hom-edt-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHomilyEditionCommand = await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001', {token: ownerToken});
+  assert.equal(readHomilyEditionCommand.response.status, 200);
+  assert.equal(readHomilyEditionCommand.payload.found, true);
+  assert.equal(readHomilyEditionCommand.payload.action, 'PUBLISH_EDITION');
+  assert.equal(readHomilyEditionCommand.payload.status, 'AUTHORIZED');
+  assert.equal(readHomilyEditionCommand.payload.language_tag, 'en');
+  assert.equal(readHomilyEditionCommand.payload.invented_or_conflated, false);
+  assert.equal(readHomilyEditionCommand.payload.is_finding, false);
+  assert.equal(readHomilyEditionCommand.payload.legal_advice, false);
+  assert.equal(readHomilyEditionCommand.payload.outcome_predicted, false);
+  assert.equal(readHomilyEditionCommand.payload.faith_inferred, false);
+  assert.equal(readHomilyEditionCommand.payload.ai_final_conclusion, false);
+  assert.equal(readHomilyEditionCommand.payload.file_uploaded, false);
+  assert.equal(readHomilyEditionCommand.payload.suitability_scored, false);
+  assert.equal(readHomilyEditionCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readHomilyEditionCommand.payload.legal_guarantee, false);
+  assert.equal(readHomilyEditionCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHomilyEditionCommand.payload.eligibility_implied, false);
+  assert.equal(readHomilyEditionCommand.payload.confession_content, false);
+  assert.equal(readHomilyEditionCommand.payload.autonomous, false);
+  assert.equal(readHomilyEditionCommand.payload.autonomous_theology, false);
+  assert.equal(readHomilyEditionCommand.payload.teaching_authority, false);
+  assert.equal(readHomilyEditionCommand.payload.canonical_outcome, false);
+  assert.equal(readHomilyEditionCommand.payload.live_email, false);
+  assert.equal(readHomilyEditionCommand.payload.live_email_sent, false);
+  assert.equal(readHomilyEditionCommand.payload.email_sent, false);
+  assert.equal(readHomilyEditionCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHomilyEditionCommand.payload.public, false);
+  assert.equal(readHomilyEditionCommand.payload.photo_attached, false);
+  assert.equal(readHomilyEditionCommand.payload.payment_executed, false);
+  assert.equal(readHomilyEditionCommand.payload.live_payment, false);
+  assert.equal(readHomilyEditionCommand.payload.catalog_published, false);
+  assert.equal(readHomilyEditionCommand.payload.theology_decided, false);
+  assert.equal(readHomilyEditionCommand.payload.mark_paid, false);
+  assert.equal(readHomilyEditionCommand.payload.emergency_dispatch, false);
+  assert.equal(readHomilyEditionCommand.payload.identity_verified, false);
+  assert.equal(readHomilyEditionCommand.payload.kyc_live, false);
+  assert.equal(readHomilyEditionCommand.payload.payments_enabled, false);
+  assert.equal(readHomilyEditionCommand.payload.live_storage, false);
+  assert.equal(readHomilyEditionCommand.payload.money_moved, false);
+  assert.equal(readHomilyEditionCommand.payload.can_publish, false);
+  assert.equal(readHomilyEditionCommand.payload.binding_determination, false);
+  assert.equal(readHomilyEditionCommand.payload.edition_id, undefined);
+  assert.equal(readHomilyEditionCommand.payload.public_slug, undefined);
+  assert.equal(readHomilyEditionCommand.payload.title, undefined);
+  assert.equal(readHomilyEditionCommand.payload.content_hash, undefined);
+  assert.equal(readHomilyEditionCommand.payload.legal_copy, undefined);
+  assert.equal(readHomilyEditionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHomilyEdition = JSON.stringify(readHomilyEditionCommand.payload);
+  assert.equal(hiddenHomilyEdition.includes(homilyEditionPrior.edition_id), false);
+  assert.equal(hiddenHomilyEdition.includes(homilyEditionPrior.content_hash), false);
+  assert.equal(hiddenHomilyEdition.includes('nabre-http'), false);
+  assert.equal(hiddenHomilyEdition.includes('NABRE HTTP'), false);
+  assert.equal(hiddenHomilyEdition.includes('ADD_SCRIPTURE_PASSAGE'), false);
+  assert.equal(hiddenHomilyEdition.includes('Jn 1:1'), false);
+  assert.equal(hiddenHomilyEdition.includes('Christmas Day'), false);
+  assert.equal(hiddenHomilyEdition.includes('In the beginning'), false);
+  assert.equal(hiddenHomilyEdition.includes('ACTIVE'), false);
+  assert.equal(hiddenHomilyEdition.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenHomilyEdition.includes('Invented text'), false);
+  assert.equal(readHomilyEditionCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readHomilyEditionCommand.payload.invented_or_conflated === true, false);
+  const homilyEditionAfterReplay = await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(homilyEditionAfterReplay.payload), JSON.stringify(readHomilyEditionCommand.payload));
   const editionGet = await call(
     env,
     `/api/app/homily-research/edition?edition_id=${editionHttp.payload.edition_id}`,
@@ -40174,6 +40274,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       invented_or_conflated: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-scp-000000002').first(), null);
   const scriptureHttp = await call(env, '/api/app/homily-research/passages', {
     method: 'POST',
     token: ownerToken,
@@ -40187,6 +40290,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(scriptureHttp.response.status, 201);
+  const homilyEditionAfterPassage = await call(env, '/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001', {token: ownerToken});
+  assert.equal(homilyEditionAfterPassage.response.status, 200);
+  assert.equal(homilyEditionAfterPassage.payload.action, 'PUBLISH_EDITION');
+  assert.equal(homilyEditionAfterPassage.payload.status, 'AUTHORIZED');
+  assert.equal(homilyEditionAfterPassage.payload.language_tag, 'en');
+  assert.equal(homilyEditionAfterPassage.payload.invented_or_conflated, false);
+  assert.equal(JSON.stringify(homilyEditionAfterPassage.payload).includes('ADD_SCRIPTURE_PASSAGE'), false);
+  assert.equal(JSON.stringify(homilyEditionAfterPassage.payload).includes('Jn 1:1'), false);
+  assert.equal(JSON.stringify(homilyEditionAfterPassage.payload).includes('Christmas Day'), false);
+  assert.equal(JSON.stringify(homilyEditionAfterPassage.payload).includes('In the beginning'), false);
+  assert.equal(JSON.stringify(homilyEditionAfterPassage.payload).includes('ACTIVE'), false);
   const scriptureGet = await call(
     env,
     `/api/app/homily-research/passage?passage_id=${scriptureHttp.payload.passage_id}`,

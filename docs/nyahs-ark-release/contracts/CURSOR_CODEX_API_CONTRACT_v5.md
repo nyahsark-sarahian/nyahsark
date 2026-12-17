@@ -415,6 +415,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Canon matter command read | `GET /api/app/canon-law/matters/command?request_id=` | LOCAL_TESTED |
 | Canon flag command read | `GET /api/app/canon-law/flags/command?request_id=` | LOCAL_TESTED |
 | Canon disposition command read | `GET /api/app/canon-law/dispose/command?request_id=` | LOCAL_TESTED |
+| Homily edition command read | `GET /api/app/homily-research/editions/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

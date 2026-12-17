@@ -44,6 +44,13 @@
       </label>
       <button class="button" type="submit">Publish edition</button>
     </form>
+    <form id="edition-command-read-form" class="panel">
+      <label>Edition request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read edition command</button>
+      <p class="form-note">The edition, the slug, and the title stay hidden. This authorized edition does not invent Scripture. A later passage does not change this command.</p>
+    </form>
     <section id="edition-list" class="panel" data-state="empty">
       <h2>Editions</h2>
       <p id="edition-list-copy" data-surface-copy>No authorized Scripture editions are listed. Scripture is never invented.</p>

@@ -762,6 +762,276 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded knowledge contribution is read after the contribution POST', async () => {
+  const {env} = await fixture();
+  const contributionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM knowledge_contributions`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'kcon-boot-0001', handle: 'kcon-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'kcon-login-001', handle: 'kcon-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-heb-00001',
+      institute_id: 'missing-institute-1',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await contributionTotal(), 0);
+  const yiddish = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-yid-00001',
+      institute_id: 'missing-institute-1',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await contributionTotal(), 0);
+  const photo = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-photo-001',
+      institute_id: 'missing-institute-1',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const autonomous = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-aut-00001',
+      institute_id: 'missing-institute-1',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1',
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const selfPublish = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-pub-00001',
+      institute_id: 'missing-institute-1',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1',
+      self_publish: true
+    }
+  });
+  assert.equal(selfPublish.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const shortInstitute = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-iid-00001',
+      institute_id: 'short',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1'
+    }
+  });
+  assert.equal(shortInstitute.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const institute = await call(env, '/api/app/institute-knowledge/institutes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-ins-00001',
+      public_slug: 'sandbox-contribution-institute',
+      name: 'Sandbox contribution institute',
+      community_label: 'Sandbox community'
+    }
+  });
+  assert.equal(institute.response.status, 201);
+  const instituteRow = await env.DB.prepare(
+    `SELECT id FROM religious_institutes WHERE public_slug=?`
+  ).bind('sandbox-contribution-institute').first();
+  const missingInstitute = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-mis-00001',
+      institute_id: 'missing-institute-1',
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: 'v1'
+    }
+  });
+  assert.equal(missingInstitute.response.status, 404);
+  assert.equal(await contributionTotal(), 0);
+  const blankTitle = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-ttl-00001',
+      institute_id: instituteRow.id,
+      title: '',
+      summary: 'Sandbox summary',
+      consent_version: 'v1'
+    }
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const blankSummary = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-sum-00001',
+      institute_id: instituteRow.id,
+      title: 'Sandbox contribution',
+      summary: '',
+      consent_version: 'v1'
+    }
+  });
+  assert.equal(blankSummary.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const blankConsent = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'kcon-csv-00001',
+      institute_id: instituteRow.id,
+      title: 'Sandbox contribution',
+      summary: 'Sandbox summary',
+      consent_version: ''
+    }
+  });
+  assert.equal(blankConsent.response.status, 400);
+  assert.equal(await contributionTotal(), 0);
+  const body = {
+    request_id: 'kcon-art-http1',
+    institute_id: instituteRow.id,
+    title: 'Sandbox contribution',
+    summary: 'Sandbox summary',
+    consent_version: 'v1'
+  };
+  const created = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await contributionTotal(), 1);
+  const replay = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await contributionTotal(), 1);
+  const changedTitle = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed contribution'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await contributionTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'kcon-buyer-001', handle: 'kcon-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'kcon-blogin-001', handle: 'kcon-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'kcon-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/institute-knowledge/contributions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'kcon-buyer-002', title: 'Buyer contribution stays hidden', summary: 'Buyer summary stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await contributionTotal(), 2);
+  const buyerRead = await call(env, '/api/app/institute-knowledge/contributions/recorded?request_id=kcon-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/institute-knowledge/contributions/recorded?request_id=kcon-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/institute-knowledge/contributions/recorded?request_id=kcon-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/institute-knowledge/contributions/recorded?request_id=kcon-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'QUARANTINED');
+  assert.equal(read.payload.self_published, false);
+  assert.equal(read.payload.consent_version, 'v1');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rik-dep-'), false);
+  assert.equal(hidden.includes('rik-ins-'), false);
+  assert.equal(hidden.includes('Sandbox contribution'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  const command = await call(env, '/api/app/institute-knowledge/contributions/command?request_id=kcon-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'QUARANTINED');
+  assert.equal(command.payload.self_published, false);
+  assert.equal(command.payload.consent_version, 'v1');
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox contribution'), false);
+});
+
 test('recorded archive record is read after the record POST', async () => {
   const {env} = await fixture();
   const recordTotal = async () => Number((await env.DB.prepare(

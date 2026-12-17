@@ -1786,6 +1786,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /archive-record-recorded-read-form/);
   assert.match(institute, /record-command-read-form/);
   assert.match(institute, /restricted-record-command-read-form/);
+  assert.match(institute, /knowledge-contribution-recorded-read-form/);
   assert.match(institute, /contribution-command-read-form/);
   assert.match(institute, /preservation-recorded-read-form/);
   assert.match(institute, /preservation-command-read-form/);
@@ -7592,6 +7593,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(contributions.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/contributions');
   assert.equal(new URL(observed.url).search, '');
+  const contributionRecord = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/contributions/recorded?request_id=kcon-art-http1'),
+    env
+  );
+  assert.equal(contributionRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/contributions/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=kcon-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/contributions/recorded?request_id=kcon-art-http1&foo=1'), env)).status, 404);
   const contributionCommand = await proxyPublicRequest(request('/api/app/institute-knowledge/contributions/command?request_id=http-rik-dep-000000001'), env);
   assert.equal(contributionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/contributions/command');

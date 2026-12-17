@@ -189,6 +189,14 @@
       </label>
       <button class="button" type="submit">Submit contribution</button>
     </form>
+    <form id="knowledge-contribution-recorded-read-form" class="panel">
+      <h2>Read a stored knowledge contribution</h2>
+      <p>Owner only. Reads the stored quarantined contribution. The contribution, title, and summary stay hidden. The contribution does not publish itself.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored contribution</button>
+    </form>
     <form id="contribution-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

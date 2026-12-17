@@ -463,6 +463,27 @@ document.getElementById('term-form')?.addEventListener('submit', async (event) =
   }, 'license-result', 'Recording term…', 'The term could not be recorded.', loadArchiveRights, showLicense, 'license_id');
 });
 
+document.getElementById('check-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const checkRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/checks/command?request_id=${encodeURIComponent(checkRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('check-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Use-check command read. The proposed use and the cited terms stay hidden. The recorded term command stays recorded and allowed. A legal guarantee is not given.'
+        : (payload?.error || 'The use-check command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('check-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

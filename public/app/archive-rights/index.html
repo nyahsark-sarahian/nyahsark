@@ -287,6 +287,13 @@
       </label>
       <button class="button" type="submit">Run check</button>
     </form>
+    <form id="check-command-read-form" class="panel">
+      <label>Use-check request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read use-check command</button>
+      <p class="form-note">The proposed use and the cited terms stay hidden. This recorded check is not the recorded term. The recorded term command stays recorded and allowed. A legal guarantee is not given.</p>
+    </form>
     <section id="check-list" class="panel" data-state="empty">
       <h2>Use checks</h2>
       <p id="check-list-copy" data-surface-copy>No use checks are listed. Use checks never provide a legal guarantee.</p>

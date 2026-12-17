@@ -392,6 +392,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Archive rights decision command read | `GET /api/app/archive-rights/decide/command?request_id=` | LOCAL_TESTED |
 | Archive rights license command read | `GET /api/app/archive-rights/licenses/command?request_id=` | LOCAL_TESTED |
 | Archive rights term command read | `GET /api/app/archive-rights/terms/command?request_id=` | LOCAL_TESTED |
+| Archive rights use-check command read | `GET /api/app/archive-rights/checks/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

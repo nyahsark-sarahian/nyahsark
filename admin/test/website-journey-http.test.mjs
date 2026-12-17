@@ -36273,6 +36273,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       legal_guarantee: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-chk-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/archive-rights/checks', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rgt-chk-000000003',
+      license_id: rightsLicenseHttp.payload.license_id,
+      proposed_use_summary: 'Exhibit a facsimile once.'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-chk-000000003').first(), null);
   const rightsCheckHttp = await call(env, '/api/app/archive-rights/checks', {
     method: 'POST',
     token: ownerToken,
@@ -36293,6 +36308,108 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(termCommandAfterCheck.payload).includes('RUN_USE_CHECK'), false);
   assert.equal(JSON.stringify(termCommandAfterCheck.payload).includes('Exhibit a facsimile once.'), false);
   assert.equal(JSON.stringify(termCommandAfterCheck.payload).includes('ACTIVE'), false);
+  const rightsCheckStored = await env.DB.prepare(
+    'SELECT action, result_json FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-chk-000000001').first();
+  const rightsCheckPrior = JSON.parse(rightsCheckStored.result_json);
+  assert.equal(rightsCheckStored.action, 'RUN_USE_CHECK');
+  assert.equal(rightsCheckPrior.status, 'RECORDED');
+  assert.equal(rightsCheckPrior.result_status, 'ALLOWED');
+  assert.equal(rightsCheckPrior.legal_guarantee, false);
+  assert.equal(rightsCheckPrior.faith_scope, 'CATHOLIC');
+  assert.equal(rightsCheckPrior.use_check_id, rightsCheckHttp.payload.use_check_id);
+  assert.equal(rightsCheckPrior.license_id, rightsLicenseHttp.payload.license_id);
+  assert.equal(rightsCheckPrior.proposed_use_summary, 'Exhibit a facsimile once.');
+  assert.equal(typeof rightsCheckPrior.cited_terms_summary, 'string');
+  assert.equal(typeof rightsCheckPrior.content_hash, 'string');
+  assert.equal(rightsCheckPrior.legal_ownership_claimed, undefined);
+  assert.equal(rightsCheckPrior.confession_content, undefined);
+  assert.equal(rightsCheckPrior.eligibility_implied, undefined);
+  assert.equal(rightsCheckPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-trm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/terms/command?request_id=http-rgt-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks?request_id=http-rgt-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/check?request_id=http-rgt-chk-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readRightsCheckCommand = await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001', {token: ownerToken});
+  assert.equal(readRightsCheckCommand.response.status, 200);
+  assert.equal(readRightsCheckCommand.payload.found, true);
+  assert.equal(readRightsCheckCommand.payload.action, 'RUN_USE_CHECK');
+  assert.equal(readRightsCheckCommand.payload.status, 'RECORDED');
+  assert.equal(readRightsCheckCommand.payload.result_status, 'ALLOWED');
+  assert.equal(readRightsCheckCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readRightsCheckCommand.payload.legal_guarantee, false);
+  assert.equal(readRightsCheckCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRightsCheckCommand.payload.eligibility_implied, false);
+  assert.equal(readRightsCheckCommand.payload.confession_content, false);
+  assert.equal(readRightsCheckCommand.payload.autonomous, false);
+  assert.equal(readRightsCheckCommand.payload.autonomous_theology, false);
+  assert.equal(readRightsCheckCommand.payload.teaching_authority, false);
+  assert.equal(readRightsCheckCommand.payload.canonical_outcome, false);
+  assert.equal(readRightsCheckCommand.payload.live_email, false);
+  assert.equal(readRightsCheckCommand.payload.live_email_sent, false);
+  assert.equal(readRightsCheckCommand.payload.internal_notes_exposed, false);
+  assert.equal(readRightsCheckCommand.payload.public, false);
+  assert.equal(readRightsCheckCommand.payload.faith_inferred, false);
+  assert.equal(readRightsCheckCommand.payload.photo_attached, false);
+  assert.equal(readRightsCheckCommand.payload.payment_executed, false);
+  assert.equal(readRightsCheckCommand.payload.catalog_published, false);
+  assert.equal(readRightsCheckCommand.payload.theology_decided, false);
+  assert.equal(readRightsCheckCommand.payload.mark_paid, false);
+  assert.equal(readRightsCheckCommand.payload.emergency_dispatch, false);
+  assert.equal(readRightsCheckCommand.payload.identity_verified, false);
+  assert.equal(readRightsCheckCommand.payload.kyc_live, false);
+  assert.equal(readRightsCheckCommand.payload.payments_enabled, false);
+  assert.equal(readRightsCheckCommand.payload.file_uploaded, false);
+  assert.equal(readRightsCheckCommand.payload.live_storage, false);
+  assert.equal(readRightsCheckCommand.payload.money_moved, false);
+  assert.equal(readRightsCheckCommand.payload.can_publish, false);
+  assert.equal(readRightsCheckCommand.payload.binding_determination, false);
+  assert.equal(readRightsCheckCommand.payload.use_check_id, undefined);
+  assert.equal(readRightsCheckCommand.payload.license_id, undefined);
+  assert.equal(readRightsCheckCommand.payload.proposed_use_summary, undefined);
+  assert.equal(readRightsCheckCommand.payload.cited_terms_summary, undefined);
+  assert.equal(readRightsCheckCommand.payload.content_hash, undefined);
+  assert.equal(readRightsCheckCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenRightsCheck = JSON.stringify(readRightsCheckCommand.payload);
+  assert.equal(typeof rightsCheckPrior.use_check_id, 'string');
+  assert.equal(typeof rightsCheckPrior.license_id, 'string');
+  assert.equal(typeof rightsCheckPrior.cited_terms_summary, 'string');
+  assert.equal(hiddenRightsCheck.includes(rightsCheckPrior.use_check_id), false);
+  assert.equal(hiddenRightsCheck.includes(rightsCheckPrior.license_id), false);
+  assert.equal(hiddenRightsCheck.includes(rightsCheckPrior.cited_terms_summary), false);
+  assert.equal(hiddenRightsCheck.includes(rightsCheckPrior.content_hash), false);
+  assert.equal(hiddenRightsCheck.includes('Exhibit a facsimile once.'), false);
+  assert.equal(hiddenRightsCheck.includes('One-time parish exhibit of a facsimile.'), false);
+  assert.equal(hiddenRightsCheck.includes('Clause 1.a'), false);
+  assert.equal(hiddenRightsCheck.includes('ADD_LICENSE_TERM'), false);
+  assert.equal(hiddenRightsCheck.includes('REGISTER_LICENSE'), false);
+  assert.equal(hiddenRightsCheck.includes('ACTIVE'), false);
+  assert.equal(hiddenRightsCheck.includes('GRANTED'), false);
+  assert.equal(hiddenRightsCheck.includes('SUBMITTED'), false);
+  assert.equal(hiddenRightsCheck.includes('CATALOG_APPROVED'), false);
+  assert.equal(readRightsCheckCommand.payload.status === 'ACTIVE', false);
+  assert.equal(readRightsCheckCommand.payload.status === 'GRANTED', false);
+  assert.equal(readRightsCheckCommand.payload.status === 'SUBMITTED', false);
+  assert.equal(readRightsCheckCommand.payload.result_status === 'CATALOG_APPROVED', false);
+  const termCommandAfterCheckRead = await call(env, '/api/app/archive-rights/terms/command?request_id=http-rgt-trm-000000001', {token: ownerToken});
+  assert.equal(termCommandAfterCheckRead.response.status, 200);
+  assert.equal(termCommandAfterCheckRead.payload.action, 'ADD_LICENSE_TERM');
+  assert.equal(termCommandAfterCheckRead.payload.status, 'RECORDED');
+  assert.equal(termCommandAfterCheckRead.payload.restriction_class, 'ALLOWED');
+  assert.equal(JSON.stringify(termCommandAfterCheckRead.payload).includes('RUN_USE_CHECK'), false);
+  assert.equal(JSON.stringify(termCommandAfterCheckRead.payload).includes('Exhibit a facsimile once.'), false);
   const rightsCheckGet = await call(
     env,
     `/api/app/archive-rights/check?use_check_id=${rightsCheckHttp.payload.use_check_id}`,

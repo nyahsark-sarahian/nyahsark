@@ -1590,6 +1590,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /decide-command-read-form/);
   assert.match(rights, /license-command-read-form/);
   assert.match(rights, /term-command-read-form/);
+  assert.match(rights, /check-command-read-form/);
   assert.match(rights, /\/api\/app\/archive-rights\/works/);
   assert.match(rights, /\/api\/app\/archive-rights\/work/);
   assert.match(rights, /\/api\/app\/archive-rights\/assertions/);
@@ -6792,6 +6793,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(rightsTermRow.status, 200);
   assert.equal(new URL(observed.url).search, '?term_id=rgt-trm-term-00000000001');
+  const rightsCheckCommand = await proxyPublicRequest(request('/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001'), env);
+  assert.equal(rightsCheckCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/checks/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rgt-chk-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/checks/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/checks?request_id=http-rgt-chk-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/check?request_id=http-rgt-chk-000000001'), env)).status, 404);
   const rightsCheckRow = await proxyPublicRequest(
     request('/api/app/archive-rights/check?use_check_id=rgt-chk-check-0000000001'),
     env

@@ -157,6 +157,14 @@
       <label>Provider event key <input name="provider_event_key" maxlength="80" required></label>
       <button class="button light" type="submit">Record provider event</button>
     </form>
+    <form id="control-event-command-read-form" class="panel">
+      <h2>Read a provider event command</h2>
+      <p>Owner only. Reads a sandbox provider event that was already recorded. The reservation and the provider key stay hidden. No carrier is called and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read event command</button>
+    </form>
     <form id="control-recovery-form" class="panel" hidden>
       <h2>Recovery</h2>
       <p>Cancellation releases stock. Failed shipment records no invented tracking.</p>

@@ -683,6 +683,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /control-event-command-read-form/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/event\/command\?request_id=/);
+  assert.match(cart, /The reservation and the provider key stay hidden/);
   assert.match(cart, /control-quote-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/quote\/command\?request_id=/);
   assert.match(cart, /The configuration label and the SKU stay hidden/);
@@ -3613,6 +3616,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartQuotePost.status, 200);
+  const cartEventCommand = await proxyPublicRequest(
+    request('/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout'),
+    env
+  );
+  assert.equal(cartEventCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/event/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cctrl-event-timeout');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&foo=1'), env)).status, 404);
   const cartEventPost = await proxyPublicRequest(request('/api/app/cart/controls/event', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

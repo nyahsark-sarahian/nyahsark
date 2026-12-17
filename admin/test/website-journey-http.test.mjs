@@ -665,6 +665,38 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(reserveAfterQuote.response.status, 200);
   assert.equal(reserveAfterQuote.payload.action, 'RESERVE');
   assert.equal(reserveAfterQuote.payload.status, 'ACTIVE');
+  assert.equal((await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-cctrl-event-maker',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'TIMEOUT',
+      provider_event_key: 'http-prov-timeout-maker'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-event-hebr',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'TIMEOUT',
+      provider_event_key: 'http-prov-timeout-hebr1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-event-pay',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'TIMEOUT',
+      provider_event_key: 'http-prov-timeout-pay01',
+      live_payment_executed: true
+    }
+  })).response.status, 400);
   const timeout = await call(env, '/api/app/cart/controls/event', {
     method: 'POST',
     token: buyer.token,
@@ -677,6 +709,78 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(timeout.response.status, 201);
   assert.equal(timeout.payload.live_payment_executed, false);
+  const eventReplay = await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-event-timeout',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'TIMEOUT',
+      provider_event_key: 'http-prov-timeout-0001'
+    }
+  });
+  assert.equal(eventReplay.response.status, 200);
+  assert.equal(eventReplay.payload.idempotent, true);
+  const eventChanged = await call(env, '/api/app/cart/controls/event', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-event-timeout',
+      reservation_id: reserved.payload.reservation_id,
+      kind: 'DUPLICATE',
+      provider_event_key: 'http-prov-timeout-0001'
+    }
+  });
+  assert.equal(eventChanged.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-event-timeout'`
+  ).first()).n, 1);
+  for (const refusedEvent of ['http-cctrl-event-maker', 'http-cctrl-event-hebr', 'http-cctrl-event-pay']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id=?'
+    ).bind(refusedEvent).first()).n, 0);
+  }
+  const eventCommandPath = '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout';
+  assert.equal((await call(env, eventCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, eventCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-quote-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout&photo=1', {token: ownerToken})).response.status, 400);
+  const eventCommand = await call(env, eventCommandPath, {token: ownerToken});
+  assert.equal(eventCommand.response.status, 200);
+  assert.equal(eventCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(eventCommand.payload.found, true);
+  assert.equal(eventCommand.payload.action, 'PROVIDER_EVENT');
+  assert.equal(eventCommand.payload.kind, 'TIMEOUT');
+  assert.equal(eventCommand.payload.reservation_status, 'ACTIVE');
+  assert.equal(eventCommand.payload.live_payment_executed, false);
+  assert.equal(eventCommand.payload.live_carrier_tracking, false);
+  assert.equal(eventCommand.payload.tracking_invented, false);
+  assert.equal(eventCommand.payload.payment_executed, false);
+  assert.equal(eventCommand.payload.mark_paid, false);
+  assert.equal(eventCommand.payload.reservation_id, undefined);
+  assert.equal(eventCommand.payload.provider_event_key, undefined);
+  const eventText = JSON.stringify(eventCommand.payload);
+  const storedEvent = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_cart_control_commands WHERE request_id='http-cctrl-event-timeout'`
+  ).first()).result_json);
+  assert.equal(eventText.includes(storedEvent.reservation_id), false);
+  assert.equal(eventText.includes(storedEvent.provider_event_key), false);
+  assert.equal(eventText.includes('http-prov-timeout-0001'), false);
+  assert.equal(eventText.includes('HEBREW_JEWISH'), false);
+  assert.equal(eventText.includes('Yiddish'), false);
+  const eventCommandAgain = await call(env, eventCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(eventCommandAgain.payload), eventText);
+  const quoteAfterEvent = await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001', {token: ownerToken});
+  assert.equal(quoteAfterEvent.response.status, 200);
+  assert.equal(quoteAfterEvent.payload.action, 'QUOTE');
+  assert.equal(quoteAfterEvent.payload.total_cents, 12300);
   const cancelled = await call(env, '/api/app/cart/controls/recovery', {
     method: 'POST',
     token: buyer.token,
@@ -717,6 +821,14 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     }
   });
   assert.equal(outOfOrder.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-event-ooo'`
+  ).first()).n, 0);
+  const eventAfterRelease = await call(env, '/api/app/cart/controls/event/command?request_id=http-cctrl-event-timeout', {token: ownerToken});
+  assert.equal(eventAfterRelease.response.status, 200);
+  assert.equal(eventAfterRelease.payload.action, 'PROVIDER_EVENT');
+  assert.equal(eventAfterRelease.payload.kind, 'TIMEOUT');
+  assert.equal(eventAfterRelease.payload.reservation_status, 'ACTIVE');
   const reservedAgain = await call(env, '/api/app/cart/controls/reserve', {
     method: 'POST',
     token: buyer.token,

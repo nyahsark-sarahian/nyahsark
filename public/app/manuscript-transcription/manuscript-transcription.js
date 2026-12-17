@@ -207,6 +207,27 @@ document.getElementById('transcription-form')?.addEventListener('submit', async 
   'transcription_id');
 });
 
+document.getElementById('verify-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const verifyRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/manuscript-transcription/verify/command?request_id=${encodeURIComponent(verifyRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('transcription-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Verify command read. Diplomatic text stays hidden. The draft transcription command stays a draft.'
+        : (payload?.error || 'The verify command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('verify-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -100,6 +100,13 @@
       <label>Transcription id <input name="transcription_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Verify transcription</button>
     </form>
+    <form id="verify-command-read-form" class="panel">
+      <label>Verify request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read verify command</button>
+      <p class="form-note">Diplomatic text stays hidden. The draft transcription command stays a draft.</p>
+    </form>
     <form id="translation-form" class="panel" hidden>
       <h2>Create a translation</h2>
       <p>Owner-only. Human review is required. Illegible claims are refused.</p>

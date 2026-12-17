@@ -39026,6 +39026,82 @@ test('Offertory preference reload refuses dropped anonymity', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory parish removal list refuses a different account', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', parish_id: 'parish-aaaaaaaa', saved: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-other', items: []};
+      }
+    }
+  });
+  const removed = shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await removed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 1);
+});
+
+test('Offertory parish removal home refuses a different account', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', parish_id: 'parish-aaaaaaaa', saved: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-other', home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', items: []};
+      }
+    }
+  });
+  const removed = shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await removed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 0);
+});
+
+test('Offertory parish removal keeps a parish when the account is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        return {items: [{parish_id: 'parish-other'}]};
+      }
+    }
+  });
+  const done = await shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Saved parish removed/i);
+});
+
 test('Offertory preference save refuses a canonical home parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

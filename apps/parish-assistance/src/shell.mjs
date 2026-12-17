@@ -688,6 +688,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.actor_subject && cancelledEvent?.actor_subject && cancelledEvent.actor_subject !== recorded.actor_subject) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        if (recorded.from_status && cancelledEvent?.from_status && cancelledEvent.from_status !== recorded.from_status) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         const eventId = String(recorded.event_id || cancelledEvent?.event_id || '').trim();
         if (eventId && typeof client.getStatusEvent === 'function') {
           selectedStatusEvent = await client.getStatusEvent(eventId);

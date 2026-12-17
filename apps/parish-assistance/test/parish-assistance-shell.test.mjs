@@ -10988,6 +10988,131 @@ test('Parish assistance triage save refuses live email on the write', async () =
   assert.equal(reads, 0);
 });
 
+test('Parish assistance cancel event list refuses a different from-status', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          note: 'Requester cancelled before assignment. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'CANCELLED',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          status_events: [{
+            event_id: 'status-event-bbbbbbbb',
+            to_status: 'CANCELLED',
+            from_status: 'ASSIGNED',
+            note: 'Requester cancelled before assignment. No availability promise.'
+          }]
+        };
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          note: 'Requester cancelled before assignment. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance cancel event list keeps the cancellation when the from-status is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          note: 'Requester cancelled before assignment. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'CANCELLED',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          status_events: [{
+            event_id: 'status-event-bbbbbbbb',
+            to_status: 'CANCELLED',
+            note: 'Requester cancelled before assignment. No availability promise.'
+          }]
+        };
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          note: 'Requester cancelled before assignment. No availability promise.',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  const done = await shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance cancel event list refuses a different actor', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

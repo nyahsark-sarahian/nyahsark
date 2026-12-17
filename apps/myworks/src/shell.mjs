@@ -1655,6 +1655,9 @@ export function createMyWorksShell({
         if (withdrawn.title && listedTestimony?.title && listedTestimony.title !== withdrawn.title) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (withdrawn.speaker_role && listedTestimony?.speaker_role && listedTestimony.speaker_role !== withdrawn.speaker_role) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'testimony';
         phase = 'success';
         status = 'Testimony withdrawn for this account. Not dispatched.';

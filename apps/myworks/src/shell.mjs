@@ -1999,6 +1999,9 @@ export function createMyWorksShell({
         if (created.fund_id && listedCharity?.fund_id && listedCharity.fund_id !== created.fund_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.donor_reference && listedCharity?.donor_reference && listedCharity.donor_reference !== created.donor_reference) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedCharity = rejectCharityHandoff(await client.getCharityIntent(charityId));
         const loadedCharityId = selectedCharity?.charity_id || selectedCharity?.intent_id;
         if (charityId && loadedCharityId && loadedCharityId !== charityId) {

@@ -463,6 +463,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Facilities meter command read | `GET /api/app/facilities-management/meters/command?request_id=` | LOCAL_TESTED |
 | Facilities reading command read | `GET /api/app/facilities-management/readings/command?request_id=` | LOCAL_TESTED |
 | Manuscript work command read | `GET /api/app/manuscript-transcription/works/command?request_id=` | LOCAL_TESTED |
+| Saved parish remove command read | `GET /api/app/offertory/saved-parishes/remove/command?request_id=` | LOCAL_TESTED |
 | Home parish clear command read | `GET /api/app/offertory/home-parish/clear/command?request_id=` | LOCAL_TESTED |
 | Home parish command read | `GET /api/app/offertory/home-parish/command?request_id=` | LOCAL_TESTED |
 | Saved parish command read | `GET /api/app/offertory/saved-parishes/command?request_id=` | LOCAL_TESTED |

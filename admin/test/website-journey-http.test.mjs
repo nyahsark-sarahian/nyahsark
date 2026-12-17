@@ -5979,6 +5979,104 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(shipmentList.payload.live_carrier_tracking, false);
   assert.equal(shipmentList.payload.payment_executed, false);
   assert.equal(JSON.stringify(shipmentList.payload).includes(trackingNumber), false);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-ship-maker',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-yidd',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber,
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-photo',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber,
+      photo: 'label.jpg'
+    }
+  })).response.status, 400);
+  const replayedShipment = await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-0001',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: trackingNumber
+    }
+  });
+  assert.equal(replayedShipment.response.status, 200);
+  assert.equal(replayedShipment.payload.idempotent, true);
+  assert.equal(replayedShipment.payload.status, 'CREATED');
+  assert.equal(replayedShipment.payload.tracking_reference_masked, '••••3C4D');
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ship-0001',
+      order_ref: 'HTTP-ORDER-0001',
+      carrier_code: 'USPS',
+      tracking_reference: 'USPS9Z8Y7X6W'
+    }
+  })).response.status, 409);
+  for (const requestId of ['http-ship-buyer', 'http-ship-live', 'http-ship-invent', 'http-ship-hebr', 'http-ship-maker', 'http-ship-yidd', 'http-ship-photo']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_snapshot_shipment_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_snapshot_shipment_commands WHERE request_id=?'
+  ).bind('http-ship-0001').first()).n, 1);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001', {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipment-records?request_id=http-ship-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readShipmentCommand = await call(env, '/api/app/orders/shipments/command?request_id=http-ship-0001', {token: ownerToken});
+  assert.equal(readShipmentCommand.response.status, 200);
+  assert.equal(readShipmentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readShipmentCommand.payload.found, true);
+  assert.equal(readShipmentCommand.payload.action, 'CREATE_SNAPSHOT_SHIPMENT');
+  assert.equal(readShipmentCommand.payload.status, 'CREATED');
+  assert.equal(readShipmentCommand.payload.carrier_code, 'USPS');
+  assert.equal(readShipmentCommand.payload.tracking_reference_masked, '••••3C4D');
+  assert.equal(readShipmentCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readShipmentCommand.payload.carrier_api_called, false);
+  assert.equal(readShipmentCommand.payload.live_carrier_tracking, false);
+  assert.equal(readShipmentCommand.payload.payment_executed, false);
+  assert.equal(readShipmentCommand.payload.live_email_sent, false);
+  assert.equal(readShipmentCommand.payload.catalog_published, false);
+  assert.equal(readShipmentCommand.payload.mark_paid, false);
+  assert.equal(JSON.stringify(readShipmentCommand.payload).includes(trackingNumber), false);
+  assert.equal(JSON.stringify(readShipmentCommand.payload).includes('HTTP-ORDER-0001'), false);
+  assert.equal(JSON.stringify(readShipmentCommand.payload).includes('shipment_id'), false);
+  assert.equal(JSON.stringify(readShipmentCommand.payload).includes('order_reference'), false);
+  assert.equal(JSON.stringify(readShipmentCommand.payload).includes('HEBREW_JEWISH'), false);
+  assert.equal(JSON.stringify(readShipmentCommand.payload).includes('USPS9Z8Y7X6W'), false);
+  const shipmentListStill = await call(env, '/api/app/orders/shipments?order_ref=HTTP-ORDER-0001', {token: ownerToken});
+  assert.equal(shipmentListStill.payload.items[0].tracking_reference_masked, '••••3C4D');
   const shipmentMessageBody = {
     request_id: 'http-ship-msg-0001',
     case_id: openedCase.payload.case_id,

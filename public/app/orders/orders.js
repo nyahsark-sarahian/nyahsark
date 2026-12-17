@@ -3449,6 +3449,27 @@ document.getElementById('staff-export-form')?.addEventListener('submit', async (
 });
 
 if (document.getElementById('support-queue')) void loadSupportQueue();
+document.getElementById('shipment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/shipments/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('shipment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? `${result.status}. ${result.carrier_code} ${result.tracking_reference_masked}. Live carrier tracking is off.`
+        : (result?.error || 'The shipment command could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('shipment-list-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

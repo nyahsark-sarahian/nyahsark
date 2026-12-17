@@ -136,6 +136,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   'manuscript_id');
 });
 
+document.getElementById('page-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const pageRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/manuscript-transcription/pages/command?request_id=${encodeURIComponent(pageRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('page-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Page command read. The image hash stays hidden. The ingesting manuscript command stays ingesting.'
+        : (payload?.error || 'The page command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('page-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -56,6 +56,13 @@
       <label>Image hash <input name="image_hash" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}"></label>
       <button class="button" type="submit">Capture page</button>
     </form>
+    <form id="page-command-read-form" class="panel">
+      <label>Page request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read page command</button>
+      <p class="form-note">The image hash stays hidden. The ingesting manuscript command stays ingesting.</p>
+    </form>
     <section id="work-list" class="panel" data-state="empty">
       <h2>Manuscripts</h2>
       <p id="work-list-copy" data-surface-copy>No manuscripts are listed. Source files stay unaltered.</p>

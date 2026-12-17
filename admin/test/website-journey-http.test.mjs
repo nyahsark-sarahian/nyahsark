@@ -48566,6 +48566,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(manuscriptPageReplay.response.status, 200);
   assert.equal(manuscriptPageReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-pg-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/manuscript-transcription/page?page_id=${manuscriptPageHttp.payload.page_id}`,
@@ -48655,6 +48658,88 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalReadingAfterManuscript.payload.action, 'ADD_READING_ITEM');
   assert.equal(journalReadingAfterManuscript.payload.status, 'QUEUED');
   assert.equal(journalReadingAfterManuscript.payload.public_metadata_leaked, false);
+  const manuscriptPageStored = await env.DB.prepare(
+    'SELECT action, result_json FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-pg-000000001').first();
+  const manuscriptPagePrior = JSON.parse(manuscriptPageStored.result_json);
+  assert.equal(manuscriptPageStored.action, 'CAPTURE_PAGE');
+  assert.equal(manuscriptPagePrior.status, 'CAPTURED');
+  assert.equal(manuscriptPagePrior.page_order, 1);
+  assert.equal(manuscriptPagePrior.page_id, manuscriptPageHttp.payload.page_id);
+  assert.equal(manuscriptPagePrior.manuscript_id, manuscriptWorkHttp.payload.manuscript_id);
+  assert.equal(manuscriptPagePrior.image_hash, '4'.repeat(64));
+  assert.equal(manuscriptPagePrior.color_label, 'sRGB');
+  assert.equal(manuscriptPagePrior.scale_label, '1:1');
+  assert.equal(typeof manuscriptPagePrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-pg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-mss-pg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-mss-pg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages?request_id=http-mss-pg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/page?request_id=http-mss-pg-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readManuscriptPageCommand = await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001', {token: ownerToken});
+  assert.equal(readManuscriptPageCommand.response.status, 200);
+  assert.equal(readManuscriptPageCommand.payload.found, true);
+  assert.equal(readManuscriptPageCommand.payload.action, 'CAPTURE_PAGE');
+  assert.equal(readManuscriptPageCommand.payload.status, 'CAPTURED');
+  assert.equal(readManuscriptPageCommand.payload.source_altered, false);
+  assert.equal(readManuscriptPageCommand.payload.vault_bytes, false);
+  assert.equal(readManuscriptPageCommand.payload.emergency_dispatch, false);
+  assert.equal(readManuscriptPageCommand.payload.image_hash, undefined);
+  assert.equal(readManuscriptPageCommand.payload.page_id, undefined);
+  assert.equal(readManuscriptPageCommand.payload.manuscript_id, undefined);
+  assert.equal(readManuscriptPageCommand.payload.page_order, undefined);
+  assert.equal(readManuscriptPageCommand.payload.color_label, undefined);
+  assert.equal(readManuscriptPageCommand.payload.content_hash, undefined);
+  assert.equal(readManuscriptPageCommand.payload.legal_copy, undefined);
+  assert.equal(readManuscriptPageCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenManuscriptPage = JSON.stringify(readManuscriptPageCommand.payload);
+  assert.equal(hiddenManuscriptPage.includes(manuscriptPagePrior.page_id), false);
+  assert.equal(hiddenManuscriptPage.includes(manuscriptPagePrior.manuscript_id), false);
+  assert.equal(hiddenManuscriptPage.includes(manuscriptPagePrior.image_hash), false);
+  assert.equal(hiddenManuscriptPage.includes(manuscriptPagePrior.content_hash), false);
+  assert.equal(hiddenManuscriptPage.includes('4444'), false);
+  assert.equal(hiddenManuscriptPage.includes('sRGB'), false);
+  assert.equal(hiddenManuscriptPage.includes('1:1'), false);
+  assert.equal(hiddenManuscriptPage.includes('QC'), false);
+  assert.equal(hiddenManuscriptPage.includes('INGEST'), false);
+  assert.equal(hiddenManuscriptPage.includes('INGESTING'), false);
+  assert.equal(hiddenManuscriptPage.includes('INGEST_MANUSCRIPT'), false);
+  assert.equal(hiddenManuscriptPage.includes('1890'), false);
+  assert.equal(hiddenManuscriptPage.includes('Demo codex'), false);
+  assert.equal(hiddenManuscriptPage.includes('In nomine'), false);
+  assert.equal(hiddenManuscriptPage.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenManuscriptPage.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenManuscriptPage.includes('legal advice'), false);
+  assert.equal(hiddenManuscriptPage.includes('emergency dispatch'), false);
+  assert.equal(readManuscriptPageCommand.payload.status === 'QC', false);
+  assert.equal(readManuscriptPageCommand.payload.action === 'INGEST_MANUSCRIPT', false);
+  const manuscriptPageAgain = await call(env, '/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(manuscriptPageAgain.payload), JSON.stringify(readManuscriptPageCommand.payload));
+  const manuscriptWorkAfterPage = await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001', {token: ownerToken});
+  assert.equal(manuscriptWorkAfterPage.payload.action, 'INGEST_MANUSCRIPT');
+  assert.equal(manuscriptWorkAfterPage.payload.status, 'INGESTING');
+  assert.equal(manuscriptWorkAfterPage.payload.source_altered, false);
+  assert.equal(manuscriptWorkAfterPage.payload.provenance_label, undefined);
+  assert.equal(JSON.stringify(manuscriptWorkAfterPage.payload).includes('CAPTURE_PAGE'), false);
+  assert.equal(JSON.stringify(manuscriptWorkAfterPage.payload).includes('CAPTURED'), false);
+  assert.equal(JSON.stringify(manuscriptWorkAfterPage.payload).includes('QC'), false);
+  assert.equal(JSON.stringify(manuscriptWorkAfterPage.payload).includes(manuscriptPagePrior.image_hash), false);
+  assert.equal(JSON.stringify(manuscriptWorkAfterPage.payload).includes('1890'), false);
+  const journalReadingAfterPage = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterPage.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterPage.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterPage.payload.public_metadata_leaked, false);
   const manuscriptTranscriptionHttp = await call(env, '/api/app/manuscript-transcription/transcriptions', {
     method: 'POST',
     token: ownerToken,

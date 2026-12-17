@@ -818,6 +818,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-space-recorded-read-form/);
   assert.match(family, /family-space-read-form/);
   assert.match(family, /accept-read-form/);
+  assert.match(family, /family-invitation-recorded-read-form/);
   assert.match(family, /family-invitation-command-read-form/);
   assert.match(family, /family-invitation-decline-read-form/);
   assert.match(family, /family-person-command-read-form/);
@@ -8874,6 +8875,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources?foo=1', {method: 'POST'}), env)).status, 404);
   const invitations = await proxyPublicRequest(request('/api/app/family/invitations'), env);
   assert.equal(invitations.status, 200);
+  const invitationRecord = await proxyPublicRequest(request('/api/app/family/invitations/recorded?request_id=invite-http-01'), env);
+  assert.equal(invitationRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/invitations/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=invite-http-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/invitations/recorded?request_id=invite-http-01&foo=1'), env)).status, 404);
   const invitationCommand = await proxyPublicRequest(request('/api/app/family/invitations?request_id=http-family-invite-app-01'), env);
   assert.equal(invitationCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/family/invitations');

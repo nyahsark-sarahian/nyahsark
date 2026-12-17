@@ -762,6 +762,181 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family invitation is read after the invite POST', async () => {
+  const {env} = await fixture();
+  const invitationTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_invitations`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'invite-boot-001', handle: 'invite-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'invite-login-01', handle: 'invite-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'invite-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-heb-0001', family_id: 'invite-absent1', invitee_handle: 'invite-guest', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await invitationTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-yid-0001', family_id: 'invite-absent1', invitee_handle: 'invite-guest', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await invitationTotal(), 0);
+  const photo = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-photo-01', family_id: 'invite-absent1', invitee_handle: 'invite-guest', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await invitationTotal(), 0);
+  const missingInvitee = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-miss-001', family_id: 'invite-absent1', invitee_handle: 'invite-missing'}
+  });
+  assert.equal(missingInvitee.response.status, 404);
+  assert.equal(await invitationTotal(), 0);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-space-01', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  assert.equal(typeof familyId, 'string');
+  const guest = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-guest-01', handle: 'invite-guest', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(guest.response.status, 201);
+  const other = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-other-01', handle: 'invite-other', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(other.response.status, 201);
+  const absentFamily = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'invite-fam-abs1', family_id: 'invite-absent1', invitee_handle: 'invite-guest'}
+  });
+  assert.equal(absentFamily.response.status, 403);
+  assert.equal(await invitationTotal(), 0);
+  const body = {request_id: 'invite-http-01', family_id: familyId, invitee_handle: 'invite-guest'};
+  const created = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await invitationTotal(), 1);
+  const replay = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal([200, 409].includes(replay.response.status), true);
+  assert.equal(await invitationTotal(), 1);
+  const changedInvitee = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, invitee_handle: 'invite-other'}
+  });
+  assert.equal(changedInvitee.response.status, 409);
+  assert.equal(await invitationTotal(), 1);
+  const guestLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'invite-glogin1', handle: 'invite-guest', password: 'TemporaryPass-12'}
+  });
+  assert.equal(guestLogin.response.status, 201);
+  const guestChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: guestLogin.payload.token,
+    body: {
+      request_id: 'invite-gpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(guestChanged.response.status, 200);
+  const guestPost = await call(env, '/api/app/family/invitations', {
+    method: 'POST',
+    token: guestLogin.payload.token,
+    body: {request_id: 'invite-guest-02', family_id: familyId, invitee_handle: 'invite-other'}
+  });
+  assert.equal(guestPost.response.status, 403);
+  assert.equal(await invitationTotal(), 1);
+  const guestRead = await call(env, '/api/app/family/invitations/recorded?request_id=invite-http-01', {
+    token: guestLogin.payload.token
+  });
+  assert.equal(guestRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/invitations/recorded?request_id=invite-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/invitations/recorded?request_id=invite-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/invitations/recorded?request_id=invite-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/invitations/recorded?request_id=invite-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PENDING');
+  assert.equal(read.payload.role, 'MEMBER');
+  assert.equal(read.payload.invitation_only, true);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.request_id, 'invite-http-01');
+  assert.equal(read.payload.invitation_id, undefined);
+  assert.equal(read.payload.invitation_token, undefined);
+  const stored = await env.DB.prepare(
+    `SELECT status, role, invitee_subject, inviter_subject FROM family_invitations`
+  ).first();
+  assert.equal(stored.status, 'PENDING');
+  assert.equal(stored.role, 'MEMBER');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('invtok-'), false);
+  assert.equal(text.includes('invite-guest'), false);
+  assert.equal(text.includes(stored.invitee_subject), false);
+  assert.equal(text.includes(stored.inviter_subject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/invitations?request_id=invite-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'PENDING');
+  assert.equal(commandStill.payload.role, 'MEMBER');
+  assert.equal(commandStill.payload.invitation_only, true);
+  assert.equal(JSON.stringify(commandStill.payload).includes('invtok-'), false);
+});
+
 test('recorded family membership is read after the space POST', async () => {
   const {env} = await fixture();
   const membershipTotal = async () => Number((await env.DB.prepare(

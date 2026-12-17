@@ -413,6 +413,14 @@
       </label>
       <button class="button" type="submit">Read acceptance</button>
     </form>
+    <form id="family-invitation-recorded-read-form" class="panel">
+      <h2>Read a stored invitation</h2>
+      <p>Owner only. Reads the stored pending invitation for a sandbox request. The invitation, family, handle, and token stay hidden. No email is sent and faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored invitation</button>
+    </form>
     <form id="family-invitation-command-read-form" class="panel">
       <h2>Read an invitation command</h2>
       <p>Owner only. Reads a sandbox invitation that was already saved. The invitation, family, handle, and token stay hidden. No email is sent and faith is not inferred. The invitation list stays in place.</p>

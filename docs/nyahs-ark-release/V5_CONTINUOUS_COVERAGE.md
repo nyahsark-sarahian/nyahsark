@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family invitation read | Family invitation read | LOCAL_TESTED |
 | Family membership read | Family membership read | LOCAL_TESTED |
 | Family space read | Family space read | LOCAL_TESTED |
 | Cart retention mark read | Cart retention mark read | LOCAL_TESTED |

@@ -49565,6 +49565,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(languageContributionReplay.response.status, 200);
   assert.equal(languageContributionReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-ctr-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/language-preservation/contribution?contribution_id=${languageContributionHttp.payload.contribution_id}`,
@@ -49610,6 +49613,93 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     `/api/app/language-preservation/review?review_id=${languageReviewHttp.payload.review_id}`,
     {token: buyer.token}
   )).response.status, 404);
+  const languageContributionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-ctr-000000001').first();
+  const languageContributionPrior = JSON.parse(languageContributionStored.result_json);
+  assert.equal(languageContributionStored.action, 'SUBMIT_CONTRIBUTION');
+  assert.equal(languageContributionPrior.status, 'SUBMITTED');
+  assert.equal(languageContributionPrior.consent_given, true);
+  assert.equal(languageContributionPrior.contribution_id, languageContributionHttp.payload.contribution_id);
+  assert.equal(languageContributionPrior.public_slug, 'dialect-clip-http');
+  assert.equal(typeof languageContributionPrior.contributor_subject, 'string');
+  assert.equal(languageContributionPrior.material_summary, undefined);
+  assert.equal(languageContributionPrior.authority_label, undefined);
+  assert.equal(languageContributionPrior.provenance_label, undefined);
+  assert.equal(languageContributionPrior.desired_access_label, undefined);
+  assert.equal(languageContributionPrior.note_text, undefined);
+  assert.equal(typeof languageContributionPrior.content_hash, 'string');
+  assert.equal((await env.DB.prepare(
+    'SELECT status FROM language_contributions WHERE id=?'
+  ).bind(languageContributionHttp.payload.contribution_id).first()).status, 'APPROVED');
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-pub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-ctr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions?request_id=http-lan-ctr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/contribution?request_id=http-lan-ctr-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLanguageContributionCommand = await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001', {token: ownerToken});
+  assert.equal(readLanguageContributionCommand.response.status, 200);
+  assert.equal(readLanguageContributionCommand.payload.found, true);
+  assert.equal(readLanguageContributionCommand.payload.action, 'SUBMIT_CONTRIBUTION');
+  assert.equal(readLanguageContributionCommand.payload.status, 'SUBMITTED');
+  assert.equal(readLanguageContributionCommand.payload.consent_given, true);
+  assert.equal(readLanguageContributionCommand.payload.source_altered, false);
+  assert.equal(readLanguageContributionCommand.payload.public_default, false);
+  assert.equal(readLanguageContributionCommand.payload.vault_bytes, false);
+  assert.equal(readLanguageContributionCommand.payload.emergency_dispatch, false);
+  assert.equal(readLanguageContributionCommand.payload.material_summary, undefined);
+  assert.equal(readLanguageContributionCommand.payload.contributor_subject, undefined);
+  assert.equal(readLanguageContributionCommand.payload.public_slug, undefined);
+  assert.equal(readLanguageContributionCommand.payload.contribution_id, undefined);
+  assert.equal(readLanguageContributionCommand.payload.authority_label, undefined);
+  assert.equal(readLanguageContributionCommand.payload.provenance_label, undefined);
+  assert.equal(readLanguageContributionCommand.payload.note_text, undefined);
+  assert.equal(readLanguageContributionCommand.payload.content_hash, undefined);
+  assert.equal(readLanguageContributionCommand.payload.legal_copy, undefined);
+  assert.equal(readLanguageContributionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenLanguageContribution = JSON.stringify(readLanguageContributionCommand.payload);
+  assert.equal(hiddenLanguageContribution.includes(languageContributionPrior.contribution_id), false);
+  assert.equal(hiddenLanguageContribution.includes(languageContributionPrior.contributor_subject), false);
+  assert.equal(hiddenLanguageContribution.includes(languageContributionPrior.content_hash), false);
+  assert.equal(hiddenLanguageContribution.includes('dialect-clip-http'), false);
+  assert.equal(hiddenLanguageContribution.includes('Family oral history'), false);
+  assert.equal(hiddenLanguageContribution.includes('Family steward'), false);
+  assert.equal(hiddenLanguageContribution.includes('Recorded 2024'), false);
+  assert.equal(hiddenLanguageContribution.includes('Community restricted'), false);
+  assert.equal(hiddenLanguageContribution.includes('Approved for preservation'), false);
+  assert.equal(hiddenLanguageContribution.includes('APPROVED'), false);
+  assert.equal(hiddenLanguageContribution.includes('RECORDED'), false);
+  assert.equal(hiddenLanguageContribution.includes('REVIEW_CONTRIBUTION'), false);
+  assert.equal(hiddenLanguageContribution.includes('PUBLISH_RESOURCE_ACCESS'), false);
+  assert.equal(hiddenLanguageContribution.includes('PUBLIC_APPROVED'), false);
+  assert.equal(hiddenLanguageContribution.includes('Sample caption'), false);
+  assert.equal(hiddenLanguageContribution.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenLanguageContribution.includes('legal advice'), false);
+  assert.equal(hiddenLanguageContribution.includes('emergency dispatch'), false);
+  assert.equal(readLanguageContributionCommand.payload.status === 'APPROVED', false);
+  assert.equal(readLanguageContributionCommand.payload.action === 'REVIEW_CONTRIBUTION', false);
+  const languageContributionAgain = await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(languageContributionAgain.payload), JSON.stringify(readLanguageContributionCommand.payload));
+  const languagePublicationAfterContribution = await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001', {token: ownerToken});
+  assert.equal(languagePublicationAfterContribution.payload.action, 'PUBLISH_RESOURCE_ACCESS');
+  assert.equal(languagePublicationAfterContribution.payload.status, 'APPROVED');
+  assert.equal(languagePublicationAfterContribution.payload.access_mode, 'PUBLIC_APPROVED');
+  assert.equal(languagePublicationAfterContribution.payload.transcript_or_captions, undefined);
+  assert.equal(languagePublicationAfterContribution.payload.script_label, undefined);
+  assert.equal(JSON.stringify(languagePublicationAfterContribution.payload).includes('SUBMIT_CONTRIBUTION'), false);
+  assert.equal(JSON.stringify(languagePublicationAfterContribution.payload).includes('SUBMITTED'), false);
+  assert.equal(JSON.stringify(languagePublicationAfterContribution.payload).includes('Family oral'), false);
+  assert.equal(JSON.stringify(languagePublicationAfterContribution.payload).includes('dialect-clip'), false);
+  assert.equal(JSON.stringify(languagePublicationAfterContribution.payload).includes('Sample caption'), false);
   assert.equal((await call(env, '/api/app/language-preservation/resources', {
     method: 'POST',
     token: ownerToken,

@@ -179,6 +179,27 @@ document.getElementById('publication-form')?.addEventListener('submit', async (e
   'publication_id');
 });
 
+document.getElementById('contribution-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const contributionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/language-preservation/contributions/command?request_id=${encodeURIComponent(contributionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('contribution-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contribution command read. The material summary stays hidden. The approved publication command stays approved.'
+        : (payload?.error || 'The contribution command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('contribution-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

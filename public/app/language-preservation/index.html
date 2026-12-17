@@ -82,6 +82,13 @@
       <label>Desired access <input name="desired_access_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Submit contribution</button>
     </form>
+    <form id="contribution-command-read-form" class="panel">
+      <label>Contribution request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read contribution command</button>
+      <p class="form-note">The material summary stays hidden. The approved publication command stays approved.</p>
+    </form>
     <form id="review-form" class="panel" hidden>
       <h2>Review a contribution</h2>
       <p>Owner-only. Rights, fluent-language, and community review are all required.</p>

@@ -18846,6 +18846,175 @@ test('Parish assistance cancel reload keeps the request when the receipt categor
   assert.equal(reads, 1);
 });
 
+test('Parish assistance cancel list refuses a receipt authority note', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          authority_note: 'Asked by the parish office.',
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            authority_note: 'A different note.',
+            status: 'CANCELLED',
+            live_email: false,
+            emergency: false,
+            aid_promised: false
+          }],
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          authority_note: 'Asked by the parish office.',
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          status_events: []
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance cancel list keeps the request when the receipt authority note is empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          authority_note: '',
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            authority_note: 'Asked by the parish office.',
+            status: 'CANCELLED',
+            live_email: false,
+            emergency: false,
+            aid_promised: false
+          }],
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          authority_note: '',
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          status_events: []
+        };
+      }
+    }
+  });
+  const done = await shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request cancelled/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance cancel list keeps the request when the receipt authority note is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            authority_note: 'Asked by the parish office.',
+            status: 'CANCELLED',
+            live_email: false,
+            emergency: false,
+            aid_promised: false
+          }],
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          authority_note: 'Asked by the parish office.',
+          status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          status_events: []
+        };
+      }
+    }
+  });
+  const done = await shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance cancel list refuses a receipt summary', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

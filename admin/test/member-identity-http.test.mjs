@@ -761,6 +761,256 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded contractor listing is read after the listing POST', async () => {
+  const {env} = await fixture();
+  const listingCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM contractor_qualification_listings WHERE request_id=?`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ctr-lst-boot-000001', handle: 'ctr-lst-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctr-lst-login-00001', handle: 'ctr-lst-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-hebrew-0001',
+      storefront_id: 'ctr-lst-absent-0001',
+      title: 'Draft listing',
+      body: 'Sandbox description',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await listingCount('ctr-lst-hebrew-0001'), 0);
+  const yiddish = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-yiddish-001',
+      storefront_id: 'ctr-lst-absent-0001',
+      title: 'Draft listing',
+      body: 'Sandbox description',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await listingCount('ctr-lst-yiddish-001'), 0);
+  const photo = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-photo-00001',
+      storefront_id: 'ctr-lst-absent-0001',
+      title: 'Draft listing',
+      body: 'Sandbox description',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await listingCount('ctr-lst-photo-00001'), 0);
+  const priced = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-price-00001',
+      storefront_id: 'ctr-lst-absent-0001',
+      title: 'Draft listing',
+      body: 'Sandbox description',
+      price: 12
+    }
+  });
+  assert.equal(priced.response.status, 400);
+  assert.equal(await listingCount('ctr-lst-price-00001'), 0);
+  const applied = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-app-0000001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(applied.response.status, 201);
+  const storefront = await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-sft-0000001',
+      application_id: applied.payload.application_id,
+      display_name: 'Draft stall',
+      slug: 'sandbox-listing'
+    }
+  });
+  assert.equal(storefront.response.status, 201);
+  const missing = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-missing-001',
+      storefront_id: 'ctr-lst-absent-0001',
+      title: 'Draft listing',
+      body: 'Sandbox description'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await listingCount('ctr-lst-missing-001'), 0);
+  const created = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-http-000001',
+      storefront_id: storefront.payload.storefront_id,
+      title: 'Draft listing',
+      body: 'Sandbox description'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await listingCount('ctr-lst-http-000001'), 1);
+  const replay = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-http-000001',
+      storefront_id: storefront.payload.storefront_id,
+      title: 'Draft listing',
+      body: 'Sandbox description'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await listingCount('ctr-lst-http-000001'), 1);
+  const conflict = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-http-000001',
+      storefront_id: storefront.payload.storefront_id,
+      title: 'Changed listing',
+      body: 'Sandbox description'
+    }
+  });
+  assert.equal(conflict.response.status, 409);
+  assert.equal(await listingCount('ctr-lst-http-000001'), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-lst-buyer-00001',
+      handle: 'ctr-lst-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctr-lst-blogin-0001', handle: 'ctr-lst-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ctr-lst-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/contractor/listings/recorded?request_id=ctr-lst-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/contractor/listings/recorded?request_id=ctr-lst-absent-001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/contractor/listings/recorded?request_id=ctr-lst-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/contractor/listings/recorded?request_id=ctr-lst-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/contractor/listings/recorded?request_id=ctr-lst-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.published, false);
+  assert.equal(read.payload.photo_uploaded, false);
+  assert.equal(read.payload.price_set, false);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.kyc_live, false);
+  assert.equal(read.payload.payments_enabled, false);
+  assert.equal(read.payload.live, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'ctr-lst-http-000001');
+  assert.equal(read.payload.listing_id, undefined);
+  assert.equal(read.payload.storefront_id, undefined);
+  assert.equal(read.payload.title, undefined);
+  assert.equal(read.payload.body, undefined);
+  assert.equal(read.payload.account_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Draft listing'), false);
+  assert.equal(text.includes('Sandbox description'), false);
+  assert.equal(text.includes('Draft stall'), false);
+  assert.equal(text.includes('Sandbox merchant'), false);
+  assert.equal(text.includes('sandbox-listing'), false);
+  assert.equal(text.includes('member-acct-'), false);
+  assert.equal(text.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(text.includes('does not constitute legal advice'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/contractor/listings/command?request_id=ctr-lst-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'DRAFT');
+  assert.equal(commandStill.payload.photo_uploaded, false);
+  assert.equal(commandStill.payload.price_set, false);
+  const storefrontStill = await call(env, '/api/app/contractor/storefronts/recorded?request_id=ctr-lst-sft-0000001', {
+    token: login.payload.token
+  });
+  assert.equal(storefrontStill.response.status, 200);
+  assert.equal(storefrontStill.payload.status, 'DRAFT');
+  assert.equal(storefrontStill.payload.published, false);
+  const applicationStill = await call(env, '/api/app/contractor/applications/recorded?request_id=ctr-lst-app-0000001', {
+    token: login.payload.token
+  });
+  assert.equal(applicationStill.response.status, 200);
+  assert.equal(applicationStill.payload.status, 'APPLIED');
+  assert.equal(applicationStill.payload.seller_type, 'MERCHANT');
+  const stored = await env.DB.prepare(
+    `SELECT status, published, title, photo_uploaded, price_set FROM contractor_qualification_listings WHERE request_id=?`
+  ).bind('ctr-lst-http-000001').first();
+  assert.equal(stored.status, 'DRAFT');
+  assert.equal(Number(stored.published), 0);
+  assert.equal(stored.title, 'Draft listing');
+  assert.equal(Number(stored.photo_uploaded), 0);
+  assert.equal(Number(stored.price_set), 0);
+});
+
 test('recorded contractor storefront is read after the storefront POST', async () => {
   const {env} = await fixture();
   const storefrontCount = async (requestId) => Number((await env.DB.prepare(

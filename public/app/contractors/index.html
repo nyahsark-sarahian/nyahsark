@@ -135,6 +135,14 @@
       </label>
       <button class="button" type="submit">Read listing command</button>
     </form>
+    <form id="listing-recorded-read-form" class="panel">
+      <h2>Read a listing record</h2>
+      <p>Owner only. Reads a recorded Catholic product description. The title, the description, and the listing stay hidden. No photograph is uploaded. No price is set. It stays unpublished. Live KYC stays off. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read listing record</button>
+    </form>
     <section id="listing-result" class="panel" data-state="empty">
       <h2>Description</h2>
       <p id="listing-result-copy" data-surface-copy>No product description is open. Photos and prices stay off. Live KYC is off. Live payment is off.</p>

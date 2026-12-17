@@ -503,6 +503,27 @@ document.getElementById('listing-command-read-form')?.addEventListener('submit',
   }
 });
 
+document.getElementById('listing-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/listings/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('listing-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor listing record read. The title, the description, and the listing stay hidden. No photograph was uploaded. No price was set. It stays unpublished. Live KYC stays off. Payments stay off.'
+        : (payload?.error || 'The contractor listing record could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 listingForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(listingForm);

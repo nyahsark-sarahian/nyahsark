@@ -4072,6 +4072,80 @@ test('Parish assistance appointment confirm reload refuses a different appointme
   assert.equal(reads, 1);
 });
 
+test('Parish assistance appointment confirm reload refuses a different version', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async confirmAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', version: 2, faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SCHEDULED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        reads += 1;
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', version: 3, faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  const confirmed = shell.confirmAppointment('apt-aaaaaaaa', 'req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await confirmed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance appointment confirm reload refuses a version marked zero', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async confirmAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', version: 0, faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SCHEDULED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        reads += 1;
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', version: 1, faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  const done = await shell.confirmAppointment('apt-aaaaaaaa', 'req-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance appointment confirm reload keeps the appointment when the version is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async confirmAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', version: 2, faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'SCHEDULED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', state: 'CONFIRMED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  const done = await shell.confirmAppointment('apt-aaaaaaaa', 'req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Appointment confirmed in-app/i);
+});
+
 test('Parish assistance appointment confirm reload refuses a moved timezone', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

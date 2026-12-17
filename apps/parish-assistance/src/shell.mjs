@@ -1474,6 +1474,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (expectedContactMode && appointment?.contact_mode && appointment.contact_mode !== expectedContactMode) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (confirmed.version != null && appointment?.version != null && Number(appointment.version) !== Number(confirmed.version)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = 'Appointment confirmed in-app. No live email.';

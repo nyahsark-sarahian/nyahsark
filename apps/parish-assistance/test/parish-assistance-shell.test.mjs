@@ -4514,6 +4514,88 @@ test('Parish assistance decline reload keeps the referral when the ministry is o
   assert.match(done.status, /Referral declined/i);
 });
 
+test('Parish assistance decline reload refuses a different content hash', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        if (reads === 1) {
+          return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          content_hash: 'hash-other',
+          status: 'DECLINED',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async decideReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          status: 'DECLINED',
+          faith_scope: 'CATHOLIC',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const before = reads;
+  const declined = shell.declineReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await declined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before + 1);
+});
+
+test('Parish assistance decline reload keeps the referral when the content hash is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        if (reads === 1) {
+          return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {referral_id: 'ref-aaaaaaaa', ministry_id: 'ministry-aaaaaaaa', status: 'DECLINED', faith_scope: 'CATHOLIC', consent_version: 'local-v1', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          status: 'DECLINED',
+          faith_scope: 'CATHOLIC',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const done = await shell.declineReferral();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Referral declined/i);
+});
+
 test('Parish assistance decline reload refuses a different referral', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

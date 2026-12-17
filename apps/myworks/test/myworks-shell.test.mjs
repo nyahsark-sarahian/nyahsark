@@ -719,6 +719,92 @@ test('MyWorks profile reload refuses a different profile', async () => {
   assert.equal(reads, 1);
 });
 
+test('MyWorks profile reload refuses a different account', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createProfile() {
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          account_subject: 'member-aaaaaaaa',
+          display_name: 'Pat',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          content_version: 1,
+          dispatch: false,
+          storefront_inferred: false
+        };
+      },
+      async getProfile() {
+        reads += 1;
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          account_subject: 'member-bbbbbbbb',
+          display_name: 'Pat',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          content_version: 1,
+          dispatch: false,
+          storefront_inferred: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Pat');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks profile reload keeps the profile when the account is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createProfile() {
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          account_subject: 'member-aaaaaaaa',
+          display_name: 'Pat',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          content_version: 1,
+          dispatch: false,
+          storefront_inferred: false
+        };
+      },
+      async getProfile() {
+        return {
+          profile_id: 'myw-prof-aaaaaaaa',
+          display_name: 'Pat',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          privacy_level: 'PRIVATE',
+          content_version: 1,
+          dispatch: false,
+          storefront_inferred: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Pat');
+  const done = await shell.signIn();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Personal workspace selected/i);
+});
+
 test('MyWorks profile create refuses a later content version', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   let reads = 0;

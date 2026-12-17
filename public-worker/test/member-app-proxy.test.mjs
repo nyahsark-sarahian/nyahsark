@@ -1587,6 +1587,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /review-command-read-form/);
   assert.match(rights, /permission-command-read-form/);
   assert.match(rights, /message-command-read-form/);
+  assert.match(rights, /decide-command-read-form/);
   assert.match(rights, /\/api\/app\/archive-rights\/works/);
   assert.match(rights, /\/api\/app\/archive-rights\/work/);
   assert.match(rights, /\/api\/app\/archive-rights\/assertions/);
@@ -6755,6 +6756,12 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(rightsMessageRow.status, 200);
   assert.equal(new URL(observed.url).search, '?message_id=rgt-msg-message-00000001');
+  const rightsDecideCommand = await proxyPublicRequest(request('/api/app/archive-rights/decide/command?request_id=http-rgt-dec-000000001'), env);
+  assert.equal(rightsDecideCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/decide/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rgt-dec-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/decide/command?request_id=http-rgt-dec-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/decide/command'), env)).status, 404);
   const rightsLicenseRow = await proxyPublicRequest(
     request('/api/app/archive-rights/license?license_id=rgt-lic-license-00000001'),
     env

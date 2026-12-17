@@ -367,6 +367,27 @@ document.getElementById('message-form')?.addEventListener('submit', async (event
   }, 'permission-result', 'Recording message…', 'The message could not be recorded.', loadArchiveRights, showPermission, 'permission_request_id');
 });
 
+document.getElementById('decide-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const decisionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/decide/command?request_id=${encodeURIComponent(decisionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('permission-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Decision command read. The permission stays hidden. The recorded message command stays recorded. The submitted permission command stays submitted.'
+        : (payload?.error || 'The decision command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('decide-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

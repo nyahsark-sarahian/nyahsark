@@ -420,6 +420,7 @@
 | Archive rights review command read | Archive rights review command read | LOCAL_TESTED |
 | Archive rights permission command read | Archive rights permission command read | LOCAL_TESTED |
 | Archive rights message command read | Archive rights message command read | LOCAL_TESTED |
+| Archive rights decision command read | Archive rights decision command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

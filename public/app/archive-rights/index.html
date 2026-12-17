@@ -212,6 +212,13 @@
       </label>
       <button class="button" type="submit">Record decision</button>
     </form>
+    <form id="decide-command-read-form" class="panel">
+      <label>Decision request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read decision command</button>
+      <p class="form-note">The permission stays hidden. This granted decision is not the submitted permission and it is not the recorded message. The recorded message command stays recorded. The submitted permission command stays submitted.</p>
+    </form>
     <form id="license-form" class="panel" hidden>
       <h2>Register a license</h2>
       <p>Owner-only. Structured terms only. Not legal advice.</p>

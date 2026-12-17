@@ -519,6 +519,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities work order command read | Facilities work order command read | FamilyTies HTTP 1/1 |
 | Facilities transition command read | Facilities transition command read | FamilyTies HTTP 1/1 |
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
+| Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

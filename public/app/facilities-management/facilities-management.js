@@ -255,6 +255,27 @@ document.getElementById('meter-form')?.addEventListener('submit', async (event) 
   'meter_id');
 });
 
+document.getElementById('reading-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const readingRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/readings/command?request_id=${encodeURIComponent(readingRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reading-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Reading command read. The reading value stays hidden. The active meter command stays active.'
+        : (payload?.error || 'The reading command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('reading-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

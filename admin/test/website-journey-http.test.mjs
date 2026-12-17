@@ -48192,6 +48192,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       quality_label: 'valid'
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-rdg-000000003').first()).n, 0);
   assert.equal((await call(env, '/api/app/facilities-management/readings', {
     method: 'POST',
     token: ownerToken,
@@ -48204,6 +48207,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       human_reviewed: false
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-rdg-000000002').first()).n, 0);
   const facilitiesReadingHttp = await call(env, '/api/app/facilities-management/readings', {
     method: 'POST',
     token: ownerToken,
@@ -48229,6 +48235,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(facilitiesReadingReplay.response.status, 200);
   assert.equal(facilitiesReadingReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-rdg-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/facilities-management/reading?reading_id=${facilitiesReadingHttp.payload.reading_id}`,
@@ -48320,6 +48329,88 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalReadingAfterMeter.payload.action, 'ADD_READING_ITEM');
   assert.equal(journalReadingAfterMeter.payload.status, 'QUEUED');
   assert.equal(journalReadingAfterMeter.payload.public_metadata_leaked, false);
+  const facilitiesReadingStored = await env.DB.prepare(
+    'SELECT action, result_json FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-rdg-000000001').first();
+  const facilitiesReadingPrior = JSON.parse(facilitiesReadingStored.result_json);
+  assert.equal(facilitiesReadingStored.action, 'INGEST_METER_READING');
+  assert.equal(facilitiesReadingPrior.status, 'RECORDED');
+  assert.equal(facilitiesReadingPrior.anomaly_flagged, false);
+  assert.equal(facilitiesReadingPrior.human_reviewed, false);
+  assert.equal(facilitiesReadingPrior.reading_id, facilitiesReadingHttp.payload.reading_id);
+  assert.equal(facilitiesReadingPrior.meter_id, facilitiesMeterHttp.payload.meter_id);
+  assert.equal(facilitiesReadingPrior.reading_value, '120');
+  assert.equal(facilitiesReadingPrior.quality_label, 'valid');
+  assert.equal(typeof facilitiesReadingPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-mtr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/meters/command?request_id=http-fac-rdg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-fac-rdg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings?request_id=http-fac-rdg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reading?request_id=http-fac-rdg-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFacilitiesReadingCommand = await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001', {token: ownerToken});
+  assert.equal(readFacilitiesReadingCommand.response.status, 200);
+  assert.equal(readFacilitiesReadingCommand.payload.found, true);
+  assert.equal(readFacilitiesReadingCommand.payload.action, 'INGEST_METER_READING');
+  assert.equal(readFacilitiesReadingCommand.payload.status, 'RECORDED');
+  assert.equal(readFacilitiesReadingCommand.payload.anomaly_flagged, false);
+  assert.equal(readFacilitiesReadingCommand.payload.human_reviewed, false);
+  assert.equal(readFacilitiesReadingCommand.payload.surveillance_or_control, false);
+  assert.equal(readFacilitiesReadingCommand.payload.emergency_dispatch, false);
+  assert.equal(readFacilitiesReadingCommand.payload.reading_value, undefined);
+  assert.equal(readFacilitiesReadingCommand.payload.quality_label, undefined);
+  assert.equal(readFacilitiesReadingCommand.payload.reading_id, undefined);
+  assert.equal(readFacilitiesReadingCommand.payload.meter_id, undefined);
+  assert.equal(readFacilitiesReadingCommand.payload.baseline_label, undefined);
+  assert.equal(readFacilitiesReadingCommand.payload.content_hash, undefined);
+  assert.equal(readFacilitiesReadingCommand.payload.legal_copy, undefined);
+  assert.equal(readFacilitiesReadingCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenFacilitiesReading = JSON.stringify(readFacilitiesReadingCommand.payload);
+  assert.equal(hiddenFacilitiesReading.includes(facilitiesReadingPrior.reading_id), false);
+  assert.equal(hiddenFacilitiesReading.includes(facilitiesReadingPrior.meter_id), false);
+  assert.equal(hiddenFacilitiesReading.includes(facilitiesReadingPrior.reading_value), false);
+  assert.equal(hiddenFacilitiesReading.includes(facilitiesReadingPrior.content_hash), false);
+  assert.equal(hiddenFacilitiesReading.includes('120'), false);
+  assert.equal(hiddenFacilitiesReading.includes('9999'), false);
+  assert.equal(hiddenFacilitiesReading.includes('valid'), false);
+  assert.equal(hiddenFacilitiesReading.includes('REVIEW_REQUIRED'), false);
+  assert.equal(hiddenFacilitiesReading.includes('REGISTER_METER'), false);
+  assert.equal(hiddenFacilitiesReading.includes('ACTIVE'), false);
+  assert.equal(hiddenFacilitiesReading.includes('2025 average'), false);
+  assert.equal(hiddenFacilitiesReading.includes('Hall electric'), false);
+  assert.equal(hiddenFacilitiesReading.includes('OPEN'), false);
+  assert.equal(hiddenFacilitiesReading.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenFacilitiesReading.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenFacilitiesReading.includes('legal advice'), false);
+  assert.equal(hiddenFacilitiesReading.includes('emergency dispatch'), false);
+  assert.equal(readFacilitiesReadingCommand.payload.anomaly_flagged === true, false);
+  assert.equal(readFacilitiesReadingCommand.payload.status === 'REVIEW_REQUIRED', false);
+  const facilitiesReadingAgain = await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(facilitiesReadingAgain.payload), JSON.stringify(readFacilitiesReadingCommand.payload));
+  const facilitiesMeterAfterReading = await call(env, '/api/app/facilities-management/meters/command?request_id=http-fac-mtr-000000001', {token: ownerToken});
+  assert.equal(facilitiesMeterAfterReading.payload.action, 'REGISTER_METER');
+  assert.equal(facilitiesMeterAfterReading.payload.status, 'ACTIVE');
+  assert.equal(facilitiesMeterAfterReading.payload.surveillance_or_control, false);
+  assert.equal(facilitiesMeterAfterReading.payload.baseline_label, undefined);
+  assert.equal(JSON.stringify(facilitiesMeterAfterReading.payload).includes('RECORDED'), false);
+  assert.equal(JSON.stringify(facilitiesMeterAfterReading.payload).includes('INGEST_METER_READING'), false);
+  assert.equal(JSON.stringify(facilitiesMeterAfterReading.payload).includes('120'), false);
+  assert.equal(JSON.stringify(facilitiesMeterAfterReading.payload).includes('2025 average'), false);
+  const journalReadingAfterFacilitiesReading = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterFacilitiesReading.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterFacilitiesReading.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterFacilitiesReading.payload.public_metadata_leaked, false);
   assert.equal((await call(env, '/api/app/facilities-management/reports', {
     method: 'POST',
     token: buyer.token,

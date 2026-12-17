@@ -461,6 +461,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Facilities work order command read | `GET /api/app/facilities-management/work-orders/command?request_id=` | LOCAL_TESTED |
 | Facilities transition command read | `GET /api/app/facilities-management/transitions/command?request_id=` | LOCAL_TESTED |
 | Facilities meter command read | `GET /api/app/facilities-management/meters/command?request_id=` | LOCAL_TESTED |
+| Facilities reading command read | `GET /api/app/facilities-management/readings/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

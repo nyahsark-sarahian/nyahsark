@@ -145,6 +145,13 @@
       </label>
       <button class="button" type="submit">Confirm</button>
     </form>
+    <form id="confirm-command-read-form" class="panel">
+      <label>Confirmation request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read confirmation command</button>
+      <p class="form-note">The applicability run stays hidden. This confirmation is not an artisan catalog approval. A later plan does not change this command.</p>
+    </form>
     <section id="run-list" class="panel" data-state="empty">
       <h2>Applicability runs</h2>
       <p id="run-list-copy" data-surface-copy>No applicability runs are listed. Human confirmation is required.</p>

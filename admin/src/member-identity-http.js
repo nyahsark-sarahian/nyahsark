@@ -1887,6 +1887,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/liturgical-rubrics/applicability/command',
   '/api/app/liturgical-rubrics/run',
   '/api/app/liturgical-rubrics/confirm',
+  '/api/app/liturgical-rubrics/confirm/command',
   '/api/app/liturgical-rubrics/plans',
   '/api/app/liturgical-rubrics/plan',
   '/api/app/liturgical-rubrics/items',
@@ -2483,6 +2484,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/liturgical-rubrics/norms/command',
   '/api/app/liturgical-rubrics/passages/command',
   '/api/app/liturgical-rubrics/applicability/command',
+  '/api/app/liturgical-rubrics/confirm/command',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -34392,6 +34394,110 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/confirm') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/confirm/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      'SELECT action, result_json FROM liturgy_rubrics_commands WHERE request_id=? ORDER BY created_at DESC LIMIT 1'
+    ).bind(requestId).first();
+    const prior = row?.result_json ? JSON.parse(row.result_json) : null;
+    if (
+      row?.action !== 'CONFIRM_APPLICABILITY'
+      || prior?.status !== 'CONFIRMED'
+      || prior?.human_confirmed !== true
+      || prior?.silent_jurisdiction === true
+      || prior?.faith_scope !== 'CATHOLIC'
+      || typeof prior?.content_hash !== 'string'
+      || typeof prior?.applicability_run_id !== 'string'
+      || prior?.validity_guaranteed === true
+      || prior?.sacrament_validity === true
+      || prior?.is_finding === true
+      || prior?.legal_advice === true
+      || prior?.outcome_predicted === true
+      || prior?.faith_inferred === true
+      || prior?.ai_final_conclusion === true
+      || prior?.file_uploaded === true
+      || prior?.suitability_scored === true
+      || prior?.legal_ownership_claimed === true
+      || prior?.legal_guarantee === true
+      || prior?.confession_content === true
+      || prior?.eligibility_implied === true
+      || prior?.emergency_dispatch === true
+      || prior?.autonomous_theology === true
+      || prior?.autonomous === true
+      || prior?.binding_determination === true
+      || prior?.money_moved === true
+      || prior?.public === true
+      || prior?.live_storage === true
+      || prior?.live_email === true
+      || prior?.payment_executed === true
+    ) throw new HttpError(404, 'Not found');
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'CONFIRM_APPLICABILITY',
+      status: 'CONFIRMED',
+      silent_jurisdiction: false,
+      human_confirmed: true,
+      validity_guaranteed: false,
+      sacrament_validity: false,
+      is_finding: false,
+      legal_advice: false,
+      outcome_predicted: false,
+      faith_inferred: false,
+      ai_final_conclusion: false,
+      file_uploaded: false,
+      suitability_scored: false,
+      legal_ownership_claimed: false,
+      legal_guarantee: false,
+      faith_scope: 'CATHOLIC',
+      eligibility_implied: false,
+      confession_content: false,
+      autonomous: false,
+      autonomous_theology: false,
+      teaching_authority: false,
+      canonical_outcome: false,
+      live_email: false,
+      live_email_sent: false,
+      email_sent: false,
+      internal_notes_exposed: false,
+      public: false,
+      photo_attached: false,
+      payment_executed: false,
+      live_payment: false,
+      catalog_published: false,
+      theology_decided: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      kyc_live: false,
+      payments_enabled: false,
+      live_storage: false,
+      money_moved: false,
+      can_publish: false,
+      binding_determination: false
+    }, 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/app/liturgical-rubrics/confirm') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

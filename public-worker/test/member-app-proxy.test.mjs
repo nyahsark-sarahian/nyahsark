@@ -1684,6 +1684,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(liturgyPages, /norm-command-read-form/);
   assert.match(liturgyPages, /passage-command-read-form/);
   assert.match(liturgyPages, /applicability-command-read-form/);
+  assert.match(liturgyPages, /confirm-command-read-form/);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norm/);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/search/);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/applicability/);
@@ -7271,6 +7272,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?edition_id=hom-edt-edition-0000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/edition?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions?foo=1', {method: 'POST'}), env)).status, 404);
+  const liturgyConfirmCommand = await proxyPublicRequest(request('/api/app/liturgical-rubrics/confirm/command?request_id=http-lit-cnf-000000001'), env);
+  assert.equal(liturgyConfirmCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/confirm/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-lit-cnf-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/confirm/command?request_id=http-lit-cnf-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/confirm/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/confirm?request_id=http-lit-cnf-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/run?request_id=http-lit-cnf-000000001'), env)).status, 404);
   const liturgyApplicabilityCommand = await proxyPublicRequest(request('/api/app/liturgical-rubrics/applicability/command?request_id=http-lit-app-000000001'), env);
   assert.equal(liturgyApplicabilityCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/applicability/command');

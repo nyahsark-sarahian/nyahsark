@@ -252,6 +252,27 @@ document.getElementById('applicability-form')?.addEventListener('submit', async 
   }, 'run-result', 'Recording applicability…', 'The applicability run could not be recorded.', showRun, 'applicability_run_id');
 });
 
+document.getElementById('confirm-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const confirmationRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/confirm/command?request_id=${encodeURIComponent(confirmationRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('run-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Confirmation command read. The run stays hidden. A later plan does not change this command.'
+        : (payload?.error || 'The confirmation command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('confirm-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

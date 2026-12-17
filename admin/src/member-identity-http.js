@@ -1144,6 +1144,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/catalog/seo',
   '/api/app/checkouts',
   '/api/app/checkout',
+  '/api/app/checkout/command',
   '/api/app/orders/item',
   '/api/app/orders/return-reviews',
   '/api/app/orders/return-reviews/decision',
@@ -2142,6 +2143,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/catalog/tags',
   '/api/app/catalog/order',
   '/api/app/checkout',
+  '/api/app/checkout/command',
   '/api/app/orders/item',
   '/api/app/orders/operation',
   '/api/app/orders/support-case',
@@ -4846,6 +4848,73 @@ async function dispatchMember(request, env, url) {
     return publicJson(await listMemberSandboxCheckouts(env.DB, principal), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/checkout/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT status, line_count, result_json FROM member_sandbox_checkouts WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.status !== 'SANDBOX_RECORDED'
+      || saved.status !== 'SANDBOX_RECORDED'
+      || saved.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || saved.receipt !== true
+      || saved.charged !== false
+      || saved.live_payment !== false
+      || saved.hebrew_inventory !== false
+      || !Number.isInteger(saved.line_count)
+      || saved.line_count < 0
+      || saved.line_count > 99
+      || Number(prior.line_count) !== saved.line_count
+      || saved.checkout_ready !== (saved.line_count > 0)
+      || !Array.isArray(saved.lines)
+      || typeof saved.checkout_id !== 'string'
+      || typeof saved.cart_id !== 'string'
+    ) {
+      throw new HttpError(404, 'Checkout command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'SANDBOX_RECORDED',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      receipt: true,
+      line_count: saved.line_count,
+      checkout_ready: saved.line_count > 0,
+      charged: false,
+      live_payment: false,
+      hebrew_inventory: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      live_email_sent: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/checkout') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

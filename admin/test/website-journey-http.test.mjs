@@ -194,6 +194,57 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(checkout.payload.charged, false);
   assert.equal(checkout.payload.live_payment, false);
   assert.equal(checkout.payload.receipt, true);
+  const checkoutReplay = await call(env, '/api/app/checkout', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-sandbox-checkout-01'}
+  });
+  assert.equal(checkoutReplay.response.status, 200);
+  assert.equal(checkoutReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_sandbox_checkouts WHERE request_id='http-sandbox-checkout-01'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_sandbox_checkouts WHERE request_id='http-hebrew-checkout-01'`
+  ).first()).n, 0);
+  const checkoutCommandPath = '/api/app/checkout/command?request_id=http-sandbox-checkout-01';
+  assert.equal((await call(env, checkoutCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-hebrew-checkout-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/checkout/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01&photo=1', {token: ownerToken})).response.status, 400);
+  const checkoutCommand = await call(env, checkoutCommandPath, {token: ownerToken});
+  assert.equal(checkoutCommand.response.status, 200);
+  assert.equal(checkoutCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(checkoutCommand.payload.found, true);
+  assert.equal(checkoutCommand.payload.status, 'SANDBOX_RECORDED');
+  assert.equal(checkoutCommand.payload.receipt, true);
+  assert.equal(checkoutCommand.payload.line_count, 0);
+  assert.equal(checkoutCommand.payload.checkout_ready, false);
+  assert.equal(checkoutCommand.payload.charged, false);
+  assert.equal(checkoutCommand.payload.live_payment, false);
+  assert.equal(checkoutCommand.payload.hebrew_inventory, false);
+  assert.equal(checkoutCommand.payload.payment_executed, false);
+  assert.equal(checkoutCommand.payload.mark_paid, false);
+  assert.equal(checkoutCommand.payload.checkout_id, undefined);
+  assert.equal(checkoutCommand.payload.cart_id, undefined);
+  assert.equal(checkoutCommand.payload.lines, undefined);
+  assert.equal(checkoutCommand.payload.recorded_at, undefined);
+  const checkoutText = JSON.stringify(checkoutCommand.payload);
+  const storedCheckout = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM member_sandbox_checkouts WHERE request_id='http-sandbox-checkout-01'`
+  ).first()).result_json);
+  assert.equal(checkoutText.includes(storedCheckout.checkout_id), false);
+  assert.equal(checkoutText.includes(storedCheckout.cart_id), false);
+  assert.equal(checkoutText.includes('HEBREW_JEWISH'), false);
+  assert.equal(checkoutText.includes('Yiddish'), false);
+  const checkoutCommandAgain = await call(env, checkoutCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(checkoutCommandAgain.payload), checkoutText);
   const checkoutDetail = await call(env, `/api/app/checkout?checkout_id=${checkout.payload.checkout_id}`, {
     token: buyer.token
   });
@@ -378,6 +429,15 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(hebrewQuote.response.status, 403);
   const filledCart = await call(env, '/api/app/cart', {token: buyer.token});
   assert.equal(filledCart.payload.state, 'ready');
+  assert.equal((await call(env, '/api/app/checkout', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-sandbox-checkout-maker'}
+  })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_sandbox_checkouts WHERE request_id='http-sandbox-checkout-maker'`
+  ).first()).n, 0);
+  assert.equal((await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01', {token: maker.token})).response.status, 403);
   const filledCheckout = await call(env, '/api/app/checkout', {
     method: 'POST',
     token: buyer.token,
@@ -386,6 +446,23 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(filledCheckout.response.status, 201);
   assert.equal(filledCheckout.payload.checkout_ready, true);
   assert.equal(filledCheckout.payload.lines[0].title, 'HTTP print');
+  const filledCheckoutCommand = await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-02', {token: ownerToken});
+  assert.equal(filledCheckoutCommand.response.status, 200);
+  assert.equal(filledCheckoutCommand.payload.status, 'SANDBOX_RECORDED');
+  assert.equal(filledCheckoutCommand.payload.line_count, 1);
+  assert.equal(filledCheckoutCommand.payload.checkout_ready, true);
+  assert.equal(filledCheckoutCommand.payload.charged, false);
+  const filledCheckoutText = JSON.stringify(filledCheckoutCommand.payload);
+  const storedFilledCheckout = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM member_sandbox_checkouts WHERE request_id='http-sandbox-checkout-02'`
+  ).first()).result_json);
+  assert.equal(filledCheckoutText.includes(storedFilledCheckout.lines[0].title), false);
+  assert.equal(filledCheckoutText.includes(storedFilledCheckout.lines[0].line_id), false);
+  assert.equal(filledCheckoutText.includes('HTTP print'), false);
+  const emptyCheckoutAfterFill = await call(env, '/api/app/checkout/command?request_id=http-sandbox-checkout-01', {token: ownerToken});
+  assert.equal(emptyCheckoutAfterFill.response.status, 200);
+  assert.equal(emptyCheckoutAfterFill.payload.line_count, 0);
+  assert.equal(emptyCheckoutAfterFill.payload.checkout_ready, false);
   const filledReceipt = await call(
     env,
     `/api/app/checkout?checkout_id=${filledCheckout.payload.checkout_id}`,

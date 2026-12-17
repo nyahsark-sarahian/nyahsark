@@ -683,6 +683,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /checkout-command-read-form/);
+  assert.match(cart, /\/api\/app\/checkout\/command\?request_id=/);
+  assert.match(cart, /The cart, the lines, and the receipt time stay hidden/);
   assert.match(cart, /cart-quantity-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/lines\/quantity\/command\?request_id=/);
   assert.match(cart, /The line, the title, and the cart stay hidden/);
@@ -2259,6 +2262,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(interest.status, 200);
   assert.equal(new URL(observed.url).search, '?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH');
+  const checkoutCommand = await proxyPublicRequest(
+    request('/api/app/checkout/command?request_id=http-sandbox-checkout-01'),
+    env
+  );
+  assert.equal(checkoutCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/checkout/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-sandbox-checkout-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/checkout/command?request_id=http-sandbox-checkout-01&foo=1'), env)).status, 404);
   const quantityCommand = await proxyPublicRequest(
     request('/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001'),
     env

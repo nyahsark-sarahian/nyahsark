@@ -540,6 +540,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/seo': ['GET', 'POST'],
       '/api/app/checkouts': ['GET'],
       '/api/app/checkout': ['GET', 'POST'],
+      '/api/app/checkout/command': ['GET'],
       '/api/app/orders/item': ['GET'],
       '/api/app/orders/return-reviews': ['GET', 'POST'],
       '/api/app/orders/return-reviews/decision': ['GET', 'POST'],
@@ -4616,6 +4617,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?membership_id=${encodeURIComponent(membershipId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?membership_id=${encodeURIComponent(membershipId)}`;
+  }
+  if (url.pathname === '/api/app/checkout/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/checkout') {
     const checkoutId = params.get('checkout_id');

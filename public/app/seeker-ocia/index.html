@@ -196,6 +196,14 @@
       </label>
       <button class="button" type="submit">Submit inquiry</button>
     </form>
+    <form id="ocia-inquiry-recorded-read-form" class="panel">
+      <h2>Read a stored OCIA inquiry</h2>
+      <p>Owner only. Reads the stored submitted inquiry. The inquiry and message stay hidden. Enrollment is not automatic. No file was uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored inquiry</button>
+    </form>
     <form id="inquiry-command-read-form" class="panel">
       <h2>Read an inquiry command</h2>
       <p>Owner only. Reads a sandbox OCIA inquiry that was already recorded. A plan stays off this read. The inquiry list stays a list. The inquiry and message summary stay hidden. This submitted inquiry is not a plan and it is not enrollment. Enrollment is not automatic. Faith is not inferred. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid.</p>

@@ -1683,6 +1683,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /ocia-plan-recorded-read-form/);
   assert.match(ocia, /plan-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/inquiries/);
+  assert.match(ocia, /ocia-inquiry-recorded-read-form/);
   assert.match(ocia, /inquiry-command-read-form/);
   assert.match(ocia, /Faith is never inferred/);
   assert.match(ocia, /Enrollment is not automatic/);
@@ -6859,6 +6860,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const ociaInquiries = await proxyPublicRequest(request('/api/app/ocia/inquiries'), env);
   assert.equal(ociaInquiries.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries?request_id=http-ocia-inq-00000001'), env)).status, 404);
+  const ociaInquiryRecord = await proxyPublicRequest(
+    request('/api/app/ocia/inquiries/recorded?request_id=oinq-art-http1'),
+    env
+  );
+  assert.equal(ociaInquiryRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/inquiries/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=oinq-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/inquiries/recorded?request_id=oinq-art-http1&foo=1'), env)).status, 404);
   const ociaInquiryCommand = await proxyPublicRequest(
     request('/api/app/ocia/inquiries/command?request_id=http-ocia-inq-00000001'),
     env

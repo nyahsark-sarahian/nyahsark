@@ -990,6 +990,27 @@ document.getElementById('family-tv-room-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('family-tv-room-membership-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/membership/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored TV seat read. The household and the room stay hidden. No payment ran.'
+        : (payload?.error || 'The stored TV seat could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-room-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

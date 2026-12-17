@@ -762,6 +762,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family TV room membership is read after the room POST', async () => {
+  const {env} = await fixture();
+  const seatTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_tv_room_memberships`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mem-boot-00001', handle: 'mem-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mem-login-0001', handle: 'mem-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mem-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mem-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const body = {
+    request_id: 'mem-fam-http01',
+    family_id: familyId,
+    title: 'Sandbox room'
+  };
+  const hebrew = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mem-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await seatTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mem-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await seatTotal(), 0);
+  const photo = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mem-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await seatTotal(), 0);
+  const email = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mem-mail-00001', live_email_sent: true}
+  });
+  assert.equal(email.response.status, 400);
+  assert.equal(await seatTotal(), 0);
+  const video = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mem-video-0001', live_sfu_bound: true}
+  });
+  assert.equal(video.response.status, 400);
+  assert.equal(await seatTotal(), 0);
+  const missing = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mem-miss-00001', family_id: 'mem-fam-miss01'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await seatTotal(), 0);
+  const created = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await seatTotal(), 1);
+  const replay = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await seatTotal(), 1);
+  const changedTitle = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed room'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await seatTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mem-buyer-0001', handle: 'mem-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mem-blogin-001', handle: 'mem-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mem-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'mem-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await seatTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/tv/rooms/membership/recorded?request_id=mem-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/tv/rooms/membership/recorded?request_id=mem-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/tv/rooms/membership/recorded?request_id=mem-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/tv/rooms/membership/recorded?request_id=mem-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/tv/rooms/membership/recorded?request_id=mem-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ADMITTED');
+  assert.equal(read.payload.seat_number, 1);
+  assert.equal(read.payload.live_sfu_bound, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'mem-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT household_family_id, room_id, status, seat_number FROM family_tv_room_memberships`
+  ).first();
+  assert.equal(stored.status, 'ADMITTED');
+  assert.equal(Number(stored.seat_number), 1);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.household_family_id), false);
+  assert.equal(text.includes(stored.room_id), false);
+  assert.equal(text.includes('fttvrmem-'), false);
+  assert.equal(text.includes('fttvroom-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/tv/rooms?request_id=mem-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'OPEN');
+  assert.equal(commandStill.payload.synthetic_media, true);
+  assert.equal(commandStill.payload.live_sfu_bound, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.household_family_id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.room_id), false);
+});
+
 test('recorded family TV room is read after the room POST', async () => {
   const {env} = await fixture();
   const roomTotal = async () => Number((await env.DB.prepare(

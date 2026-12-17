@@ -2478,6 +2478,9 @@ export function createMyWorksShell({
         if (created.interview_id && selectedInterview?.interview_id && selectedInterview.interview_id !== created.interview_id) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        if (created.created_at != null && selectedInterview?.created_at != null && Number(selectedInterview.created_at) !== Number(created.created_at)) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         route = 'interview';
         phase = 'success';
         status = 'Consented biographical interview draft. Unpublished. Not dispatched.';

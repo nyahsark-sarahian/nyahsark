@@ -1696,6 +1696,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /request-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/request/);
   assert.match(triage, /\/api\/app\/assistance-triage\/ministries/);
+  assert.match(triage, /triage-ministry-recorded-read-form/);
   assert.match(triage, /ministry-command-read-form/);
   assert.match(triage, /decision-recorded-read-form/);
   assert.match(triage, /decision-command-read-form/);
@@ -6935,6 +6936,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const triageMinistries = await proxyPublicRequest(request('/api/app/assistance-triage/ministries'), env);
   assert.equal(triageMinistries.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/ministries?request_id=http-triage-min-0000001'), env)).status, 404);
+  const triageMinistryRecord = await proxyPublicRequest(
+    request('/api/app/assistance-triage/ministries/recorded?request_id=tmin-art-http1'),
+    env
+  );
+  assert.equal(triageMinistryRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/ministries/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=tmin-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/ministries/recorded?request_id=tmin-art-http1&foo=1'), env)).status, 404);
   const triageMinistryCommand = await proxyPublicRequest(request('/api/app/assistance-triage/ministries/command?request_id=http-triage-min-0000001'), env);
   assert.equal(triageMinistryCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/ministries/command');

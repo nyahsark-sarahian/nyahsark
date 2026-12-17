@@ -232,6 +232,27 @@ document.getElementById('request-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('triage-ministry-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/assistance-triage/ministries/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('ministry-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ministry profile read. The ministry, slug, and display name stay hidden. Aid is not promised. No file was uploaded.'
+        : (payload?.error || 'The stored ministry profile could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('ministry-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -762,6 +762,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded ministry profile is read after the ministry POST', async () => {
+  const {env} = await fixture();
+  const ministryTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ministry_profiles`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'tmin-boot-0001', handle: 'tmin-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tmin-login-001', handle: 'tmin-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tmin-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'tmin-art-http1',
+    public_slug: 'sandbox-ministry',
+    parish_id: 'parish-sandbox-01',
+    display_name: 'Sandbox ministry',
+    service_area: 'Sandbox area',
+    capacity_note: 'Sandbox capacity',
+    verified_at: 1700000000
+  };
+  const hebrew = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await ministryTotal(), 0);
+  const yiddish = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await ministryTotal(), 0);
+  const photo = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await ministryTotal(), 0);
+  const parish = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-par-00001', parish_id: 'short'}
+  });
+  assert.equal(parish.response.status, 400);
+  assert.equal(await ministryTotal(), 0);
+  const slug = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-slg-00001', public_slug: 'Bad-Slug'}
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await ministryTotal(), 0);
+  const blankName = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-nam-00001', display_name: ''}
+  });
+  assert.equal(blankName.response.status, 400);
+  assert.equal(await ministryTotal(), 0);
+  const staleDate = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-ver-00001', verified_at: -1}
+  });
+  assert.equal(staleDate.response.status, 400);
+  assert.equal(await ministryTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'tmin-buyer-001', handle: 'tmin-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tmin-blogin-001', handle: 'tmin-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'tmin-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tmin-buyer-002', public_slug: 'buyer-ministry'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await ministryTotal(), 0);
+  const created = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await ministryTotal(), 1);
+  const replay = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await ministryTotal(), 1);
+  const changedName = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, display_name: 'Changed ministry'}
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await ministryTotal(), 1);
+  const sameSlug = await call(env, '/api/app/assistance-triage/ministries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tmin-slg-00002', display_name: 'Second ministry'}
+  });
+  assert.equal(sameSlug.response.status, 409);
+  assert.equal(await ministryTotal(), 1);
+  const buyerRead = await call(env, '/api/app/assistance-triage/ministries/recorded?request_id=tmin-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/assistance-triage/ministries/recorded?request_id=tmin-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/assistance-triage/ministries/recorded?request_id=tmin-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/assistance-triage/ministries/recorded?request_id=tmin-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.aid_promised, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('triage-min-'), false);
+  assert.equal(hidden.includes('sandbox-ministry'), false);
+  assert.equal(hidden.includes('Sandbox ministry'), false);
+  assert.equal(hidden.includes('Sandbox area'), false);
+  assert.equal(hidden.includes('Sandbox capacity'), false);
+  assert.equal(hidden.includes('parish-sandbox-01'), false);
+  const command = await call(env, '/api/app/assistance-triage/ministries/command?request_id=tmin-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.aid_promised, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox ministry'), false);
+});
+
 test('recorded assistance triage request is read after the request POST', async () => {
   const {env} = await fixture();
   const requestTotal = async () => Number((await env.DB.prepare(

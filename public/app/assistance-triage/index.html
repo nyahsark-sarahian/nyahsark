@@ -87,6 +87,14 @@
       </label>
       <button class="button" type="submit">Publish ministry</button>
     </form>
+    <form id="triage-ministry-recorded-read-form" class="panel">
+      <h2>Read a stored ministry profile</h2>
+      <p>Owner only. Reads the stored published ministry. The ministry, slug, and display name stay hidden. Aid is not promised. No file was uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored ministry</button>
+    </form>
     <form id="ministry-command-read-form" class="panel">
       <label>Recorded ministry
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

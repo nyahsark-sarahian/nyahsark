@@ -47932,6 +47932,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(facilitiesTransitionHttp.response.status, 201);
   assert.equal(facilitiesTransitionHttp.payload.to_status, 'IN_PROGRESS');
   assert.match(facilitiesTransitionHttp.payload.transition_id, /^fac-trn-/);
+  const facilitiesTransitionReplay = await call(env, '/api/app/facilities-management/transitions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-fac-trn-000000001',
+      work_order_id: facilitiesWorkOrderHttp.payload.work_order_id,
+      to_status: 'IN_PROGRESS',
+      note_text: 'Vendor on site'
+    }
+  });
+  assert.equal(facilitiesTransitionReplay.response.status, 200);
+  assert.equal(facilitiesTransitionReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-trn-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/facilities-management/transition?transition_id=${facilitiesTransitionHttp.payload.transition_id}`,
@@ -48023,6 +48038,81 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalReadingAfterWorkOrder.payload.action, 'ADD_READING_ITEM');
   assert.equal(journalReadingAfterWorkOrder.payload.status, 'QUEUED');
   assert.equal(journalReadingAfterWorkOrder.payload.public_metadata_leaked, false);
+  const facilitiesTransitionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM facilities_commands WHERE request_id=?'
+  ).bind('http-fac-trn-000000001').first();
+  const facilitiesTransitionPrior = JSON.parse(facilitiesTransitionStored.result_json);
+  assert.equal(facilitiesTransitionStored.action, 'TRANSITION_WORK_ORDER');
+  assert.equal(facilitiesTransitionPrior.status, 'IN_PROGRESS');
+  assert.equal(facilitiesTransitionPrior.to_status, 'IN_PROGRESS');
+  assert.equal(facilitiesTransitionPrior.from_status, 'OPEN');
+  assert.equal(facilitiesTransitionPrior.transition_id, facilitiesTransitionHttp.payload.transition_id);
+  assert.equal(facilitiesTransitionPrior.work_order_id, facilitiesWorkOrderHttp.payload.work_order_id);
+  assert.equal(typeof facilitiesTransitionPrior.content_hash, 'string');
+  assert.equal(facilitiesTransitionPrior.note_text, undefined);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-wo-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/command?request_id=http-fac-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/reports/command?request_id=http-fac-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-fac-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions?request_id=http-fac-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/transition?request_id=http-fac-trn-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readFacilitiesTransitionCommand = await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001', {token: ownerToken});
+  assert.equal(readFacilitiesTransitionCommand.response.status, 200);
+  assert.equal(readFacilitiesTransitionCommand.payload.found, true);
+  assert.equal(readFacilitiesTransitionCommand.payload.action, 'TRANSITION_WORK_ORDER');
+  assert.equal(readFacilitiesTransitionCommand.payload.status, 'IN_PROGRESS');
+  assert.equal(readFacilitiesTransitionCommand.payload.to_status, 'IN_PROGRESS');
+  assert.equal(readFacilitiesTransitionCommand.payload.from_status, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.note_text, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.transition_id, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.work_order_id, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.parts_label, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.content_hash, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.legal_copy, undefined);
+  assert.equal(readFacilitiesTransitionCommand.payload.emergency_dispatch, false);
+  assert.equal(readFacilitiesTransitionCommand.payload.surveillance_or_control, false);
+  assert.equal(readFacilitiesTransitionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenFacilitiesTransition = JSON.stringify(readFacilitiesTransitionCommand.payload);
+  assert.equal(hiddenFacilitiesTransition.includes(facilitiesTransitionPrior.transition_id), false);
+  assert.equal(hiddenFacilitiesTransition.includes(facilitiesTransitionPrior.work_order_id), false);
+  assert.equal(hiddenFacilitiesTransition.includes(facilitiesTransitionPrior.content_hash), false);
+  assert.equal(hiddenFacilitiesTransition.includes('Vendor on site'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('Gasket'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('OPEN'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('OPEN_WORK_ORDER'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('SUBMITTED'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('SUBMIT_MAINTENANCE_REPORT'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('legal advice'), false);
+  assert.equal(hiddenFacilitiesTransition.includes('emergency dispatch'), false);
+  assert.equal(readFacilitiesTransitionCommand.payload.status === 'OPEN', false);
+  assert.equal(readFacilitiesTransitionCommand.payload.action === 'OPEN_WORK_ORDER', false);
+  const facilitiesTransitionAgain = await call(env, '/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(facilitiesTransitionAgain.payload), JSON.stringify(readFacilitiesTransitionCommand.payload));
+  const facilitiesWorkOrderAfterTransition = await call(env, '/api/app/facilities-management/work-orders/command?request_id=http-fac-wo-000000001', {token: ownerToken});
+  assert.equal(facilitiesWorkOrderAfterTransition.payload.action, 'OPEN_WORK_ORDER');
+  assert.equal(facilitiesWorkOrderAfterTransition.payload.status, 'OPEN');
+  assert.equal(facilitiesWorkOrderAfterTransition.payload.authorization_approved, true);
+  assert.equal(facilitiesWorkOrderAfterTransition.payload.parts_label, undefined);
+  assert.equal(JSON.stringify(facilitiesWorkOrderAfterTransition.payload).includes('IN_PROGRESS'), false);
+  assert.equal(JSON.stringify(facilitiesWorkOrderAfterTransition.payload).includes('TRANSITION_WORK_ORDER'), false);
+  assert.equal(JSON.stringify(facilitiesWorkOrderAfterTransition.payload).includes('Gasket'), false);
+  assert.equal(JSON.stringify(facilitiesWorkOrderAfterTransition.payload).includes('Vendor on site'), false);
+  const journalReadingAfterTransition = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterTransition.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterTransition.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterTransition.payload.public_metadata_leaked, false);
   assert.equal((await call(env, '/api/app/facilities-management/meters', {
     method: 'POST',
     token: buyer.token,

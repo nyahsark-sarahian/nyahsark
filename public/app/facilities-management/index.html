@@ -71,6 +71,13 @@
       <label>Note <textarea name="note_text" required minlength="1" maxlength="400">Vendor on site</textarea></label>
       <button class="button" type="submit">Record transition</button>
     </form>
+    <form id="transition-command-read-form" class="panel">
+      <label>Transition request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read transition command</button>
+      <p class="form-note">The note stays hidden. The open work order command stays open.</p>
+    </form>
     <section id="report-list" class="panel" data-state="empty">
       <h2>Reports</h2>
       <p id="report-list-copy" data-surface-copy>No maintenance reports are listed. Human triage is required.</p>

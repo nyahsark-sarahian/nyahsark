@@ -185,6 +185,27 @@ document.getElementById('work-order-form')?.addEventListener('submit', async (ev
   'work_order_id');
 });
 
+document.getElementById('transition-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const transitionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/transitions/command?request_id=${encodeURIComponent(transitionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('transition-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Transition command read. The note stays hidden. The open work order command stays open.'
+        : (payload?.error || 'The transition command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('transition-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

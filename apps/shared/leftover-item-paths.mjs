@@ -630,6 +630,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/sacramental-scheduling/preparation/command',
   '/api/app/sacramental-scheduling/request',
   '/api/app/sacramental-scheduling/requests/command',
+  '/api/app/sacramental-scheduling/requests/recorded',
   '/api/app/sacred-music/ensemble',
   '/api/app/sacred-music/ensembles/command',
   '/api/app/sacred-music/plan',

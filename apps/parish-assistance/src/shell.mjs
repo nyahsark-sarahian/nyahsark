@@ -1405,6 +1405,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.version != null && listedReschedule?.version != null && Number(listedReschedule.version) !== Number(created.version)) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.assignment_id && listedReschedule?.assignment_id && listedReschedule.assignment_id !== created.assignment_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(created.appointment_id)), 'PROPOSED', mode);
         if (appointment?.request_id && appointment.request_id !== assistanceRequestId) {
           throw new Error('Parish assistance app refused live email.');

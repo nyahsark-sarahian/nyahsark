@@ -460,6 +460,7 @@
 | Liturgy item command read | Liturgy item command read | LOCAL_TESTED |
 | Liturgy approval command read | Liturgy approval command read | LOCAL_TESTED |
 | Sacred music work command read | Sacred music work command read | LOCAL_TESTED |
+| Sacred music plan command read | Sacred music plan command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

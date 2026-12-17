@@ -202,6 +202,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   }, 'work-result', 'Cataloging work…', 'The work could not be cataloged.', showWork, 'work_id');
 });
 
+document.getElementById('plan-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const planRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/plans/command?request_id=${encodeURIComponent(planRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Plan command read. The celebration stays hidden. Choir rosters are never public. A later resource does not change this command.'
+        : (payload?.error || 'The plan command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('plan-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

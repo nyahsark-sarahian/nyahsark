@@ -91,6 +91,13 @@
       </label>
       <button class="button" type="submit">Create plan</button>
     </form>
+    <form id="plan-command-read-form" class="panel">
+      <label>Plan request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read plan command</button>
+      <p class="form-note">The plan, the slug, the title, the celebration, and the work stay hidden. This approval is not an artisan catalog approval. Choir rosters are never public. A later resource does not change this command.</p>
+    </form>
     <section id="plan-list" class="panel" data-state="empty">
       <h2>Plans</h2>
       <p id="plan-list-copy" data-surface-copy>No music plans are listed.</p>

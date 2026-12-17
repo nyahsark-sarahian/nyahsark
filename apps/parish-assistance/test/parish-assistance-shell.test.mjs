@@ -2481,6 +2481,101 @@ test('Parish assistance completion refuses a different event', async () => {
   assert.equal(reads, 0);
 });
 
+test('Parish assistance completion reload refuses a different actor', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'ASSIGNED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: [], status_events: [], appointments: []};
+      },
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          actor_subject: 'member-aaaaaaaa',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          actor_subject: 'member-other',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  await shell.openNotices('req-aaaaaaaa');
+  const completed = shell.completeRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await completed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance completion reload keeps the request when the actor is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'ASSIGNED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: [], status_events: [], appointments: []};
+      },
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getStatusEvent() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'ASSIGNED',
+          to_status: 'COMPLETED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  await shell.openNotices('req-aaaaaaaa');
+  const done = await shell.completeRequest();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request completed/i);
+});
+
 test('Parish assistance completion status reload refuses a different event', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

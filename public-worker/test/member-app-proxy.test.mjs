@@ -1031,6 +1031,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /assignment-list/);
   assert.match(artisan, /assignment-accept-read-form/);
   assert.match(artisan, /assignment-decline-command-read-form/);
+  assert.match(artisan, /assignment-help-command-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/assignments\/help\/command\?request_id=/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/decline\/command\?request_id=/);
   assert.match(artisan, /assignment-offer-form/);
   assert.match(artisan, /assignment-offer-command-read-form/);
@@ -2902,6 +2904,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/owner-decision'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/owner-decision?foo=1'), env)).status, 404);
+  const assignmentHelp = await proxyPublicRequest(
+    request('/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001'),
+    env
+  );
+  assert.equal(assignmentHelp.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/assignments/help/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-help-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001&foo=1'), env)).status, 404);
   const assignmentDecline = await proxyPublicRequest(
     request('/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001'),
     env

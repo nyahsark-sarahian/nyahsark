@@ -15881,6 +15881,86 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const acceptanceStill = await call(env, '/api/app/artisan/assignments/respond?request_id=http-artisan-acc-00001', {token: ownerToken});
   assert.equal(acceptanceStill.response.status, 200);
   assert.equal(acceptanceStill.payload.status, 'ACCEPTED');
+  const helpCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM artisan_assignment_commands WHERE request_id=? AND action='REQUEST_HELP'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['http-artisan-help-hebrew1', {storefront: 'HEBREW_JEWISH'}],
+    ['http-artisan-help-yiddish1', {storefront_key: 'ייִדיש'}],
+    ['http-artisan-help-photo01', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/artisan/assignments/respond', {
+      method: 'POST',
+      token: maker.token,
+      body: {
+        request_id: requestId,
+        assignment_id: helped.payload.assignment_id,
+        action: 'REQUEST_HELP',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await helpCommandCount(requestId), 0, requestId);
+  }
+  const helpRetitled = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-help-00001',
+      assignment_id: helped.payload.assignment_id,
+      action: 'ACCEPT'
+    }
+  });
+  assert.equal(helpRetitled.response.status, 409);
+  assert.equal(await helpCommandCount('http-artisan-help-00001'), 1);
+  assert.equal((await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001', {
+    token: maker.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-dec-00001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-acc-00001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const readAssignmentHelp = await call(env, '/api/app/artisan/assignments/help/command?request_id=http-artisan-help-00001', {
+    token: ownerToken
+  });
+  assert.equal(readAssignmentHelp.response.status, 200);
+  assert.equal(readAssignmentHelp.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(readAssignmentHelp.payload, {
+    found: true,
+    request_id: 'http-artisan-help-00001',
+    action: 'REQUEST_HELP',
+    status: 'ACCEPTED',
+    support_needed: true,
+    identity_verified: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    photo_attached: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    theology_decided: false
+  });
+  const helpText = JSON.stringify(readAssignmentHelp.payload);
+  assert.equal(helpText.includes(helped.payload.assignment_id), false);
+  assert.equal(helpText.includes(helped.payload.participant_id), false);
+  assert.equal(helpText.includes('HTTP supported task'), false);
+  assert.equal(helpText.includes('HEBREW_JEWISH'), false);
+  const declineStill = await call(env, '/api/app/artisan/assignments/decline/command?request_id=http-artisan-dec-00001', {token: ownerToken});
+  assert.equal(declineStill.response.status, 200);
+  assert.equal(declineStill.payload.action, 'DECLINE');
+  assert.equal(declineStill.payload.status, 'DECLINED');
   const offerBody = {
     request_id: 'http-asg-offer-0001',
     participant_id: profiled.payload.participant.participant_id,

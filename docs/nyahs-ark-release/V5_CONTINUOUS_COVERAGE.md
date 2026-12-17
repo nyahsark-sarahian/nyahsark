@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Assignment help command read | Assignment help command read | LOCAL_TESTED |
 | Assignment decline command read | Assignment decline command read | LOCAL_TESTED |
 | Prayer intention command read | Prayer intention command read | LOCAL_TESTED |
 | Profile command read | Profile command read | LOCAL_TESTED |

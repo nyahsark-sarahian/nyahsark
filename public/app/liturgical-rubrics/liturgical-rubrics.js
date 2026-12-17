@@ -315,6 +315,27 @@ document.getElementById('plan-form')?.addEventListener('submit', async (event) =
   }, 'plan-result', 'Creating plan…', 'The plan could not be created.', showPlan, 'plan_id');
 });
 
+document.getElementById('item-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const itemRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/items/command?request_id=${encodeURIComponent(itemRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Item command read. The summary stays hidden. No assignee is stored. A later approval does not change this command.'
+        : (payload?.error || 'The item command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('item-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -192,6 +192,13 @@
       </label>
       <button class="button" type="submit">Add item</button>
     </form>
+    <form id="item-command-read-form" class="panel">
+      <label>Item request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read item command</button>
+      <p class="form-note">The item, the plan, and the summary stay hidden. No assignee is stored. A later approval does not change this command.</p>
+    </form>
     <form id="approve-form" class="panel" hidden>
       <h2>Approve a plan</h2>
       <p>Owner-only. Approval is never a validity guarantee.</p>

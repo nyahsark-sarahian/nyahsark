@@ -119,6 +119,13 @@
       <label>Inquiry id <input name="inquiry_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Acknowledge inquiry</button>
     </form>
+    <form id="acknowledge-command-read-form" class="panel">
+      <label>Acknowledgment request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read acknowledgment command</button>
+      <p class="form-note">The queued inquiry command stays queued. A promise is not made.</p>
+    </form>
     <section id="director-list" class="panel" data-state="empty">
       <h2>Directors</h2>
       <p id="director-list-copy" data-surface-copy>No verified vocation directors are listed. This is not live email.</p>

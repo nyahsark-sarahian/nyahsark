@@ -46629,6 +46629,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(vocationAckHttp.response.status, 201);
   assert.equal(vocationAckHttp.payload.status, 'ACKNOWLEDGED');
+  const vocationAckReplay = await call(env, '/api/app/vocation-resources/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-ack-000000001',
+      inquiry_id: vocationInquiryHttp.payload.inquiry_id
+    }
+  });
+  assert.equal(vocationAckReplay.response.status, 200);
+  assert.equal(vocationAckReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-ack-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/vocation-resources/inquiry?inquiry_id=${vocationInquiryHttp.payload.inquiry_id}`,
@@ -46642,6 +46655,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       inquiry_id: vocationInquiryHttp.payload.inquiry_id
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-ack-000000003').first()).n, 0);
   const vocationInquiryStored = await env.DB.prepare(
     'SELECT action, result_json FROM vocation_commands WHERE request_id=?'
   ).bind('http-voc-inq-000000001').first();
@@ -46732,6 +46748,95 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalReadingAfterInquiry.payload.action, 'ADD_READING_ITEM');
   assert.equal(journalReadingAfterInquiry.payload.status, 'QUEUED');
   assert.equal(journalReadingAfterInquiry.payload.public_metadata_leaked, false);
+  const vocationAckStored = await env.DB.prepare(
+    'SELECT action, result_json FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-ack-000000001').first();
+  const vocationAckPrior = JSON.parse(vocationAckStored.result_json);
+  assert.equal(vocationAckStored.action, 'ACKNOWLEDGE_INQUIRY');
+  assert.equal(vocationAckPrior.status, 'ACKNOWLEDGED');
+  assert.equal(vocationAckPrior.promise_made, false);
+  assert.equal(vocationAckPrior.inquiry_id, vocationInquiryHttp.payload.inquiry_id);
+  assert.equal(typeof vocationAckPrior.content_hash, 'string');
+  assert.equal(vocationAckPrior.consent_given, undefined);
+  assert.equal(vocationAckPrior.safeguarding_note, undefined);
+  assert.equal(vocationAckPrior.consented_summary, undefined);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-inq-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/inquiries/command?request_id=http-voc-ack-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-ack-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-ack-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-ack-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-voc-ack-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge?request_id=http-voc-ack-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readVocationAckCommand = await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001', {token: ownerToken});
+  assert.equal(readVocationAckCommand.response.status, 200);
+  assert.equal(readVocationAckCommand.payload.found, true);
+  assert.equal(readVocationAckCommand.payload.action, 'ACKNOWLEDGE_INQUIRY');
+  assert.equal(readVocationAckCommand.payload.status, 'ACKNOWLEDGED');
+  assert.equal(readVocationAckCommand.payload.promise_made, false);
+  assert.equal(readVocationAckCommand.payload.emergency_dispatch, false);
+  assert.equal(readVocationAckCommand.payload.suitability_recommendation, false);
+  assert.equal(readVocationAckCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readVocationAckCommand.payload.consent_given, undefined);
+  assert.equal(readVocationAckCommand.payload.consented_summary, undefined);
+  assert.equal(readVocationAckCommand.payload.safeguarding_note, undefined);
+  assert.equal(readVocationAckCommand.payload.inquiry_id, undefined);
+  assert.equal(readVocationAckCommand.payload.content_hash, undefined);
+  assert.equal(readVocationAckCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenVocationAck = JSON.stringify(readVocationAckCommand.payload);
+  assert.equal(hiddenVocationAck.includes(vocationAckPrior.inquiry_id), false);
+  assert.equal(hiddenVocationAck.includes(vocationAckPrior.content_hash), false);
+  assert.equal(hiddenVocationAck.includes('learn more'), false);
+  assert.equal(hiddenVocationAck.includes('Adult inquiry'), false);
+  assert.equal(hiddenVocationAck.includes('immediate danger'), false);
+  assert.equal(hiddenVocationAck.includes('emergency dispatch'), false);
+  assert.equal(hiddenVocationAck.includes('QUEUED'), false);
+  assert.equal(hiddenVocationAck.includes('SUBMIT_INQUIRY'), false);
+  assert.equal(hiddenVocationAck.includes('consent_given'), false);
+  assert.equal(hiddenVocationAck.includes('REGISTER_DIRECTOR'), false);
+  assert.equal(hiddenVocationAck.includes('IN_APP'), false);
+  assert.equal(hiddenVocationAck.includes('ACTIVE'), false);
+  assert.equal(hiddenVocationAck.includes('APPROVED'), false);
+  assert.equal(hiddenVocationAck.includes('VERIFIED'), false);
+  assert.equal(hiddenVocationAck.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenVocationAck.includes('ADD_READING_ITEM'), false);
+  assert.equal(readVocationAckCommand.payload.status === 'QUEUED', false);
+  assert.equal(readVocationAckCommand.payload.promise_made === true, false);
+  const vocationAckAgain = await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(vocationAckAgain.payload), JSON.stringify(readVocationAckCommand.payload));
+  const vocationInquiryAfterAckRead = await call(env, '/api/app/vocation-resources/inquiries/command?request_id=http-voc-inq-000000001', {token: ownerToken});
+  assert.equal(vocationInquiryAfterAckRead.payload.action, 'SUBMIT_INQUIRY');
+  assert.equal(vocationInquiryAfterAckRead.payload.status, 'QUEUED');
+  assert.equal(vocationInquiryAfterAckRead.payload.promise_made, false);
+  assert.equal(JSON.stringify(vocationInquiryAfterAckRead.payload).includes('ACKNOWLEDGED'), false);
+  const vocationDirectorAfterAck = await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001', {token: ownerToken});
+  assert.equal(vocationDirectorAfterAck.payload.action, 'REGISTER_DIRECTOR');
+  assert.equal(vocationDirectorAfterAck.payload.status, 'ACTIVE');
+  assert.equal(vocationDirectorAfterAck.payload.verified, true);
+  assert.equal(JSON.stringify(vocationDirectorAfterAck.payload).includes('IN_APP'), false);
+  const vocationCommunityAfterAck = await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001', {token: ownerToken});
+  assert.equal(vocationCommunityAfterAck.payload.action, 'REGISTER_COMMUNITY');
+  assert.equal(vocationCommunityAfterAck.payload.status, 'ACTIVE');
+  assert.equal(vocationCommunityAfterAck.payload.verification_status, 'VERIFIED');
+  const vocationPathAfterAck = await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: ownerToken});
+  assert.equal(vocationPathAfterAck.payload.action, 'PUBLISH_VOCATION_PATH');
+  assert.equal(vocationPathAfterAck.payload.status, 'APPROVED');
+  assert.equal(vocationPathAfterAck.payload.suitability_recommendation, false);
+  assert.equal(JSON.stringify(vocationPathAfterAck.payload).includes('2026-02'), false);
+  const journalReadingAfterAck = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterAck.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterAck.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterAck.payload.public_metadata_leaked, false);
   assert.equal((await call(env, '/api/app/vocation-resources/paths', {
     method: 'POST',
     token: ownerToken,

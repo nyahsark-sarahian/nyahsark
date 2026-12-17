@@ -508,6 +508,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Vocation community command read | Vocation community command read | FamilyTies HTTP 1/1 |
 | Vocation director command read | Vocation director command read | FamilyTies HTTP 1/1 |
 | Vocation inquiry command read | Vocation inquiry command read | FamilyTies HTTP 1/1 |
+| Vocation acknowledgment command read | Vocation acknowledgment command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

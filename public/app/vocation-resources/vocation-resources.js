@@ -250,6 +250,27 @@ document.getElementById('inquiry-form')?.addEventListener('submit', async (event
   'inquiry_id');
 });
 
+document.getElementById('acknowledge-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const acknowledgmentRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vocation-resources/acknowledge/command?request_id=${encodeURIComponent(acknowledgmentRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inquiry-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Acknowledgment command read. The queued inquiry command stays queued. A promise is not made.'
+        : (payload?.error || 'The acknowledgment command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('acknowledge-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

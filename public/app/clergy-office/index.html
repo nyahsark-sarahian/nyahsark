@@ -102,6 +102,14 @@
       </label>
       <button class="button" type="submit">Offer time</button>
     </form>
+    <form id="offer-recorded-read-form" class="panel">
+      <h2>Read a stored clergy time offer</h2>
+      <p>Owner only. Reads the stored Catholic clergy time offer for a sandbox request. The offer and the appointment stay hidden. Eligibility is not implied. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored offer</button>
+    </form>
     <form id="offer-command-read-form" class="panel">
       <label>Offered request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

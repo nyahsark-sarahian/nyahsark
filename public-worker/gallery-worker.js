@@ -1163,6 +1163,7 @@ function publicRoute(pathname, method) {
       '/api/app/clergy-office/appointment': ['GET'],
       '/api/app/clergy-office/offers': ['GET', 'POST'],
       '/api/app/clergy-office/offers/command': ['GET'],
+      '/api/app/clergy-office/offers/recorded': ['GET'],
       '/api/app/clergy-office/offer': ['GET'],
       '/api/app/clergy-office/accept': ['POST'],
       '/api/app/clergy-office/accept/command': ['GET'],
@@ -3707,6 +3708,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/clergy-office/accept/command') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/clergy-office/offers/recorded') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }

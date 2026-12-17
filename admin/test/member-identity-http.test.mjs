@@ -762,6 +762,189 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded clergy time offer is read after the offer POST', async () => {
+  const {env} = await fixture();
+  const offerTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_calendar_offers`
+  ).first())?.n || 0);
+  const hash = 'b'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO clergy_offices(
+      id, public_slug, name, principal_subject, status, faith_scope, content_hash
+    ) VALUES(?, 'sandbox-office', 'Sandbox office', 'caa-subject-01', 'ACTIVE', 'CATHOLIC', ?)`
+  ).bind('caa-off-000001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO clergy_appointment_requests(
+      id, office_id, requester_subject, request_type, preferred_window_summary,
+      status, version, eligibility_implied, faith_scope, content_hash
+    ) VALUES(?, 'caa-off-000001', 'caa-subject-02', 'Sandbox visit', 'Sandbox window', 'REQUESTED', 1, 0, 'CATHOLIC', ?)`
+  ).bind('caa-req-000001', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'caa-time-boot-001', handle: 'caa-time-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'caa-time-login-01', handle: 'caa-time-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'caa-time-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    appointment_request_id: 'caa-req-000001',
+    starts_at: 1800007200,
+    ends_at: 1800010800,
+    expires_at: 1800014400
+  };
+  const hebrew = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-hebrew-1', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await offerTotal(), 0);
+  const yiddish = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-yid-0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await offerTotal(), 0);
+  const photo = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-photo-01', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await offerTotal(), 0);
+  const missing = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-absent-1', appointment_request_id: 'caa-req-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await offerTotal(), 0);
+  const created = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-http-001'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await offerTotal(), 1);
+  const replay = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-http-001'}
+  });
+  assert.equal(replay.response.status, 409);
+  assert.equal(await offerTotal(), 1);
+  const changedExpiry = await call(env, '/api/app/clergy-office/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caa-time-http-001', expires_at: 1800018000}
+  });
+  assert.equal(changedExpiry.response.status, 409);
+  assert.equal(await offerTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'caa-time-buyer-01',
+      handle: 'caa-time-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'caa-time-blogin-1', handle: 'caa-time-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'caa-time-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/clergy-office/offers/recorded?request_id=caa-time-http-001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/clergy-office/offers/recorded?request_id=caa-time-absent-1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/clergy-office/offers/recorded?request_id=caa-time-http-001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/clergy-office/offers/recorded?request_id=caa-time-http-001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/clergy-office/offers/recorded?request_id=caa-time-http-001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OFFERED');
+  assert.equal(read.payload.starts_at, 1800007200);
+  assert.equal(read.payload.ends_at, 1800010800);
+  assert.equal(read.payload.expires_at, 1800014400);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.eligibility_implied, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.money_moved, false);
+  assert.equal(read.payload.request_id, 'caa-time-http-001');
+  assert.equal(read.payload.offer_id, undefined);
+  assert.equal(read.payload.appointment_request_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox office'), false);
+  assert.equal(text.includes('Sandbox visit'), false);
+  assert.equal(text.includes('Sandbox window'), false);
+  assert.equal(text.includes('caa-req-'), false);
+  assert.equal(text.includes('caa-subject-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/clergy-office/offers/command?request_id=caa-time-http-001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'OFFER_TIME');
+  assert.equal(commandStill.payload.status, 'OFFERED');
+  assert.equal(commandStill.payload.starts_at, 1800007200);
+  assert.equal(commandStill.payload.eligibility_implied, false);
+  const stored = await env.DB.prepare(
+    `SELECT status, starts_at, ends_at, expires_at, faith_scope FROM clergy_calendar_offers WHERE request_id=?`
+  ).bind('caa-req-000001').first();
+  assert.equal(stored.status, 'OFFERED');
+  assert.equal(stored.starts_at, 1800007200);
+  assert.equal(stored.expires_at, 1800014400);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  const storedRequest = await env.DB.prepare(
+    `SELECT status FROM clergy_appointment_requests WHERE id=?`
+  ).bind('caa-req-000001').first();
+  assert.equal(storedRequest.status, 'TIME_OFFERED');
+});
+
 test('recorded accommodation plan is read after the plan POST', async () => {
   const {env} = await fixture();
   const planTotal = async () => Number((await env.DB.prepare(

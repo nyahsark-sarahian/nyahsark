@@ -317,6 +317,27 @@ document.getElementById('appointment-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('offer-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const offeredRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/offers/recorded?request_id=${encodeURIComponent(offeredRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offer-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored clergy time offer read. The offer and appointment stay hidden. Eligibility is not implied.'
+        : (payload?.error || 'The stored clergy time offer could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offer-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -40356,6 +40356,81 @@ test('Offertory cancel keeps an event when the start is omitted', async () => {
   assert.match(done.status, /canceled/i);
 });
 
+test('Offertory cancel list refuses a different event notice', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, body: 'Bring a dish.', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, body: 'Bring a dish.', canceled: true, live_email: false, charged: false};
+      },
+      async getPosts() {
+        return {items: [{post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, body: 'Bring a coat.', canceled: true, live_email: false, charged: false}], live_email: false, charged: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  reads = 0;
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory cancel reload refuses a different event notice', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, body: 'Bring a dish.', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, body: 'Bring a coat.', canceled: true, live_email: false, charged: false};
+      }
+    }
+  });
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory cancel keeps an event when the notice is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', start_minute: 600, canceled: true, live_email: false, charged: false};
+      }
+    }
+  });
+  const done = await shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /canceled/i);
+});
+
 test('Offertory canceled event refuses live email on the post list', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
+import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {
   createPastoralResource,
@@ -159,4 +160,224 @@ test('memorial gift intents stay uncharged and never claim a tax receipt', async
   assert.equal(gift.payment_executed, false);
   assert.equal(gift.tax_receipt, false);
   assert.match(gift.notice, /not a tax receipt/i);
+});
+
+const MEMBER_ORIGIN = 'https://nyahsark.com';
+const MEMBER_BOOTSTRAP = 'local-member-bootstrap-secret-32chars';
+const MEMBER_PEPPER = 'local-member-session-pepper-32chars!!';
+
+function memberEnv(DB) {
+  return {
+    DB,
+    STOREFRONT_ORIGIN: MEMBER_ORIGIN,
+    MEMBER_BOOTSTRAP_SECRET: MEMBER_BOOTSTRAP,
+    MEMBER_SESSION_PEPPER: MEMBER_PEPPER,
+    MEMBER_ARGON2_MEMORY: '8192',
+    MEMBER_ARGON2_PASSES: '1',
+    STAGING_ENABLED: 'yes'
+  };
+}
+
+async function memberCall(env, path, {method = 'GET', body, token, bootstrap} = {}) {
+  const requestHeaders = {Origin: MEMBER_ORIGIN};
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (bootstrap) requestHeaders['X-Nyahsark-Bootstrap'] = bootstrap;
+  const request = new Request(MEMBER_ORIGIN + path, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const response = await handleMemberAppRequest(request, env, new URL(request.url));
+  let payload = null;
+  try { payload = await response.json(); } catch { payload = null; }
+  return {response, payload};
+}
+
+async function memorialCount(DB, requestId) {
+  const row = await DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_pastoral_resource_events WHERE request_id=? AND action='MEMORIAL_QUEUE'`
+  ).bind(requestId).first();
+  return Number(row.n);
+}
+
+test('recorded memorial gift command is read after the public memorial POST', async () => {
+  const {register} = await import('node:module');
+  register(new URL('./sql-text-loader.mjs', import.meta.url));
+  const entrypoint = await import('../src/entrypoint.js');
+  entrypoint.resetEntrypointReadinessForTest();
+  const {DB, owner, parish} = await setup();
+  const draft = await createPastoralResource(DB, {
+    requestId: 'offertory-resource-http-mem01',
+    category: 'FUNERAL_MEMORIAL',
+    publicSlug: 'memorial-gift-http',
+    title: 'Memorial gift HTTP',
+    summary: 'Uncharged memorial gift intents.',
+    body: 'No payment is attempted.'
+  }, owner);
+  await publishPastoralResource(DB, {
+    requestId: 'offertory-resource-http-pub01',
+    resourceId: draft.resource_id,
+    expectedVersion: 1
+  }, owner);
+  const env = memberEnv(DB);
+  const parishId = parish.parish_id || parish.id;
+  const postGift = async (body) => {
+    const response = await entrypoint.default.fetch(new Request(MEMBER_ORIGIN + '/api/offertory/memorial-gifts', {
+      method: 'POST',
+      headers: {Origin: MEMBER_ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }), env);
+    let payload = null;
+    try { payload = await response.json(); } catch { payload = null; }
+    return {response, payload};
+  };
+  const requestId = 'offertory-memorial-http-01';
+  const hebrew = await postGift({
+    request_id: 'offertory-memorial-hebrew1',
+    parish_id: parishId,
+    memorial_name: 'A private memorial',
+    amount_cents: 2500,
+    storefront: 'HEBREW_JEWISH'
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await memorialCount(DB, 'offertory-memorial-hebrew1'), 0);
+  const yiddish = await postGift({
+    request_id: 'offertory-memorial-yiddish',
+    parish_id: parishId,
+    memorial_name: 'A private memorial',
+    amount_cents: 2500,
+    storefront_key: 'yiddish'
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await memorialCount(DB, 'offertory-memorial-yiddish'), 0);
+  const photo = await postGift({
+    request_id: 'offertory-memorial-photo01',
+    parish_id: parishId,
+    memorial_name: 'A private memorial',
+    amount_cents: 2500,
+    photo: 'memorial.jpg'
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await memorialCount(DB, 'offertory-memorial-photo01'), 0);
+  const created = await postGift({
+    request_id: requestId,
+    parish_id: parishId,
+    resource_id: draft.resource_id,
+    memorial_name: 'In memory of a private person',
+    amount_cents: 2500,
+    donor_reference: 'NA-DON-dddddddddddddddddddddddd'
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.response.headers.get('X-Offertory-Scope'), 'CATHOLIC');
+  assert.equal(created.payload.status, 'UNCHARGED_QUEUED');
+  assert.equal(created.payload.payment_executed, false);
+  assert.equal(created.payload.tax_receipt, false);
+  assert.equal(await memorialCount(DB, requestId), 1);
+  const boot = await memberCall(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: MEMBER_BOOTSTRAP,
+    body: {request_id: 'memorial-http-boot-00001', handle: 'memorial-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'memorial-http-login-0001', handle: 'memorial-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'memorial-http-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const buyer = await memberCall(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'memorial-http-buyer-0001', handle: 'memorial-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'memorial-http-buyer-ln01', handle: 'memorial-buyer', password: 'TemporaryPass-12'}
+  });
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'memorial-http-buyer-pw01',
+      current_password: 'TemporaryPass-12',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const denied = await memberCall(env, `/api/app/offertory/memorial-gifts/command?request_id=${requestId}`, {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(denied.response.status, 403);
+  const read = await memberCall(env, `/api/app/offertory/memorial-gifts/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'MEMORIAL_QUEUE');
+  assert.equal(read.payload.status, 'UNCHARGED_QUEUED');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.tax_receipt, false);
+  assert.equal(read.payload.charged, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const shown = JSON.stringify(read.payload);
+  assert.equal(shown.includes(created.payload.memorial_gift_id), false);
+  assert.equal(shown.includes(parishId), false);
+  assert.equal(shown.includes(draft.resource_id), false);
+  assert.equal(shown.includes('In memory of a private person'), false);
+  assert.equal(shown.includes('NA-DON-dddddddddddddddddddddddd'), false);
+  assert.equal(Object.hasOwn(read.payload, 'amount_cents'), false);
+  assert.equal(Object.hasOwn(read.payload, 'memorial_name'), false);
+  const replay = await postGift({
+    request_id: requestId,
+    parish_id: parishId,
+    resource_id: draft.resource_id,
+    memorial_name: 'In memory of a private person',
+    amount_cents: 2500,
+    donor_reference: 'NA-DON-dddddddddddddddddddddddd'
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await memorialCount(DB, requestId), 1);
+  const changed = await postGift({
+    request_id: requestId,
+    parish_id: parishId,
+    resource_id: draft.resource_id,
+    memorial_name: 'A different memorial name',
+    amount_cents: 2500,
+    donor_reference: 'NA-DON-dddddddddddddddddddddddd'
+  });
+  assert.equal(changed.response.status, 409);
+  assert.equal(await memorialCount(DB, requestId), 1);
+  const pastoral = await submitPastoralRequest(DB, {
+    requestId: 'offertory-pastoral-http-0001',
+    requestKind: 'SACRAMENTAL',
+    parishId,
+    summary: 'Request Confession appointment guidance',
+    anonymousToken: 'NA-REQ-eeeeeeeeeeeeeeeeeeeeeeee'
+  });
+  assert.equal(pastoral.request_kind, 'SACRAMENTAL');
+  const pastoralRead = await memberCall(env, '/api/app/offertory/memorial-gifts/command?request_id=offertory-pastoral-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(pastoralRead.response.status, 404);
+  const publishRead = await memberCall(env, '/api/app/offertory/memorial-gifts/command?request_id=offertory-resource-http-pub01', {
+    token: login.payload.token
+  });
+  assert.equal(publishRead.response.status, 404);
+  const flags = await memberCall(env, `/api/app/offertory/memorial-gifts/command?request_id=${requestId}&payment_executed=true`, {
+    token: login.payload.token
+  });
+  assert.equal(flags.response.status, 400);
+  const unknown = await memberCall(env, `/api/app/offertory/memorial-gifts/command?request_id=${requestId}&church=1`, {
+    token: login.payload.token
+  });
+  assert.equal(unknown.response.status, 404);
 });

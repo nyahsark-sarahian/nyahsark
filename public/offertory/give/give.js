@@ -76,3 +76,23 @@ document.getElementById('donation-intent-command-read-form')?.addEventListener('
     button.disabled = false;
   }
 });
+
+document.getElementById('memorial-gift-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('memorial-gift-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/memorial-gifts/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Memorial gift command read. The name stays hidden. No payment was attempted.'
+        : (payload?.error || 'The memorial gift command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

@@ -1072,6 +1072,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/home-parish',
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/donation-intents/command',
+  '/api/app/offertory/memorial-gifts/command',
   '/api/app/offertory/home-parish/clear',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-requests',
@@ -2094,6 +2095,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/offertory/privacy-preferences/revoke/command',
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/donation-intents/command',
+  '/api/app/offertory/memorial-gifts/command',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-request',
   '/api/app/myworks/profile/command',
@@ -4110,6 +4112,66 @@ async function dispatchMember(request, env, url) {
       faith_scope: 'CATHOLIC',
       live_email_sent: false,
       payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/memorial-gifts/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, entity_type, result_json FROM offertory_pastoral_resource_events WHERE request_id=? AND action='MEMORIAL_QUEUE'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'MEMORIAL_QUEUE'
+      || prior?.entity_type !== 'MEMORIAL_GIFT'
+      || saved.status !== 'UNCHARGED_QUEUED'
+      || saved.payment_executed !== false
+      || saved.tax_receipt !== false
+      || saved.faith_scope !== 'CATHOLIC'
+      || !Number.isSafeInteger(saved.amount_cents)
+      || typeof saved.memorial_gift_id !== 'string'
+      || typeof saved.parish_id !== 'string'
+      || typeof saved.memorial_name !== 'string'
+      || (saved.resource_id !== null && typeof saved.resource_id !== 'string')
+    ) {
+      throw new HttpError(404, 'Memorial gift command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'MEMORIAL_QUEUE',
+      status: 'UNCHARGED_QUEUED',
+      payment_executed: false,
+      tax_receipt: false,
+      charged: false,
+      faith_scope: 'CATHOLIC',
+      live_email_sent: false,
       catalog_published: false,
       mark_paid: false,
       emergency_dispatch: false,

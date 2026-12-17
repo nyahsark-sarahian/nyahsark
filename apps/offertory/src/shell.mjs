@@ -1059,6 +1059,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (subscribed.start_minute != null && selectedPost?.start_minute != null && Number(selectedPost.start_minute) !== Number(subscribed.start_minute)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (subscribed.body && selectedPost?.body && selectedPost.body !== subscribed.body) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'post';
         phase = 'success';
         status = subscribed.subscribed

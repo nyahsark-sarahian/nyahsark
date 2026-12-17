@@ -8307,6 +8307,99 @@ test('Parish assistance cancel request reload refuses a different request', asyn
   assert.equal(reads, 1);
 });
 
+test('Parish assistance cancel reload refuses a different actor', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          actor_subject: 'member-aaaaaaaa',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'CANCELLED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: [], status_events: []};
+      },
+      async getStatusEvent() {
+        reads += 1;
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          actor_subject: 'member-other',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance cancel reload keeps the request when the actor is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async recordStatus() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {items: [], live_email: false, emergency: false, aid_promised: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'CANCELLED', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: [], status_events: []};
+      },
+      async getStatusEvent() {
+        return {
+          event_id: 'status-event-bbbbbbbb',
+          request_id: 'req-aaaaaaaa',
+          from_status: 'SUBMITTED',
+          to_status: 'CANCELLED',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      }
+    }
+  });
+  const done = await shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request cancelled/i);
+});
+
 test('Parish assistance cancel reload refuses a different request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

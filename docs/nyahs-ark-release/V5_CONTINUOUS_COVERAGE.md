@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Catalog restore command read | Catalog restore command read | LOCAL_TESTED |
 | Catalog archive command read | Catalog archive command read | LOCAL_TESTED |
 | Catalog store order command read | Catalog store order command read | LOCAL_TESTED |
 | Adoration substitute offer record read | Adoration substitute offer record read | LOCAL_TESTED |

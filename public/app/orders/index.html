@@ -377,6 +377,14 @@
       </label>
       <button class="button" type="submit">Restore draft</button>
     </form>
+    <form id="restore-recorded-read-form" class="panel">
+      <h2>Read a stored restore command</h2>
+      <p>Owner only. Reads the stored Catholic restore command for a sandbox request. The artwork stays hidden. This does not publish a listing, take payment, or upload a photo.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored restore</button>
+    </form>
     <form id="restore-read-form" class="panel">
       <h2>Read a restored draft</h2>
       <p>Owner only. Reads a sandbox restore that was already recorded. This does not show the artwork id, publish a listing, or take payment.</p>

@@ -604,6 +604,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/archive': ['GET', 'POST'],
       '/api/app/orders/archive/recorded': ['GET'],
       '/api/app/orders/archive/restore': ['GET', 'POST'],
+      '/api/app/orders/archive/restore/recorded': ['GET'],
       '/api/app/orders/archive/preview': ['GET'],
       '/api/app/orders/archive/list': ['GET'],
       '/api/app/orders/archive/draft': ['GET', 'POST'],
@@ -5519,6 +5520,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const query = new URLSearchParams({artwork_id: artworkId});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/orders/archive/restore/recorded') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/archive/restore') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

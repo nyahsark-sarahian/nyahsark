@@ -499,6 +499,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/archive/);
   assert.match(orders, /restore-form/);
   assert.match(orders, /\/api\/app\/orders\/archive\/restore/);
+  assert.match(orders, /restore-recorded-read-form/);
   assert.match(orders, /restore-read-form/);
   assert.match(orders, /preview-form/);
   assert.match(orders, /\/api\/app\/orders\/archive\/preview/);
@@ -9598,6 +9599,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/archive/restore?foo=1', {headers}), env)).status, 404);
+  const restoredCommandRecord = await proxyPublicRequest(request('/api/app/orders/archive/restore/recorded?request_id=rst-cmd-http-0001', {headers}), env);
+  assert.equal(restoredCommandRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/archive/restore/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=rst-cmd-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/archive/restore/recorded?request_id=rst-cmd-http-0001&foo=1', {headers}), env)).status, 404);
   const restoredCommand = await proxyPublicRequest(request('/api/app/orders/archive/restore?request_id=http-restore-0001', {headers}), env);
   assert.equal(restoredCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/archive/restore');

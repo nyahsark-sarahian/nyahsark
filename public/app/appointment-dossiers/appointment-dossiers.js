@@ -157,6 +157,27 @@ document.getElementById('dossier-form')?.addEventListener('submit', async (event
   }, 'dossier-result', 'Opening dossier…', 'The dossier could not be opened.', showDossier, 'dossier_id');
 });
 
+document.getElementById('document-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const documentRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/documents/command?request_id=${encodeURIComponent(documentRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('dossier-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Document command read. The provenance and the object key stay hidden. The draft dossier command stays draft. No file is uploaded.'
+        : (payload?.error || 'The document command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('document-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1606,6 +1606,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(rights), false);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossiers/);
   assert.match(dossiers, /dossier-command-read-form/);
+  assert.match(dossiers, /document-command-read-form/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossier/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/documents/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/findings/);
@@ -6832,6 +6833,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(dossierRow.status, 200);
   assert.equal(new URL(observed.url).search, '?dossier_id=dos-doss-dossier-00000001');
+  const dossierDocumentCommand = await proxyPublicRequest(request('/api/app/appointment-dossiers/documents/command?request_id=http-dos-doc-000000001'), env);
+  assert.equal(dossierDocumentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/documents/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-dos-doc-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/documents/command?request_id=http-dos-doc-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/documents/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/documents?request_id=http-dos-doc-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/document?request_id=http-dos-doc-000000001'), env)).status, 404);
   const documentRow = await proxyPublicRequest(
     request('/api/app/appointment-dossiers/document?document_id=dos-doc-document-0000001'),
     env

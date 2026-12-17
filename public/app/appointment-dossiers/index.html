@@ -79,6 +79,13 @@
       </label>
       <button class="button" type="submit">Record document</button>
     </form>
+    <form id="document-command-read-form" class="panel">
+      <label>Document request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read document command</button>
+      <p class="form-note">The document id, the dossier, the provenance, and the object key stay hidden. This received record is not the draft dossier and it is not the intake row. The draft dossier command stays draft. No file is uploaded.</p>
+    </form>
     <form id="grant-form" class="panel" hidden>
       <h2>Grant access</h2>
       <p>Owner-only. Named reviewer or coordinator only.</p>

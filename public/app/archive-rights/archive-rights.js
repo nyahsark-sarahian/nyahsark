@@ -237,6 +237,27 @@ document.getElementById('assertion-form')?.addEventListener('submit', async (eve
   }, 'assertion-result', 'Recording assertion…', 'The assertion could not be recorded.', loadArchiveRights, showAssertion, 'assertion_id');
 });
 
+document.getElementById('evidence-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const evidenceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/evidence/command?request_id=${encodeURIComponent(evidenceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assertion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Evidence command read. The evidence, assertion, summary, citation, and reliability note stay hidden. The asserted ownership command stays asserted.'
+        : (payload?.error || 'The evidence command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('evidence-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

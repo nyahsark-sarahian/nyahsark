@@ -35305,6 +35305,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(workCommandAfterAssertionRead.payload.action, 'REGISTER_WORK');
   assert.equal(workCommandAfterAssertionRead.payload.status, 'REGISTERED');
   assert.equal(JSON.stringify(workCommandAfterAssertionRead.payload).includes('ASSERT_OWNERSHIP'), false);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rgt-evd-000000002',
+      assertion_id: rightsAssertionHttp.payload.assertion_id,
+      evidence_summary: 'A buyer may not record this evidence.',
+      source_citation: 'Buyer citation is refused.',
+      reliability_note: 'Buyer note is refused.'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-evd-000000002').first(), null);
   const rightsEvidenceHttp = await call(env, '/api/app/archive-rights/evidence', {
     method: 'POST',
     token: ownerToken,
@@ -35323,6 +35337,106 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(rightsEvidenceGet.payload.evidence_summary.includes('Catalog'), true);
+  const rightsEvidenceStored = await env.DB.prepare(
+    'SELECT action, result_json FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-evd-000000001').first();
+  const rightsEvidencePrior = JSON.parse(rightsEvidenceStored.result_json);
+  assert.equal(rightsEvidenceStored.action, 'ADD_EVIDENCE');
+  assert.equal(rightsEvidencePrior.status, 'RECORDED');
+  assert.equal(rightsEvidencePrior.faith_scope, 'CATHOLIC');
+  assert.equal(rightsEvidencePrior.evidence_summary, 'Catalog card cites diocesan holding.');
+  assert.equal(rightsEvidencePrior.source_citation, 'Archive register folio 12.');
+  assert.equal(rightsEvidencePrior.reliability_note, 'Secondary catalog note.');
+  assert.equal(rightsEvidencePrior.evidence_id, rightsEvidenceHttp.payload.evidence_id);
+  assert.equal(rightsEvidencePrior.assertion_id, rightsAssertionHttp.payload.assertion_id);
+  assert.equal(typeof rightsEvidencePrior.content_hash, 'string');
+  assert.equal(rightsEvidencePrior.legal_ownership_claimed, undefined);
+  assert.equal(rightsEvidencePrior.legal_guarantee, undefined);
+  assert.equal(rightsEvidencePrior.confession_content, undefined);
+  assert.equal(rightsEvidencePrior.eligibility_implied, undefined);
+  assert.equal(rightsEvidencePrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-own-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/assertions/command?request_id=http-rgt-evd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence?request_id=http-rgt-evd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/record?request_id=http-rgt-evd-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readRightsEvidenceCommand = await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001', {token: ownerToken});
+  assert.equal(readRightsEvidenceCommand.response.status, 200);
+  assert.equal(readRightsEvidenceCommand.payload.found, true);
+  assert.equal(readRightsEvidenceCommand.payload.action, 'ADD_EVIDENCE');
+  assert.equal(readRightsEvidenceCommand.payload.status, 'RECORDED');
+  assert.equal(readRightsEvidenceCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readRightsEvidenceCommand.payload.legal_guarantee, false);
+  assert.equal(readRightsEvidenceCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRightsEvidenceCommand.payload.eligibility_implied, false);
+  assert.equal(readRightsEvidenceCommand.payload.confession_content, false);
+  assert.equal(readRightsEvidenceCommand.payload.autonomous, false);
+  assert.equal(readRightsEvidenceCommand.payload.autonomous_theology, false);
+  assert.equal(readRightsEvidenceCommand.payload.teaching_authority, false);
+  assert.equal(readRightsEvidenceCommand.payload.canonical_outcome, false);
+  assert.equal(readRightsEvidenceCommand.payload.live_email, false);
+  assert.equal(readRightsEvidenceCommand.payload.live_email_sent, false);
+  assert.equal(readRightsEvidenceCommand.payload.internal_notes_exposed, false);
+  assert.equal(readRightsEvidenceCommand.payload.public, false);
+  assert.equal(readRightsEvidenceCommand.payload.faith_inferred, false);
+  assert.equal(readRightsEvidenceCommand.payload.photo_attached, false);
+  assert.equal(readRightsEvidenceCommand.payload.payment_executed, false);
+  assert.equal(readRightsEvidenceCommand.payload.catalog_published, false);
+  assert.equal(readRightsEvidenceCommand.payload.theology_decided, false);
+  assert.equal(readRightsEvidenceCommand.payload.mark_paid, false);
+  assert.equal(readRightsEvidenceCommand.payload.emergency_dispatch, false);
+  assert.equal(readRightsEvidenceCommand.payload.identity_verified, false);
+  assert.equal(readRightsEvidenceCommand.payload.kyc_live, false);
+  assert.equal(readRightsEvidenceCommand.payload.payments_enabled, false);
+  assert.equal(readRightsEvidenceCommand.payload.file_uploaded, false);
+  assert.equal(readRightsEvidenceCommand.payload.live_storage, false);
+  assert.equal(readRightsEvidenceCommand.payload.money_moved, false);
+  assert.equal(readRightsEvidenceCommand.payload.can_publish, false);
+  assert.equal(readRightsEvidenceCommand.payload.binding_determination, false);
+  assert.equal(readRightsEvidenceCommand.payload.evidence_id, undefined);
+  assert.equal(readRightsEvidenceCommand.payload.assertion_id, undefined);
+  assert.equal(readRightsEvidenceCommand.payload.evidence_summary, undefined);
+  assert.equal(readRightsEvidenceCommand.payload.source_citation, undefined);
+  assert.equal(readRightsEvidenceCommand.payload.reliability_note, undefined);
+  assert.equal(readRightsEvidenceCommand.payload.content_hash, undefined);
+  assert.equal(readRightsEvidenceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenRightsEvidence = JSON.stringify(readRightsEvidenceCommand.payload);
+  assert.equal(typeof rightsEvidencePrior.evidence_id, 'string');
+  assert.equal(typeof rightsEvidencePrior.assertion_id, 'string');
+  assert.equal(hiddenRightsEvidence.includes(rightsEvidencePrior.evidence_id), false);
+  assert.equal(hiddenRightsEvidence.includes(rightsEvidencePrior.assertion_id), false);
+  assert.equal(hiddenRightsEvidence.includes('Catalog card cites diocesan holding.'), false);
+  assert.equal(hiddenRightsEvidence.includes('Archive register folio 12.'), false);
+  assert.equal(hiddenRightsEvidence.includes('Secondary catalog note.'), false);
+  assert.equal(hiddenRightsEvidence.includes(rightsEvidencePrior.content_hash), false);
+  assert.equal(hiddenRightsEvidence.includes('ASSERTED'), false);
+  assert.equal(hiddenRightsEvidence.includes('ASSERT_OWNERSHIP'), false);
+  assert.equal(hiddenRightsEvidence.includes('DISPUTED'), false);
+  assert.equal(hiddenRightsEvidence.includes('REVIEW_ASSERTION'), false);
+  assert.equal(hiddenRightsEvidence.includes('CATALOG_APPROVED'), false);
+  assert.equal(readRightsEvidenceCommand.payload.status === 'ASSERTED', false);
+  assert.equal(readRightsEvidenceCommand.payload.status === 'DISPUTED', false);
+  const rightsEvidenceList = await call(env, '/api/app/archive-rights/evidence', {token: ownerToken});
+  assert.equal(rightsEvidenceList.response.status, 200);
+  assert.equal(JSON.stringify(rightsEvidenceList.payload).includes('Catalog card cites diocesan holding.'), false);
+  assert.equal(JSON.stringify(rightsEvidenceList.payload).includes('Archive register folio 12.'), false);
+  assert.equal(JSON.stringify(rightsEvidenceList.payload).includes('Secondary catalog note.'), false);
+  const assertionCommandAfterEvidence = await call(env, '/api/app/archive-rights/assertions/command?request_id=http-rgt-own-000000001', {token: ownerToken});
+  assert.equal(assertionCommandAfterEvidence.response.status, 200);
+  assert.equal(assertionCommandAfterEvidence.payload.action, 'ASSERT_OWNERSHIP');
+  assert.equal(assertionCommandAfterEvidence.payload.status, 'ASSERTED');
+  assert.equal(assertionCommandAfterEvidence.payload.legal_ownership_claimed, false);
+  assert.equal(JSON.stringify(assertionCommandAfterEvidence.payload).includes('ADD_EVIDENCE'), false);
   const rightsReviewHttp = await call(env, '/api/app/archive-rights/review', {
     method: 'POST',
     token: ownerToken,
@@ -35342,6 +35456,13 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(assertionCommandAfterReview.payload).includes('DISPUTED'), false);
   assert.equal(JSON.stringify(assertionCommandAfterReview.payload).includes('REVIEW_ASSERTION'), false);
   assert.equal(JSON.stringify(assertionCommandAfterReview.payload).includes('ADD_EVIDENCE'), false);
+  const evidenceCommandAfterReview = await call(env, '/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001', {token: ownerToken});
+  assert.equal(evidenceCommandAfterReview.response.status, 200);
+  assert.equal(evidenceCommandAfterReview.payload.action, 'ADD_EVIDENCE');
+  assert.equal(evidenceCommandAfterReview.payload.status, 'RECORDED');
+  assert.equal(JSON.stringify(evidenceCommandAfterReview.payload).includes('DISPUTED'), false);
+  assert.equal(JSON.stringify(evidenceCommandAfterReview.payload).includes('REVIEW_ASSERTION'), false);
+  assert.equal(JSON.stringify(evidenceCommandAfterReview.payload).includes('ASSERTED'), false);
   const reviewedAssertion = await call(
     env,
     `/api/app/archive-rights/assertion?assertion_id=${rightsAssertionHttp.payload.assertion_id}`,

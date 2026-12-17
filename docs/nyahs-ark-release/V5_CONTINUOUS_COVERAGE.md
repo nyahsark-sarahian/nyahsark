@@ -416,6 +416,7 @@
 | Curial resolution command read | Curial resolution command read | LOCAL_TESTED |
 | Archive rights work command read | Archive rights work command read | LOCAL_TESTED |
 | Archive rights assertion command read | Archive rights assertion command read | LOCAL_TESTED |
+| Archive rights evidence command read | Archive rights evidence command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

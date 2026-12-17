@@ -111,6 +111,13 @@
       </label>
       <button class="button" type="submit">Record evidence</button>
     </form>
+    <form id="evidence-command-read-form" class="panel">
+      <label>Evidence request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read evidence command</button>
+      <p class="form-note">The evidence, assertion, summary, citation, and reliability note stay hidden. This recorded evidence is not the asserted ownership and it is not the later dispute. The asserted ownership command stays asserted.</p>
+    </form>
     <form id="review-form" class="panel" hidden>
       <h2>Review assertion</h2>
       <p>Owner-only. A human must review each assertion.</p>

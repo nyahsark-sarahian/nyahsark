@@ -1583,6 +1583,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(curia), false);
   assert.match(rights, /work-command-read-form/);
   assert.match(rights, /assertion-command-read-form/);
+  assert.match(rights, /evidence-command-read-form/);
   assert.match(rights, /\/api\/app\/archive-rights\/works/);
   assert.match(rights, /\/api\/app\/archive-rights\/work/);
   assert.match(rights, /\/api\/app\/archive-rights\/assertions/);
@@ -6703,6 +6704,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(rightsAssertionRow.status, 200);
   assert.equal(new URL(observed.url).search, '?assertion_id=rgt-own-own-000000000001');
+  const rightsEvidenceCommand = await proxyPublicRequest(request('/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001'), env);
+  assert.equal(rightsEvidenceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/evidence/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rgt-evd-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/evidence/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/evidence?request_id=http-rgt-evd-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/record?request_id=http-rgt-evd-000000001'), env)).status, 404);
   const rightsEvidenceRow = await proxyPublicRequest(
     request('/api/app/archive-rights/record?evidence_id=rgt-evd-evidence-0000001'),
     env

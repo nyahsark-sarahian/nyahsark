@@ -1543,6 +1543,9 @@ export function createMyWorksShell({
         if (created.interest_only != null && selectedSignup?.interest_only != null && selectedSignup.interest_only !== created.interest_only) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.human_review_required != null && selectedSignup?.human_review_required != null && selectedSignup.human_review_required !== created.human_review_required) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

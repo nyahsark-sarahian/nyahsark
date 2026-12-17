@@ -1341,6 +1341,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.status != null && pledged?.status != null && pledged.status !== created.status) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.visibility != null && pledged?.visibility != null && pledged.visibility !== created.visibility) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectCampaignGift(await client.getIntent(created.intent_id));
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -1400,6 +1403,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.status != null && selectedIntent?.status != null && selectedIntent.status !== created.status) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.visibility != null && selectedIntent?.visibility != null && selectedIntent.visibility !== created.visibility) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         const campaignId = selectedCampaign.campaign_id;

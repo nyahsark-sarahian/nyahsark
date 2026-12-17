@@ -729,6 +729,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/profile': ['GET', 'POST'],
       '/api/app/myworks/profile/detail': ['GET'],
       '/api/app/myworks/requests': ['GET', 'POST'],
+      '/api/app/myworks/requests/command': ['GET'],
       '/api/app/myworks/request': ['GET'],
       '/api/app/myworks/request/cancel': ['POST'],
       '/api/app/myworks/intentions': ['GET', 'POST'],
@@ -2163,6 +2164,11 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['profile_id']));
     const profileId = values?.size === 1 ? identifier(values.get('profile_id')) : null;
     return profileId ? `?profile_id=${encodeURIComponent(profileId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/requests/command') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
   }
   if (pathname === '/api/app/myworks/resources/command') {
     const values = singleValues(new Set(['request_id']));

@@ -481,6 +481,117 @@ test('authenticated MyWorks assistance requests remain member-owned and human-ro
   ]) {
     assert.equal((await call(env, path, {token: buyer.token})).response.status, 404);
   }
+  assert.equal((await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-request-hebr01',
+      category: 'URGENT_DISPATCH',
+      summary: 'A pastoral assistance request',
+      for_self: true,
+      storefront: 'HEBREW_JEWISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-request-yidd01',
+      category: 'URGENT_DISPATCH',
+      summary: 'A pastoral assistance request',
+      for_self: true,
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-request-photo1',
+      category: 'URGENT_DISPATCH',
+      summary: 'A pastoral assistance request',
+      for_self: true,
+      photo: 'visit.jpg'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-request-create-01',
+      category: 'URGENT_DISPATCH',
+      summary: 'A different private summary',
+      for_self: true
+    }
+  })).response.status, 409);
+  for (const requestId of [
+    'myworks-member-request-inject-01',
+    'myworks-member-request-inject-02',
+    'myworks-member-request-hebr01',
+    'myworks-member-request-yidd01',
+    'myworks-member-request-photo1'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM myworks_pastoral_request_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_pastoral_request_commands
+     WHERE request_id=? AND action='CREATE'`
+  ).bind('myworks-member-request-create-01').first()).n, 1);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'myworks-request-owner-login',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/myworks/requests/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-request-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/requests?request_id=myworks-member-request-create-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-cancel-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readRequest = await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01', {token: ownerToken});
+  assert.equal(readRequest.response.status, 200);
+  assert.equal(readRequest.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readRequest.payload.found, true);
+  assert.equal(readRequest.payload.action, 'CREATE');
+  assert.equal(readRequest.payload.category, 'URGENT_DISPATCH');
+  assert.equal(readRequest.payload.status, 'SUBMITTED');
+  assert.equal(readRequest.payload.urgency, 'URGENT');
+  assert.equal(readRequest.payload.for_self, true);
+  assert.equal(readRequest.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRequest.payload.emergency_guidance_shown, true);
+  assert.equal(readRequest.payload.immediate_availability_promised, false);
+  assert.equal(readRequest.payload.dispatch, false);
+  assert.equal(readRequest.payload.routing, 'HUMAN');
+  assert.equal(readRequest.payload.emergency_dispatch, false);
+  assert.equal(readRequest.payload.payment_executed, false);
+  assert.equal(readRequest.payload.mark_paid, false);
+  const readText = JSON.stringify(readRequest.payload);
+  assert.equal(readText.includes('Need urgent pastoral visit guidance'), false);
+  assert.equal(readText.includes('911'), false);
+  assert.equal(readText.includes(buyer.subject), false);
+  assert.equal(readText.includes(created.payload.request_id), false);
+  assert.equal(readText.includes('summary'), false);
+  assert.equal(readText.includes('content_hash'), false);
+  assert.equal(readText.includes('HEBREW_JEWISH'), false);
+  const live = await call(
+    env,
+    `/api/app/myworks/request?request_id=${encodeURIComponent(created.payload.request_id)}`,
+    {token: buyer.token}
+  );
+  assert.equal(live.response.status, 200);
+  assert.equal(live.payload.status, 'CANCELLED');
 });
 
 test('authenticated MyWorks prayer intentions remain private, principal-owned, and undispatched', async () => {

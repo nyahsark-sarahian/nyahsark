@@ -33,11 +33,21 @@
       <li>Urgent categories surface emergency guidance on submit</li>
       <li>Status tracking stays Catholic-scoped and auditable</li>
     </ul>
+    <form id="request-command-read-form" class="panel">
+      <h2>Read a recorded request</h2>
+      <p>Owner only. Reads a Catholic request that was already recorded. The summary and the requester stay hidden. Nothing is dispatched and no priest is promised.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read request</button>
+      <p id="request-command-status" role="status"></p>
+    </form>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
     <noscript>
       <p>This page remains available without JavaScript. Authenticated request submission uses the Worker API when signed in.</p>
     </noscript>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/myworks/">MyWorks home</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module" src="/myworks/assistance/new/assistance.js"></script>
 </body>
 </html>

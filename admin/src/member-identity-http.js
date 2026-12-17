@@ -1076,6 +1076,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/travel-visits/command',
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/offertory/support/cases/command',
+  '/api/app/offertory/support/cases/messages/command',
   '/api/app/offertory/home-parish/clear',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-requests',
@@ -2102,6 +2103,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/offertory/travel-visits/command',
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/offertory/support/cases/command',
+  '/api/app/offertory/support/cases/messages/command',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-request',
   '/api/app/myworks/profile/command',
@@ -4364,6 +4366,63 @@ async function dispatchMember(request, env, url) {
       category: saved.category,
       financial_record_erased: false,
       live_email_sent: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      charged: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/support/cases/messages/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM offertory_donor_support_commands WHERE request_id=? AND action='ADD_MESSAGE'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'ADD_MESSAGE'
+      || saved.author_role !== 'DONOR'
+      || saved.live_email_sent !== false
+      || saved.financial_record_erased !== false
+      || typeof saved.message_id !== 'string'
+      || typeof saved.case_id !== 'string'
+      || typeof saved.body_summary !== 'string'
+      || typeof saved.content_hash !== 'string'
+    ) {
+      throw new HttpError(404, 'Support message command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'ADD_MESSAGE',
+      author_role: 'DONOR',
+      live_email_sent: false,
+      financial_record_erased: false,
       faith_scope: 'CATHOLIC',
       payment_executed: false,
       charged: false,

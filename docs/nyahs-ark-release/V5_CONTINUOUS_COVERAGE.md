@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Support message command read | Support message command read | LOCAL_TESTED |
 | Support case command read | Support case command read | LOCAL_TESTED |
 | Travel removal command read | Travel removal command read | LOCAL_TESTED |
 | Travel visit command read | Travel visit command read | LOCAL_TESTED |

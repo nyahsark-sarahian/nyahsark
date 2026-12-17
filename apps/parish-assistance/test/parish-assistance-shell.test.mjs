@@ -9130,6 +9130,141 @@ test('Parish assistance assignment save refuses a different reason', async () =>
   assert.equal(reads, 0);
 });
 
+test('Parish assistance assignment queue refuses a different responder role', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let assignmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async assign() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          responder_role: 'PRIEST',
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          assignment_phase: 'PROPOSED',
+          scheduler_active: false,
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        return {
+          live_email: false,
+          emergency: false,
+          open_requests: [],
+          proposed_assignments: [{
+            assignment_id: 'asg-aaaaaaaa',
+            request_id: 'req-aaaaaaaa',
+            responder_role: 'DEACON',
+            reason: 'Human coordinator assigned a verified priest. No availability promise.',
+            state: 'PROPOSED'
+          }],
+          accepted_assignments: []
+        };
+      },
+      async getAssignment() {
+        assignmentReads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          responder_role: 'PRIEST',
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'PROPOSED',
+          assignment_phase: 'PROPOSED',
+          scheduler_active: false,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      }
+    }
+  });
+  const saved = shell.assignOpen('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(assignmentReads, 0);
+});
+
+test('Parish assistance assignment queue keeps the assignment when the role is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let assignmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async assign() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          responder_role: 'PRIEST',
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          assignment_phase: 'PROPOSED',
+          scheduler_active: false,
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        return {
+          live_email: false,
+          emergency: false,
+          open_requests: [],
+          proposed_assignments: [{
+            assignment_id: 'asg-aaaaaaaa',
+            request_id: 'req-aaaaaaaa',
+            reason: 'Human coordinator assigned a verified priest. No availability promise.',
+            state: 'PROPOSED'
+          }],
+          accepted_assignments: []
+        };
+      },
+      async getAssignment() {
+        assignmentReads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          responder_role: 'PRIEST',
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'PROPOSED',
+          assignment_phase: 'PROPOSED',
+          scheduler_active: false,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      }
+    }
+  });
+  const done = await shell.assignOpen('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Email queued, not sent/i);
+  assert.equal(assignmentReads, 1);
+});
+
 test('Parish assistance assignment queue refuses a different responder', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

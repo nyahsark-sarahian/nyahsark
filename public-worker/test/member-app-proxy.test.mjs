@@ -1469,6 +1469,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(sacramental, /Live KYC is off/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(sacramental), false);
   assert.match(charities, /\/api\/app\/catholic-charities/);
+  assert.match(charities, /charity-recorded-read-form/);
   assert.match(charities, /charity-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/charity/);
   assert.match(charities, /\/api\/app\/catholic-charities\/programs/);
@@ -5446,6 +5447,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?focus_area=HOUSING&region_code=US-NY');
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities?request_id=http-chn-chr-0000001'), env)).status, 404);
+  const catholicCharityRecord = await proxyPublicRequest(
+    request('/api/app/catholic-charities/recorded?request_id=chr-art-http01'),
+    env
+  );
+  assert.equal(catholicCharityRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=chr-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/recorded?request_id=chr-art-http01&foo=1'), env)).status, 404);
   const catholicCharityCommand = await proxyPublicRequest(
     request('/api/app/catholic-charities/command?request_id=http-chn-chr-0000001'),
     env

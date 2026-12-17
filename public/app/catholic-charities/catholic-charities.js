@@ -206,6 +206,27 @@ async function loadCatholicCharities() {
   if (query.get('inquiry_id')) await showInquiry(query.get('inquiry_id'));
 }
 
+document.getElementById('charity-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/catholic-charities/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('charity-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored Catholic charity read. The charity, slug, name, and mission stay hidden. Aid is not promised. Eligibility is not guaranteed. No file is uploaded.'
+        : (payload?.error || 'The stored Catholic charity could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('charity-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

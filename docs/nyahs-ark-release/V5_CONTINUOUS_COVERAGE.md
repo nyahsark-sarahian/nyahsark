@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Catholic charity read | Catholic charity read | LOCAL_TESTED |
 | Sacramental record request read | Sacramental record request read | LOCAL_TESTED |
 | Sacramental custodian read | Sacramental custodian read | LOCAL_TESTED |
 | Safeguarding resource read | Safeguarding resource read | LOCAL_TESTED |

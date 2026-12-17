@@ -894,6 +894,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/home-parish\/clear\/command\?request_id=/);
   assert.match(offertoryDirectory, /id="home-parish-command-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/home-parish\/command\?request_id=/);
+  const offertoryGive = readFileSync(new URL('../../public/offertory/give/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/offertory/give/give.js', import.meta.url), 'utf8');
+  assert.match(offertoryGive, /id="donation-intent-command-read-form"/);
+  assert.match(offertoryGive, /\/api\/app\/offertory\/donation-intents\/command\?request_id=/);
   assert.match(offertoryDirectory, /id="privacy-revoke-command-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/privacy-preferences\/revoke\/command\?request_id=/);
   assert.match(offertoryDirectory, /id="privacy-command-read-form"/);
@@ -2703,6 +2707,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/home-parish/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-member-home-set-00001');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&foo=1'), env)).status, 404);
+  const donationIntentCommand = await proxyPublicRequest(request('/api/app/offertory/donation-intents/command?request_id=offertory-anon-http-0001'), env);
+  assert.equal(donationIntentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/donation-intents/command');
+  assert.equal(new URL(observed.url).search, '?request_id=offertory-anon-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/donation-intents/command?request_id=offertory-anon-http-0001&foo=1'), env)).status, 404);
   const privacyRevokeCommand = await proxyPublicRequest(request('/api/app/offertory/privacy-preferences/revoke/command?request_id=offertory-privacy-revoke-001'), env);
   assert.equal(privacyRevokeCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/privacy-preferences/revoke/command');

@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
+import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {createOffertoryFund} from '../src/offertory-donation-intent-service.js';
+import {createOffertoryDonationIntent} from '../src/offertory-donation-intent-service.js';
 import {
   createAnonymousOffertoryDonationIntent,
   getAnnualContributionStatement,
@@ -199,6 +201,8 @@ test('Offertory screens cover empty, loading, error, and success copy', () => {
     schedules: readFileSync(new URL('schedules/schedules.js', root), 'utf8')
   };
   assert.match(pages.give, /Loading parish funds/);
+  assert.match(pages.give, /id="donation-intent-command-read-form"/);
+  assert.match(scripts.give, /\/api\/app\/offertory\/donation-intents\/command\?request_id=/);
   assert.match(scripts.give, /Choose a giving-eligible Catholic parish/);
   assert.match(scripts.give, /could not be recorded/);
   assert.match(pages.confirmation, /Loading confirmation/);
@@ -217,4 +221,197 @@ test('Offertory screens cover empty, loading, error, and success copy', () => {
     assert.match(html, /Catholic only/);
     assert.equal(html.includes('hebrew-jewish'), false);
   }
+});
+
+const MEMBER_ORIGIN = 'https://nyahsark.com';
+const MEMBER_BOOTSTRAP = 'local-member-bootstrap-secret-32chars';
+const MEMBER_PEPPER = 'local-member-session-pepper-32chars!!';
+
+function memberEnv(DB) {
+  return {
+    DB,
+    STOREFRONT_ORIGIN: MEMBER_ORIGIN,
+    MEMBER_BOOTSTRAP_SECRET: MEMBER_BOOTSTRAP,
+    MEMBER_SESSION_PEPPER: MEMBER_PEPPER,
+    MEMBER_ARGON2_MEMORY: '8192',
+    MEMBER_ARGON2_PASSES: '1',
+    STAGING_ENABLED: 'yes'
+  };
+}
+
+async function memberCall(env, path, {method = 'GET', body, token, bootstrap, headers = {}} = {}) {
+  const requestHeaders = {Origin: MEMBER_ORIGIN, ...headers};
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (bootstrap) requestHeaders['X-Nyahsark-Bootstrap'] = bootstrap;
+  const request = new Request(MEMBER_ORIGIN + path, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const response = await handleMemberAppRequest(request, env, new URL(request.url));
+  let payload = null;
+  try { payload = await response.json(); } catch { payload = null; }
+  return {response, payload};
+}
+
+async function intentCommandCount(DB, requestId) {
+  const row = await DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_donation_commands WHERE request_id=? AND action='CREATE_INTENT'`
+  ).bind(requestId).first();
+  return Number(row.n);
+}
+
+test('recorded donation intent command is read after the public intent POST', async () => {
+  const {register} = await import('node:module');
+  register(new URL('./sql-text-loader.mjs', import.meta.url));
+  const entrypoint = await import('../src/entrypoint.js');
+  entrypoint.resetEntrypointReadinessForTest();
+  const {DB, fund} = await givingFixture();
+  const env = memberEnv(DB);
+  const postIntent = async (body) => {
+    const response = await entrypoint.default.fetch(new Request(MEMBER_ORIGIN + '/api/offertory/donation-intents', {
+      method: 'POST',
+      headers: {Origin: MEMBER_ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }), env);
+    let payload = null;
+    try { payload = await response.json(); } catch { payload = null; }
+    return {response, payload};
+  };
+  const requestId = 'offertory-anon-http-0001';
+  const hebrew = await postIntent({
+    request_id: 'offertory-anon-hebrew-001',
+    fund_id: fund.fund_id,
+    amount_cents: 2500,
+    storefront: 'HEBREW_JEWISH'
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await intentCommandCount(DB, 'offertory-anon-hebrew-001'), 0);
+  const yiddish = await postIntent({
+    request_id: 'offertory-anon-yiddish-01',
+    fund_id: fund.fund_id,
+    amount_cents: 2500,
+    storefront_key: 'yiddish'
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await intentCommandCount(DB, 'offertory-anon-yiddish-01'), 0);
+  const photo = await postIntent({
+    request_id: 'offertory-anon-photo-0001',
+    fund_id: fund.fund_id,
+    amount_cents: 2500,
+    photo: 'gift.jpg'
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await intentCommandCount(DB, 'offertory-anon-photo-0001'), 0);
+  const created = await postIntent({
+    request_id: requestId,
+    fund_id: fund.fund_id,
+    amount_cents: 2500
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.response.headers.get('X-Offertory-Scope'), 'CATHOLIC');
+  assert.equal(created.payload.charged, false);
+  assert.equal(created.payload.payment_attempted, false);
+  assert.equal(created.payload.status, 'INTENT_RECORDED');
+  assert.equal(await intentCommandCount(DB, requestId), 1);
+  const boot = await memberCall(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: MEMBER_BOOTSTRAP,
+    body: {request_id: 'offertory-intent-boot-0001', handle: 'intent-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'offertory-intent-login-001', handle: 'intent-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'offertory-intent-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const buyer = await memberCall(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offertory-intent-buyer-01', handle: 'intent-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'offertory-intent-buyer-ln', handle: 'intent-buyer', password: 'TemporaryPass-12'}
+  });
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'offertory-intent-buyer-pw',
+      current_password: 'TemporaryPass-12',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const denied = await memberCall(env, `/api/app/offertory/donation-intents/command?request_id=${requestId}`, {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(denied.response.status, 403);
+  const read = await memberCall(env, `/api/app/offertory/donation-intents/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'CREATE_INTENT');
+  assert.equal(read.payload.status, 'INTENT_RECORDED');
+  assert.equal(read.payload.visibility, 'ANONYMOUS');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.charged, false);
+  assert.equal(read.payload.payment_attempted, false);
+  assert.equal(read.payload.commerce_checkout, false);
+  const shown = JSON.stringify(read.payload);
+  assert.equal(shown.includes(created.payload.intent_id), false);
+  assert.equal(shown.includes(created.payload.donor_reference), false);
+  assert.equal(shown.includes(created.payload.parish_id), false);
+  assert.equal(shown.includes(created.payload.fund_id), false);
+  assert.equal(shown.includes('donor_subject'), false);
+  assert.equal(shown.includes('content_hash'), false);
+  assert.equal(shown.includes('amount_cents'), false);
+  assert.equal(Object.hasOwn(read.payload, 'amount_cents'), false);
+  await DB.prepare(`UPDATE offertory_donation_intents SET status='CANCELLED' WHERE id=?`).bind(created.payload.intent_id).run();
+  const afterCancel = await memberCall(env, `/api/app/offertory/donation-intents/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(afterCancel.payload.status, 'INTENT_RECORDED');
+  const replay = await postIntent({request_id: requestId, fund_id: fund.fund_id, amount_cents: 2500});
+  assert.equal(replay.response.status, 200);
+  assert.equal(await intentCommandCount(DB, requestId), 1);
+  const changed = await postIntent({request_id: requestId, fund_id: fund.fund_id, amount_cents: 2600});
+  assert.equal(changed.response.status, 409);
+  assert.equal(await intentCommandCount(DB, requestId), 1);
+  const named = await createOffertoryDonationIntent(DB, {
+    requestId: 'offertory-named-intent-001',
+    fundId: fund.fund_id,
+    donorSubject: 'owner-subject-0001',
+    amountCents: 1800,
+    visibility: 'NAMED'
+  }, {subject: 'owner-subject-0001', ownerSubject: 'owner-subject-0001'});
+  assert.equal(named.visibility, 'NAMED');
+  const namedRead = await memberCall(env, '/api/app/offertory/donation-intents/command?request_id=offertory-named-intent-001', {
+    token: login.payload.token
+  });
+  assert.equal(namedRead.response.status, 404);
+  const flags = await memberCall(env, `/api/app/offertory/donation-intents/command?request_id=${requestId}&payment_executed=true`, {
+    token: login.payload.token
+  });
+  assert.equal(flags.response.status, 400);
+  const unknown = await memberCall(env, `/api/app/offertory/donation-intents/command?request_id=${requestId}&church=1`, {
+    token: login.payload.token
+  });
+  assert.equal(unknown.response.status, 404);
+  const missing = await memberCall(env, '/api/app/offertory/donation-intents/command?request_id=offertory-missing-intent1', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
 });

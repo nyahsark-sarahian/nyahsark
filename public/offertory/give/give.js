@@ -1,3 +1,5 @@
+import {authorizedJson, requireSession} from '../../app/journey.js';
+
 const params = new URLSearchParams(location.search);
 const parish = (params.get('parish') || '').trim();
 const status = document.querySelector('#give-status');
@@ -52,5 +54,25 @@ form.addEventListener('submit', async (event) => {
     location.assign(`/offertory/confirmation/?ref=${encodeURIComponent(payload.donor_reference)}`);
   } catch {
     status.textContent = 'The Offertory intent could not be recorded. No payment was attempted.';
+  }
+});
+
+document.getElementById('donation-intent-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('donation-intent-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/donation-intents/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Donation intent command read. The donor reference stays hidden. No payment was attempted.'
+        : (payload?.error || 'The donation intent command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
   }
 });

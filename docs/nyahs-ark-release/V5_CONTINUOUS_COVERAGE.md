@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Accessibility fact read | Accessibility fact read | LOCAL_TESTED |
 | Artisan work progress read | Artisan work progress read | LOCAL_TESTED |
 | Artisan settlement reconciliation read | Artisan settlement reconciliation read | LOCAL_TESTED |
 | Artisan privacy incident read | Artisan privacy incident read | LOCAL_TESTED |

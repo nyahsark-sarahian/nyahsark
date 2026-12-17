@@ -197,6 +197,27 @@ document.getElementById('parish-form')?.addEventListener('submit', async (event)
   await loadParish(form.elements.parish_public_id.value);
 });
 
+document.getElementById('fact-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/accessibility/facts/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('fact-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored accessibility fact read. The fact, parish, summary, and limitations stay hidden. No file is uploaded.'
+        : (payload?.error || 'The stored accessibility fact could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('fact-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

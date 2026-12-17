@@ -1418,6 +1418,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(verified, /can_register/);
   assert.match(accessibility, /\/api\/app\/accessibility\/parish/);
   assert.match(accessibility, /\/api\/app\/accessibility\/facts/);
+  assert.match(accessibility, /fact-recorded-read-form/);
   assert.match(accessibility, /fact-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/fact/);
   assert.match(accessibility, /\/api\/app\/accessibility\/media/);
@@ -5105,6 +5106,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(accessibilityFactPost.status, 200);
+  const accessibilityFactRecord = await proxyPublicRequest(
+    request('/api/app/accessibility/facts/recorded?request_id=acc-art-http01'),
+    env
+  );
+  assert.equal(accessibilityFactRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/facts/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=acc-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/facts/recorded?request_id=acc-art-http01&foo=1'), env)).status, 404);
   const accessibilityFactCommand = await proxyPublicRequest(
     request('/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002'),
     env

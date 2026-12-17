@@ -762,6 +762,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded accessibility fact is read after the fact POST', async () => {
+  const {env} = await fixture();
+  const factTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM accessibility_facts`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'acc-boot-00001', handle: 'acc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'acc-login-0001', handle: 'acc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'acc-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'acc-art-http01',
+    parish_public_id: 'acc-parish-01',
+    feature_category: 'ENTRANCE',
+    fact_summary: 'Sandbox fact',
+    limitations_note: '',
+    verified_on_date: '2026-12-17'
+  };
+  const hebrew = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await factTotal(), 0);
+  const yiddish = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await factTotal(), 0);
+  const photo = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await factTotal(), 0);
+  const category = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-cat-000001', feature_category: 'BAD'}
+  });
+  assert.equal(category.response.status, 400);
+  assert.equal(await factTotal(), 0);
+  const dated = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-date-00001', verified_on_date: 'yesterday'}
+  });
+  assert.equal(dated.response.status, 400);
+  assert.equal(await factTotal(), 0);
+  const blank = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-sum-000001', fact_summary: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await factTotal(), 0);
+  const parish = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-par-000001', parish_public_id: 'bad'}
+  });
+  assert.equal(parish.response.status, 400);
+  assert.equal(await factTotal(), 0);
+  const created = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await factTotal(), 1);
+  const replay = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await factTotal(), 1);
+  const changedSummary = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, fact_summary: 'Changed fact'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await factTotal(), 1);
+  const duplicate = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'acc-dup-000001'}
+  });
+  assert.equal(duplicate.response.status, 409);
+  assert.equal(await factTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acc-buyer-0001', handle: 'acc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'acc-blogin-001', handle: 'acc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'acc-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/accessibility/facts', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'acc-buyer-0002', fact_summary: 'Buyer fact'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await factTotal(), 1);
+  const buyerRead = await call(env, '/api/app/accessibility/facts/recorded?request_id=acc-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/accessibility/facts/recorded?request_id=acc-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/accessibility/facts/recorded?request_id=acc-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const photoRead = await call(env, '/api/app/accessibility/facts/recorded?request_id=acc-art-http01&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoRead.response.status, 400);
+  const read = await call(env, '/api/app/accessibility/facts/recorded?request_id=acc-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.feature_category, 'ENTRANCE');
+  assert.equal(read.payload.verified_on_date, '2026-12-17');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.file_uploaded, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('acc-fact-'), false);
+  assert.equal(hidden.includes('acc-parish'), false);
+  assert.equal(hidden.includes('Sandbox'), false);
+  const command = await call(env, '/api/app/accessibility/facts/command?request_id=acc-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.feature_category, 'ENTRANCE');
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+});
+
 test('recorded artisan work progress is read after the progress POST', async () => {
   const {env} = await fixture();
   const progressTotal = async () => Number((await env.DB.prepare(

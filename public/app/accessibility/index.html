@@ -83,6 +83,14 @@
       </label>
       <button class="button" type="submit">Publish fact</button>
     </form>
+    <form id="fact-recorded-read-form" class="panel">
+      <h2>Read a stored accessibility fact</h2>
+      <p>Owner only. Reads the stored published fact. The fact, parish, summary, and limitations stay hidden. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored fact</button>
+    </form>
     <form id="fact-command-read-form" class="panel">
       <h2>Read an accessibility fact command</h2>
       <p>Owner only. Reads a sandbox accessibility fact that was already recorded. A caption and an announcement stay off this read. The parish fact list stays a list. The fact, parish, summary, limitations, and content hash stay hidden. No file is uploaded. Availability is not promised. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

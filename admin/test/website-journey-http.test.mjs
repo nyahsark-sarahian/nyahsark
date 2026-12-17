@@ -12690,6 +12690,88 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {...helpAckBody, request_id: 'http-help-ack-again1'}
   })).response.status, 409);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge?foo=1', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-query1'}
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...helpAckBody, request_id: 'http-help-ack-photo', photo: 'bench.jpg'}
+  })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_help_commands WHERE request_id='http-help-ack-0001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM artisan_help_commands WHERE request_id='http-artisan-coach-00001'`
+  ).first()).action, 'CREATE');
+  for (const refusedAck of [
+    'http-help-ack-maker',
+    'http-help-ack-hebr1',
+    'http-help-ack-mail1',
+    'http-help-ack-sms01',
+    'http-help-ack-emerg1',
+    'http-help-ack-again1',
+    'http-help-ack-query1',
+    'http-help-ack-photo'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM artisan_help_commands WHERE request_id=?'
+    ).bind(refusedAck).first()).n, 0);
+  }
+  const ackCommandPath = '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001';
+  assert.equal((await call(env, ackCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, ackCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-artisan-coach-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps?request_id=http-help-ack-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const ackCommand = await call(env, ackCommandPath, {token: ownerToken});
+  assert.equal(ackCommand.response.status, 200);
+  assert.equal(ackCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(ackCommand.payload.found, true);
+  assert.equal(ackCommand.payload.action, 'ACKNOWLEDGE');
+  assert.equal(ackCommand.payload.status, 'ACKNOWLEDGED');
+  assert.equal(ackCommand.payload.emergency_guarantee, false);
+  assert.equal(ackCommand.payload.emergency_dispatch, false);
+  assert.equal(ackCommand.payload.live_email_sent, false);
+  assert.equal(ackCommand.payload.live_sms_sent, false);
+  assert.equal(ackCommand.payload.payment_executed, false);
+  assert.equal(ackCommand.payload.catalog_published, false);
+  assert.equal(ackCommand.payload.mark_paid, false);
+  assert.equal(ackCommand.payload.help_id, undefined);
+  assert.equal(ackCommand.payload.summary, undefined);
+  const ackText = JSON.stringify(ackCommand.payload);
+  const storedAck = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM artisan_help_commands WHERE request_id='http-help-ack-0001'`
+  ).first()).result_json);
+  assert.equal(storedAck.summary ?? null, null);
+  assert.equal(storedAck.account_subject ?? null, null);
+  assert.equal(ackText.includes(storedAck.help_id), false);
+  assert.equal(ackText.includes(storedAck.participant_id), false);
+  assert.equal(ackText.includes('Need a simpler step'), false);
+  assert.equal(ackText.includes('REQUESTED'), false);
+  assert.equal(ackText.includes('CREATE'), false);
+  assert.equal(ackText.includes('HEBREW'), false);
+  assert.equal(ackText.includes('Yiddish'), false);
+  const ackCommandAgain = await call(env, ackCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(ackCommandAgain.payload), ackText);
+  const helpAfterAckCommand = await call(env, '/api/app/artisan/helps?request_id=http-artisan-coach-00001', {token: ownerToken});
+  assert.equal(helpAfterAckCommand.response.status, 200);
+  assert.equal(helpAfterAckCommand.payload.found, true);
+  assert.equal(helpAfterAckCommand.payload.status, 'REQUESTED');
+  assert.equal(helpAfterAckCommand.payload.emergency_guarantee, false);
+  assert.equal(helpAfterAckCommand.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(helpAfterAckCommand.payload).includes('ACKNOWLEDGE'), false);
+  assert.equal(JSON.stringify(helpAfterAckCommand.payload).includes('ACKNOWLEDGED'), false);
+  assert.equal(JSON.stringify(helpAfterAckCommand.payload).includes('Need a simpler step'), false);
   const scheduled = await call(env, '/api/app/artisan/schedules', {
     method: 'POST',
     token: maker.token,

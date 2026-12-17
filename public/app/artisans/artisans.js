@@ -3328,6 +3328,27 @@ document.getElementById('assignment-decision-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('help-acknowledge-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/helps/acknowledge/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('help-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Help acknowledgment command read. The summary stays hidden. The help command stays requested. No email, text message, or emergency dispatch was sent.'
+        : (payload?.error || 'The help acknowledgment could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('help-acknowledge-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

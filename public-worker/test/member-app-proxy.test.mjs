@@ -943,6 +943,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /time-form/);
   assert.match(artisan, /Record working hours/);
   assert.match(artisan, /help-form/);
+  assert.match(artisan, /help-acknowledge-command-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/helps\/acknowledge\/command\?request_id=/);
+  assert.match(artisan, /The summary stays hidden/);
   assert.match(artisan, /help-acknowledge-form/);
   assert.match(artisan, /\/api\/app\/artisan\/helps\/acknowledge/);
   assert.match(artisan, /Request coach help/);
@@ -2706,6 +2709,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const helpAckCommand = await proxyPublicRequest(request('/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001'), env);
+  assert.equal(helpAckCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/helps/acknowledge/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-help-ack-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps/acknowledge/command?request_id=http-help-ack-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps/acknowledge', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

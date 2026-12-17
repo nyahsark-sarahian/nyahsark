@@ -386,6 +386,14 @@
       </label>
       <button class="button" type="submit">Acknowledge help</button>
     </form>
+    <form id="help-acknowledge-command-read-form" class="panel">
+      <h2>Read a help acknowledgment command</h2>
+      <p>Owner only. Reads a sandbox help request that was already acknowledged. The summary stays hidden. The help command stays requested. No email is sent, no text message is sent, and no emergency dispatch runs. The catalog stays unpublished. Nothing is marked paid. Identity verification stays disabled. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read help acknowledgment</button>
+    </form>
     <section id="schedule-list" class="panel" data-state="empty">
       <h2>Schedule list</h2>
       <p id="schedule-list-copy" data-surface-copy>No schedule entries are listed yet.</p>

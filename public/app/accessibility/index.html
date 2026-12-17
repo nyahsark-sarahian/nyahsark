@@ -142,6 +142,14 @@
       </label>
       <button class="button" type="submit">Publish media metadata</button>
     </form>
+    <form id="media-recorded-read-form" class="panel">
+      <h2>Read stored accessible media</h2>
+      <p>Owner only. Reads the stored published media record. The title, media reference, and media id stay hidden. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored media</button>
+    </form>
     <form id="media-command-read-form" class="panel">
       <h2>Read a caption command</h2>
       <p>Owner only. Reads sandbox caption metadata that was already recorded. A fact and an accommodation stay off this read. The caption catalog stays a list. The media, title, media reference, and content hash stay hidden. No file is uploaded. Live storage stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

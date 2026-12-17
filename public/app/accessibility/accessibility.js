@@ -276,6 +276,27 @@ document.getElementById('media-form')?.addEventListener('submit', async (event) 
   await showMedia(form.elements.media_public_id.value);
 });
 
+document.getElementById('media-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/accessibility/media/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('caption-catalog'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored accessible media read. The title, media reference, and media id stay hidden. No file is uploaded.'
+        : (payload?.error || 'The stored accessible media could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('media-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

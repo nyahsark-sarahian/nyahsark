@@ -235,6 +235,27 @@ document.getElementById('plan-form')?.addEventListener('submit', async (event) =
   }, 'plan-result', 'Creating plan…', 'The plan could not be created.', showPlan, 'plan_id');
 });
 
+document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const resourceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/resources/command?request_id=${encodeURIComponent(resourceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resource command read. The alternative stays hidden. Audio files are not stored. A later ensemble does not change this command.'
+        : (payload?.error || 'The resource command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

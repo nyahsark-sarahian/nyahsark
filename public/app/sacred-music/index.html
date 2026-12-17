@@ -126,6 +126,13 @@
       </label>
       <button class="button" type="submit">Create resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <label>Resource request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read resource command</button>
+      <p class="form-note">The resource, the plan, the alternative, and the expiry note stay hidden. Audio files are not stored. A later ensemble does not change this command.</p>
+    </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Rehearsal resources</h2>
       <p id="resource-list-copy" data-surface-copy>No rehearsal resources are listed. Audio files are not stored.</p>

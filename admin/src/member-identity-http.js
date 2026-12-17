@@ -1450,6 +1450,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/instructions/publish',
   '/api/app/artisan/instructions/publish/command',
   '/api/app/artisan/skills/programs',
+  '/api/app/artisan/skills/programs/recorded',
   '/api/app/artisan/skills/program',
   '/api/app/artisan/skills/enrollments',
   '/api/app/artisan/skills/enrollment',
@@ -2492,6 +2493,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/instruction',
   '/api/app/artisan/instructions/publish/command',
   '/api/app/artisan/skills/programs',
+  '/api/app/artisan/skills/programs/recorded',
   '/api/app/artisan/skills/program',
   '/api/app/artisan/skills/enrollments',
   '/api/app/artisan/skills/enrollment',
@@ -21652,6 +21654,55 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanAbility(env.DB, principal, url.searchParams.get('assignment_id')));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/programs/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.status, p.faith_scope
+       FROM artisan_skills_programs p
+       JOIN artisan_skills_program_commands c
+         ON c.action='PUBLISH_PROGRAM'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.program_id')=p.id
+       WHERE p.status='PUBLISHED'
+         AND p.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'PUBLISHED'
+      || rows[0].faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Skills program not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PUBLISHED',
+      faith_scope: 'CATHOLIC',
+      punitive_grading: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/programs') {
     if (url.searchParams.has('request_id')) {
       const requestId = url.searchParams.get('request_id');
@@ -21710,6 +21761,9 @@ async function dispatchMember(request, env, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.storefront || body?.storefront_key || body?.photo || body?.file || body?.object_key) {
+      throw new HttpError(400, 'Storefront, photos, and files stay off');
+    }
     const result = await publishMemberArtisanSkillsProgram(env.DB, principal, {
       requestId: body.request_id,
       title: body.title,

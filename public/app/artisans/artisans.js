@@ -639,6 +639,27 @@ async function openAbility(assignmentId) {
   );
 }
 
+document.getElementById('skills-program-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/skills/programs/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('skills-program-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored skills program read. The program, title, summary, and notes stay hidden. Grading stays off.'
+        : (payload?.error || 'The stored skills program could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('skills-program-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

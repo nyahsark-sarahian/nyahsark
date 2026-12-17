@@ -1214,6 +1214,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/abilities/);
   assert.match(artisan, /\/api\/app\/artisan\/ability/);
   assert.match(artisan, /skills-program-form/);
+  assert.match(artisan, /skills-program-recorded-read-form/);
   assert.match(artisan, /skills-program-command-read-form/);
   assert.match(artisan, /Publish skills program/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/programs/);
@@ -3655,6 +3656,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/ability?foo=1'), env)).status, 404);
   const skillsPrograms = await proxyPublicRequest(request('/api/app/artisan/skills/programs'), env);
   assert.equal(skillsPrograms.status, 200);
+  const artisanSkillsProgramRecord = await proxyPublicRequest(
+    request('/api/app/artisan/skills/programs/recorded?request_id=skp-art-http01'),
+    env
+  );
+  assert.equal(artisanSkillsProgramRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/skills/programs/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=skp-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/programs/recorded?request_id=skp-art-http01&foo=1'), env)).status, 404);
   const skillsProgramCommand = await proxyPublicRequest(
     request('/api/app/artisan/skills/programs?request_id=http-artisan-skp-00001'),
     env

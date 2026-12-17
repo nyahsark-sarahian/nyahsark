@@ -1692,6 +1692,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ocia), false);
   assert.match(triage, /\/api\/app\/assistance-triage\/requests/);
+  assert.match(triage, /triage-request-recorded-read-form/);
   assert.match(triage, /request-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/request/);
   assert.match(triage, /\/api\/app\/assistance-triage\/ministries/);
@@ -6902,6 +6903,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const triageRequests = await proxyPublicRequest(request('/api/app/assistance-triage/requests'), env);
   assert.equal(triageRequests.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests?request_id=http-triage-req-0000001'), env)).status, 404);
+  const triageRequestRecord = await proxyPublicRequest(
+    request('/api/app/assistance-triage/requests/recorded?request_id=treq-art-http1'),
+    env
+  );
+  assert.equal(triageRequestRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/requests/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=treq-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests/recorded?request_id=treq-art-http1&foo=1'), env)).status, 404);
   const triageRequestCommand = await proxyPublicRequest(request('/api/app/assistance-triage/requests/command?request_id=http-triage-req-0000001'), env);
   assert.equal(triageRequestCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/requests/command');

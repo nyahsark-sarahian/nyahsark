@@ -44,6 +44,14 @@
       </label>
       <button class="button" type="submit">Submit request</button>
     </form>
+    <form id="triage-request-recorded-read-form" class="panel">
+      <h2>Read a stored assistance request</h2>
+      <p>Owner only. Reads the stored submitted request. The request, parish, need, and contact stay hidden. Aid is not promised. The risk screen stays clear.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored request</button>
+    </form>
     <form id="request-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

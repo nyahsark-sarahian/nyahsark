@@ -2333,7 +2333,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/offertory/pastoral-requests/command',
     '/api/app/offertory/pastoral-request/cancel/command',
     '/api/app/session/denied/command',
-    '/api/app/cart/open/command'
+    '/api/app/cart/open/command',
+    '/api/app/cart/lines/add/command'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

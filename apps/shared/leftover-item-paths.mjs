@@ -331,6 +331,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/family',
   '/api/app/family/archive/by-type',
   '/api/app/family/archive/record',
+  '/api/app/family/archive/recorded',
   '/api/app/family/ballot',
   '/api/app/family/ballots/links/recorded',
   '/api/app/family/ballots/recorded',

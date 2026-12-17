@@ -44,6 +44,14 @@
       </label>
       <button class="button" type="submit">Register institute</button>
     </form>
+    <form id="religious-institute-recorded-read-form" class="panel">
+      <h2>Read a stored religious institute</h2>
+      <p>Owner only. Reads the stored active institute. The institute, slug, and name stay hidden. The institute does not publish itself.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored institute</button>
+    </form>
     <form id="institute-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

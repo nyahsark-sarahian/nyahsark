@@ -1779,6 +1779,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(literacy), false);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institutes/);
+  assert.match(institute, /religious-institute-recorded-read-form/);
   assert.match(institute, /institute-command-read-form/);
   assert.match(institute, /collection-command-read-form/);
   assert.match(institute, /record-command-read-form/);
@@ -7488,6 +7489,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(institutes.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes');
   assert.equal(new URL(observed.url).search, '');
+  const instituteRecord = await proxyPublicRequest(
+    request('/api/app/institute-knowledge/institutes/recorded?request_id=rins-art-http1'),
+    env
+  );
+  assert.equal(instituteRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=rins-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/recorded?request_id=rins-art-http1&foo=1'), env)).status, 404);
   const instituteCommand = await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/command?request_id=http-rik-ins-000000001'), env);
   assert.equal(instituteCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes/command');

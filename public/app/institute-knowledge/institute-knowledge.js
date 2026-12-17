@@ -181,6 +181,27 @@ async function loadInstituteKnowledge() {
   await loadEvents();
 }
 
+document.getElementById('religious-institute-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/institutes/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('institute-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored religious institute read. The institute, slug, and name stay hidden. The institute does not publish itself.'
+        : (payload?.error || 'The stored religious institute could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('institute-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

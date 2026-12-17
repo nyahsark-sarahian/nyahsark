@@ -443,6 +443,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(memberCommand, /\/api\/app\/cart\/lines\/set-quantity\/command\?idempotency_key=/);
   assert.match(html, /id="guest-cart-remove-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/cart\/lines\/remove\/command\?idempotency_key=/);
+  assert.match(html, /id="sandbox-cart-line-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/cart\/lines\/recorded\?request_id=/);
   assert.match(html, /href="\/app\/orders"/);
   assert.match(html, /href="\/app\/privacy"/);
   assert.match(html, /href="\/app\/ops-health"/);
@@ -2455,6 +2457,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(observed.headers.get('x-nyahsark-cart-capability'), 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
   assert.equal((await proxyPublicRequest(request('/api/app/cart/lines/remove/command?idempotency_key=guest-rm-http-000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/cart/lines/remove/command?idempotency_key=guest-rm-http-000001&storefront_key=HEBREW_JEWISH'), env)).status, 404);
+  const sandboxCartLineCommand = await proxyPublicRequest(request('/api/app/cart/lines/recorded?request_id=sbx-line-http-000001'), env);
+  assert.equal(sandboxCartLineCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/lines/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=sbx-line-http-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/lines/recorded?request_id=sbx-line-http-000001&foo=1'), env)).status, 404);
   const cartLine = await proxyPublicRequest(
     request('/api/app/cart/lines?line_id=sbx-line-cart-line-00000001&storefront_key=HEBREW_JEWISH'),
     env

@@ -761,6 +761,183 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded sandbox cart line is read after the member line POST', async () => {
+  const {sqlite, env} = await fixture();
+  const listing = seedCatholicListing(sqlite);
+  const lineCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_sandbox_cart_lines WHERE request_id=?`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sbx-line-boot-00001', handle: 'sbx-line-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sbx-line-login-0001', handle: 'sbx-line-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sbx-line-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sbx-line-buyer-0001',
+      handle: 'sbx-line-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sbx-line-blogin-001', handle: 'sbx-line-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sbx-line-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const hebrew = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sbx-line-hebrew-0001',
+      membership_id: listing.membershipId,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await lineCount('sbx-line-hebrew-0001'), 0);
+  const yiddish = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sbx-line-yiddish-001',
+      membership_id: listing.membershipId,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await lineCount('sbx-line-yiddish-001'), 0);
+  const photo = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sbx-line-photo-00001',
+      membership_id: listing.membershipId,
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await lineCount('sbx-line-photo-00001'), 0);
+  const missingItem = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sbx-line-missing-001', membership_id: 'missing-member-item'}
+  });
+  assert.equal(missingItem.response.status, 404);
+  assert.equal(await lineCount('sbx-line-missing-001'), 0);
+  const added = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sbx-line-http-000001', membership_id: listing.membershipId}
+  });
+  assert.equal(added.response.status, 201);
+  assert.equal(added.payload.quantity, 1);
+  assert.equal(added.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(await lineCount('sbx-line-http-000001'), 1);
+  const replay = await call(env, '/api/app/cart/lines', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sbx-line-http-000001', membership_id: listing.membershipId}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await lineCount('sbx-line-http-000001'), 1);
+  const buyerRead = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missing = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-absent-001', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const extra = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const hebrewQuery = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-http-000001&storefront_key=HEBREW_JEWISH', {
+    token: login.payload.token
+  });
+  assert.equal(hebrewQuery.response.status, 404);
+  const paid = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.quantity, 1);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.hebrew_inventory, false);
+  assert.equal(read.payload.charged, false);
+  assert.equal(read.payload.live_payment, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Cart listing'), false);
+  assert.equal(text.includes(listing.membershipId), false);
+  assert.equal(text.includes(added.payload.line_id), false);
+  assert.equal(text.includes(added.payload.cart_id), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const guestAdd = await call(env, '/api/app/cart/lines/add/command?idempotency_key=sbx-line-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(guestAdd.response.status, 404);
+  const quantity = await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sbx-line-qty-0000001',
+      line_id: added.payload.line_id,
+      quantity: 3
+    }
+  });
+  assert.equal(quantity.response.status, 200);
+  assert.equal(await lineCount('sbx-line-http-000001'), 1);
+  const quantityRead = await call(env, '/api/app/cart/lines/quantity/command?request_id=sbx-line-qty-0000001', {
+    token: login.payload.token
+  });
+  assert.equal(quantityRead.response.status, 200);
+  assert.equal(quantityRead.payload.quantity, 3);
+  const still = await call(env, '/api/app/cart/lines/recorded?request_id=sbx-line-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.quantity, 3);
+  assert.equal(still.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(still.payload.hebrew_inventory, false);
+  assert.equal(JSON.stringify(still.payload).includes('Cart listing'), false);
+});
+
 test('recorded bootstrap audit is read after the bootstrap POST', async () => {
   const {env} = await fixture();
   const bootstrapAuditCount = async (requestId) => Number((await env.DB.prepare(

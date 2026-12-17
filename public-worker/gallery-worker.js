@@ -508,6 +508,7 @@ function publicRoute(pathname, method) {
       '/api/app/cart/lines/add/command': ['GET'],
       '/api/app/cart/lines/set-quantity/command': ['GET'],
       '/api/app/cart/lines/remove/command': ['GET'],
+      '/api/app/cart/lines/recorded': ['GET'],
       '/api/app/cart/lines/remove': ['POST'],
       '/api/app/cart/quote': ['GET', 'POST'],
       '/api/app/cart/switch': ['GET'],
@@ -8416,6 +8417,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,159}$/.test(idempotencyKey)) return null;
     if ([...params.keys()].some((key) => key !== 'idempotency_key')) return null;
     return `?idempotency_key=${encodeURIComponent(idempotencyKey)}`;
+  }
+  if (url.pathname === '/api/app/cart/lines/recorded') {
+    if (method !== 'GET') return null;
+    if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
+    const requestId = params.get('request_id');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/cart/lines') {
     const lineId = params.get('line_id');

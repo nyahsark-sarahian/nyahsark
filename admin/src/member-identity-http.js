@@ -1137,6 +1137,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/lines/add/command',
   '/api/app/cart/lines/set-quantity/command',
   '/api/app/cart/lines/remove/command',
+  '/api/app/cart/lines/recorded',
   '/api/app/cart/lines/remove',
   '/api/app/cart/quote',
   '/api/app/cart/switch',
@@ -2320,6 +2321,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/lines/add/command',
   '/api/app/cart/lines/set-quantity/command',
   '/api/app/cart/lines/remove/command',
+  '/api/app/cart/lines/recorded',
   '/api/app/cart/controls/item',
   '/api/app/cart/controls/command',
   '/api/app/cart/controls/reserve/command',
@@ -6164,6 +6166,9 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'POST' && url.pathname === '/api/app/cart/lines') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body && typeof body === 'object' && !Array.isArray(body) && ['photo', 'file', 'object_key'].some((key) => Object.hasOwn(body, key))) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
     const result = await addMemberCatholicCartLine(env.DB, principal, env, {
       requestId: body.request_id,
       membershipId: body.membership_id,
@@ -6172,6 +6177,63 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/lines/recorded') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT storefront_key, hebrew_inventory, quantity, title, membership_id, cart_id, id
+       FROM member_sandbox_cart_lines WHERE request_id=?`
+    ).bind(requestId).first();
+    const quantity = Number(prior?.quantity);
+    if (
+      !prior
+      || prior.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || Number(prior.hebrew_inventory) !== 0
+      || !Number.isInteger(quantity)
+      || quantity < 1
+      || quantity > 99
+      || typeof prior.title !== 'string'
+      || prior.title.length < 1
+      || typeof prior.membership_id !== 'string'
+      || typeof prior.cart_id !== 'string'
+      || typeof prior.id !== 'string'
+    ) {
+      throw new HttpError(404, 'Sandbox cart line not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      quantity,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      hebrew_inventory: false,
+      charged: false,
+      live_payment: false,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cart/open/command') {
     const idempotencyKey = url.searchParams.get('idempotency_key');

@@ -723,6 +723,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/safeguarding/referrals/command',
   '/api/app/safeguarding/report',
   '/api/app/safeguarding/reports/command',
+  '/api/app/safeguarding/reports/recorded',
   '/api/app/safeguarding/resource',
   '/api/app/safeguarding/resources/command',
   '/api/app/seminary-formation/assignment',

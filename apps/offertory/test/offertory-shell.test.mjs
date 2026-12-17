@@ -43724,6 +43724,74 @@ test('Offertory pastoral reload refuses a different saved time', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory pastoral list refuses a different updated time', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', created_at: 1700000000000, updated_at: 1700000000000});
+      },
+      async listPastoralRequests() {
+        return {
+          items: [pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', created_at: 1700000000000, updated_at: 1700000001000})],
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', created_at: 1700000000000, updated_at: 1700000000000});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory pastoral reload refuses a different updated time', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', created_at: 1700000000000, updated_at: 1700000000000});
+      },
+      async listPastoralRequests() {
+        return {
+          items: [pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', created_at: 1700000000000, updated_at: 1700000000000})],
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', content_hash: 'hash-aaaaaaaa', content_version: 1, requester_subject: 'donor-aaaaaaaa', created_at: 1700000000000, updated_at: 1700000001000});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory pastoral on-behalf list refuses a different content hash', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

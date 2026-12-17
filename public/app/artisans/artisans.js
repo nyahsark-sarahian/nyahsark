@@ -1896,6 +1896,27 @@ async function loadAssignmentList() {
   );
 }
 
+document.getElementById('help-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/helps/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('help-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored help request read. The help request, participant, and summary stay hidden. There is no emergency guarantee.'
+        : (payload?.error || 'The stored help request could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('help-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

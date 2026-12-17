@@ -762,6 +762,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan help request is read after the help POST', async () => {
+  const {env} = await fixture();
+  const helpTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_help_requests`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hlp-boot-00001', handle: 'hlp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hlp-login-0001', handle: 'hlp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hlp-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'hlp-art-http01',
+    channel: 'IN_APP',
+    summary: 'Sandbox help'
+  };
+  const missing = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hlp-miss-00001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await helpTotal(), 0);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hlp-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const hebrew = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hlp-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await helpTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hlp-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await helpTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hlp-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await helpTotal(), 0);
+  const phone = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hlp-phone-0001', channel: 'PHONE'}
+  });
+  assert.equal(phone.response.status, 400);
+  assert.equal(await helpTotal(), 0);
+  const created = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await helpTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await helpTotal(), 1);
+  const changedSummary = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, summary: 'Changed help'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await helpTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hlp-buyer-0001', handle: 'hlp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hlp-blogin-001', handle: 'hlp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hlp-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/helps', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'hlp-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await helpTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/helps/recorded?request_id=hlp-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/helps/recorded?request_id=hlp-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/helps/recorded?request_id=hlp-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/helps/recorded?request_id=hlp-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/helps/recorded?request_id=hlp-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REQUESTED');
+  assert.equal(read.payload.channel, 'IN_APP');
+  assert.equal(read.payload.emergency_guarantee, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'hlp-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, participant_id, assignment_id, summary, status, channel
+     FROM artisan_help_requests`
+  ).first();
+  assert.equal(stored.status, 'REQUESTED');
+  assert.equal(stored.channel, 'IN_APP');
+  assert.equal(stored.summary, 'Sandbox help');
+  assert.equal(stored.assignment_id, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.participant_id), false);
+  assert.equal(text.includes(stored.summary), false);
+  assert.equal(text.includes('artisan-help-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/helps?request_id=hlp-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'REQUESTED');
+  assert.equal(commandStill.payload.emergency_guarantee, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.summary), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+});
+
 test('recorded artisan artifact is read after the artifact POST', async () => {
   const {env} = await fixture();
   const artifactTotal = async () => Number((await env.DB.prepare(

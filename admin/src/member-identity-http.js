@@ -1423,6 +1423,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/assignment',
   '/api/app/artisan/time',
   '/api/app/artisan/helps',
+  '/api/app/artisan/helps/recorded',
   '/api/app/artisan/helps/acknowledge',
   '/api/app/artisan/helps/acknowledge/command',
   '/api/app/artisan/help',
@@ -2463,6 +2464,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/submissions',
   '/api/app/artisan/submissions/queue',
   '/api/app/artisan/helps',
+  '/api/app/artisan/helps/recorded',
   '/api/app/artisan/help',
   '/api/app/artisan/helps/acknowledge/command',
   '/api/app/artisan/schedules',
@@ -20519,6 +20521,56 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanTimeEntry(env.DB, principal, url.searchParams.get('time_entry_id')));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/helps/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT h.status, h.channel
+       FROM artisan_help_requests h
+       JOIN artisan_help_commands c
+         ON c.action='CREATE'
+        AND c.request_id=?
+        AND c.help_id=h.id
+       WHERE h.status='REQUESTED'
+         AND h.channel='IN_APP'
+         AND h.assignment_id IS NULL`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'REQUESTED'
+      || rows[0].channel !== 'IN_APP'
+    ) {
+      throw new HttpError(404, 'Help request not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'REQUESTED',
+      channel: 'IN_APP',
+      emergency_guarantee: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/helps') {
     if (url.searchParams.has('request_id')) {
       const requestId = url.searchParams.get('request_id');
@@ -20577,6 +20629,9 @@ async function dispatchMember(request, env, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.storefront || body?.storefront_key || body?.photo || body?.file || body?.object_key) {
+      throw new HttpError(400, 'Storefront, photos, and files stay off');
+    }
     const result = await createMemberArtisanHelpRequest(env.DB, principal, {
       requestId: body.request_id,
       assignmentId: body.assignment_id,

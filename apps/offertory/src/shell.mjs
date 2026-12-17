@@ -1101,6 +1101,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (cleared.event_date != null && selectedPost?.event_date != null && selectedPost.event_date !== cleared.event_date) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (cleared.start_minute != null && selectedPost?.start_minute != null && Number(selectedPost.start_minute) !== Number(cleared.start_minute)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'post';
         phase = 'success';
         status = 'Unsubscribed in-app. No live email.';

@@ -759,6 +759,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (corrected.summary && selected?.summary && selected.summary !== corrected.summary) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (corrected.category_id && selected?.category_id && selected.category_id !== corrected.category_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         route = 'request-detail';
         phase = selected?.request_id ? 'success' : 'empty';

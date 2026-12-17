@@ -1649,6 +1649,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.gross_cents != null && confirmation?.gross_cents != null && Number(confirmation.gross_cents) !== Number(created.gross_cents)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.net_cents != null && confirmation?.net_cents != null && Number(confirmation.net_cents) !== Number(created.net_cents)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = 'Daily set-aside recorded as an uncharged intent. Money is not held.';
       });

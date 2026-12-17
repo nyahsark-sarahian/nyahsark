@@ -518,6 +518,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/alerts/command': ['GET'],
       '/api/app/ops-health/alert': ['GET'],
       '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
+      '/api/app/ops-health/rollback-smoke/command': ['GET'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/legacy-count': ['GET'],
       '/api/app/catalog/legacy-item': ['GET'],
@@ -2611,6 +2612,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/ops-health/rollback-smoke/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/ops-health/alerts/command') {

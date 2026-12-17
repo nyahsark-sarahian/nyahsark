@@ -157,6 +157,29 @@ if (alertForm) {
   });
 }
 
+const rollbackCommandForm = document.getElementById('rollback-command-read-form');
+if (rollbackCommandForm) {
+  rollbackCommandForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = rollbackCommandForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const rollbackRequestId = rollbackCommandForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/rollback-smoke/command?request_id=${encodeURIComponent(rollbackRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('rollback-result'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Rollback command read. The smoke summary stays hidden. The alert command stays an isolation alert.'
+          : (payload?.error || 'The rollback command could not be opened.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const rollbackForm = document.getElementById('rollback-form');
 if (rollbackForm) {
   rollbackForm.addEventListener('submit', async (event) => {

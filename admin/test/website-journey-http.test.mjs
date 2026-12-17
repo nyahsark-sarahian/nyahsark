@@ -50194,6 +50194,17 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(smoke.response.status, 201);
   assert.equal(smoke.payload.dual_entry_retained, true);
   assert.equal(smoke.payload.catholic_only_root, false);
+  assert.equal(smoke.payload.summary, 'Dual-entry rollback smoke retains both choices.');
+  const smokeReplay = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-smoke-0000001',
+      summary: 'Dual-entry rollback smoke retains both choices.'
+    }
+  });
+  assert.equal(smokeReplay.response.status, 200);
+  assert.equal(smokeReplay.payload.idempotent, true);
   assert.equal((await call(env, '/api/app/ops-health/rollback-smoke', {
     method: 'POST',
     token: ownerToken,
@@ -50203,6 +50214,16 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
       summary: 'Catholic-only root is refused.'
     }
   })).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-ops-smoke-buyer-01', summary: 'Buyer cannot record rollback smoke.'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ops-smoke-hebrew-1', storefront_key: 'HEBREW_JEWISH', summary: 'Hebrew rollback smoke is refused.'}
+  })).response.status, 403);
   assert.equal((await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-snap-00000001'`
   ).first()).n, 1);
@@ -50342,6 +50363,77 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(snapshotAfterAlert.payload.summary, undefined);
   assert.equal(JSON.stringify(snapshotAfterAlert.payload).includes('without religious profiling'), false);
   assert.equal(JSON.stringify(snapshotAfterAlert.payload).includes('RECORD_ALERT'), false);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-smoke-0000001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-smoke-root-0001'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-smoke-buyer-01'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-smoke-hebrew-1'`
+  ).first()).n, 0);
+  const currentSmoke = await call(env, '/api/app/ops-health/rollback-smoke', {token: ownerToken});
+  assert.equal(currentSmoke.payload.summary, 'Dual-entry rollback smoke retains both choices.');
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke?request_id=http-ops-smoke-0000001', {token: ownerToken})).response.status, 404);
+  const smokeCommandPath = '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001';
+  assert.equal((await call(env, smokeCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, smokeCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-alert-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-snap-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  const smokeCommand = await call(env, smokeCommandPath, {token: ownerToken});
+  assert.equal(smokeCommand.response.status, 200);
+  assert.equal(smokeCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(smokeCommand.payload.found, true);
+  assert.equal(smokeCommand.payload.action, 'RECORD_ROLLBACK_SMOKE');
+  assert.equal(smokeCommand.payload.state, 'ready');
+  assert.equal(smokeCommand.payload.dual_entry_retained, true);
+  assert.equal(smokeCommand.payload.catholic_only_root, false);
+  assert.equal(smokeCommand.payload.religious_profiling, false);
+  assert.equal(smokeCommand.payload.hebrew_goods_invented, false);
+  assert.equal(smokeCommand.payload.live_deploy_executed, false);
+  assert.equal(smokeCommand.payload.faith_inferred, false);
+  assert.equal(smokeCommand.payload.live_email_sent, false);
+  assert.equal(smokeCommand.payload.payment_executed, false);
+  assert.equal(smokeCommand.payload.emergency_dispatch, false);
+  assert.equal(smokeCommand.payload.mark_paid, false);
+  assert.equal(smokeCommand.payload.summary, undefined);
+  const smokeText = JSON.stringify(smokeCommand.payload);
+  const storedSmoke = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id='http-ops-smoke-0000001'`
+  ).first()).result_json);
+  assert.equal(storedSmoke.account_subject ?? null, null);
+  assert.equal(smokeText.includes(storedSmoke.smoke_id), false);
+  assert.equal(smokeText.includes(storedSmoke.summary), false);
+  assert.equal(smokeText.includes('account_subject'), false);
+  assert.equal(smokeText.includes('both choices'), false);
+  assert.equal(smokeText.includes('Catholic-only root is refused'), false);
+  assert.equal(smokeText.includes('Buyer cannot record'), false);
+  assert.equal(smokeText.includes('HEBREW'), false);
+  assert.equal(smokeText.includes('Yiddish'), false);
+  assert.equal(smokeText.includes('RECORD_ALERT'), false);
+  assert.equal(smokeText.includes('ROLLBACK_READY'), false);
+  assert.equal(smokeText.includes('ISOLATION'), false);
+  assert.equal(smokeText.includes('APPROVE'), false);
+  const smokeCommandAgain = await call(env, smokeCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(smokeCommandAgain.payload), smokeText);
+  const alertAfterSmoke = await call(env, alertCommandPath, {token: ownerToken});
+  assert.equal(alertAfterSmoke.payload.action, 'RECORD_ALERT');
+  assert.equal(alertAfterSmoke.payload.state, 'ready');
+  assert.equal(alertAfterSmoke.payload.kind, 'ISOLATION');
+  assert.equal(alertAfterSmoke.payload.summary, undefined);
+  assert.equal(JSON.stringify(alertAfterSmoke.payload).includes('Unauthorized cross-store'), false);
+  assert.equal(JSON.stringify(alertAfterSmoke.payload).includes('RECORD_ROLLBACK_SMOKE'), false);
   assert.equal((await call(env, '/api/app/privacy/preferences?foo=1', {
     method: 'POST',
     token: buyer.token,

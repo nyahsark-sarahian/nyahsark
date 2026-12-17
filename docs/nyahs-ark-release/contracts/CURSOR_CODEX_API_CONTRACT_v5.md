@@ -463,6 +463,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Facilities meter command read | `GET /api/app/facilities-management/meters/command?request_id=` | LOCAL_TESTED |
 | Facilities reading command read | `GET /api/app/facilities-management/readings/command?request_id=` | LOCAL_TESTED |
 | Manuscript work command read | `GET /api/app/manuscript-transcription/works/command?request_id=` | LOCAL_TESTED |
+| Rollback smoke command read | `GET /api/app/ops-health/rollback-smoke/command?request_id=` | LOCAL_TESTED |
 | Health alert command read | `GET /api/app/ops-health/alerts/command?request_id=` | LOCAL_TESTED |
 | Health snapshot command read | `GET /api/app/ops-health/snapshots/command?request_id=` | LOCAL_TESTED |
 | Privacy revoke command read | `GET /api/app/privacy/preferences/revoke/command?request_id=` | LOCAL_TESTED |

@@ -437,6 +437,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(opsHealth, /\/api\/app\/ops-health\/alerts\/command\?request_id=/);
   assert.match(opsHealth, /The alert summary stays hidden/);
   assert.match(opsHealth, /\/api\/app\/ops-health\/alerts/);
+  assert.match(opsHealth, /rollback-command-read-form/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/rollback-smoke\/command\?request_id=/);
+  assert.match(opsHealth, /The smoke summary stays hidden/);
   assert.match(opsHealth, /\/api\/app\/ops-health\/rollback-smoke/);
   assert.match(opsHealth, /Religious profiling stays off/);
   assert.match(opsHealth, /dual entry/);
@@ -3641,6 +3644,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(opsAlertPost.status, 200);
+  const rollbackCommand = await proxyPublicRequest(request('/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001'), env);
+  assert.equal(rollbackCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ops-health/rollback-smoke/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ops-smoke-0000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/ops-health/rollback-smoke/command?request_id=http-ops-smoke-0000001&foo=1'), env)).status, 404);
   const opsRollbackPost = await proxyPublicRequest(request('/api/app/ops-health/rollback-smoke', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

@@ -101,6 +101,13 @@
       <label>Summary <input name="summary" maxlength="240" required value="Dual-entry rollback smoke retains both choices."></label>
       <button class="button light" type="submit">Record rollback smoke</button>
     </form>
+    <form id="rollback-command-read-form" class="panel">
+      <label>Rollback request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read rollback command</button>
+      <p class="form-note">The smoke summary stays hidden. The alert command stays an isolation alert.</p>
+    </form>
   </main>
   <script type="module" src="/app/ops-health/ops-health.js"></script>
 </body>

@@ -67,6 +67,13 @@
       <label>Honest gaps <textarea name="honest_gaps_label" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Register community</button>
     </form>
+    <form id="community-command-read-form" class="panel">
+      <label>Community request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read community command</button>
+      <p class="form-note">Eligibility and honest gaps stay hidden. The approved path command stays a path.</p>
+    </form>
     <section id="community-list" class="panel" data-state="empty">
       <h2>Communities</h2>
       <p id="community-list-copy" data-surface-copy>No verified religious communities are listed.</p>

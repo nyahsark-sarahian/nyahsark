@@ -141,6 +141,27 @@ document.getElementById('path-form')?.addEventListener('submit', async (event) =
   'path_id');
 });
 
+document.getElementById('community-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const communityRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vocation-resources/communities/command?request_id=${encodeURIComponent(communityRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('community-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Community command read. Eligibility and honest gaps stay hidden. The approved path command stays a path.'
+        : (payload?.error || 'The community command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('community-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

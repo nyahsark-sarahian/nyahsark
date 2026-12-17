@@ -46256,6 +46256,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalReadingAfterPath.payload.action, 'ADD_READING_ITEM');
   assert.equal(journalReadingAfterPath.payload.status, 'QUEUED');
   assert.equal(journalReadingAfterPath.payload.public_metadata_leaked, false);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-com-000000002',
+      public_slug: 'pending-sisters-http',
+      identity_label: 'Pending sisters',
+      charism_label: 'Education',
+      location_label: 'Midwest',
+      eligibility_information: 'Ages 21-40 as published',
+      verification_status: 'PENDING',
+      honest_gaps_label: 'No visit calendar published yet'
+    }
+  })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-com-000000002').first()).n, 0);
   const vocationCommunityHttp = await call(env, '/api/app/vocation-resources/communities', {
     method: 'POST',
     token: ownerToken,
@@ -46286,6 +46303,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(vocationCommunityReplay.response.status, 200);
+  assert.equal(vocationCommunityReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-com-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/vocation-resources/community?community_id=${vocationCommunityHttp.payload.community_id}`,
@@ -46306,6 +46327,94 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       honest_gaps_label: 'No visit calendar published yet'
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-com-000000003').first()).n, 0);
+  const vocationCommunityStored = await env.DB.prepare(
+    'SELECT action, result_json FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-com-000000001').first();
+  const vocationCommunityPrior = JSON.parse(vocationCommunityStored.result_json);
+  assert.equal(vocationCommunityStored.action, 'REGISTER_COMMUNITY');
+  assert.equal(vocationCommunityPrior.status, 'ACTIVE');
+  assert.equal(vocationCommunityPrior.verification_status, 'VERIFIED');
+  assert.equal(vocationCommunityPrior.public_slug, 'education-sisters-http');
+  assert.equal(vocationCommunityPrior.identity_label, 'Education sisters');
+  assert.equal(vocationCommunityPrior.charism_label, 'Education');
+  assert.equal(vocationCommunityPrior.location_label, 'Midwest');
+  assert.equal(vocationCommunityPrior.eligibility_information, 'Ages 21-40 as published');
+  assert.equal(vocationCommunityPrior.honest_gaps_label, 'No visit calendar published yet');
+  assert.equal(vocationCommunityPrior.community_id, vocationCommunityHttp.payload.community_id);
+  assert.equal(typeof vocationCommunityPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-com-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-voc-com-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/entries/command?request_id=http-voc-com-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities?request_id=http-voc-com-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/community?request_id=http-voc-com-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readVocationCommunityCommand = await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001', {token: ownerToken});
+  assert.equal(readVocationCommunityCommand.response.status, 200);
+  assert.equal(readVocationCommunityCommand.payload.found, true);
+  assert.equal(readVocationCommunityCommand.payload.action, 'REGISTER_COMMUNITY');
+  assert.equal(readVocationCommunityCommand.payload.status, 'ACTIVE');
+  assert.equal(readVocationCommunityCommand.payload.verification_status, 'VERIFIED');
+  assert.equal(readVocationCommunityCommand.payload.public_slug, 'education-sisters-http');
+  assert.equal(readVocationCommunityCommand.payload.identity_label, 'Education sisters');
+  assert.equal(readVocationCommunityCommand.payload.charism_label, 'Education');
+  assert.equal(readVocationCommunityCommand.payload.location_label, 'Midwest');
+  assert.equal(readVocationCommunityCommand.payload.suitability_recommendation, false);
+  assert.equal(readVocationCommunityCommand.payload.promise_made, false);
+  assert.equal(readVocationCommunityCommand.payload.eligibility_implied, false);
+  assert.equal(readVocationCommunityCommand.payload.emergency_dispatch, false);
+  assert.equal(readVocationCommunityCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readVocationCommunityCommand.payload.eligibility_information, undefined);
+  assert.equal(readVocationCommunityCommand.payload.honest_gaps_label, undefined);
+  assert.equal(readVocationCommunityCommand.payload.community_id, undefined);
+  assert.equal(readVocationCommunityCommand.payload.content_hash, undefined);
+  assert.equal(readVocationCommunityCommand.payload.human_reviewed, undefined);
+  assert.equal(readVocationCommunityCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenVocationCommunity = JSON.stringify(readVocationCommunityCommand.payload);
+  assert.equal(hiddenVocationCommunity.includes(vocationCommunityPrior.community_id), false);
+  assert.equal(hiddenVocationCommunity.includes(vocationCommunityPrior.content_hash), false);
+  assert.equal(hiddenVocationCommunity.includes('Ages 21-40'), false);
+  assert.equal(hiddenVocationCommunity.includes('visit calendar'), false);
+  assert.equal(hiddenVocationCommunity.includes('PUBLISH_VOCATION_PATH'), false);
+  assert.equal(hiddenVocationCommunity.includes('2026-02'), false);
+  assert.equal(hiddenVocationCommunity.includes('priesthood'), false);
+  assert.equal(hiddenVocationCommunity.includes('APPROVED'), false);
+  assert.equal(hiddenVocationCommunity.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenVocationCommunity.includes('PUBLISH_RESOURCE'), false);
+  assert.equal(hiddenVocationCommunity.includes('A seeker guide'), false);
+  assert.equal(readVocationCommunityCommand.payload.status === 'APPROVED', false);
+  assert.equal(readVocationCommunityCommand.payload.verification_status === 'PENDING', false);
+  const vocationCommunityAfterReplay = await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(vocationCommunityAfterReplay.payload), JSON.stringify(readVocationCommunityCommand.payload));
+  const vocationPathAfterCommunity = await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: ownerToken});
+  assert.equal(vocationPathAfterCommunity.payload.action, 'PUBLISH_VOCATION_PATH');
+  assert.equal(vocationPathAfterCommunity.payload.status, 'APPROVED');
+  assert.equal(vocationPathAfterCommunity.payload.human_reviewed, true);
+  assert.equal(vocationPathAfterCommunity.payload.suitability_recommendation, false);
+  assert.equal(JSON.stringify(vocationPathAfterCommunity.payload).includes('2026-02'), false);
+  assert.equal(JSON.stringify(vocationPathAfterCommunity.payload).includes('CATALOG_APPROVED'), false);
+  const evangelResourceAfterCommunity = await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: ownerToken});
+  assert.equal(evangelResourceAfterCommunity.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(evangelResourceAfterCommunity.payload.status, 'APPROVED');
+  assert.equal(evangelResourceAfterCommunity.payload.title, 'A seeker guide');
+  const journalEntryAfterCommunity = await call(env, '/api/app/formation-journal/entries/command?request_id=http-frm-ent-000000001', {token: ownerToken});
+  assert.equal(journalEntryAfterCommunity.payload.action, 'CREATE_ENCRYPTED_ENTRY');
+  assert.equal(journalEntryAfterCommunity.payload.status, 'ACTIVE');
+  assert.equal(journalEntryAfterCommunity.payload.sealed, false);
   const vocationDirectorHttp = await call(env, '/api/app/vocation-resources/directors', {
     method: 'POST',
     token: ownerToken,

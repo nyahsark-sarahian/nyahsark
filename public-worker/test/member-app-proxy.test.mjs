@@ -860,6 +860,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/learn/learn.js', import.meta.url), 'utf8');
   assert.match(learn, /id="resource-command-read-form"/);
+  const volunteerPage = readFileSync(new URL('../../public/myworks/volunteer/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/myworks/volunteer/volunteer.js', import.meta.url), 'utf8');
+  assert.match(volunteerPage, /id="volunteer-signup-command-read-form"/);
+  assert.match(volunteerPage, /\/api\/app\/myworks\/volunteer-signups\/command\?request_id=/);
   assert.match(learn, /id="resource-form"/);
   assert.match(learn, /\/api\/app\/myworks\/resources\/command\?request_id=/);
   const assistance = readFileSync(new URL('../../public/myworks/assistance/new/index.html', import.meta.url), 'utf8')
@@ -2706,6 +2710,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-edu-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources/command?request_id=myworks-edu-0001&foo=1'), env)).status, 404);
+  const volunteerSignupCommand = await proxyPublicRequest(request('/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001'), env);
+  assert.equal(volunteerSignupCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/volunteer-signups/command');
+  assert.equal(new URL(observed.url).search, '?request_id=myworks-volunteer-create-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001&foo=1'), env)).status, 404);
   const project = await proxyPublicRequest(
     request('/api/app/vault/project?project_id=vault-prj-project-00000001'),
     env

@@ -1,0 +1,21 @@
+import {authorizedJson, requireSession} from '../../app/journey.js';
+
+document.getElementById('volunteer-signup-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('volunteer-signup-command-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/myworks/volunteer-signups/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Volunteer signup command read. The signup stays hidden. Interest is not an assignment.'
+        : (payload?.error || 'The volunteer signup command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

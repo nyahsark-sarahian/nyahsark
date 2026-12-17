@@ -1006,6 +1006,94 @@ test('authenticated MyWorks volunteer interests are principal-owned, safely proj
   ]) {
     assert.equal((await call(env, path, {token: buyer.token})).response.status, 404, path);
   }
+
+  const signupCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM myworks_mercy_commands WHERE request_id=? AND action='CREATE_SIGNUP'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['myworks-volunteer-hebrew-0001', {storefront: 'HEBREW_JEWISH'}],
+    ['myworks-volunteer-yiddish-0001', {storefront_key: 'ייִדיש'}],
+    ['myworks-volunteer-photo-00001', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/myworks/volunteer-signups', {
+      method: 'POST',
+      token: buyer.token,
+      body: {request_id: requestId, opportunity_id: opportunity.opportunity_id, ...extra}
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await signupCommandCount(requestId), 0, requestId);
+  }
+  const conflict = await call(env, '/api/app/myworks/volunteer-signups', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-volunteer-create-0001',
+      opportunity_id: 'myworks-other-opportunity-0001'
+    }
+  });
+  assert.equal(conflict.response.status, 409);
+  assert.equal(await signupCommandCount('myworks-volunteer-create-0001'), 1);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001', {
+    token: buyer.token
+  })).response.status, 403);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'myworks-volunteer-owner-read-1',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-cancel-0001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups?request_id=myworks-volunteer-create-0001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const command = await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001', {
+    token: ownerToken
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(command.payload, {
+    found: true,
+    request_id: 'myworks-volunteer-create-0001',
+    action: 'CREATE_SIGNUP',
+    status: 'REQUESTED',
+    faith_scope: 'CATHOLIC',
+    accommodation_recorded: false,
+    live_email_sent: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    faith_inferred: false,
+    photo_attached: false,
+    identity_verified: false,
+    assignment_made: false
+  });
+  const commandText = JSON.stringify(command.payload);
+  assert.equal(commandText.includes(created.payload.signup_id), false);
+  assert.equal(commandText.includes(opportunity.opportunity_id), false);
+  assert.equal(commandText.includes(buyer.subject), false);
+  assert.equal(commandText.includes('Visit the homebound'), false);
+  assert.equal(commandText.includes('content_hash'), false);
+  assert.equal(commandText.includes('HEBREW_JEWISH'), false);
+  const stillCancelled = await call(env, `/api/app/myworks/volunteer-signup?signup_id=${encodeURIComponent(created.payload.signup_id)}`, {
+    token: buyer.token
+  });
+  assert.equal(stillCancelled.payload.status, 'CANCELLED');
 });
 
 test('authenticated Parish Assistance requests stay private, principal-owned, and human-routed through cancellation', async () => {

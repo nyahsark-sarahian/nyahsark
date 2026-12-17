@@ -33,7 +33,17 @@
       <li>Signups stop at capacity</li>
     </ul>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
+    <form id="volunteer-signup-command-read-form" class="panel">
+      <h2>Read a recorded volunteer signup</h2>
+      <p>Owner only. Reads a Catholic volunteer signup that was already recorded. The signup, the opportunity, the volunteer, the note, and the title stay hidden. Interest is not an assignment. Live email stays off. Payments stay off. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read signup</button>
+      <p id="volunteer-signup-command-status" role="status"></p>
+    </form>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/myworks/">MyWorks home</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module" src="/myworks/volunteer/volunteer.js"></script>
 </body>
 </html>

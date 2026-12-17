@@ -560,12 +560,73 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(interest.response.status, 201);
   assert.equal(interest.payload.payments_enabled, false);
+  const interestReplay = await call(env, '/api/app/marketplace/interest', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-market-int-00001', listing_id: listed.payload.listing_id}
+  });
+  assert.equal(interestReplay.response.status, 200);
+  assert.equal(interestReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM marketplace_test_interests WHERE request_id='http-market-int-00001'`
+  ).first()).n, 1);
+  const hebrewInterestWrite = await call(env, '/api/app/marketplace/interest', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-market-int-hebr01',
+      listing_id: listed.payload.listing_id,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrewInterestWrite.response.status, 403);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM marketplace_test_interests WHERE request_id='http-market-int-hebr01'`
+  ).first()).n, 0);
   const duplicateInterest = await call(env, '/api/app/marketplace/interest', {
     method: 'POST',
     token: buyer.token,
     body: {request_id: 'http-market-int-dup-01', listing_id: listed.payload.listing_id}
   });
   assert.equal(duplicateInterest.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM marketplace_test_interests WHERE request_id='http-market-int-dup-01'`
+  ).first()).n, 0);
+  const interestCommandPath = '/api/app/marketplace/interest/command?request_id=http-market-int-00001';
+  assert.equal((await call(env, interestCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, interestCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-dup-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-hebr01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interest/command?request_id=http-market-int-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const interestCommand = await call(env, interestCommandPath, {token: ownerToken});
+  assert.equal(interestCommand.response.status, 200);
+  assert.equal(interestCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(interestCommand.payload.found, true);
+  assert.equal(interestCommand.payload.status, 'TEST_ONLY');
+  assert.equal(interestCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(interestCommand.payload.payments_enabled, false);
+  assert.equal(interestCommand.payload.live, false);
+  assert.equal(interestCommand.payload.hebrew_invented, false);
+  assert.equal(interestCommand.payload.payment_executed, false);
+  assert.equal(interestCommand.payload.mark_paid, false);
+  assert.equal(interestCommand.payload.interest_id, undefined);
+  assert.equal(interestCommand.payload.listing_id, undefined);
+  assert.equal(interestCommand.payload.title, undefined);
+  const interestCommandText = JSON.stringify(interestCommand.payload);
+  assert.equal(interestCommandText.includes(interest.payload.interest_id), false);
+  assert.equal(interestCommandText.includes(listed.payload.listing_id), false);
+  assert.equal(interestCommandText.includes('Catholic test print'), false);
+  assert.equal(interestCommandText.includes('HEBREW_JEWISH'), false);
+  assert.equal(interestCommandText.includes('Yiddish'), false);
+  const interestCommandAgain = await call(env, interestCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(interestCommandAgain.payload), interestCommandText);
   const interestDetail = await call(env, `/api/app/marketplace/interest?interest_id=${interest.payload.interest_id}`, {
     token: buyer.token
   });

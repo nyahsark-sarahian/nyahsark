@@ -44,6 +44,14 @@
       <p id="listing-detail-copy" data-surface-copy>No TEST_ONLY listing is open. Payments stay off.</p>
       <p id="marketplace-interest-recovery" class="help">If an interest result cannot be confirmed, keep this page open and choose Record test interest again for the same listing. The same in-memory request is retried; it is not stored across tabs or page reloads.</p>
     </section>
+    <form id="interest-command-read-form" class="panel">
+      <h2>Read a test interest command</h2>
+      <p>Owner only. Reads a TEST_ONLY interest that was already recorded. The listing title and the interest stay hidden. Payments stay off and no Hebrew goods are created.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read interest command</button>
+    </form>
     <section id="interest-detail" class="panel" data-state="empty">
       <h2>Test interest</h2>
       <p id="interest-detail-copy" data-surface-copy>No TEST_ONLY interest is open. Payments stay off.</p>

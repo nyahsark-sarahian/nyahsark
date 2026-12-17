@@ -1171,6 +1171,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /listing-detail/);
   assert.match(market, /data-state="empty"/);
   assert.match(market, /storefront_key/);
+  assert.match(market, /interest-command-read-form/);
+  assert.match(market, /\/api\/app\/marketplace\/interest\/command\?request_id=/);
+  assert.match(market, /The listing title and the interest stay hidden/);
   assert.match(market, /interest-detail/);
   assert.match(market, /interest_id/);
   assert.match(market, /Duplicate interest is refused/);
@@ -2262,6 +2265,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(interest.status, 200);
   assert.equal(new URL(observed.url).search, '?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH');
+  const marketInterestCommand = await proxyPublicRequest(
+    request('/api/app/marketplace/interest/command?request_id=http-market-int-00001'),
+    env
+  );
+  assert.equal(marketInterestCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/marketplace/interest/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-market-int-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/marketplace/interest/command?request_id=http-market-int-00001&foo=1'), env)).status, 404);
   const checkoutCommand = await proxyPublicRequest(
     request('/api/app/checkout/command?request_id=http-sandbox-checkout-01'),
     env

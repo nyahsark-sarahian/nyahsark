@@ -88,6 +88,27 @@ async function showListing(listingId) {
   return true;
 }
 
+document.getElementById('interest-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/marketplace/interest/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('interest-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'TEST_ONLY interest command read. The listing title stays hidden. Payments stay off.'
+        : (payload?.error || 'The test interest could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function showInterest(interestId) {
   const panel = document.getElementById('interest-detail');
   if (!panel) return;

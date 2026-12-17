@@ -1444,6 +1444,7 @@ function publicRoute(pathname, method) {
       '/api/app/marketplace/listings': ['GET', 'POST'],
       '/api/app/marketplace/listing': ['GET'],
       '/api/app/marketplace/interest': ['GET', 'POST'],
+      '/api/app/marketplace/interest/command': ['GET'],
       '/api/app/vault': ['GET'],
       '/api/app/vault/folders': ['GET', 'POST'],
       '/api/app/vault/folders/command': ['GET'],
@@ -4456,6 +4457,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?listing_id=${encodeURIComponent(listingId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?listing_id=${encodeURIComponent(listingId)}`;
+  }
+  if (url.pathname === '/api/app/marketplace/interest/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/marketplace/interest') {
     const interestId = params.get('interest_id');

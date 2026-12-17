@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Marketplace interest command read | Marketplace interest command read | FamilyTies HTTP 1/1 |
 | Checkout command read | Checkout command read | FamilyTies HTTP 1/1 |
 | Cart quantity command read | Cart quantity command read | FamilyTies HTTP 1/1 |
 | Reconcile command read | Reconcile command read | FamilyTies HTTP 1/1 |

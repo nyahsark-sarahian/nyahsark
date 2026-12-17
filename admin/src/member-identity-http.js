@@ -1393,6 +1393,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
+  '/api/app/marketplace/interest/command',
   '/api/app/vault',
   '/api/app/vault/folders',
   '/api/app/vault/folders/command',
@@ -2132,6 +2133,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/marketplace/listings',
   '/api/app/marketplace/listing',
   '/api/app/marketplace/interest',
+  '/api/app/marketplace/interest/command',
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
@@ -17920,6 +17922,60 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/marketplace/interest/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT id, listing_id, storefront_key, status, payments_enabled, live, hebrew_invented
+       FROM marketplace_test_interests WHERE request_id=?`
+    ).bind(requestId).first();
+    if (
+      !prior
+      || prior.status !== 'TEST_ONLY'
+      || prior.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || Number(prior.payments_enabled) !== 0
+      || Number(prior.live) !== 0
+      || Number(prior.hebrew_invented) !== 0
+      || typeof prior.id !== 'string'
+      || typeof prior.listing_id !== 'string'
+    ) {
+      throw new HttpError(404, 'Interest command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'TEST_ONLY',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      payments_enabled: false,
+      live: false,
+      hebrew_invented: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      live_email_sent: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/marketplace/interest') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

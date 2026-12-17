@@ -1074,6 +1074,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/privacy-preferences',
   '/api/app/offertory/privacy-preferences/command',
   '/api/app/offertory/privacy-preferences/revoke',
+  '/api/app/offertory/privacy-preferences/revoke/command',
   '/api/app/rosary/account',
   '/api/app/rosary/prayer-sessions',
   '/api/app/rosary/prayer-session',
@@ -2067,6 +2068,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/offertory/saved-parishes/command',
   '/api/app/offertory/saved-parishes/remove/command',
   '/api/app/offertory/privacy-preferences/command',
+  '/api/app/offertory/privacy-preferences/revoke/command',
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/home-parish/clear/command',
   '/api/app/offertory/pastoral-request',
@@ -3940,6 +3942,74 @@ async function dispatchMember(request, env, url) {
       faithScope: 'CATHOLIC'
     }, {subject: principal.subject, ownerSubject: principal.subject});
     return publicJson(offertoryPrivacyMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/privacy-preferences/revoke/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM offertory_privacy_preference_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'REVOKE_PRIVACY'
+      || saved.revoked !== true
+      || saved.privacy_visibility !== 'PRIVATE'
+      || saved.channel_preference !== 'NONE'
+      || saved.directory_display !== false
+      || saved.marketing_opt_in !== false
+      || saved.export_consent !== false
+      || saved.faith_scope !== 'CATHOLIC'
+      || saved.live_email_enabled !== false
+      || saved.live_email_sent !== false
+      || saved.content_version !== 2
+      || typeof saved.account_subject !== 'string'
+      || typeof saved.notice !== 'string'
+      || typeof saved.content_hash !== 'string'
+    ) {
+      throw new HttpError(404, 'Privacy revoke command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'REVOKE_PRIVACY',
+      revoked: true,
+      privacy_visibility: 'PRIVATE',
+      channel_preference: 'NONE',
+      directory_display: false,
+      marketing_opt_in: false,
+      export_consent: false,
+      content_version: 2,
+      faith_scope: 'CATHOLIC',
+      live_email_enabled: false,
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/offertory/privacy-preferences/revoke') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

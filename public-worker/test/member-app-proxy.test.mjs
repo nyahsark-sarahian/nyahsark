@@ -853,6 +853,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(learn, /\/api\/app\/myworks\/resources\/command\?request_id=/);
   const assistance = readFileSync(new URL('../../public/myworks/assistance/new/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/assistance/new/assistance.js', import.meta.url), 'utf8');
+  const offertoryDirectory = readFileSync(new URL('../../public/offertory/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/offertory/directory.js', import.meta.url), 'utf8');
+  assert.match(offertoryDirectory, /id="saved-parish-command-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/saved-parishes\/command\?request_id=/);
   assert.match(assistance, /id="cancel-command-read-form"/);
   assert.match(assistance, /id="request-command-read-form"/);
   assert.match(assistance, /\/api\/app\/myworks\/request\/cancel\/command\?request_id=/);
@@ -2611,6 +2615,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources'), env)).status, 200);
+  const savedParishCommand = await proxyPublicRequest(request('/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001'), env);
+  assert.equal(savedParishCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/saved-parishes/command');
+  assert.equal(new URL(observed.url).search, '?request_id=offertory-member-parish-save-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&foo=1'), env)).status, 404);
   const pastoralCancelCommand = await proxyPublicRequest(request('/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01'), env);
   assert.equal(pastoralCancelCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/request/cancel/command');

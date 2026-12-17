@@ -1384,6 +1384,121 @@ test('authenticated Offertory members own the complete private saved and home pa
   ]) {
     assert.equal((await call(env, path, {token: buyer.token})).response.status, 404);
   }
+  const otherParish = await createOffertoryParish(env.DB, {
+    requestId: 'offertory-member-parish-create-02',
+    publicSlug: 'st-member-parish-two',
+    displayName: 'St Member Parish Two',
+    city: 'Albany',
+    region: 'NY',
+    countryCode: 'US',
+    directoryStatus: 'DIRECTORY_VERIFIED',
+    sourceLabel: 'Member route fixture',
+    sourceAsOf: 1_700_000_000
+  }, owner);
+  const replayedSave = await call(env, '/api/app/offertory/saved-parishes', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-parish-save-0001',
+      parish_id: parish.parish_id
+    }
+  });
+  assert.equal(replayedSave.response.status, 200);
+  assert.equal(replayedSave.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-parish-save-0001',
+      parish_id: otherParish.parish_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-save-hebr01',
+      parish_id: parish.parish_id,
+      storefront: 'HEBREW_JEWISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-save-yidd01',
+      parish_id: parish.parish_id,
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-save-photo1',
+      parish_id: parish.parish_id,
+      photo: 'parish.jpg'
+    }
+  })).response.status, 400);
+  for (const requestId of [
+    'offertory-member-save-inject-01',
+    'offertory-member-save-hebr01',
+    'offertory-member-save-yidd01',
+    'offertory-member-save-photo1'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM offertory_preference_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_preference_commands
+     WHERE request_id=? AND action='SAVE_PARISH'`
+  ).bind('offertory-member-parish-save-0001').first()).n, 1);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'offertory-save-owner-login',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-save-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes?request_id=offertory-member-parish-save-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-home-set-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readSave = await call(env, '/api/app/offertory/saved-parishes/command?request_id=offertory-member-parish-save-0001', {token: ownerToken});
+  assert.equal(readSave.response.status, 200);
+  assert.equal(readSave.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readSave.payload.action, 'SAVE_PARISH');
+  assert.equal(readSave.payload.saved, true);
+  assert.equal(readSave.payload.is_home, false);
+  assert.equal(readSave.payload.grants_staff_access, false);
+  assert.equal(readSave.payload.canonical_registration, false);
+  assert.equal(readSave.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSave.payload.mark_paid, false);
+  const saveText = JSON.stringify(readSave.payload);
+  assert.equal(saveText.includes(parish.parish_id), false);
+  assert.equal(saveText.includes(buyer.subject), false);
+  assert.equal(saveText.includes('St Member Parish'), false);
+  assert.equal(saveText.includes('st-member-parish'), false);
+  assert.equal(saveText.includes('parish_id'), false);
+  assert.equal(saveText.includes('account_subject'), false);
+  assert.equal(saveText.includes('HEBREW_JEWISH'), false);
+  assert.equal((await call(env, '/api/app/offertory/saved-parishes', {token: buyer.token})).payload.items.length, 0);
 });
 
 test('authenticated Offertory privacy preferences are principal-owned, private, and email-free', async () => {

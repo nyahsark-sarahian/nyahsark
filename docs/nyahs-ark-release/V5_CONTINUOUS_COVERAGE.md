@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Saved parish command read | Saved parish command read | LOCAL_TESTED |
 | Pastoral cancel command read | Pastoral cancel command read | LOCAL_TESTED |
 | Pastoral request command read | Pastoral request command read | LOCAL_TESTED |
 | Educational guide command read | Educational guide command read | LOCAL_TESTED |

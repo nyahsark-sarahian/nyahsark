@@ -1,3 +1,5 @@
+import {authorizedJson, requireSession} from '../app/journey.js';
+
 const params = new URLSearchParams(location.search);
 const form = document.querySelector('#parish-search');
 const status = document.querySelector('#parish-status');
@@ -51,3 +53,23 @@ try {
 } catch {
   status.textContent = 'The parish directory could not be loaded right now.';
 }
+
+document.getElementById('saved-parish-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('saved-parish-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/saved-parishes/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Saved parish command read. The parish stays hidden.'
+        : (payload?.error || 'The saved parish command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

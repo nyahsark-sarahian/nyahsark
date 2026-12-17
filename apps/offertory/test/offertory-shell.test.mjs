@@ -37863,6 +37863,152 @@ test('Offertory home parish reload refuses a different account subject', async (
   assert.equal(reads, 1);
 });
 
+test('Offertory preference reload refuses a different parish slug', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async setHomeParish() {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async savePreferences() {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          parish_slug: 'local-sandbox-parish',
+          privacy_visibility: 'PRIVATE',
+          notification_channel: 'IN_APP',
+          anonymity: true,
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getPreferences() {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          parish_slug: 'other-parish',
+          privacy_visibility: 'PRIVATE',
+          notification_channel: 'IN_APP',
+          anonymity: true,
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getHomeParish() {
+        reads += 1;
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          parish_slug: 'local-sandbox-parish',
+          privacy_visibility: 'PRIVATE',
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory home parish reload refuses a different parish slug', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async setHomeParish() {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async savePreferences() {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          parish_slug: 'local-sandbox-parish',
+          privacy_visibility: 'PRIVATE',
+          notification_channel: 'IN_APP',
+          anonymity: true,
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getPreferences() {
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          parish_slug: 'local-sandbox-parish',
+          privacy_visibility: 'PRIVATE',
+          notification_channel: 'IN_APP',
+          anonymity: true,
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getHomeParish() {
+        reads += 1;
+        return {
+          home_parish_id: 'parish-aaaaaaaa',
+          account_subject: 'donor-aaaaaaaa',
+          parish_slug: 'other-parish',
+          privacy_visibility: 'PRIVATE',
+          canonical_registration: false,
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory post subscribe refuses a different post', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

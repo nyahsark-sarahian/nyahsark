@@ -400,6 +400,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/family/tv/rooms/privacy/recorded',
   '/api/app/family/tv/rooms/recorded',
   '/api/app/family/tv/rooms/recording-preview',
+  '/api/app/family/tv/rooms/recording-preview/recorded',
   '/api/app/family/tv/rooms/remove',
   '/api/app/family/tv/rooms/snapshot',
   '/api/app/financial-integrity/anomalies/command',

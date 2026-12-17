@@ -1438,6 +1438,9 @@ export function createMyWorksShell({
         if (opportunityId && selectedSignup?.opportunity_id && selectedSignup.opportunity_id !== opportunityId) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.accommodation_note && selectedSignup?.accommodation_note && selectedSignup.accommodation_note !== created.accommodation_note) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

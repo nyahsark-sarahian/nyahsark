@@ -79,6 +79,13 @@
       </label>
       <button class="button" type="submit">Add provision</button>
     </form>
+    <form id="provision-command-read-form" class="panel">
+      <label>Provision request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read provision command</button>
+      <p class="form-note">The provision, the source, the citation, the topic, and the snippet stay hidden. This active provision is not a finding and is not legal advice. A later search does not change this command.</p>
+    </form>
     <form id="search-form" class="panel" hidden>
       <h2>Search canon law</h2>
       <p>Owner-only recorded search. Unauthorized corpora do not leak.</p>

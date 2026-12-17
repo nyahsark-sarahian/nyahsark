@@ -170,6 +170,27 @@ document.getElementById('source-form')?.addEventListener('submit', async (event)
   }, 'source-result', 'Publishing source…', 'The source could not be published.', showSource, 'source_id');
 });
 
+document.getElementById('provision-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const provisionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/provisions/command?request_id=${encodeURIComponent(provisionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Provision command read. The citation stays hidden. This is not a finding and is not legal advice. A later search does not change this command.'
+        : (payload?.error || 'The provision command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('provision-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

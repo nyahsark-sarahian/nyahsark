@@ -762,6 +762,169 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded tribunal case is read after the case POST', async () => {
+  const {env} = await fixture();
+  const caseTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM tribunal_cases`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'tcas-boot-0001', handle: 'tcas-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tcas-login-001', handle: 'tcas-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tcas-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'tcas-art-http1',
+    tribunal_id: 'tcas-tri-00001',
+    public_ref: 'Sandbox ref',
+    case_type: 'NULLITY',
+    disclosure_label: 'Sandbox intake'
+  };
+  const hebrew = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tcas-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await caseTotal(), 0);
+  const yiddish = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tcas-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await caseTotal(), 0);
+  const photo = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tcas-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await caseTotal(), 0);
+  const kind = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tcas-typ-00001', case_type: 'LEGAL'}
+  });
+  assert.equal(kind.response.status, 400);
+  assert.equal(await caseTotal(), 0);
+  const shortRef = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tcas-ref-00001', public_ref: 'short'}
+  });
+  assert.equal(shortRef.response.status, 400);
+  assert.equal(await caseTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'tcas-buyer-001', handle: 'tcas-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tcas-blogin-01', handle: 'tcas-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'tcas-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tcas-buyer-002', public_ref: 'Buyer reference'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await caseTotal(), 0);
+  const created = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await caseTotal(), 1);
+  const replay = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await caseTotal(), 1);
+  const changedLabel = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, disclosure_label: 'Changed intake'}
+  });
+  assert.equal(changedLabel.response.status, 409);
+  assert.equal(await caseTotal(), 1);
+  const sameRef = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tcas-ref-00002'}
+  });
+  assert.equal(sameRef.response.status, 409);
+  assert.equal(await caseTotal(), 1);
+  const buyerRead = await call(env, '/api/app/tribunal/cases/recorded?request_id=tcas-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/tribunal/cases/recorded?request_id=tcas-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/tribunal/cases/recorded?request_id=tcas-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/tribunal/cases/recorded?request_id=tcas-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.procedural_status, 'INTAKE');
+  assert.equal(read.payload.case_type, 'NULLITY');
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.canonical_outcome, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.live_email_sent, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('tri-case-'), false);
+  assert.equal(hidden.includes('tcas-tri-'), false);
+  assert.equal(hidden.includes('Sandbox ref'), false);
+  assert.equal(hidden.includes('Sandbox intake'), false);
+  const command = await call(env, '/api/app/tribunal/cases/command?request_id=tcas-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.case_type, 'NULLITY');
+  assert.equal(command.payload.canonical_outcome, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox ref'), false);
+});
+
 test('recorded sacrament offering is read after the offering POST', async () => {
   const {env} = await fixture();
   const offeringTotal = async () => Number((await env.DB.prepare(

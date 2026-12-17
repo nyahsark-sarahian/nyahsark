@@ -1611,6 +1611,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(scheduling), false);
   assert.match(tribunal, /\/api\/app\/tribunal\/cases/);
+  assert.match(tribunal, /tribunal-case-recorded-read-form/);
   assert.match(tribunal, /case-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/case/);
   assert.match(tribunal, /\/api\/app\/tribunal\/grants/);
@@ -6365,6 +6366,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const tribunalCases = await proxyPublicRequest(request('/api/app/tribunal/cases'), env);
   assert.equal(tribunalCases.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/cases?request_id=http-tri-case-0000001'), env)).status, 404);
+  const tribunalCaseRecord = await proxyPublicRequest(
+    request('/api/app/tribunal/cases/recorded?request_id=tcas-art-http1'),
+    env
+  );
+  assert.equal(tribunalCaseRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/cases/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=tcas-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/cases/recorded?request_id=tcas-art-http1&foo=1'), env)).status, 404);
   const tribunalCaseCommand = await proxyPublicRequest(
     request('/api/app/tribunal/cases/command?request_id=http-tri-case-0000001'),
     env

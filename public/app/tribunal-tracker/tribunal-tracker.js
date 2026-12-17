@@ -153,6 +153,27 @@ async function loadTribunal() {
   if (query.get('event_id')) await showEvent(query.get('event_id'));
 }
 
+document.getElementById('tribunal-case-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/tribunal/cases/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('case-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored tribunal case read. The case, tribunal, public reference, and disclosure label stay hidden. A canonical outcome is not implied. No file is uploaded.'
+        : (payload?.error || 'The stored tribunal case could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('case-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

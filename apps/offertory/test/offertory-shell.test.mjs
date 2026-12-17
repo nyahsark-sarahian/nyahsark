@@ -39178,6 +39178,55 @@ test('Offertory parish removal keeps a home when the clear flag is omitted', asy
   assert.match(done.status, /Saved parish removed/i);
 });
 
+test('Offertory parish removal list refuses a parish that remains', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', parish_id: 'parish-aaaaaaaa', saved: false, cleared_home: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: 'parish-other', privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', items: [{parish_id: 'parish-aaaaaaaa'}]};
+      }
+    }
+  });
+  const removed = shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await removed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 1);
+});
+
+test('Offertory parish removal keeps the list when the parish id is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', saved: false, cleared_home: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: 'parish-other', privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        return {account_subject: 'member-aaaaaaaa', items: [{parish_id: 'parish-other'}]};
+      }
+    }
+  });
+  const done = await shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Saved parish removed/i);
+});
+
 test('Offertory preference save refuses a canonical home parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

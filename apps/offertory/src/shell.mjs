@@ -2304,6 +2304,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
+        if (removed?.parish_id && savedParishes.some((item) => item?.parish_id === removed.parish_id)) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         selectedSavedParish = savedParishes.find((item) => item.parish_id === parishId) || null;
         route = 'saved';
         phase = savedParishes.length || homeParish?.home_parish_id ? 'success' : 'empty';

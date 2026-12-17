@@ -207,6 +207,13 @@
       </label>
       <button class="button" type="submit">Approve plan</button>
     </form>
+    <form id="approve-command-read-form" class="panel">
+      <label>Approval request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read approval command</button>
+      <p class="form-note">The plan stays hidden. Approval is never a validity guarantee. This approval is not an artisan catalog approval. The draft plan command does not change.</p>
+    </form>
     <section id="plan-list" class="panel" data-state="empty">
       <h2>Plans</h2>
       <p id="plan-list-copy" data-surface-copy>No celebration plans are listed. Approval is never a validity guarantee.</p>

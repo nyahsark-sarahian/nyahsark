@@ -346,6 +346,27 @@ document.getElementById('item-form')?.addEventListener('submit', async (event) =
   }, 'plan-result', 'Adding item…', 'The item could not be added.', showPlan, 'plan_id');
 });
 
+document.getElementById('approve-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const approvalRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/approve/command?request_id=${encodeURIComponent(approvalRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Approval command read. The plan stays hidden. Approval is never a validity guarantee. The draft plan command does not change.'
+        : (payload?.error || 'The approval command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('approve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

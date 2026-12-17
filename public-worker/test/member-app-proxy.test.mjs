@@ -586,6 +586,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-note-read-form/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/resolve/);
   assert.match(orders, /Support case resolved/);
+  assert.match(orders, /staff-fulfillment-command-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/staff\/fulfillment\/command\?request_id=/);
+  assert.match(orders, /The order and the note stay hidden/);
   assert.match(orders, /staff-fulfillment-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/fulfillment/);
   assert.match(orders, /Fulfillment recorded/);
@@ -9510,6 +9513,14 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   const staffItem = await proxyPublicRequest(request('/api/app/orders/staff/item?order_ref=HTTP-ORDER-0001', {headers}), env);
   assert.equal(staffItem.status, 200);
   assert.equal(new URL(observed.url).search, '?order_ref=HTTP-ORDER-0001');
+  const fulfillmentCommand = await proxyPublicRequest(
+    request('/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001', {headers}),
+    env
+  );
+  assert.equal(fulfillmentCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/staff/fulfillment/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-staff-ship-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/staff/fulfillment', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

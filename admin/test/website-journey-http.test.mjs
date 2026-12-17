@@ -4562,6 +4562,72 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(shipped.payload.live_email_sent, false);
   assert.equal(shipped.payload.storefront_moved, false);
   assert.equal('total_cents' in shipped.payload, false);
+  const shippedReplay = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-staff-ship-0001',
+      order_ref: 'HTTP-ORDER-0001',
+      expected_version: 1,
+      fulfillment_state: 'SHIPPED',
+      note: 'Packed in the app.',
+      staff_role: 'OWNER'
+    }
+  });
+  assert.equal(shippedReplay.response.status, 200);
+  assert.equal(shippedReplay.payload.idempotent, true);
+  assert.equal(shippedReplay.payload.version, 2);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_staff_order_commands WHERE request_id='http-staff-ship-0001'`
+  ).first()).n, 1);
+  for (const refusedStaff of ['http-staff-buyer', 'http-staff-mail', 'http-staff-hebr', 'http-staff-move']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_staff_order_commands WHERE request_id=?'
+    ).bind(refusedStaff).first()).n, 0);
+  }
+  const fulfillmentCommandPath = '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001';
+  assert.equal((await call(env, fulfillmentCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, fulfillmentCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, fulfillmentCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-return-seed-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/snapshots?request_id=http-staff-ship-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const fulfillmentCommand = await call(env, fulfillmentCommandPath, {token: ownerToken});
+  assert.equal(fulfillmentCommand.response.status, 200);
+  assert.equal(fulfillmentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(fulfillmentCommand.payload.found, true);
+  assert.equal(fulfillmentCommand.payload.action, 'UPDATE_FULFILLMENT');
+  assert.equal(fulfillmentCommand.payload.fulfillment_state, 'SHIPPED');
+  assert.equal(fulfillmentCommand.payload.previous_fulfillment_state, 'PROCESSING');
+  assert.equal(fulfillmentCommand.payload.version, 2);
+  assert.equal(fulfillmentCommand.payload.storefront_moved, false);
+  assert.equal(fulfillmentCommand.payload.live_email_sent, false);
+  assert.equal(fulfillmentCommand.payload.live_refund_executed, false);
+  assert.equal(fulfillmentCommand.payload.payment_executed, false);
+  assert.equal(fulfillmentCommand.payload.mark_paid, false);
+  assert.equal(fulfillmentCommand.payload.order_reference, undefined);
+  assert.equal(fulfillmentCommand.payload.note, undefined);
+  const fulfillmentText = JSON.stringify(fulfillmentCommand.payload);
+  const storedFulfillment = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_staff_order_commands WHERE request_id='http-staff-ship-0001'`
+  ).first()).result_json);
+  assert.equal(storedFulfillment.note ?? null, null);
+  assert.equal(fulfillmentText.includes(storedFulfillment.order_reference), false);
+  assert.equal(fulfillmentText.includes('Packed in the app.'), false);
+  assert.equal(fulfillmentText.includes('HTTP-ORDER-0001'), false);
+  assert.equal(fulfillmentText.includes('total_cents'), false);
+  assert.equal(fulfillmentText.includes('USD'), false);
+  assert.equal(fulfillmentText.includes('HEBREW'), false);
+  assert.equal(fulfillmentText.includes('Yiddish'), false);
+  const fulfillmentCommandAgain = await call(env, fulfillmentCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(fulfillmentCommandAgain.payload), fulfillmentText);
   const staffList = await call(env, '/api/app/orders/staff', {token: ownerToken});
   assert.equal(staffList.response.status, 200);
   assert.equal(staffList.payload.items.some((item) => item.order_reference === 'HTTP-ORDER-0001' && item.fulfillment_state === 'SHIPPED'), true);

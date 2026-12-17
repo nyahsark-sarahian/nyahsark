@@ -1151,6 +1151,14 @@
       </label>
       <button class="button" type="submit">Record status</button>
     </form>
+    <form id="staff-fulfillment-command-read-form" class="panel">
+      <h2>Read a fulfillment command</h2>
+      <p>Owner only. Reads a sandbox fulfillment status that was already recorded. The order and the note stay hidden. The order stays on this storefront. No email is sent and no refund is taken. Nothing is marked paid.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read fulfillment command</button>
+    </form>
     <form id="confirmation-queue-form" class="panel">
       <h2>Queue a Catholic confirmation</h2>
       <p>Owner only. Records an email-outbox row for a paid Catholic order. No email is sent and no price is shown.</p>

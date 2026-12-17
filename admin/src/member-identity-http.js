@@ -1157,6 +1157,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/staff/item',
   '/api/app/orders/staff/audit',
   '/api/app/orders/staff/fulfillment',
+  '/api/app/orders/staff/fulfillment/command',
   '/api/app/orders/staff/export',
   '/api/app/orders/confirmation',
   '/api/app/orders/confirmations',
@@ -2139,6 +2140,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/support-cases/item',
   '/api/app/orders/staff/item',
   '/api/app/orders/staff/audit',
+  '/api/app/orders/staff/fulfillment/command',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
   '/api/app/orders/shipments',
@@ -8818,6 +8820,76 @@ async function dispatchMember(request, env, url) {
         live_refund_executed: false,
         live_email_sent: false
       }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/staff/fulfillment/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM commerce_staff_order_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const states = new Set([
+      'UNFULFILLED', 'PROCESSING', 'PARTIALLY_FULFILLED', 'SHIPPED', 'DELIVERED',
+      'CANCELLED', 'ON_HOLD', 'UNKNOWN'
+    ]);
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'UPDATE_FULFILLMENT'
+      || !states.has(saved.fulfillment_state)
+      || !states.has(saved.previous_fulfillment_state)
+      || saved.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || !Number.isInteger(saved.version)
+      || saved.version < 2
+      || saved.version > 100
+      || saved.storefront_moved !== false
+      || saved.live_refund_executed !== false
+      || saved.live_email_sent !== false
+      || typeof saved.order_reference !== 'string'
+      || saved.note != null
+      || saved.actor_subject != null
+      || saved.total_cents != null
+    ) {
+      throw new HttpError(404, 'Fulfillment command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'UPDATE_FULFILLMENT',
+      fulfillment_state: saved.fulfillment_state,
+      previous_fulfillment_state: saved.previous_fulfillment_state,
+      version: saved.version,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      storefront_moved: false,
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      hebrew_goods_invented: false,
+      theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/staff/fulfillment') {

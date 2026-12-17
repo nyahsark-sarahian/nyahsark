@@ -2851,6 +2851,27 @@ async function loadStaffOrders() {
   );
 }
 
+document.getElementById('staff-fulfillment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/orders/staff/fulfillment/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Fulfillment command read. The order and the note stay hidden. No email was sent and no refund was taken.'
+        : (payload?.error || 'The fulfillment command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('staff-fulfillment-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

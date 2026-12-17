@@ -8817,6 +8817,52 @@ test('Parish assistance accommodation reload refuses an emailed contact', async 
   assert.equal(reads, 1);
 });
 
+test('Parish assistance notice failure receipt refuses a reloaded template', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async failNotice() {
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', delivery_state: 'FAILED', channel: 'IN_APP', faith_scope: 'CATHOLIC', live_email: false, sensitive_payload: false};
+      },
+      async getNotice() {
+        reads += 1;
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_OTHER', delivery_state: 'FAILED', channel: 'IN_APP', faith_scope: 'CATHOLIC', live_email: false, sensitive_payload: false};
+      }
+    }
+  });
+  const failed = shell.markNoticeFailed('delivery-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance notice failure receipt keeps the notice when the template is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async failNotice() {
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', template_code: 'REQUEST_RECEIVED', delivery_state: 'FAILED', channel: 'IN_APP', faith_scope: 'CATHOLIC', live_email: false, sensitive_payload: false};
+      },
+      async getNotice() {
+        reads += 1;
+        return {delivery_id: 'delivery-aaaaaaaa', request_id: 'req-aaaaaaaa', delivery_state: 'FAILED', channel: 'IN_APP', faith_scope: 'CATHOLIC', live_email: false, sensitive_payload: false};
+      }
+    }
+  });
+  const done = await shell.markNoticeFailed('delivery-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Notice delivery failed/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance notice failure receipt refuses a reloaded request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

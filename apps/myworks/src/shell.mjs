@@ -1235,6 +1235,9 @@ export function createMyWorksShell({
         if (selectedRequest?.request_id && selectedRequest.request_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (cancelled.content_version != null && selectedRequest?.content_version != null && Number(selectedRequest.content_version) !== Number(cancelled.content_version)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,

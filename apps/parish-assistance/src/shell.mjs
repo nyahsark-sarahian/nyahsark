@@ -1261,6 +1261,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.appointment_id && appointment?.appointment_id && appointment.appointment_id !== created.appointment_id) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.version != null && appointment?.version != null && Number(appointment.version) !== Number(created.version)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'appointment';
         phase = 'success';
         status = mode === 'VIDEO'

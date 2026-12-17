@@ -159,6 +159,27 @@ async function loadSupportToolkit() {
   if (query.get('support_request_id')) await showRequest(query.get('support_request_id'));
 }
 
+document.getElementById('toolkit-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/support-toolkit/resources/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored toolkit resource read. The resource, slug, title, and summary stay hidden. Safety is not guaranteed. Dispatch is not promised. Anonymity is not promised. No file is uploaded.'
+        : (payload?.error || 'The stored toolkit resource could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1507,6 +1507,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cyber, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(cyber), false);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/resources/);
+  assert.match(toolkit, /toolkit-resource-recorded-read-form/);
   assert.match(toolkit, /resource-command-read-form/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/resource/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guides/);
@@ -5722,6 +5723,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?resource_kind=PRAYER&discreet=1');
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/resources?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/resources?request_id=http-pct-res-0000001'), env)).status, 404);
+  const toolkitResourceRecord = await proxyPublicRequest(
+    request('/api/app/support-toolkit/resources/recorded?request_id=tres-art-http1'),
+    env
+  );
+  assert.equal(toolkitResourceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/resources/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=tres-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/resources/recorded?request_id=tres-art-http1&foo=1'), env)).status, 404);
   const toolkitResourceCommand = await proxyPublicRequest(
     request('/api/app/support-toolkit/resources/command?request_id=http-pct-res-0000001'),
     env

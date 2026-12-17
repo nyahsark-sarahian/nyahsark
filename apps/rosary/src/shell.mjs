@@ -1251,6 +1251,9 @@ export function createRosaryShell({session, client} = {}) {
         if (left?.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== left.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (left.public_slug && selectedGroup?.public_slug && selectedGroup.public_slug !== left.public_slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         route = 'group';
         phase = 'success';
         status = 'Left this prayer group. Hardware stays unavailable.';

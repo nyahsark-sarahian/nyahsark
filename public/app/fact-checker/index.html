@@ -69,6 +69,14 @@
       <h2>Authority sources</h2>
       <p id="source-list-copy" data-surface-copy>No published authority sources are listed. Teaching authority is not claimed.</p>
     </section>
+    <form id="fact-source-recorded-read-form" class="panel">
+      <h2>Read a stored authority source</h2>
+      <p>Owner only. Reads the stored published source. The source, slug, title, edition, locator, and provenance stay hidden. This is not catalog approval. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored source</button>
+    </form>
     <form id="source-command-read-form" class="panel">
       <h2>Read a source command</h2>
       <p>Owner only. Reads a sandbox authority source that was already recorded. A claim stays off this read. The source list stays a list. The source, slug, title, edition, locator, and provenance stay hidden. This published source is not catalog approval and it is not a claim. Software has no teaching authority. This is not autonomous theology. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

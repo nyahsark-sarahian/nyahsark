@@ -227,6 +227,27 @@ document.getElementById('claim-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('fact-source-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/fact-checker/sources/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored authority source read. The source, slug, title, edition, locator, and provenance stay hidden. This is not catalog approval. No file is uploaded.'
+        : (payload?.error || 'The stored authority source could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('source-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

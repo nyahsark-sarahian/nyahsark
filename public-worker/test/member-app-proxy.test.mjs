@@ -1554,6 +1554,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /claim-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/claim/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/sources/);
+  assert.match(factChecker, /fact-source-recorded-read-form/);
   assert.match(factChecker, /source-command-read-form/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/source/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/reviews/);
@@ -6024,6 +6025,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?q=catechism');
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources?request_id=http-fac-src-0000001'), env)).status, 404);
+  const factSourceRecord = await proxyPublicRequest(
+    request('/api/app/fact-checker/sources/recorded?request_id=fsrc-art-http1'),
+    env
+  );
+  assert.equal(factSourceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/sources/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=fsrc-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/sources/recorded?request_id=fsrc-art-http1&foo=1'), env)).status, 404);
   const factSourceCommand = await proxyPublicRequest(
     request('/api/app/fact-checker/sources/command?request_id=http-fac-src-0000001'),
     env

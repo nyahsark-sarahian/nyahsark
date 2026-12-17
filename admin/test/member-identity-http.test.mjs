@@ -762,6 +762,188 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded authority source is read after the source POST', async () => {
+  const {env} = await fixture();
+  const sourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM authority_sources`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fsrc-boot-0001', handle: 'fsrc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fsrc-login-001', handle: 'fsrc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fsrc-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'fsrc-art-http1',
+    public_slug: 'sandbox-source',
+    title: 'Sandbox source',
+    edition_label: 'Sandbox edition',
+    locator: 'Sandbox locator',
+    provenance_summary: 'Sandbox provenance'
+  };
+  const hebrew = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await sourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await sourceTotal(), 0);
+  const photo = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await sourceTotal(), 0);
+  const slug = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-slg-00001', public_slug: 'Bad-Slug'}
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await sourceTotal(), 0);
+  const blankTitle = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-ttl-00001', title: ''}
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await sourceTotal(), 0);
+  const blankEdition = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-edn-00001', edition_label: ''}
+  });
+  assert.equal(blankEdition.response.status, 400);
+  assert.equal(await sourceTotal(), 0);
+  const blankLocator = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-loc-00001', locator: ''}
+  });
+  assert.equal(blankLocator.response.status, 400);
+  assert.equal(await sourceTotal(), 0);
+  const blankProvenance = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-prv-00001', provenance_summary: ''}
+  });
+  assert.equal(blankProvenance.response.status, 400);
+  assert.equal(await sourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fsrc-buyer-001', handle: 'fsrc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fsrc-blogin-01', handle: 'fsrc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fsrc-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fsrc-buyer-002', public_slug: 'buyer-source'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await sourceTotal(), 0);
+  const created = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await sourceTotal(), 1);
+  const replay = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await sourceTotal(), 1);
+  const changedTitle = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed source'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await sourceTotal(), 1);
+  const sameSlug = await call(env, '/api/app/fact-checker/sources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fsrc-slg-00002'}
+  });
+  assert.equal(sameSlug.response.status, 409);
+  assert.equal(await sourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/fact-checker/sources/recorded?request_id=fsrc-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/fact-checker/sources/recorded?request_id=fsrc-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/fact-checker/sources/recorded?request_id=fsrc-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/fact-checker/sources/recorded?request_id=fsrc-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.teaching_authority, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('fac-src-'), false);
+  assert.equal(hidden.includes('sandbox-source'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  assert.equal(hidden.includes('Sandbox edition'), false);
+  assert.equal(hidden.includes('Sandbox locator'), false);
+  assert.equal(hidden.includes('Sandbox provenance'), false);
+  const command = await call(env, '/api/app/fact-checker/sources/command?request_id=fsrc-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox source'), false);
+});
+
 test('recorded fact claim is read after the claim POST', async () => {
   const {env} = await fixture();
   const claimTotal = async () => Number((await env.DB.prepare(

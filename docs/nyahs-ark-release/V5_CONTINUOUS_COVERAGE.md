@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Authority source read | Authority source read | LOCAL_TESTED |
 | Fact claim read | Fact claim read | LOCAL_TESTED |
 | Cyber check read | Cyber check read | LOCAL_TESTED |
 | Volunteer renewal notice read | Volunteer renewal notice read | LOCAL_TESTED |

@@ -563,3 +563,173 @@ test('recorded pastoral request command is read after the public pastoral POST',
   });
   assert.equal(unknown.response.status, 404);
 });
+
+async function pastoralCloseCount(DB, requestId) {
+  const row = await DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_pastoral_resource_events WHERE request_id=? AND action='CLOSE'`
+  ).bind(requestId).first();
+  return Number(row.n);
+}
+
+test('recorded pastoral cancellation command is read after the member cancel POST', async () => {
+  const {register} = await import('node:module');
+  try { register(new URL('./sql-text-loader.mjs', import.meta.url)); } catch { /* already registered in this process */ }
+  const {DB} = await setup();
+  const env = memberEnv(DB);
+  const boot = await memberCall(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: MEMBER_BOOTSTRAP,
+    body: {request_id: 'offcan-boot-000000001', handle: 'cancel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'offcan-login-0000001', handle: 'cancel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'offcan-pw-0000000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const buyer = await memberCall(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offcan-buyer-0000001', handle: 'cancel-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await memberCall(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'offcan-buyer-ln00001', handle: 'cancel-buyer', password: 'TemporaryPass-12'}
+  });
+  await memberCall(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'offcan-buyer-pw00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  const summary = 'A private cancellation summary';
+  const opened = await memberCall(env, '/api/app/offertory/pastoral-requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offertory-pastoral-can-src1', request_kind: 'PASTORAL', summary}
+  });
+  assert.equal(opened.response.status, 201);
+  const second = await memberCall(env, '/api/app/offertory/pastoral-requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offertory-pastoral-can-src2', request_kind: 'SACRAMENTAL', summary: 'A second private summary'}
+  });
+  assert.equal(second.response.status, 201);
+  const requestId = 'offertory-pastoral-can-0001';
+  const hebrew = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'offertory-pastoral-can-he01',
+      pastoral_request_id: opened.payload.pastoral_request_id,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await pastoralCloseCount(DB, 'offertory-pastoral-can-he01'), 0);
+  const yiddish = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'offertory-pastoral-can-yi01',
+      pastoral_request_id: opened.payload.pastoral_request_id,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await pastoralCloseCount(DB, 'offertory-pastoral-can-yi01'), 0);
+  const photo = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'offertory-pastoral-can-ph01',
+      pastoral_request_id: opened.payload.pastoral_request_id,
+      photo: 'note.jpg'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await pastoralCloseCount(DB, 'offertory-pastoral-can-ph01'), 0);
+  const cancelled = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: requestId, pastoral_request_id: opened.payload.pastoral_request_id}
+  });
+  assert.equal(cancelled.response.status, 201);
+  assert.equal(cancelled.payload.status, 'CANCELLED');
+  assert.equal(cancelled.payload.version, 2);
+  assert.equal(cancelled.payload.emergency_dispatch, false);
+  assert.equal(await pastoralCloseCount(DB, requestId), 1);
+  const denied = await memberCall(env, `/api/app/offertory/pastoral-request/cancel/command?request_id=${requestId}`, {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(denied.response.status, 403);
+  const read = await memberCall(env, `/api/app/offertory/pastoral-request/cancel/command?request_id=${requestId}`, {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'CLOSE');
+  assert.equal(read.payload.entity_type, 'REQUEST');
+  assert.equal(read.payload.request_kind, 'PASTORAL');
+  assert.equal(read.payload.status, 'CANCELLED');
+  assert.equal(read.payload.version, 2);
+  assert.equal(read.payload.dispatch_promised, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const shown = JSON.stringify(read.payload);
+  assert.equal(shown.includes(opened.payload.pastoral_request_id), false);
+  assert.equal(shown.includes(summary), false);
+  assert.equal(Object.hasOwn(read.payload, 'summary'), false);
+  assert.equal(Object.hasOwn(read.payload, 'notice'), false);
+  const submitRead = await memberCall(env, '/api/app/offertory/pastoral-requests/command?request_id=offertory-pastoral-can-src1', {
+    token: login.payload.token
+  });
+  assert.equal(submitRead.payload.action, 'SUBMIT');
+  assert.equal(submitRead.payload.status, 'SUBMITTED');
+  const submitOnCancel = await memberCall(env, `/api/app/offertory/pastoral-request/cancel/command?request_id=offertory-pastoral-can-src1`, {
+    token: login.payload.token
+  });
+  assert.equal(submitOnCancel.response.status, 404);
+  const replay = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: requestId, pastoral_request_id: opened.payload.pastoral_request_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await pastoralCloseCount(DB, requestId), 1);
+  const changed = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: requestId, pastoral_request_id: second.payload.pastoral_request_id}
+  });
+  assert.equal(changed.response.status, 409);
+  assert.equal(await pastoralCloseCount(DB, requestId), 1);
+  const later = await memberCall(env, '/api/app/offertory/pastoral-request/cancel', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'offertory-pastoral-can-late', pastoral_request_id: opened.payload.pastoral_request_id}
+  });
+  assert.equal(later.response.status, 409);
+  assert.equal(await pastoralCloseCount(DB, 'offertory-pastoral-can-late'), 0);
+  const flags = await memberCall(env, `/api/app/offertory/pastoral-request/cancel/command?request_id=${requestId}&emergency_dispatch=true`, {
+    token: login.payload.token
+  });
+  assert.equal(flags.response.status, 400);
+  const unknown = await memberCall(env, `/api/app/offertory/pastoral-request/cancel/command?request_id=${requestId}&church=1`, {
+    token: login.payload.token
+  });
+  assert.equal(unknown.response.status, 404);
+});

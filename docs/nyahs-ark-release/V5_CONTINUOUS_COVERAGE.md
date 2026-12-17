@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Pastoral cancellation command read | Pastoral cancellation command read | LOCAL_TESTED |
 | Pastoral request command read | Pastoral request command read | LOCAL_TESTED |
 | Support message command read | Support message command read | LOCAL_TESTED |
 | Support case command read | Support case command read | LOCAL_TESTED |

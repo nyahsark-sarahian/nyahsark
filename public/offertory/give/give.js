@@ -196,3 +196,23 @@ document.getElementById('pastoral-request-command-read-form')?.addEventListener(
     button.disabled = false;
   }
 });
+
+document.getElementById('pastoral-cancel-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('pastoral-cancel-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/pastoral-request/cancel/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Pastoral cancellation command read. The summary stays hidden. No one is dispatched.'
+        : (payload?.error || 'The pastoral cancellation command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

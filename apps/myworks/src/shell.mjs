@@ -1417,6 +1417,9 @@ export function createMyWorksShell({
         if (created.faith_scope != null && listedIntention?.faith_scope != null && listedIntention.faith_scope !== created.faith_scope) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.moderation_state != null && listedIntention?.moderation_state != null && listedIntention.moderation_state !== created.moderation_state) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedIntention = rejectIntentionClosed(await client.getIntention(created.intention_id));
         if (created.intention_id && selectedIntention?.intention_id && selectedIntention.intention_id !== created.intention_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
@@ -1428,6 +1431,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (created.faith_scope != null && selectedIntention?.faith_scope != null && selectedIntention.faith_scope !== created.faith_scope) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.moderation_state != null && selectedIntention?.moderation_state != null && selectedIntention.moderation_state !== created.moderation_state) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedIntention?.intention_text && selectedIntention.intention_text !== text) {

@@ -118,6 +118,14 @@
       <label>Quantity <input name="quantity" type="number" min="1" max="1000000" required value="1"></label>
       <button class="button light" type="submit">Reserve Catholic stock</button>
     </form>
+    <form id="control-seed-command-read-form" class="panel">
+      <h2>Read a stock seed command</h2>
+      <p>Owner only. Reads a sandbox SKU seed that was already recorded. The SKU stays hidden. No payment is taken and no Hebrew goods are created.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read seed command</button>
+    </form>
     <form id="control-reserve-command-read-form" class="panel">
       <h2>Read a stock reserve command</h2>
       <p>Owner only. Reads a sandbox reservation that was already recorded. The SKU and the reservation stay hidden. No payment is taken and no Hebrew goods are created.</p>

@@ -675,6 +675,98 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(seeded.response.status, 201);
   assert.equal(seeded.payload.available_units, 1);
   assert.equal(seeded.payload.live_payment_executed, false);
+  const seedReplay = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-seed-0001', sku_code: 'ROSARY-HTTP-001', on_hand_units: 1}
+  });
+  assert.equal(seedReplay.response.status, 200);
+  assert.equal(seedReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-seed-0001'`
+  ).first()).n, 1);
+  assert.equal((await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-cctrl-seed-maker', sku_code: 'ROSARY-HTTP-002', on_hand_units: 1}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-seed-pay',
+      sku_code: 'ROSARY-HTTP-001',
+      on_hand_units: 1,
+      live_payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-seed-yidd',
+      sku_code: 'ROSARY-HTTP-001',
+      on_hand_units: 1,
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 403);
+  const seedChanged = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-seed-0001', sku_code: 'ROSARY-HTTP-001', on_hand_units: 2}
+  });
+  assert.equal(seedChanged.response.status, 409);
+  for (const refusedSeed of ['http-cctrl-seed-hebrew', 'http-cctrl-seed-maker', 'http-cctrl-seed-pay', 'http-cctrl-seed-yidd']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id=?'
+    ).bind(refusedSeed).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-seed-0001'`
+  ).first()).n, 1);
+  const seedCommandPath = '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001';
+  assert.equal((await call(env, seedCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, seedCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const seedCommand = await call(env, seedCommandPath, {token: ownerToken});
+  assert.equal(seedCommand.response.status, 200);
+  assert.equal(seedCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(seedCommand.payload.found, true);
+  assert.equal(seedCommand.payload.action, 'SEED_SKU');
+  assert.equal(seedCommand.payload.on_hand_units, 1);
+  assert.equal(seedCommand.payload.reserved_units, 0);
+  assert.equal(seedCommand.payload.available_units, 1);
+  assert.equal(seedCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(seedCommand.payload.hebrew_goods_invented, false);
+  assert.equal(seedCommand.payload.live_payment_executed, false);
+  assert.equal(seedCommand.payload.catholic_cart_preserved, true);
+  assert.equal(seedCommand.payload.hebrew_cart_preserved, true);
+  assert.equal(seedCommand.payload.merge_performed, false);
+  assert.equal(seedCommand.payload.payment_executed, false);
+  assert.equal(seedCommand.payload.mark_paid, false);
+  assert.equal(seedCommand.payload.sku_id, undefined);
+  assert.equal(seedCommand.payload.sku_code, undefined);
+  assert.equal(seedCommand.payload.control_id, undefined);
+  const seedText = JSON.stringify(seedCommand.payload);
+  const storedSeed = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_cart_control_commands WHERE request_id='http-cctrl-seed-0001'`
+  ).first()).result_json);
+  assert.equal(seedText.includes(storedSeed.sku_id), false);
+  assert.equal(seedText.includes(storedSeed.sku_code), false);
+  assert.equal(seedText.includes(storedSeed.control_id), false);
+  assert.equal(seedText.includes('ROSARY-HTTP-001'), false);
+  assert.equal(seedText.includes('HEBREW_JEWISH'), false);
+  assert.equal(seedText.includes('Yiddish'), false);
+  const seedCommandAgain = await call(env, seedCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(seedCommandAgain.payload), seedText);
   assert.equal((await call(env, '/api/app/cart/controls/reserve', {
     method: 'POST',
     token: maker.token,
@@ -764,6 +856,13 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(reserveText.includes('USD'), false);
   const reserveCommandAgain = await call(env, reserveCommandPath, {token: ownerToken});
   assert.equal(JSON.stringify(reserveCommandAgain.payload), reserveText);
+  const seedAfterReserve = await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-seed-0001', {token: ownerToken});
+  assert.equal(seedAfterReserve.response.status, 200);
+  assert.equal(seedAfterReserve.payload.action, 'SEED_SKU');
+  assert.equal(seedAfterReserve.payload.on_hand_units, 1);
+  assert.equal(seedAfterReserve.payload.reserved_units, 0);
+  assert.equal(seedAfterReserve.payload.available_units, 1);
+  assert.equal((await call(env, '/api/app/cart/controls/command?request_id=http-cctrl-rsv-0001', {token: ownerToken})).response.status, 404);
   const oversell = await call(env, '/api/app/cart/controls/reserve', {
     method: 'POST',
     token: buyer.token,

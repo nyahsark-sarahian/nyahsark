@@ -2331,7 +2331,8 @@ export function createOffertoryShell({client, session} = {}) {
           fundId: cancelled.fund_id,
           cadence: cancelled.cadence,
           nextDueDate: cancelled.next_due_date,
-          planStatus: cancelled.status
+          planStatus: cancelled.status,
+          contentHash: cancelled.content_hash
         });
       });
     },

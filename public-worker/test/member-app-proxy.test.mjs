@@ -1085,6 +1085,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/benefits/);
   assert.match(artisan, /Certainty claims stay off/);
   assert.match(artisan, /support-grant-list/);
+  assert.match(artisan, /support-revoke-command-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/support-grants\/revoke\/command\?request_id=/);
+  assert.match(artisan, /The subject stays hidden/);
   assert.match(artisan, /support-grant-command-read-form/);
   assert.match(artisan, /support-grants\/revoke/);
   assert.match(artisan, /\/api\/app\/artisan\/support-grants/);
@@ -3262,6 +3265,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(grantsPost.status, 200);
+  const supportRevokeCommand = await proxyPublicRequest(request('/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001'), env);
+  assert.equal(supportRevokeCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/support-grants/revoke/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-artisan-sgr-revoke-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&foo=1'), env)).status, 404);
   const revokePost = await proxyPublicRequest(request('/api/app/artisan/support-grants/revoke', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

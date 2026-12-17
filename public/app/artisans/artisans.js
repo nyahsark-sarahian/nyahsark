@@ -912,6 +912,27 @@ async function openSupportGrant(grantId) {
   );
 }
 
+document.getElementById('support-revoke-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/support-grants/revoke/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('support-grant-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support revoke command read. The subject stays hidden. The grant command stays active. The message command stays queued. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The support revoke could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('support-revoke-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

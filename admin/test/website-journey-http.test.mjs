@@ -11134,6 +11134,101 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     token: ownerToken,
     body: {request_id: 'http-artisan-sgr-revoke-qry', grant_id: granted.payload.grant_id}
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-artisan-sgr-revoke-hebr', grant_id: granted.payload.grant_id, storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-artisan-sgr-revoke-mail', grant_id: granted.payload.grant_id, live_email_sent: true}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-artisan-sgr-revoke-0001', grant_id: granted.payload.grant_id}
+  })).response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_support_surface_commands WHERE request_id='http-artisan-sgr-revoke-0001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM artisan_support_surface_commands WHERE request_id='http-artisan-sgr-0001'`
+  ).first()).action, 'GRANT_SUPPORT_ACCESS');
+  for (const refusedRevoke of [
+    'http-artisan-sgr-revoke-maker',
+    'http-artisan-sgr-revoke-qry',
+    'http-artisan-sgr-revoke-hebr',
+    'http-artisan-sgr-revoke-mail'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM artisan_support_surface_commands WHERE request_id=?'
+    ).bind(refusedRevoke).first()).n, 0);
+  }
+  const revokeCommandPath = '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001';
+  assert.equal((await call(env, revokeCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, revokeCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-revoke-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-sgr-revoke-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/revoke/command?request_id=http-artisan-sgr-revoke-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const revokeCommand = await call(env, revokeCommandPath, {token: ownerToken});
+  assert.equal(revokeCommand.response.status, 200);
+  assert.equal(revokeCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(revokeCommand.payload.found, true);
+  assert.equal(revokeCommand.payload.action, 'REVOKE_SUPPORT_ACCESS');
+  assert.equal(revokeCommand.payload.status, 'REVOKED');
+  assert.equal(revokeCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(revokeCommand.payload.live_email_sent, false);
+  assert.equal(revokeCommand.payload.payment_executed, false);
+  assert.equal(revokeCommand.payload.catalog_published, false);
+  assert.equal(revokeCommand.payload.mark_paid, false);
+  assert.equal(revokeCommand.payload.emergency_dispatch, false);
+  assert.equal(revokeCommand.payload.grant_id, undefined);
+  assert.equal(revokeCommand.payload.support_subject, undefined);
+  assert.equal(revokeCommand.payload.content_hash, undefined);
+  const revokeText = JSON.stringify(revokeCommand.payload);
+  const storedRevoke = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM artisan_support_surface_commands WHERE request_id='http-artisan-sgr-revoke-0001'`
+  ).first()).result_json);
+  assert.equal(storedRevoke.account_subject ?? null, null);
+  assert.equal(storedRevoke.body_summary ?? null, null);
+  assert.equal(revokeText.includes(storedRevoke.content_hash), false);
+  assert.equal(revokeText.includes(storedRevoke.grant_id), false);
+  assert.equal(revokeText.includes(storedRevoke.participant_id), false);
+  assert.equal(revokeText.includes(storedRevoke.support_subject), false);
+  assert.equal(revokeText.includes('coach-subject-0001'), false);
+  assert.equal(revokeText.includes('Checking in about tomorrow schedule accommodation.'), false);
+  assert.equal(revokeText.includes('ACTIVE'), false);
+  assert.equal(revokeText.includes('QUEUED'), false);
+  assert.equal(revokeText.includes('GRANT_SUPPORT_ACCESS'), false);
+  assert.equal(revokeText.includes('HEBREW'), false);
+  assert.equal(revokeText.includes('Yiddish'), false);
+  const revokeCommandAgain = await call(env, revokeCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(revokeCommandAgain.payload), revokeText);
+  const grantAfterRevokeCommand = await call(env, '/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001', {token: ownerToken});
+  assert.equal(grantAfterRevokeCommand.response.status, 200);
+  assert.equal(grantAfterRevokeCommand.payload.found, true);
+  assert.equal(grantAfterRevokeCommand.payload.status, 'ACTIVE');
+  assert.equal(grantAfterRevokeCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(JSON.stringify(grantAfterRevokeCommand.payload).includes('REVOKED'), false);
+  assert.equal(JSON.stringify(grantAfterRevokeCommand.payload).includes('REVOKE_SUPPORT_ACCESS'), false);
+  assert.equal(JSON.stringify(grantAfterRevokeCommand.payload).includes('coach-subject-0001'), false);
+  const messageAfterRevokeCommand = await call(env, '/api/app/artisan/support-messages?request_id=http-artisan-smsg-0001', {token: ownerToken});
+  assert.equal(messageAfterRevokeCommand.response.status, 200);
+  assert.equal(messageAfterRevokeCommand.payload.found, true);
+  assert.equal(messageAfterRevokeCommand.payload.notification_status, 'QUEUED');
+  assert.equal(messageAfterRevokeCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(JSON.stringify(messageAfterRevokeCommand.payload).includes('REVOKED'), false);
+  assert.equal(JSON.stringify(messageAfterRevokeCommand.payload).includes('REVOKE'), false);
+  assert.equal(JSON.stringify(messageAfterRevokeCommand.payload).includes('Checking in about tomorrow schedule accommodation.'), false);
   const emptyEarnings = await call(env, '/api/app/artisan/earnings', {token: maker.token});
   assert.equal(emptyEarnings.response.status, 200);
   assert.equal(emptyEarnings.payload.state, 'empty');

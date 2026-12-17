@@ -446,6 +446,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(js, /\/api\/app\/home/);
   assert.match(js, /\/api\/app\/session/);
   assert.match(orders, /\/api\/app\/orders\/item/);
+  assert.match(orders, /engraving-validate-command-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/engraving\/validate\/command\?request_id=/);
+  assert.match(orders, /The inscription stays hidden/);
   assert.match(orders, /engraving-validate-form/);
   assert.match(orders, /review-escalation-form/);
   assert.match(orders, /review-escalation-read-form/);
@@ -8811,6 +8814,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const engravingValidationCommand = await proxyPublicRequest(request('/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1', {headers}), env);
+  assert.equal(engravingValidationCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/engraving/validate/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-engrave-valid-1');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/engraving/validate?foo=1', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

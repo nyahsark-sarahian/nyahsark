@@ -566,6 +566,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/engraving/profile': ['GET'],
       '/api/app/orders/engraving/preview': ['POST'],
       '/api/app/orders/engraving/validate': ['POST'],
+      '/api/app/orders/engraving/validate/command': ['GET'],
       '/api/app/orders/review-escalations': ['GET', 'POST'],
       '/api/app/orders/assessments': ['GET'],
       '/api/app/orders/assessments/active': ['GET'],
@@ -4845,6 +4846,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/engraving/validate/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/engraving/preview' || url.pathname === '/api/app/orders/engraving/validate' || url.pathname === '/api/app/orders/apparel/check' || url.pathname === '/api/app/orders/lead-times' || url.pathname === '/api/app/orders/product-kinds' || url.pathname === '/api/app/orders/boundaries' || url.pathname === '/api/app/orders/boundaries/catholic-only') {

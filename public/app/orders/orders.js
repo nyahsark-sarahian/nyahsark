@@ -638,6 +638,27 @@ async function openEngraving(profileCode) {
   );
 }
 
+document.getElementById('engraving-validate-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const validationRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload: result} = await authorizedJson(`/api/app/orders/engraving/validate/command?request_id=${encodeURIComponent(validationRequestId)}`);
+    if (!requireSession(response, result)) return;
+    paintSurface(
+      document.getElementById('engraving-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Validation command read. The inscription stays hidden. The saved profile command stays a profile.'
+        : (result?.error || 'The validation command could not be opened.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('engraving-validate-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

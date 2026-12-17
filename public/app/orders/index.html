@@ -211,6 +211,13 @@
       </label>
       <button class="button" type="submit">Record check</button>
     </form>
+    <form id="engraving-validate-command-read-form" class="panel">
+      <label>Validation request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read validation command</button>
+      <p class="form-note">The inscription stays hidden. The saved profile command stays a profile.</p>
+    </form>
     <section id="review-escalation-list" class="panel" data-state="empty">
       <h2>Listing consultations</h2>
       <p id="review-escalation-copy" data-surface-copy>No consultation is recorded. This does not publish a listing, take payment, or decide a theological question.</p>

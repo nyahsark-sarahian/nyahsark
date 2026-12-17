@@ -757,6 +757,85 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
     token: ownerToken,
     body: {request_id: 'http-engrave-valid-1', profile_code: 'rosary-cross', text: 'Amen'}
   })).response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_engraving_constraint_commands WHERE request_id='http-engrave-valid-1'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM commerce_engraving_constraint_commands WHERE request_id='http-engrave-0001'`
+  ).first()).action, 'UPSERT_ENGRAVING_PROFILE');
+  for (const refusedEngraving of [
+    'http-engrave-valid-long',
+    'http-engrave-valid-set',
+    'http-engrave-valid-photo',
+    'http-engrave-valid-mail',
+    'http-engrave-valid-hebr',
+    'http-engrave-valid-b',
+    'http-engrave-valid-pay',
+    'http-engrave-valid-miss',
+    'http-engrave-valid-q'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_engraving_constraint_commands WHERE request_id=?'
+    ).bind(refusedEngraving).first()).n, 0);
+  }
+  const validationCommandPath = '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1';
+  assert.equal((await call(env, validationCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, validationCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving?request_id=http-engrave-valid-1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/engraving/validate/command?request_id=http-engrave-valid-1&photo=1', {token: ownerToken})).response.status, 400);
+  const validationCommand = await call(env, validationCommandPath, {token: ownerToken});
+  assert.equal(validationCommand.response.status, 200);
+  assert.equal(validationCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(validationCommand.payload.found, true);
+  assert.equal(validationCommand.payload.action, 'VALIDATE_ENGRAVING_TEXT');
+  assert.equal(validationCommand.payload.status, 'ACCEPTED');
+  assert.equal(validationCommand.payload.character_count, 9);
+  assert.equal(validationCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(validationCommand.payload.payment_executed, false);
+  assert.equal(validationCommand.payload.order_placed, false);
+  assert.equal(validationCommand.payload.catalog_published, false);
+  assert.equal(validationCommand.payload.mark_paid, false);
+  assert.equal(validationCommand.payload.emergency_dispatch, false);
+  assert.equal(validationCommand.payload.text, undefined);
+  assert.equal(validationCommand.payload.content_hash, undefined);
+  assert.equal(validationCommand.payload.profile_code, undefined);
+  const validationText = JSON.stringify(validationCommand.payload);
+  const storedValidation = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_engraving_constraint_commands WHERE request_id='http-engrave-valid-1'`
+  ).first()).result_json);
+  assert.equal(storedValidation.text ?? null, null);
+  assert.equal(storedValidation.account_subject ?? null, null);
+  assert.equal(validationText.includes(storedValidation.content_hash), false);
+  assert.equal(validationText.includes(storedValidation.profile_id), false);
+  assert.equal(validationText.includes('Ave Maria'), false);
+  assert.equal(validationText.includes('rosary-cross'), false);
+  assert.equal(validationText.includes('LATIN_BASIC'), false);
+  assert.equal(validationText.includes('content_hash'), false);
+  assert.equal(validationText.includes('This inscription is too long'), false);
+  assert.equal(validationText.includes('שלום'), false);
+  assert.equal(validationText.includes('UPSERT_ENGRAVING_PROFILE'), false);
+  assert.equal(validationText.includes('HEBREW'), false);
+  assert.equal(validationText.includes('Yiddish'), false);
+  const validationCommandAgain = await call(env, validationCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(validationCommandAgain.payload), validationText);
+  const profileAfterValidation = await call(env, '/api/app/orders/engraving?request_id=http-engrave-0001', {token: ownerToken});
+  assert.equal(profileAfterValidation.payload.found, true);
+  assert.equal(profileAfterValidation.payload.profile_code, 'rosary-cross');
+  assert.equal(profileAfterValidation.payload.max_chars, 12);
+  assert.equal(profileAfterValidation.payload.allowed_charset, 'LATIN_BASIC');
+  assert.equal(profileAfterValidation.payload.enabled, true);
+  assert.equal(profileAfterValidation.payload.faith_scope, 'CATHOLIC');
+  assert.equal(JSON.stringify(profileAfterValidation.payload).includes('VALIDATE_ENGRAVING_TEXT'), false);
+  assert.equal(JSON.stringify(profileAfterValidation.payload).includes('Ave Maria'), false);
+  assert.equal(JSON.stringify(profileAfterValidation.payload).includes('ACCEPTED'), false);
   sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run('http-art-escal', 'hart-escal');
   sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
     id,artwork_id,revision_number,title,snapshot_json,content_hash,actor

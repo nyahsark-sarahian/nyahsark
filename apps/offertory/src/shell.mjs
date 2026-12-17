@@ -3375,6 +3375,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.hosted_checkout_pending != null && confirmation?.hosted_checkout_pending != null && confirmation.hosted_checkout_pending !== created.hosted_checkout_pending) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.anonymous_identifier && confirmation?.anonymous_identifier && confirmation.anonymous_identifier !== created.anonymous_identifier) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
       });

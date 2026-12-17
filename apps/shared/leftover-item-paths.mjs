@@ -486,6 +486,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/offertory/memorial-gifts/command',
   '/api/app/offertory/pastoral-request',
   '/api/app/offertory/pastoral-request/cancel',
+  '/api/app/offertory/pastoral-request/cancel/command',
   '/api/app/offertory/pastoral-requests/command',
   '/api/app/offertory/privacy-preferences/command',
   '/api/app/offertory/privacy-preferences/revoke',

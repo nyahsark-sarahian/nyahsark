@@ -1005,6 +1005,14 @@
       <h2>Counselor referrals</h2>
       <p id="referral-list-copy" data-surface-copy>No counselor referral is queued. Eligibility is not decided. Live email stays off.</p>
     </section>
+    <form id="referral-recorded-read-form" class="panel">
+      <h2>Read a stored counselor referral</h2>
+      <p>Owner only. Reads the stored queued referral. The referral, participant, and counselor stay hidden. Eligibility was not decided.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored referral</button>
+    </form>
     <form id="referral-command-read-form" class="panel">
       <h2>Read a counselor referral command</h2>
       <p>Owner only. Reads a sandbox referral that was already queued. A benefits resource stays off this read. The referral, participant, resource, and counselor stay hidden. Eligibility is not decided. Faith is not inferred and no email is sent. The referral list stays in place.</p>

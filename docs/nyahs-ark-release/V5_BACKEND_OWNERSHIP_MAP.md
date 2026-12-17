@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Artisan benefits referral read | Artisan benefits referral read | Member HTTP 1/1 |
 | Artisan portfolio item read | Artisan portfolio item read | Member HTTP 1/1 |
 | Artisan recognition read | Artisan recognition read | Member HTTP 1/1 |
 | Artisan independent arrangement read | Artisan independent arrangement read | Member HTTP 1/1 |

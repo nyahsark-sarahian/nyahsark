@@ -1303,6 +1303,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /benefits-list/);
   assert.match(artisan, /benefits-command-read-form/);
   assert.match(artisan, /referral-list/);
+  assert.match(artisan, /referral-recorded-read-form/);
   assert.match(artisan, /referral-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/benefits\/referrals/);
   assert.match(artisan, /Eligibility is not decided/);
@@ -4007,6 +4008,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(benefitsPost.status, 200);
   const referralList = await proxyPublicRequest(request('/api/app/artisan/benefits/referrals'), env);
   assert.equal(referralList.status, 200);
+  const artisanBenefitsReferralRecord = await proxyPublicRequest(
+    request('/api/app/artisan/benefits/referrals/recorded?request_id=brf-art-http01'),
+    env
+  );
+  assert.equal(artisanBenefitsReferralRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/benefits/referrals/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=brf-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits/referrals/recorded?request_id=brf-art-http01&foo=1'), env)).status, 404);
   const referralCommand = await proxyPublicRequest(
     request('/api/app/artisan/benefits/referrals?request_id=http-artisan-ref-0001'),
     env

@@ -961,6 +961,27 @@ document.getElementById('benefits-command-read-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('referral-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/benefits/referrals/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('referral-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored counselor referral read. The referral, participant, and counselor stay hidden. Eligibility was not decided.'
+        : (payload?.error || 'The stored counselor referral could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('referral-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

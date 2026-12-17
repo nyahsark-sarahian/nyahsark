@@ -2200,6 +2200,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/myworks/profile/command',
     '/api/app/myworks/intentions/command',
     '/api/app/artisan/assignments/decline/command',
+    '/api/app/artisan/assignments/help/command',
     '/api/app/ops-health/calibration',
     '/api/app/orders/ai-assist/capabilities',
     '/api/app/orders/ai-budget',

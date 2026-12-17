@@ -6370,6 +6370,111 @@ test('Parish assistance appointment reschedule refuses a different request', asy
   assert.equal(reads, before);
 });
 
+test('Parish assistance appointment reschedule reload refuses a different version', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let proposes = 0;
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        proposes += 1;
+        if (proposes === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-bbbbbbbb', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', version: 2, faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900086400, ends_at: 1900090000, live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        if (appointmentReads === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900000000, ends_at: 1900003600, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-bbbbbbbb', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', version: 3, starts_at: 1900086400, ends_at: 1900090000, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const before = appointmentReads;
+  const moved = shell.rescheduleAppointment();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await moved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(appointmentReads, before + 1);
+});
+
+test('Parish assistance appointment reschedule reload refuses a version marked zero', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let proposes = 0;
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        proposes += 1;
+        if (proposes === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-bbbbbbbb', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', version: 0, faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900086400, ends_at: 1900090000, live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        if (appointmentReads === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900000000, ends_at: 1900003600, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-bbbbbbbb', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', version: 1, starts_at: 1900086400, ends_at: 1900090000, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const before = appointmentReads;
+  const done = await shell.rescheduleAppointment();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(appointmentReads, before + 1);
+});
+
+test('Parish assistance appointment reschedule reload keeps the appointment when the version is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let proposes = 0;
+  let appointmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        proposes += 1;
+        if (proposes === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900000000, ends_at: 1900003600, live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-bbbbbbbb', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', state: 'PROPOSED', version: 2, faith_scope: 'CATHOLIC', timezone: 'America/New_York', contact_mode: 'IN_PERSON', starts_at: 1900086400, ends_at: 1900090000, live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      },
+      async getAppointment() {
+        appointmentReads += 1;
+        if (appointmentReads === 1) {
+          return {appointment_id: 'apt-aaaaaaaa', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900000000, ends_at: 1900003600, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+        }
+        return {appointment_id: 'apt-bbbbbbbb', request_id: 'req-aaaaaaaa', assignment_id: 'asg-aaaaaaaa', contact_mode: 'IN_PERSON', state: 'PROPOSED', starts_at: 1900086400, ends_at: 1900090000, timezone: 'America/New_York', faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      }
+    }
+  });
+  await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  const done = await shell.rescheduleAppointment();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /rescheduled as PROPOSED/i);
+});
+
 test('Parish assistance appointment reschedule reload refuses a different request', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

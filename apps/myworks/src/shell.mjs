@@ -2279,6 +2279,9 @@ export function createMyWorksShell({
         if (reviewed.question_text && selectedQuestion?.question_text && selectedQuestion.question_text !== reviewed.question_text) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (reviewed.created_at != null && selectedQuestion?.created_at != null && Number(selectedQuestion.created_at) !== Number(reviewed.created_at)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'question';
         phase = 'success';
         status = 'Human safety review delivered. No autonomous answer.';

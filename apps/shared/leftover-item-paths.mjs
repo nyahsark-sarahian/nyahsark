@@ -518,6 +518,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/orders/materials',
   '/api/app/orders/product-kind',
   '/api/app/orders/product-kinds',
+  '/api/app/orders/product-kinds/command',
   '/api/app/orders/proof',
   '/api/app/orders/proofs',
   '/api/app/orders/proofs/approve',

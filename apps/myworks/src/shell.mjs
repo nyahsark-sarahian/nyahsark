@@ -1766,6 +1766,9 @@ export function createMyWorksShell({
         if (archived.archive_id && selectedArchive?.archive_id && selectedArchive.archive_id !== archived.archive_id) {
           throw new Error('MyWorks app refused a published archive.');
         }
+        if (archived.public_slug && selectedArchive?.public_slug && selectedArchive.public_slug !== archived.public_slug) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         if (value && selectedArchive?.testimony_id && selectedArchive.testimony_id !== value) {
           throw new Error('MyWorks app refused a published archive.');
         }

@@ -449,6 +449,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Archive rights message command read | Archive rights message command read | FamilyTies HTTP 1/1 |
 | Archive rights decision command read | Archive rights decision command read | FamilyTies HTTP 1/1 |
 | Archive rights license command read | Archive rights license command read | FamilyTies HTTP 1/1 |
+| Archive rights term command read | Archive rights term command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

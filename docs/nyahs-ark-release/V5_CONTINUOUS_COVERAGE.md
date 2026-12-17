@@ -422,6 +422,7 @@
 | Archive rights message command read | Archive rights message command read | LOCAL_TESTED |
 | Archive rights decision command read | Archive rights decision command read | LOCAL_TESTED |
 | Archive rights license command read | Archive rights license command read | LOCAL_TESTED |
+| Archive rights term command read | Archive rights term command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

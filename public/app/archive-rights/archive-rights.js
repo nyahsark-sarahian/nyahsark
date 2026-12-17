@@ -430,6 +430,27 @@ document.getElementById('license-form')?.addEventListener('submit', async (event
   }, 'license-result', 'Registering license…', 'The license could not be registered.', loadArchiveRights, showLicense, 'license_id');
 });
 
+document.getElementById('term-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const termRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/terms/command?request_id=${encodeURIComponent(termRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('license-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Term command read. The term summary and the clause stay hidden. The active license command stays active.'
+        : (payload?.error || 'The term command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('term-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

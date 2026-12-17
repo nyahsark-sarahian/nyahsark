@@ -269,6 +269,13 @@
       </label>
       <button class="button" type="submit">Record term</button>
     </form>
+    <form id="term-command-read-form" class="panel">
+      <label>Term request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read term command</button>
+      <p class="form-note">The term summary and the clause stay hidden. This recorded term is not the active license. The active license command stays active.</p>
+    </form>
     <form id="check-form" class="panel" hidden>
       <h2>Run a use check</h2>
       <p>Owner-only. Never a legal guarantee.</p>

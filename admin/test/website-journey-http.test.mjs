@@ -38397,6 +38397,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(materialGet.payload.body_summary.includes('Approved'), true);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-syn-prg-000000002',
+      material_id: materialHttp.payload.material_id,
+      participant_subject: 'participant-subject-0001',
+      progress_percent: 100
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM synod_consultation_commands WHERE request_id=?'
+  ).bind('http-syn-prg-000000002').first(), null);
   const progressHttp = await call(env, '/api/app/synodal-consultation/progress', {
     method: 'POST',
     token: ownerToken,
@@ -38418,6 +38431,103 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(synodMaterialAfterProgress.payload).includes('RECORD_MATERIAL_PROGRESS'), false);
   assert.equal(JSON.stringify(synodMaterialAfterProgress.payload).includes('RECORDED'), false);
   assert.equal(JSON.stringify(synodMaterialAfterProgress.payload).includes('participant-subject-0001'), false);
+  const synodProgressStored = await env.DB.prepare(
+    'SELECT action, result_json FROM synod_consultation_commands WHERE request_id=?'
+  ).bind('http-syn-prg-000000001').first();
+  const synodProgressPrior = JSON.parse(synodProgressStored.result_json);
+  assert.equal(synodProgressStored.action, 'RECORD_MATERIAL_PROGRESS');
+  assert.equal(synodProgressPrior.status, 'RECORDED');
+  assert.equal(synodProgressPrior.progress_percent, 100);
+  assert.equal(synodProgressPrior.faith_scope, 'CATHOLIC');
+  assert.equal(synodProgressPrior.progress_id, progressHttp.payload.progress_id);
+  assert.equal(synodProgressPrior.material_id, materialHttp.payload.material_id);
+  assert.equal(synodProgressPrior.participant_subject, 'participant-subject-0001');
+  assert.equal(typeof synodProgressPrior.content_hash, 'string');
+  assert.equal(synodProgressPrior.faith_inferred, undefined);
+  assert.equal(synodProgressPrior.ai_final_conclusion, undefined);
+  assert.equal(synodProgressPrior.human_approved, undefined);
+  assert.equal(synodProgressPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-mat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/materials/command?request_id=http-syn-prg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress?request_id=http-syn-prg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress-record?request_id=http-syn-prg-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readSynodProgressCommand = await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001', {token: ownerToken});
+  assert.equal(readSynodProgressCommand.response.status, 200);
+  assert.equal(readSynodProgressCommand.payload.found, true);
+  assert.equal(readSynodProgressCommand.payload.action, 'RECORD_MATERIAL_PROGRESS');
+  assert.equal(readSynodProgressCommand.payload.status, 'RECORDED');
+  assert.equal(readSynodProgressCommand.payload.progress_percent, 100);
+  assert.equal(readSynodProgressCommand.payload.faith_inferred, false);
+  assert.equal(readSynodProgressCommand.payload.ai_final_conclusion, false);
+  assert.equal(readSynodProgressCommand.payload.human_approved, false);
+  assert.equal(readSynodProgressCommand.payload.file_uploaded, false);
+  assert.equal(readSynodProgressCommand.payload.suitability_scored, false);
+  assert.equal(readSynodProgressCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readSynodProgressCommand.payload.legal_guarantee, false);
+  assert.equal(readSynodProgressCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readSynodProgressCommand.payload.eligibility_implied, false);
+  assert.equal(readSynodProgressCommand.payload.confession_content, false);
+  assert.equal(readSynodProgressCommand.payload.autonomous, false);
+  assert.equal(readSynodProgressCommand.payload.autonomous_theology, false);
+  assert.equal(readSynodProgressCommand.payload.teaching_authority, false);
+  assert.equal(readSynodProgressCommand.payload.canonical_outcome, false);
+  assert.equal(readSynodProgressCommand.payload.live_email, false);
+  assert.equal(readSynodProgressCommand.payload.live_email_sent, false);
+  assert.equal(readSynodProgressCommand.payload.email_sent, false);
+  assert.equal(readSynodProgressCommand.payload.internal_notes_exposed, false);
+  assert.equal(readSynodProgressCommand.payload.public, false);
+  assert.equal(readSynodProgressCommand.payload.photo_attached, false);
+  assert.equal(readSynodProgressCommand.payload.payment_executed, false);
+  assert.equal(readSynodProgressCommand.payload.live_payment, false);
+  assert.equal(readSynodProgressCommand.payload.catalog_published, false);
+  assert.equal(readSynodProgressCommand.payload.theology_decided, false);
+  assert.equal(readSynodProgressCommand.payload.mark_paid, false);
+  assert.equal(readSynodProgressCommand.payload.emergency_dispatch, false);
+  assert.equal(readSynodProgressCommand.payload.identity_verified, false);
+  assert.equal(readSynodProgressCommand.payload.kyc_live, false);
+  assert.equal(readSynodProgressCommand.payload.payments_enabled, false);
+  assert.equal(readSynodProgressCommand.payload.live_storage, false);
+  assert.equal(readSynodProgressCommand.payload.money_moved, false);
+  assert.equal(readSynodProgressCommand.payload.can_publish, false);
+  assert.equal(readSynodProgressCommand.payload.binding_determination, false);
+  assert.equal(readSynodProgressCommand.payload.progress_id, undefined);
+  assert.equal(readSynodProgressCommand.payload.material_id, undefined);
+  assert.equal(readSynodProgressCommand.payload.participant_subject, undefined);
+  assert.equal(readSynodProgressCommand.payload.content_hash, undefined);
+  assert.equal(readSynodProgressCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenSynodProgress = JSON.stringify(readSynodProgressCommand.payload);
+  assert.equal(typeof synodProgressPrior.progress_id, 'string');
+  assert.equal(typeof synodProgressPrior.material_id, 'string');
+  assert.equal(hiddenSynodProgress.includes(synodProgressPrior.progress_id), false);
+  assert.equal(hiddenSynodProgress.includes(synodProgressPrior.material_id), false);
+  assert.equal(hiddenSynodProgress.includes(synodProgressPrior.content_hash), false);
+  assert.equal(hiddenSynodProgress.includes('participant-subject-0001'), false);
+  assert.equal(hiddenSynodProgress.includes('PUBLISH_MATERIAL'), false);
+  assert.equal(hiddenSynodProgress.includes('APPROVED'), false);
+  assert.equal(hiddenSynodProgress.includes('CREATE_SYNTHESIS'), false);
+  assert.equal(hiddenSynodProgress.includes('DRAFT'), false);
+  assert.equal(hiddenSynodProgress.includes('Theme coding with minority retention'), false);
+  assert.equal(hiddenSynodProgress.includes('CATALOG_APPROVED'), false);
+  assert.equal(readSynodProgressCommand.payload.status === 'APPROVED', false);
+  assert.equal(readSynodProgressCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readSynodProgressCommand.payload.faith_inferred === true, false);
+  const synodMaterialStillRecorded = await call(env, '/api/app/synodal-consultation/materials/command?request_id=http-syn-mat-000000001', {token: ownerToken});
+  assert.equal(synodMaterialStillRecorded.response.status, 200);
+  assert.equal(synodMaterialStillRecorded.payload.action, 'PUBLISH_MATERIAL');
+  assert.equal(synodMaterialStillRecorded.payload.status, 'APPROVED');
+  assert.equal(synodMaterialStillRecorded.payload.language_tag, 'en');
+  assert.equal(synodMaterialStillRecorded.payload.version_number, 1);
   const progressGet = await call(
     env,
     `/api/app/synodal-consultation/progress-record?progress_id=${progressHttp.payload.progress_id}`,
@@ -38451,6 +38561,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(synthesisHttp.response.status, 201);
   assert.equal(synthesisHttp.payload.human_approved, false);
+  const synodProgressAfterSynthesis = await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001', {token: ownerToken});
+  assert.equal(synodProgressAfterSynthesis.response.status, 200);
+  assert.equal(synodProgressAfterSynthesis.payload.action, 'RECORD_MATERIAL_PROGRESS');
+  assert.equal(synodProgressAfterSynthesis.payload.status, 'RECORDED');
+  assert.equal(synodProgressAfterSynthesis.payload.progress_percent, 100);
+  assert.equal(synodProgressAfterSynthesis.payload.faith_inferred, false);
+  assert.equal(JSON.stringify(synodProgressAfterSynthesis.payload).includes('CREATE_SYNTHESIS'), false);
+  assert.equal(JSON.stringify(synodProgressAfterSynthesis.payload).includes('Theme coding with minority retention'), false);
+  assert.equal(JSON.stringify(synodProgressAfterSynthesis.payload).includes('DRAFT'), false);
+  const synodMaterialAfterSynthesis = await call(env, '/api/app/synodal-consultation/materials/command?request_id=http-syn-mat-000000001', {token: ownerToken});
+  assert.equal(synodMaterialAfterSynthesis.response.status, 200);
+  assert.equal(synodMaterialAfterSynthesis.payload.action, 'PUBLISH_MATERIAL');
+  assert.equal(synodMaterialAfterSynthesis.payload.status, 'APPROVED');
+  assert.equal(synodMaterialAfterSynthesis.payload.language_tag, 'en');
+  assert.equal(synodMaterialAfterSynthesis.payload.version_number, 1);
   const synthesisGet = await call(
     env,
     `/api/app/synodal-consultation/synthesis-run?synthesis_run_id=${synthesisHttp.payload.synthesis_run_id}`,

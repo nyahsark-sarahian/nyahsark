@@ -1112,3 +1112,169 @@ test('recorded guest cart line command is read after the public line POST', asyn
   assert.equal(openStill.payload.operation, 'OPEN_CART');
   assert.equal(await lineCount(), 1);
 });
+
+test('recorded guest cart quantity command is read after the public quantity POST', async () => {
+  const {register} = await import('node:module');
+  try { register(new URL('./sql-text-loader.mjs', import.meta.url)); } catch {}
+  const entrypoint = await import('../src/entrypoint.js');
+  const {sqlite, env} = await fixture();
+  env.STAGING_ENABLED = 'yes';
+  entrypoint.resetEntrypointReadinessForTest();
+  const listing = seedCatholicListing(sqlite);
+  const capability = Buffer.alloc(32, 7).toString('base64url');
+  const quantityCount = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_server_cart_commands WHERE operation='SET_QUANTITY'`
+  ).first())?.n || 0);
+  const opened = await entrypoint.default.fetch(new Request(ORIGIN + '/api/storefronts/catholic-christian/cart', {
+    method: 'POST',
+    headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+    body: JSON.stringify({idempotency_key: 'guest-qty-open-00001'})
+  }), env);
+  assert.equal(opened.status, 201);
+  const openedBody = await opened.json();
+  const added = await entrypoint.default.fetch(new Request(
+    ORIGIN + `/api/storefronts/catholic-christian/cart/${encodeURIComponent(openedBody.cart_id)}/lines`,
+    {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+      body: JSON.stringify({
+        idempotency_key: 'guest-qty-line-00001',
+        expected_version: 1,
+        line_id: 'cart-qty-line-000001',
+        artwork_id: listing.artworkId,
+        membership_id: listing.membershipId,
+        membership_content_version: 1,
+        membership_content_hash: listing.membershipHash,
+        artwork_revision_id: listing.revisionId,
+        artwork_revision_hash: listing.revisionHash,
+        configuration_id: listing.configurationId,
+        quantity: 1
+      })
+    }
+  ), env);
+  assert.equal(added.status, 201);
+  const setQuantity = (key, extra = {}) => entrypoint.default.fetch(new Request(
+    ORIGIN + `/api/storefronts/catholic-christian/cart/${encodeURIComponent(openedBody.cart_id)}/lines/${encodeURIComponent('cart-qty-line-000001')}/quantity`,
+    {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+      body: JSON.stringify({idempotency_key: key, expected_version: 2, quantity: 3, ...extra})
+    }
+  ), env);
+  assert.equal(await quantityCount(), 0);
+  const hebrew = await setQuantity('guest-qty-hebrew-001', {storefront_key: 'HEBREW_JEWISH'});
+  assert.equal(hebrew.status, 400);
+  assert.equal(await quantityCount(), 0);
+  const yiddish = await setQuantity('guest-qty-yiddish-01', {storefront_key: 'yiddish'});
+  assert.equal(yiddish.status, 400);
+  assert.equal(await quantityCount(), 0);
+  const photo = await setQuantity('guest-qty-photo-0001', {photo: 'portrait.png'});
+  assert.equal(photo.status, 400);
+  assert.equal(await quantityCount(), 0);
+  const updated = await setQuantity('guest-qty-http-00001');
+  assert.equal(updated.status, 201);
+  const updatedBody = await updated.json();
+  assert.equal(updatedBody.operation, 'SET_QUANTITY');
+  assert.equal(updatedBody.quantity, 3);
+  assert.equal(await quantityCount(), 1);
+  const replay = await setQuantity('guest-qty-http-00001');
+  assert.equal(replay.status, 200);
+  assert.equal(await quantityCount(), 1);
+  const changed = await setQuantity('guest-qty-http-00001', {quantity: 4});
+  assert.equal(changed.status, 409);
+  assert.equal(await quantityCount(), 1);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cart-qty-boot-000001', handle: 'cart-qty-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cart-qty-login-00001', handle: 'cart-qty-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changedPassword = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cart-qty-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changedPassword.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cart-qty-buyer-00001',
+      handle: 'cart-qty-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cart-qty-blogin-0001', handle: 'cart-qty-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cart-qty-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/cart/lines/set-quantity/command?idempotency_key=guest-qty-http-00001', {
+    token: buyerLogin.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const read = await call(env, '/api/app/cart/lines/set-quantity/command?idempotency_key=guest-qty-http-00001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.operation, 'SET_QUANTITY');
+  assert.equal(read.payload.quantity, 3);
+  assert.equal(read.payload.expected_version, 2);
+  assert.equal(read.payload.target_version, 3);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(openedBody.cart_id), false);
+  assert.equal(text.includes('cart-qty-line-000001'), false);
+  assert.equal(text.includes(capability), false);
+  assert.equal(text.includes('guest-qty-http-00001'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const removed = await entrypoint.default.fetch(new Request(
+    ORIGIN + `/api/storefronts/catholic-christian/cart/${encodeURIComponent(openedBody.cart_id)}/lines/${encodeURIComponent('cart-qty-line-000001')}/remove`,
+    {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+      body: JSON.stringify({idempotency_key: 'guest-qty-remove-001', expected_version: 3})
+    }
+  ), env);
+  assert.equal(removed.status, 201);
+  const still = await call(env, '/api/app/cart/lines/set-quantity/command?idempotency_key=guest-qty-http-00001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.operation, 'SET_QUANTITY');
+  assert.equal(still.payload.quantity, 3);
+  const lineStill = await call(env, '/api/app/cart/lines/add/command?idempotency_key=guest-qty-line-00001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(lineStill.response.status, 200);
+  assert.equal(lineStill.payload.operation, 'ADD_LINE');
+  assert.equal(lineStill.payload.quantity, 1);
+  assert.equal(await quantityCount(), 1);
+});

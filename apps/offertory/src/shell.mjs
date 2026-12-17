@@ -3124,6 +3124,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (saved.parish_slug && preferences?.parish_slug && preferences.parish_slug !== saved.parish_slug) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (saved.parish_name && preferences?.parish_name && preferences.parish_name !== saved.parish_name) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         homeParish = rejectParishWrite(rejectPublicHomeParish(await client.getHomeParish()));
         if (homeParish?.home_parish_id && homeParish.home_parish_id !== parishId) {
           throw new Error('Offertory app refused a canonical registration claim.');
@@ -3132,6 +3135,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         if (saved.parish_slug && homeParish?.parish_slug && homeParish.parish_slug !== saved.parish_slug) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        if (saved.parish_name && homeParish?.parish_name && homeParish.parish_name !== saved.parish_name) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         if (preferences.live_email) throw new Error('Offertory app refused a charged or emailed response');

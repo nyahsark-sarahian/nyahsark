@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Privacy revoke command read | Privacy revoke command read | LOCAL_TESTED |
 | Privacy preference command read | Privacy preference command read | LOCAL_TESTED |
 | Language review command read | Language review command read | LOCAL_TESTED |
 | Language contribution command read | Language contribution command read | LOCAL_TESTED |

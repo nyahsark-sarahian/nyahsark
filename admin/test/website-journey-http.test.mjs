@@ -49945,6 +49945,23 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(revoked.response.status, 201);
   assert.equal(revoked.payload.marketing_opt_in, false);
   assert.equal(revoked.payload.last_storefront_preference, null);
+  const revokeReplay = await call(env, '/api/app/privacy/preferences/revoke', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-revoke-00001'}
+  });
+  assert.equal(revokeReplay.response.status, 200);
+  assert.equal(revokeReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-rvk-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-priv-rvk-skip-00001', skip_selector: true}
+  })).response.status, 400);
   assert.equal((await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-set-00000001'`
   ).first()).n, 1);
@@ -49956,6 +49973,15 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   ).first()).n, 0);
   assert.equal((await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-skip-00000001'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-revoke-00001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-rvk-hebrew-01'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-priv-rvk-skip-00001'`
   ).first()).n, 0);
   const buyerAfterRevoke = await call(env, '/api/app/privacy/preferences', {token: buyer.token});
   assert.equal(buyerAfterRevoke.payload.marketing_opt_in, false);
@@ -50010,6 +50036,64 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(preferenceText.includes('APPROVE'), false);
   const preferenceCommandAgain = await call(env, preferenceCommandPath, {token: ownerToken});
   assert.equal(JSON.stringify(preferenceCommandAgain.payload), preferenceText);
+  const revokeCommandPath = '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001';
+  assert.equal((await call(env, revokeCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, revokeCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-set-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const revokeCommand = await call(env, revokeCommandPath, {token: ownerToken});
+  assert.equal(revokeCommand.response.status, 200);
+  assert.equal(revokeCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(revokeCommand.payload.found, true);
+  assert.equal(revokeCommand.payload.action, 'REVOKE_PREFERENCES');
+  assert.equal(revokeCommand.payload.state, 'ready');
+  assert.equal(revokeCommand.payload.revoked, true);
+  assert.equal(revokeCommand.payload.account_self, true);
+  assert.equal(revokeCommand.payload.marketing_opt_in, false);
+  assert.equal(revokeCommand.payload.directory_opt_in, false);
+  assert.equal(revokeCommand.payload.reduced_motion_pref, true);
+  assert.equal(revokeCommand.payload.last_storefront_preference, null);
+  assert.equal(revokeCommand.payload.skip_selector, false);
+  assert.equal(revokeCommand.payload.never_skips_root, true);
+  assert.equal(revokeCommand.payload.data_minimized, true);
+  assert.equal(revokeCommand.payload.religious_profile, false);
+  assert.equal(revokeCommand.payload.faith_inferred, false);
+  assert.equal(revokeCommand.payload.live_email_sent, false);
+  assert.equal(revokeCommand.payload.payment_executed, false);
+  assert.equal(revokeCommand.payload.emergency_dispatch, false);
+  assert.equal(revokeCommand.payload.mark_paid, false);
+  const revokeText = JSON.stringify(revokeCommand.payload);
+  const storedRevoke = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id='http-priv-revoke-00001'`
+  ).first()).result_json);
+  assert.equal(storedRevoke.account_subject ?? null, null);
+  assert.equal(revokeText.includes(storedRevoke.preference_id), false);
+  assert.equal(revokeText.includes('account_subject'), false);
+  assert.equal(revokeText.includes('CATHOLIC_CHRISTIAN'), false);
+  assert.equal(revokeText.includes('HEBREW'), false);
+  assert.equal(revokeText.includes('Yiddish'), false);
+  assert.equal(revokeText.includes('Catholic'), false);
+  assert.equal(revokeText.includes('SET_PREFERENCES'), false);
+  assert.equal(revokeText.includes('REVIEW_CONTRIBUTION'), false);
+  assert.equal(revokeText.includes('APPROVE'), false);
+  const revokeCommandAgain = await call(env, revokeCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(revokeCommandAgain.payload), revokeText);
+  const preferenceAfterRevokeCommand = await call(env, preferenceCommandPath, {token: ownerToken});
+  assert.equal(preferenceAfterRevokeCommand.payload.action, 'SET_PREFERENCES');
+  assert.equal(preferenceAfterRevokeCommand.payload.state, 'ready');
+  assert.equal(preferenceAfterRevokeCommand.payload.marketing_opt_in, true);
+  assert.equal(preferenceAfterRevokeCommand.payload.last_storefront_preference, 'CATHOLIC_CHRISTIAN');
+  assert.equal(preferenceAfterRevokeCommand.payload.skip_selector, false);
+  assert.equal(preferenceAfterRevokeCommand.payload.never_skips_root, true);
+  assert.equal(preferenceAfterRevokeCommand.payload.account_subject, undefined);
+  assert.equal(JSON.stringify(preferenceAfterRevokeCommand.payload).includes('REVOKE_PREFERENCES'), false);
 
   const makerPrivacy = await call(env, '/api/app/privacy/preferences', {token: maker.token});
   assert.equal(makerPrivacy.response.status, 200);

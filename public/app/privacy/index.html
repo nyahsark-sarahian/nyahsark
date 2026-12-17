@@ -64,6 +64,13 @@
       <p>Clears marketing, directory, and last-store preference. Reduced motion is kept.</p>
       <button class="button light" type="submit">Revoke optional sharing</button>
     </form>
+    <form id="revoke-command-read-form" class="panel">
+      <label>Revoke request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read revoke command</button>
+      <p class="form-note">The account subject stays hidden. The ready preference command stays ready.</p>
+    </form>
   </main>
   <script type="module" src="/app/privacy/privacy.js"></script>
 </body>

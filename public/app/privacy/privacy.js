@@ -101,6 +101,29 @@ if (preferenceForm) {
   });
 }
 
+const revokeCommandForm = document.getElementById('revoke-command-read-form');
+if (revokeCommandForm) {
+  revokeCommandForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = revokeCommandForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const revokeRequestId = revokeCommandForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/privacy/preferences/revoke/command?request_id=${encodeURIComponent(revokeRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('preference-result'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Revoke command read. The account subject stays hidden. The ready preference command stays ready.'
+          : (payload?.error || 'The revoke command could not be opened.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const revokeForm = document.getElementById('revoke-form');
 if (revokeForm) {
   revokeForm.addEventListener('submit', async (event) => {

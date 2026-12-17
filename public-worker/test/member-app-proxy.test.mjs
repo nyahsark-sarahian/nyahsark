@@ -415,6 +415,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /href="\/app\/orders"/);
   assert.match(html, /href="\/app\/privacy"/);
   assert.match(html, /href="\/app\/ops-health"/);
+  assert.match(privacy, /revoke-command-read-form/);
+  assert.match(privacy, /\/api\/app\/privacy\/preferences\/revoke\/command\?request_id=/);
+  assert.match(privacy, /The ready preference command stays ready/);
   assert.match(privacy, /preference-command-read-form/);
   assert.match(privacy, /\/api\/app\/privacy\/preferences\/command\?request_id=/);
   assert.match(privacy, /The account subject stays hidden/);
@@ -3563,6 +3566,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(switchPost.status, 200);
+  const revokeCommand = await proxyPublicRequest(request('/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001'), env);
+  assert.equal(revokeCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/privacy/preferences/revoke/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-priv-revoke-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001&foo=1'), env)).status, 404);
   const preferenceCommand = await proxyPublicRequest(request('/api/app/privacy/preferences/command?request_id=http-priv-set-00000001'), env);
   assert.equal(preferenceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/privacy/preferences/command');

@@ -762,6 +762,161 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded healthcare project is read after the project POST', async () => {
+  const {env} = await fixture();
+  const projectTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM health_ethics_projects`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hprj-boot-0001', handle: 'hprj-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hprj-login-001', handle: 'hprj-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hprj-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'hprj-art-http1',
+    title: 'Sandbox title',
+    question_summary: 'A general parish ethics question stays hidden',
+    boundary_note: 'Sandbox boundary'
+  };
+  const hebrew = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hprj-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await projectTotal(), 0);
+  const yiddish = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hprj-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await projectTotal(), 0);
+  const photo = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hprj-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const clinical = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hprj-cli-00001', question_summary: 'should i stop medication'}
+  });
+  assert.equal(clinical.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const blankTitle = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'hprj-ttl-00001', title: ''}
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await projectTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hprj-buyer-001', handle: 'hprj-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hprj-blogin-001', handle: 'hprj-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hprj-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'hprj-buyer-002', title: 'Buyer title'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await projectTotal(), 1);
+  const created = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await projectTotal(), 2);
+  const replay = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await projectTotal(), 2);
+  const changedTitle = await call(env, '/api/app/healthcare-ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed title'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await projectTotal(), 2);
+  const buyerRead = await call(env, '/api/app/healthcare-ethics/projects/recorded?request_id=hprj-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/healthcare-ethics/projects/recorded?request_id=hprj-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/healthcare-ethics/projects/recorded?request_id=hprj-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/healthcare-ethics/projects/recorded?request_id=hprj-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.deidentified, true);
+  assert.equal(read.payload.clinical_advice, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('hlth-prj-'), false);
+  assert.equal(hidden.includes('Sandbox title'), false);
+  assert.equal(hidden.includes('Sandbox boundary'), false);
+  assert.equal(hidden.includes('parish ethics'), false);
+  assert.equal(hidden.includes('Buyer title'), false);
+  const command = await call(env, '/api/app/healthcare-ethics/projects/command?request_id=hprj-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.deidentified, true);
+  assert.equal(command.payload.clinical_advice, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox title'), false);
+});
+
 test('recorded translation term is read after the term POST', async () => {
   const {env} = await fixture();
   const termTotal = async () => Number((await env.DB.prepare(

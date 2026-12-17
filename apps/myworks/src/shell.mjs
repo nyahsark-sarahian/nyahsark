@@ -1528,6 +1528,9 @@ export function createMyWorksShell({
         if (created.public_slug != null && selectedSignup?.public_slug != null && selectedSignup.public_slug !== created.public_slug) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.title != null && selectedSignup?.title != null && selectedSignup.title !== created.title) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

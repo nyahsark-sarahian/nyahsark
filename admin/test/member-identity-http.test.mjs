@@ -762,6 +762,213 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan portfolio item is read after the portfolio POST', async () => {
+  const {env} = await fixture();
+  const itemTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_portfolio_items`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'pfo-boot-00001', handle: 'pfo-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'pfo-login-0001', handle: 'pfo-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'pfo-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'pfo-art-http01',
+    participant_id: 'pfo-par-miss1',
+    title: 'Sandbox portfolio',
+    object_key: 'private-ref-01'
+  };
+  const hebrew = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await itemTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await itemTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const file = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-file-00001', file: 'shot.png'}
+  });
+  assert.equal(file.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const emailed = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-mail-00001', live_email_sent: true}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const storedLive = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-live-00001', live_storage: true}
+  });
+  assert.equal(storedLive.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const badKey = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'pfo-key-000001', object_key: 'bad'}
+  });
+  assert.equal(badKey.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await itemTotal(), 0);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'pfo-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  body.participant_id = profile.payload.participant_id;
+  const created = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await itemTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await itemTotal(), 1);
+  const changedTitle = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed portfolio'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await itemTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'pfo-buyer-0001', handle: 'pfo-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'pfo-blogin-001', handle: 'pfo-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'pfo-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/portfolio', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'pfo-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await itemTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/portfolio/recorded?request_id=pfo-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/portfolio/recorded?request_id=pfo-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/portfolio/recorded?request_id=pfo-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/portfolio/recorded?request_id=pfo-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/portfolio/recorded?request_id=pfo-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.visibility, 'PRIVATE');
+  assert.equal(read.payload.public_consent, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.live_storage, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'pfo-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, participant_id, title, object_key, visibility, public_consent, storefront_target
+     FROM artisan_portfolio_items`
+  ).first();
+  assert.equal(stored.visibility, 'PRIVATE');
+  assert.equal(Number(stored.public_consent), 0);
+  assert.equal(stored.storefront_target, null);
+  assert.equal(stored.title, 'Sandbox portfolio');
+  assert.equal(stored.object_key, 'private-ref-01');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.participant_id), false);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes(stored.object_key), false);
+  assert.equal(text.includes('artisan-pfo-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/portfolio?request_id=pfo-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.visibility, 'PRIVATE');
+  assert.equal(commandStill.payload.public_consent, false);
+  assert.equal(commandStill.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.object_key), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+});
+
 test('recorded artisan recognition is read after the recognition POST', async () => {
   const {env} = await fixture();
   const recognitionTotal = async () => Number((await env.DB.prepare(

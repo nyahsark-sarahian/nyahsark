@@ -3464,6 +3464,27 @@ document.getElementById('independent-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('portfolio-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/portfolio/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('portfolio-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored portfolio item read. The item, participant, title, and file key stay hidden. No file was uploaded.'
+        : (payload?.error || 'The stored portfolio item could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('portfolio-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

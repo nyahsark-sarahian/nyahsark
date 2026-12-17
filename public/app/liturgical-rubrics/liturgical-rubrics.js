@@ -219,6 +219,27 @@ document.getElementById('search-form')?.addEventListener('submit', async (event)
   paintSurface(panel, 'ready', items.map((item) => item.title).join('; ') + '. Jurisdiction is never chosen silently.');
 });
 
+document.getElementById('applicability-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const applicabilityRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/applicability/command?request_id=${encodeURIComponent(applicabilityRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('run-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Applicability command read. The date stays hidden. Jurisdiction is never chosen silently. A later confirmation does not change this command.'
+        : (payload?.error || 'The applicability command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('applicability-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -454,6 +454,7 @@
 | Homily packet command read | Homily packet command read | LOCAL_TESTED |
 | Liturgy norm command read | Liturgy norm command read | LOCAL_TESTED |
 | Liturgy passage command read | Liturgy passage command read | LOCAL_TESTED |
+| Liturgy applicability command read | Liturgy applicability command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

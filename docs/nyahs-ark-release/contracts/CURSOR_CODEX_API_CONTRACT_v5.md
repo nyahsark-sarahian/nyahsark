@@ -448,6 +448,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Evangelization referral command read | `GET /api/app/evangelization/referrals/command?request_id=` | LOCAL_TESTED |
 | Vocation path command read | `GET /api/app/vocation-resources/paths/command?request_id=` | LOCAL_TESTED |
 | Vocation community command read | `GET /api/app/vocation-resources/communities/command?request_id=` | LOCAL_TESTED |
+| Vocation director command read | `GET /api/app/vocation-resources/directors/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

@@ -91,6 +91,13 @@
       <label>Contact channel <input name="contact_channel" type="text" required minlength="1" maxlength="160" value="IN_APP vocation office"></label>
       <button class="button" type="submit">Register director</button>
     </form>
+    <form id="director-command-read-form" class="panel">
+      <label>Director request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read director command</button>
+      <p class="form-note">The contact channel stays hidden. The verified community command stays a community.</p>
+    </form>
     <form id="inquiry-form" class="panel" hidden>
       <h2>Submit a consented inquiry</h2>
       <p>Outcomes are never promised. This is not emergency dispatch.</p>

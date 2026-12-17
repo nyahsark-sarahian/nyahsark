@@ -46415,6 +46415,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalEntryAfterCommunity.payload.action, 'CREATE_ENCRYPTED_ENTRY');
   assert.equal(journalEntryAfterCommunity.payload.status, 'ACTIVE');
   assert.equal(journalEntryAfterCommunity.payload.sealed, false);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-voc-dir-000000002',
+      community_id: vocationCommunityHttp.payload.community_id,
+      public_slug: 'unverified-director-http',
+      display_name: 'Unverified director',
+      contact_channel: 'IN_APP vocation office',
+      verified: false
+    }
+  })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-dir-000000002').first()).n, 0);
   const vocationDirectorHttp = await call(env, '/api/app/vocation-resources/directors', {
     method: 'POST',
     token: ownerToken,
@@ -46442,6 +46457,10 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(vocationDirectorReplay.response.status, 200);
+  assert.equal(vocationDirectorReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-dir-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/vocation-resources/director?director_id=${vocationDirectorHttp.payload.director_id}`,
@@ -46460,6 +46479,91 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       verified: true
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-dir-000000003').first()).n, 0);
+  const vocationDirectorStored = await env.DB.prepare(
+    'SELECT action, result_json FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-dir-000000001').first();
+  const vocationDirectorPrior = JSON.parse(vocationDirectorStored.result_json);
+  assert.equal(vocationDirectorStored.action, 'REGISTER_DIRECTOR');
+  assert.equal(vocationDirectorPrior.status, 'ACTIVE');
+  assert.equal(vocationDirectorPrior.verified, true);
+  assert.equal(vocationDirectorPrior.public_slug, 'vocation-director-http');
+  assert.equal(vocationDirectorPrior.display_name, 'Vocation director');
+  assert.equal(vocationDirectorPrior.contact_channel, 'IN_APP vocation office');
+  assert.equal(vocationDirectorPrior.director_id, vocationDirectorHttp.payload.director_id);
+  assert.equal(vocationDirectorPrior.community_id, vocationCommunityHttp.payload.community_id);
+  assert.equal(typeof vocationDirectorPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-com-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-dir-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-dir-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-voc-dir-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors?request_id=http-voc-dir-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/director?request_id=http-voc-dir-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readVocationDirectorCommand = await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001', {token: ownerToken});
+  assert.equal(readVocationDirectorCommand.response.status, 200);
+  assert.equal(readVocationDirectorCommand.payload.found, true);
+  assert.equal(readVocationDirectorCommand.payload.action, 'REGISTER_DIRECTOR');
+  assert.equal(readVocationDirectorCommand.payload.status, 'ACTIVE');
+  assert.equal(readVocationDirectorCommand.payload.verified, true);
+  assert.equal(readVocationDirectorCommand.payload.public_slug, 'vocation-director-http');
+  assert.equal(readVocationDirectorCommand.payload.display_name, 'Vocation director');
+  assert.equal(readVocationDirectorCommand.payload.live_email, false);
+  assert.equal(readVocationDirectorCommand.payload.emergency_dispatch, false);
+  assert.equal(readVocationDirectorCommand.payload.suitability_recommendation, false);
+  assert.equal(readVocationDirectorCommand.payload.promise_made, false);
+  assert.equal(readVocationDirectorCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readVocationDirectorCommand.payload.contact_channel, undefined);
+  assert.equal(readVocationDirectorCommand.payload.director_id, undefined);
+  assert.equal(readVocationDirectorCommand.payload.community_id, undefined);
+  assert.equal(readVocationDirectorCommand.payload.content_hash, undefined);
+  assert.equal(readVocationDirectorCommand.payload.verification_status, undefined);
+  assert.equal(readVocationDirectorCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenVocationDirector = JSON.stringify(readVocationDirectorCommand.payload);
+  assert.equal(hiddenVocationDirector.includes(vocationDirectorPrior.director_id), false);
+  assert.equal(hiddenVocationDirector.includes(vocationDirectorPrior.community_id), false);
+  assert.equal(hiddenVocationDirector.includes(vocationDirectorPrior.content_hash), false);
+  assert.equal(hiddenVocationDirector.includes('IN_APP'), false);
+  assert.equal(hiddenVocationDirector.includes('vocation office'), false);
+  assert.equal(hiddenVocationDirector.includes('REGISTER_COMMUNITY'), false);
+  assert.equal(hiddenVocationDirector.includes('Education sisters'), false);
+  assert.equal(hiddenVocationDirector.includes('Ages 21-40'), false);
+  assert.equal(hiddenVocationDirector.includes('PUBLISH_VOCATION_PATH'), false);
+  assert.equal(hiddenVocationDirector.includes('2026-02'), false);
+  assert.equal(hiddenVocationDirector.includes('APPROVED'), false);
+  assert.equal(hiddenVocationDirector.includes('VERIFIED'), false);
+  assert.equal(hiddenVocationDirector.includes('CATALOG_APPROVED'), false);
+  assert.equal(readVocationDirectorCommand.payload.status === 'APPROVED', false);
+  assert.equal(readVocationDirectorCommand.payload.verified === false, false);
+  const vocationDirectorAfterReplay = await call(env, '/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(vocationDirectorAfterReplay.payload), JSON.stringify(readVocationDirectorCommand.payload));
+  const vocationCommunityAfterDirector = await call(env, '/api/app/vocation-resources/communities/command?request_id=http-voc-com-000000001', {token: ownerToken});
+  assert.equal(vocationCommunityAfterDirector.payload.action, 'REGISTER_COMMUNITY');
+  assert.equal(vocationCommunityAfterDirector.payload.status, 'ACTIVE');
+  assert.equal(vocationCommunityAfterDirector.payload.verification_status, 'VERIFIED');
+  assert.equal(JSON.stringify(vocationCommunityAfterDirector.payload).includes('Ages 21-40'), false);
+  assert.equal(JSON.stringify(vocationCommunityAfterDirector.payload).includes('visit calendar'), false);
+  const vocationPathAfterDirector = await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: ownerToken});
+  assert.equal(vocationPathAfterDirector.payload.action, 'PUBLISH_VOCATION_PATH');
+  assert.equal(vocationPathAfterDirector.payload.status, 'APPROVED');
+  assert.equal(vocationPathAfterDirector.payload.human_reviewed, true);
+  assert.equal(vocationPathAfterDirector.payload.suitability_recommendation, false);
+  assert.equal(JSON.stringify(vocationPathAfterDirector.payload).includes('2026-02'), false);
+  assert.equal(JSON.stringify(vocationPathAfterDirector.payload).includes('CATALOG_APPROVED'), false);
   assert.equal((await call(env, '/api/app/vocation-resources/inquiries', {
     method: 'POST',
     token: buyer.token,

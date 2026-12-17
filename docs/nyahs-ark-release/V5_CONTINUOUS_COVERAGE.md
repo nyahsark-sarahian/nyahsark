@@ -479,6 +479,7 @@
 | Evangelization referral command read | Evangelization referral command read | LOCAL_TESTED |
 | Vocation path command read | Vocation path command read | LOCAL_TESTED |
 | Vocation community command read | Vocation community command read | LOCAL_TESTED |
+| Vocation director command read | Vocation director command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

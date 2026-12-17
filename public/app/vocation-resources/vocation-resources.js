@@ -179,6 +179,27 @@ document.getElementById('community-form')?.addEventListener('submit', async (eve
   'community_id');
 });
 
+document.getElementById('director-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const directorRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vocation-resources/directors/command?request_id=${encodeURIComponent(directorRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('director-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Director command read. The contact channel stays hidden. The verified community command stays a community.'
+        : (payload?.error || 'The director command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('director-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

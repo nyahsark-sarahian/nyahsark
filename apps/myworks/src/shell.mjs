@@ -1796,6 +1796,9 @@ export function createMyWorksShell({
         if (archived.media_ref && selectedArchive?.media_ref && selectedArchive.media_ref !== archived.media_ref) {
           throw new Error('MyWorks app refused a published archive.');
         }
+        if (archived.subject_tags != null && selectedArchive?.subject_tags != null && JSON.stringify(selectedArchive.subject_tags) !== JSON.stringify(archived.subject_tags)) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         if (value && selectedArchive?.testimony_id && selectedArchive.testimony_id !== value) {
           throw new Error('MyWorks app refused a published archive.');
         }

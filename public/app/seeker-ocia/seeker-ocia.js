@@ -158,6 +158,27 @@ async function loadOcia() {
   if (query.get('inquiry_id')) await showInquiry(query.get('inquiry_id'));
 }
 
+document.getElementById('ocia-topic-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ocia/topics/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('topic-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored formation topic read. The topic, slug, title, and summary stay hidden. An account is not required. Faith was not inferred. No file was uploaded.'
+        : (payload?.error || 'The stored formation topic could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('topic-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

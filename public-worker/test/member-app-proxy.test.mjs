@@ -1669,6 +1669,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(healthcare, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(healthcare), false);
   assert.match(ocia, /\/api\/app\/ocia\/topics/);
+  assert.match(ocia, /ocia-topic-recorded-read-form/);
   assert.match(ocia, /topic-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/topic/);
   assert.match(ocia, /\/api\/app\/ocia\/programs/);
@@ -6753,6 +6754,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const ociaTopics = await proxyPublicRequest(request('/api/app/ocia/topics'), env);
   assert.equal(ociaTopics.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/ocia/topics?request_id=http-ocia-top-00000001'), env)).status, 404);
+  const ociaTopicRecord = await proxyPublicRequest(
+    request('/api/app/ocia/topics/recorded?request_id=otop-art-http1'),
+    env
+  );
+  assert.equal(ociaTopicRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/topics/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=otop-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/topics/recorded?request_id=otop-art-http1&foo=1'), env)).status, 404);
   const ociaTopicCommand = await proxyPublicRequest(
     request('/api/app/ocia/topics/command?request_id=http-ocia-top-00000001'),
     env

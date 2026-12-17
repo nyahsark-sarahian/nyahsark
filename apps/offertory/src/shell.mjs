@@ -627,6 +627,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.idempotent != null && listedPlan?.idempotent != null && listedPlan.idempotent !== expected.idempotent) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.action && listedPlan?.action && listedPlan.action !== expected.action) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -684,6 +687,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.idempotent != null && selectedPlan?.idempotent != null && selectedPlan.idempotent !== expected.idempotent) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.action && selectedPlan?.action && selectedPlan.action !== expected.action) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -2261,7 +2267,7 @@ export function createOffertoryShell({client, session} = {}) {
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
-        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day, planStatus: changed.status, effectiveFrom: changed.effective_from, lastPaymentStatus: changed.last_payment_status, contentHash: changed.content_hash, timezone: changed.timezone, policyVersion: changed.policy_version, dstObserved: changed.dst_observed, monthEndAdjusted: changed.month_end_adjusted, idempotent: changed.idempotent});
+        await refreshPlanList(plan.plan_id, 'Plan amount changed. Nothing was charged.', 'OPEN', {amountCents, version: changed.version, parishId: changed.parish_id, donorSubject: changed.donor_subject, fundId: changed.fund_id, cadence: changed.cadence, nextDueDate: changed.next_due_date, weekday: changed.weekday, monthDay: changed.month_day, planStatus: changed.status, effectiveFrom: changed.effective_from, lastPaymentStatus: changed.last_payment_status, contentHash: changed.content_hash, timezone: changed.timezone, policyVersion: changed.policy_version, dstObserved: changed.dst_observed, monthEndAdjusted: changed.month_end_adjusted, idempotent: changed.idempotent, action: changed.action});
       });
     },
     async changePlanSchedule(planId, expectedVersion, monthDay, effectiveFrom = '2026-12-15') {

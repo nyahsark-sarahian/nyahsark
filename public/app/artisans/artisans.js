@@ -722,6 +722,27 @@ async function openSkillsProgram(programId) {
   );
 }
 
+document.getElementById('skills-enrollment-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/skills/enrollments/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('skills-enrollment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored skills enrollment read. The enrollment, program, and participant stay hidden.'
+        : (payload?.error || 'The stored skills enrollment could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('skills-enrollment-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

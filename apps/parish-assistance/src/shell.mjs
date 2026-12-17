@@ -1641,6 +1641,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           if (cancelled.version != null && listedCancellation?.version != null && Number(listedCancellation.version) !== Number(cancelled.version)) {
             throw new Error('Parish assistance app refused live email.');
           }
+          if (cancelled.timezone && listedCancellation?.timezone && listedCancellation.timezone !== cancelled.timezone) {
+            throw new Error('Parish assistance app refused live email.');
+          }
         }
         appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CANCELLED');
         if (appointment?.appointment_id && appointment.appointment_id !== appointmentId) {

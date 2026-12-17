@@ -1180,6 +1180,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Save instruction pack/);
   assert.match(artisan, /instruction-history/);
   assert.match(artisan, /instruction-list/);
+  assert.match(artisan, /instruction-step-recorded-read-form/);
   assert.match(artisan, /instruction-recorded-read-form/);
   assert.match(artisan, /instruction-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/instructions/);
@@ -3511,6 +3512,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(assessmentsPost.status, 200);
   const instructions = await proxyPublicRequest(request('/api/app/artisan/instructions'), env);
   assert.equal(instructions.status, 200);
+  const artisanInstructionStepRecord = await proxyPublicRequest(
+    request('/api/app/artisan/instructions/steps/recorded?request_id=ist-art-http01'),
+    env
+  );
+  assert.equal(artisanInstructionStepRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/instructions/steps/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ist-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/instructions/steps/recorded?request_id=ist-art-http01&foo=1'), env)).status, 404);
   const artisanInstructionRecord = await proxyPublicRequest(
     request('/api/app/artisan/instructions/recorded?request_id=ipk-art-http01'),
     env

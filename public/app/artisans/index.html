@@ -695,6 +695,14 @@
       <h2>Instruction pack list</h2>
       <p id="instruction-list-copy" data-surface-copy>No instruction packs are listed yet.</p>
     </section>
+    <form id="instruction-step-recorded-read-form" class="panel">
+      <h2>Read a stored instruction step</h2>
+      <p>Owner only. Reads the stored first step. The step text stays hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored step</button>
+    </form>
     <form id="instruction-recorded-read-form" class="panel">
       <h2>Read a stored instruction pack</h2>
       <p>Owner only. Reads the stored draft pack. The pack, title, and steps stay hidden.</p>

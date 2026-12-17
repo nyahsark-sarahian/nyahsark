@@ -1442,6 +1442,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/ability',
   '/api/app/artisan/instructions',
   '/api/app/artisan/instructions/recorded',
+  '/api/app/artisan/instructions/steps/recorded',
   '/api/app/artisan/instruction',
   '/api/app/artisan/assessments/submit',
   '/api/app/artisan/assessments/submit/command',
@@ -2485,6 +2486,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/ability',
   '/api/app/artisan/instructions',
   '/api/app/artisan/instructions/recorded',
+  '/api/app/artisan/instructions/steps/recorded',
   '/api/app/artisan/instruction',
   '/api/app/artisan/instructions/publish/command',
   '/api/app/artisan/skills/programs',
@@ -21279,6 +21281,51 @@ async function dispatchMember(request, env, url) {
       assessmentId: body.assessment_id
     });
     return publicJson(result, 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/instructions/steps/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT s.step_number
+       FROM artisan_assignment_instruction_steps s
+       JOIN artisan_assignment_instruction_packs p ON p.id=s.pack_id
+       JOIN artisan_assignment_instruction_commands c
+         ON c.action='CREATE_PACK'
+        AND c.request_id=?
+        AND c.pack_id=p.id
+       WHERE s.step_number=1
+         AND s.visual_hint=''`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || Number(rows[0].step_number) !== 1) {
+      throw new HttpError(404, 'Instruction step not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      step_number: 1,
+      visual_hint_present: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/instructions/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

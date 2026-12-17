@@ -762,6 +762,206 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan instruction step is read after the pack POST', async () => {
+  const {env} = await fixture();
+  const stepTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_assignment_instruction_steps`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ist-boot-00001', handle: 'ist-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ist-login-0001', handle: 'ist-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ist-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ist-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const offer = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ist-asg-000001',
+      participant_id: profile.payload.participant_id,
+      title: 'Sandbox assignment',
+      summary: 'Sandbox note'
+    }
+  });
+  assert.equal(offer.response.status, 201);
+  const body = {
+    request_id: 'ist-art-http01',
+    assignment_id: offer.payload.assignment_id,
+    format: 'STEPPED',
+    title: 'Sandbox instructions',
+    steps: [{body: 'Sandbox step'}]
+  };
+  const hebrew = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ist-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await stepTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ist-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await stepTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ist-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await stepTotal(), 0);
+  const emptySteps = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ist-step-00001', steps: []}
+  });
+  assert.equal(emptySteps.response.status, 400);
+  assert.equal(await stepTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ist-miss-00001', assignment_id: 'ist-asg-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await stepTotal(), 0);
+  const created = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await stepTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await stepTotal(), 1);
+  const changedStep = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, steps: [{body: 'Changed step'}]}
+  });
+  assert.equal(changedStep.response.status, 409);
+  assert.equal(await stepTotal(), 1);
+  const second = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ist-art-http02'}
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await stepTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ist-buyer-0001', handle: 'ist-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ist-blogin-001', handle: 'ist-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ist-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/instructions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'ist-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await stepTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/instructions/steps/recorded?request_id=ist-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/instructions/steps/recorded?request_id=ist-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/instructions/steps/recorded?request_id=ist-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/instructions/steps/recorded?request_id=ist-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/instructions/steps/recorded?request_id=ist-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.step_number, 1);
+  assert.equal(read.payload.visual_hint_present, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'ist-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, pack_id, body, visual_hint, step_number FROM artisan_assignment_instruction_steps`
+  ).first();
+  const pack = await env.DB.prepare(
+    `SELECT id, title FROM artisan_assignment_instruction_packs`
+  ).first();
+  assert.equal(stored.step_number, 1);
+  assert.equal(stored.body, 'Sandbox step');
+  assert.equal(stored.visual_hint, '');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.pack_id), false);
+  assert.equal(text.includes(stored.body), false);
+  assert.equal(text.includes(pack.title), false);
+  assert.equal(text.includes('artisan-istep-'), false);
+  assert.equal(text.includes('artisan-ipack-'), false);
+  assert.equal(text.includes('artisan-asg-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/instructions?request_id=ist-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'DRAFT');
+  assert.equal(commandStill.payload.format, 'STEPPED');
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.body), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(pack.title), false);
+});
+
 test('recorded artisan instruction pack is read after the pack POST', async () => {
   const {env} = await fixture();
   const packTotal = async () => Number((await env.DB.prepare(

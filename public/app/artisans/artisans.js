@@ -239,6 +239,27 @@ document.getElementById('artisan-profile-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('instruction-step-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/instructions/steps/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('instruction-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored instruction step read. The step text stays hidden.'
+        : (payload?.error || 'The stored instruction step could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('instruction-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

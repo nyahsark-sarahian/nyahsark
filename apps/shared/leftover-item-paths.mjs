@@ -809,6 +809,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/tribunal/events/recorded',
   '/api/app/tribunal/grant',
   '/api/app/tribunal/grants/command',
+  '/api/app/tribunal/grants/recorded',
   '/api/app/vault',
   '/api/app/vault/approval',
   '/api/app/vault/approvals/command',

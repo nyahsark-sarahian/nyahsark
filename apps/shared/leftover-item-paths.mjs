@@ -582,6 +582,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/privacy/preferences/command',
   '/api/app/privacy/preferences/revoke/command',
   '/api/app/rosary/prayer-session',
+  '/api/app/rosary/prayer-sessions/command',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/custodians/command',
   '/api/app/sacramental-records/request',

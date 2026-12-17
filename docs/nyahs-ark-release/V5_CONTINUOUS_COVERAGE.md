@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Adapted resource read | Adapted resource read | LOCAL_TESTED |
 | Accessibility profile read | Accessibility profile read | LOCAL_TESTED |
 | Ministry profile read | Ministry profile read | LOCAL_TESTED |
 | Assistance triage request read | Assistance triage request read | LOCAL_TESTED |

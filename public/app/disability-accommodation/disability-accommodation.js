@@ -393,6 +393,27 @@ document.getElementById('appeal-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('accommodate-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/disability-accommodation/resources/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored adapted resource read. The resource, slug, and title stay hidden. Rights stay cleared. A diagnosis is not captured.'
+        : (payload?.error || 'The stored adapted resource could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

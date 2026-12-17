@@ -762,6 +762,181 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded adapted resource is read after the resource POST', async () => {
+  const {env} = await fixture();
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM disability_adapted_resources`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ares-boot-0001', handle: 'ares-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ares-login-001', handle: 'ares-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ares-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'ares-art-http1',
+    public_slug: 'sandbox-resource',
+    title: 'Sandbox resource',
+    topic_label: 'Sandbox topic',
+    format_label: 'Sandbox format',
+    accessibility_metadata: 'Sandbox access',
+    version_label: 'v1',
+    rights_status: 'CLEARED'
+  };
+  const hebrew = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const photo = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const rights = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-rts-00001', rights_status: 'RESTRICTED'}
+  });
+  assert.equal(rights.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const slug = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-slg-00001', public_slug: 'Bad-Slug'}
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const blankTitle = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-ttl-00001', title: ''}
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ares-buyer-001', handle: 'ares-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ares-blogin-001', handle: 'ares-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ares-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'ares-buyer-002', public_slug: 'buyer-resource'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const created = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await resourceTotal(), 1);
+  const replay = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await resourceTotal(), 1);
+  const changedTitle = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed resource'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const sameSlug = await call(env, '/api/app/disability-accommodation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ares-slg-00002', title: 'Second resource'}
+  });
+  assert.equal(sameSlug.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/disability-accommodation/resources/recorded?request_id=ares-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/disability-accommodation/resources/recorded?request_id=ares-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/disability-accommodation/resources/recorded?request_id=ares-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/disability-accommodation/resources/recorded?request_id=ares-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.rights_status, 'CLEARED');
+  assert.equal(read.payload.diagnosis_captured, false);
+  assert.equal(read.payload.ai_decision, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('acc-res-'), false);
+  assert.equal(hidden.includes('sandbox-resource'), false);
+  assert.equal(hidden.includes('Sandbox resource'), false);
+  assert.equal(hidden.includes('Sandbox topic'), false);
+  assert.equal(hidden.includes('Sandbox format'), false);
+  assert.equal(hidden.includes('Sandbox access'), false);
+  const command = await call(env, '/api/app/disability-accommodation/resources/command?request_id=ares-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.rights_status, 'CLEARED');
+  assert.equal(command.payload.diagnosis_captured, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox resource'), false);
+});
+
 test('recorded accessibility profile is read after the profile POST', async () => {
   const {env} = await fixture();
   const profileTotal = async () => Number((await env.DB.prepare(

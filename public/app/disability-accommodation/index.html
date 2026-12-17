@@ -178,6 +178,14 @@
       </label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="accommodate-resource-recorded-read-form" class="panel">
+      <h2>Read a stored adapted resource</h2>
+      <p>Owner only. Reads the stored published resource. The resource, slug, and title stay hidden. Rights stay cleared. A diagnosis is not captured.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored resource</button>
+    </form>
     <form id="resource-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

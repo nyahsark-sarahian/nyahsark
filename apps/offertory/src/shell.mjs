@@ -2274,9 +2274,15 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async clearHomeParish() {
       return run(async () => {
-        await client.clearHomeParish({requestId: newRequestId('ofr')});
+        const cleared = await client.clearHomeParish({requestId: newRequestId('ofr')});
         homeParish = rejectPublicHomeParish(await client.getHomeParish());
+        if (cleared?.account_subject && homeParish?.account_subject && homeParish.account_subject !== cleared.account_subject) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         const saved = await client.listSavedParishes();
+        if (cleared?.account_subject && saved?.account_subject && saved.account_subject !== cleared.account_subject) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         route = 'saved';
         phase = savedParishes.length ? 'success' : 'empty';

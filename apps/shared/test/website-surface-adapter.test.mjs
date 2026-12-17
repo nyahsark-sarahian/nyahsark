@@ -2195,6 +2195,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/myworks/volunteer-signups/command',
     '/api/app/myworks/volunteer-signup/cancel/command',
     '/api/app/rosary/prayer-sessions/command',
+    '/api/app/parish-assistance/requests/command',
     '/api/app/ops-health/calibration',
     '/api/app/orders/ai-assist/capabilities',
     '/api/app/orders/ai-budget',

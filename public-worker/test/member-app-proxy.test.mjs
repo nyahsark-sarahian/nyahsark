@@ -2170,6 +2170,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(languagePreservePages, /language-resource-recorded-read-form/);
   assert.match(languagePreservePages, /resource-command-read-form/);
   assert.match(languagePreservePages, /publication-command-read-form/);
+  assert.match(languagePreservePages, /language-contribution-recorded-read-form/);
   assert.match(languagePreservePages, /contribution-command-read-form/);
   assert.match(languagePreservePages, /review-command-read-form/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resources/);
@@ -9651,6 +9652,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/reviews/command?request_id=http-lan-rev-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/reviews/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/reviews?request_id=http-lan-rev-000000001'), env)).status, 404);
+  const languageContributionRecord = await proxyPublicRequest(
+    request('/api/app/language-preservation/contributions/recorded?request_id=lctr-art-http1'),
+    env
+  );
+  assert.equal(languageContributionRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/contributions/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=lctr-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/contributions/recorded?request_id=lctr-art-http1&foo=1'), env)).status, 404);
   const languageContributionCommand = await proxyPublicRequest(request('/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001'), env);
   assert.equal(languageContributionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/contributions/command');

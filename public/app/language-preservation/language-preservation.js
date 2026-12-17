@@ -200,6 +200,27 @@ document.getElementById('publication-form')?.addEventListener('submit', async (e
   'publication_id');
 });
 
+document.getElementById('language-contribution-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/language-preservation/contributions/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('contribution-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored language contribution read. Consent stays recorded. The contribution, summary, and provenance stay hidden.'
+        : (payload?.error || 'The stored language contribution could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('contribution-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

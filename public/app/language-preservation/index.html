@@ -90,6 +90,14 @@
       <label>Desired access <input name="desired_access_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Submit contribution</button>
     </form>
+    <form id="language-contribution-recorded-read-form" class="panel">
+      <h2>Read a stored language contribution</h2>
+      <p>Owner only. Reads the stored submitted contribution. Consent stays recorded. The contribution, summary, and provenance stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored contribution</button>
+    </form>
     <form id="contribution-command-read-form" class="panel">
       <label>Contribution request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

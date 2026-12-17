@@ -1627,6 +1627,7 @@ function publicRoute(pathname, method) {
       '/api/app/language-preservation/publication': ['GET'],
       '/api/app/language-preservation/contributions': ['GET', 'POST'],
       '/api/app/language-preservation/contributions/command': ['GET'],
+      '/api/app/language-preservation/contributions/recorded': ['GET'],
       '/api/app/language-preservation/contribution': ['GET'],
       '/api/app/language-preservation/reviews': ['GET', 'POST'],
       '/api/app/language-preservation/reviews/command': ['GET'],
@@ -3201,6 +3202,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/language-preservation/reviews/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/language-preservation/contributions/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

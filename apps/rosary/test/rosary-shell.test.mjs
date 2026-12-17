@@ -8143,6 +8143,64 @@ test('Rosary bead advance refuses a skipped content version', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary bead advance reload refuses a different account', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', account_id: 'rosary-acc-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', account_id: 'rosary-acc-bbbbbbbb', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 1, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      },
+      async advancePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', account_id: 'rosary-acc-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 1, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.advanceBead();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary bead advance reload allows an omitted account', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 1, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      },
+      async advancePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', account_id: 'rosary-acc-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 1, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 2};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.advanceBead();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Bead 1/);
+  assert.equal(reads, 2);
+});
+
 test('Rosary bead advance reload refuses a skipped content version', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

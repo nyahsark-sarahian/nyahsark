@@ -761,6 +761,175 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded sign-out audit is read after the session DELETE', async () => {
+  const {env} = await fixture();
+  const signOutAuditCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_audit_events WHERE request_id=? AND action='SIGN_OUT'`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'audit-out-boot-00001', handle: 'audit-out-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-out-login-0001', handle: 'audit-out-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-out-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-out-buyer-0001',
+      handle: 'audit-out-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-out-blogin-001', handle: 'audit-out-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'audit-out-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const hebrew = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'audit-out-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await signOutAuditCount('audit-out-hebrew-01'), 0);
+  const yiddish = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'audit-out-yiddish-1', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await signOutAuditCount('audit-out-yiddish-1'), 0);
+  const photo = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'audit-out-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await signOutAuditCount('audit-out-photo-001'), 0);
+  const signedOut = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'audit-out-http-00001'}
+  });
+  assert.equal(signedOut.response.status, 200);
+  assert.equal(await signOutAuditCount('audit-out-http-00001'), 1);
+  const again = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'audit-out-http-00001'}
+  });
+  assert.equal(again.response.status, 409);
+  assert.equal(await signOutAuditCount('audit-out-http-00001'), 1);
+  const revokedRead = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(revokedRead.response.status, 401);
+  const buyerRead = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-http-00001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const secondLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-out-login-0002', handle: 'audit-out-owner', password: 'CorrectHorseBattery-9'}
+  });
+  assert.equal(secondLogin.response.status, 201);
+  const missing = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-absent-01', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const extra = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-http-00001&foo=1', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-http-00001&payment_executed=true', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-http-00001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.action, 'SIGN_OUT');
+  assert.equal(read.payload.revoked, true);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('session_id'), false);
+  assert.equal(text.includes(login.payload.token), false);
+  assert.equal(text.includes('audit-out-owner'), false);
+  assert.equal(text.includes('CorrectHorseBattery'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const signInAudit = await call(env, '/api/app/session/sign-in/audit?request_id=audit-out-login-0001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signInAudit.response.status, 200);
+  assert.equal(signInAudit.payload.action, 'SIGN_IN');
+  const passwordAudit = await call(env, '/api/app/password-change/audit?request_id=audit-out-pw-0000001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(passwordAudit.response.status, 200);
+  assert.equal(passwordAudit.payload.action, 'PASSWORD_CHANGE');
+  const passwordOnSignOut = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-pw-0000001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(passwordOnSignOut.response.status, 404);
+  const signOutStill = await call(env, '/api/app/session/sign-out/command?request_id=audit-out-http-00001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signOutStill.response.status, 200);
+  assert.equal(signOutStill.payload.action, 'SIGN_OUT');
+  assert.equal(JSON.stringify(signOutStill.payload).includes('session_id'), false);
+  const later = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: secondLogin.payload.token,
+    body: {request_id: 'audit-out-later-0001'}
+  });
+  assert.equal(later.response.status, 200);
+  assert.equal(await signOutAuditCount('audit-out-later-0001'), 1);
+  assert.equal(await signOutAuditCount('audit-out-http-00001'), 1);
+  const thirdLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-out-login-0003', handle: 'audit-out-owner', password: 'CorrectHorseBattery-9'}
+  });
+  assert.equal(thirdLogin.response.status, 201);
+  const still = await call(env, '/api/app/session/sign-out/audit?request_id=audit-out-http-00001', {
+    token: thirdLogin.payload.token
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.action, 'SIGN_OUT');
+  assert.equal(still.payload.revoked, true);
+});
+
 test('recorded password change audit is read after the password POST', async () => {
   const {env} = await fixture();
   const passwordAuditCount = async (requestId) => Number((await env.DB.prepare(

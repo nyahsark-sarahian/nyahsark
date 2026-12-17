@@ -97,6 +97,16 @@
       <p id="sign-out-command-status" role="status"></p>
     </form>
 
+    <form id="sign-out-audit-command-read-form" class="catalog-filters" dir="ltr">
+      <h2>Read a sign-out audit</h2>
+      <p>Owner only. Reads a recorded sign-out audit. The session stays hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button type="submit" class="button">Read sign-out audit</button>
+      <p id="sign-out-audit-command-status" role="status"></p>
+    </form>
+
     <form id="password-command-read-form" class="catalog-filters" dir="ltr">
       <h2>Read a password change</h2>
       <p>Owner only. Reads a password change that was already recorded. The account and the password stay hidden.</p>

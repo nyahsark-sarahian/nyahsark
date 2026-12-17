@@ -417,6 +417,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(memberCommand, /\/api\/app\/members\/command\?request_id=/);
   assert.match(html, /id="sign-out-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/session\/sign-out\/command\?request_id=/);
+  assert.match(html, /id="sign-out-audit-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/session\/sign-out\/audit\?request_id=/);
   assert.match(html, /id="password-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/password-change\/command\?request_id=/);
   assert.match(html, /id="password-audit-command-read-form"/);
@@ -2753,6 +2755,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/session/sign-out/command');
   assert.equal(new URL(observed.url).search, '?request_id=member-http-signout-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/session/sign-out/command?request_id=member-http-signout-0001&foo=1'), env)).status, 404);
+  const signOutAuditCommand = await proxyPublicRequest(request('/api/app/session/sign-out/audit?request_id=audit-out-http-00001'), env);
+  assert.equal(signOutAuditCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/session/sign-out/audit');
+  assert.equal(new URL(observed.url).search, '?request_id=audit-out-http-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/session/sign-out/audit?request_id=audit-out-http-00001&foo=1'), env)).status, 404);
   const passwordCommand = await proxyPublicRequest(request('/api/app/password-change/command?request_id=member-http-pw-0000001'), env);
   assert.equal(passwordCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/password-change/command');

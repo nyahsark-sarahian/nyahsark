@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Literacy course read | Literacy course read | LOCAL_TESTED |
 | Ecumenical source read | Ecumenical source read | LOCAL_TESTED |
 | Ecumenical project read | Ecumenical project read | LOCAL_TESTED |
 | Financial anomaly read | Financial anomaly read | LOCAL_TESTED |

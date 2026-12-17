@@ -148,6 +148,27 @@ async function loadLiteracy() {
   await loadAttempts();
 }
 
+document.getElementById('literacy-course-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ai-literacy/courses/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('course-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored literacy course read. The course, slug, and title stay hidden. The course does not grade itself.'
+        : (payload?.error || 'The stored literacy course could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('course-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

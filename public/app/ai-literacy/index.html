@@ -47,6 +47,14 @@
       </label>
       <button class="button" type="submit">Publish course</button>
     </form>
+    <form id="literacy-course-recorded-read-form" class="panel">
+      <h2>Read a stored literacy course</h2>
+      <p>Owner only. Reads the stored published course. The course, slug, and title stay hidden. The course does not grade itself.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored course</button>
+    </form>
     <form id="course-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

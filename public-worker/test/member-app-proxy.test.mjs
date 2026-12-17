@@ -1766,6 +1766,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /\/api\/app\/ai-literacy\/exercises/);
   assert.match(literacy, /\/api\/app\/ai-literacy\/attempts/);
   assert.match(literacy, /Synthetic data only/);
+  assert.match(literacy, /literacy-course-recorded-read-form/);
   assert.match(literacy, /course-command-read-form/);
   assert.match(literacy, /lesson-command-read-form/);
   assert.match(literacy, /exercise-command-read-form/);
@@ -7357,6 +7358,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(literacyCourses.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/courses');
   assert.equal(new URL(observed.url).search, '');
+  const literacyCourseRecord = await proxyPublicRequest(
+    request('/api/app/ai-literacy/courses/recorded?request_id=lcrs-art-http1'),
+    env
+  );
+  assert.equal(literacyCourseRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/courses/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=lcrs-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/courses/recorded?request_id=lcrs-art-http1&foo=1'), env)).status, 404);
   const literacyCourseCommand = await proxyPublicRequest(request('/api/app/ai-literacy/courses/command?request_id=http-ail-crs-000000001'), env);
   assert.equal(literacyCourseCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/courses/command');

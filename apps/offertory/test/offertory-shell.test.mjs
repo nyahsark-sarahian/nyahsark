@@ -8389,6 +8389,42 @@ test('Offertory travel parish reload refuses a different directory status', asyn
   assert.equal(reads, 1);
 });
 
+test('Offertory travel parish reload refuses a different saved time', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'New York', region: 'NY', country_code: 'US', directory_status: 'DIRECTORY_VERIFIED', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: true, is_home: false, grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        return {
+          items: [{parish_id: 'parish-aaaaaaaa', is_home: false, display_name: 'Local Sandbox', city: 'New York', region: 'NY', country_code: 'US', directory_status: 'DIRECTORY_VERIFIED', created_at: 1700000000000}],
+          faith_scope: 'CATHOLIC',
+          grants_staff_access: false,
+          canonical_registration: false
+        };
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', is_home: false, display_name: 'Local Sandbox', city: 'New York', region: 'NY', country_code: 'US', directory_status: 'DIRECTORY_VERIFIED', created_at: 1700000001000, grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveTravelParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory home parish save refuses a different parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

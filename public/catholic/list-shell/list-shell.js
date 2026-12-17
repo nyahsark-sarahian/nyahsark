@@ -55,6 +55,25 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('list-shell-command-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    const readStatus = document.getElementById('list-shell-command-read-status');
+    submit.disabled = true;
+    try {
+      const request = form.elements.namedItem('request_id').value.trim();
+      const {response, payload: result} = await authorizedJson(`/api/app/catalog/list-shell/command?request_id=${encodeURIComponent(request)}`);
+      if (!requireSession(response, result)) return;
+      if (readStatus) {
+        readStatus.textContent = response.ok
+          ? 'Published shell read. The note stays hidden. Carts stay separate and no payment was taken.'
+          : (result?.error || 'The published shell could not be opened.');
+      }
+    } finally {
+      submit.disabled = false;
+    }
+  });
   document.getElementById('list-shell-withdraw-read-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

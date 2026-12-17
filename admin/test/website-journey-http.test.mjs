@@ -7049,6 +7049,30 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(shellReplay.response.status, 200);
   assert.equal(shellReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-shell-0001',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      locale_note: 'A different Catholic list shell note.'
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-shell-maker', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-yidd', storefront_key: 'YIDDISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-shell-photo', photo: 'cover.jpg'}
+  })).response.status, 400);
   const readyShell = await call(env, '/api/app/catalog/list-shell', {token: buyer.token});
   assert.equal(readyShell.response.status, 200);
   assert.equal(readyShell.payload.published, true);
@@ -7109,6 +7133,46 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   const hiddenShell = await call(env, '/api/app/catalog/list-shell', {token: buyer.token});
   assert.equal(hiddenShell.response.status, 200);
   assert.equal(hiddenShell.payload.published, false);
+  for (const requestId of ['http-shell-buyer', 'http-shell-hebr', 'http-shell-pay', 'http-shell-invent', 'http-shell-merge', 'http-shell-maker', 'http-shell-yidd', 'http-shell-photo']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM storefront_list_shell_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM storefront_list_shell_commands WHERE request_id=?'
+  ).bind('http-shell-0001').first()).n, 1);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-wd-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readPublishedShell = await call(env, '/api/app/catalog/list-shell/command?request_id=http-shell-0001', {token: ownerToken});
+  assert.equal(readPublishedShell.response.status, 200);
+  assert.equal(readPublishedShell.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readPublishedShell.payload.found, true);
+  assert.equal(readPublishedShell.payload.action, 'PUBLISH_SHELL');
+  assert.equal(readPublishedShell.payload.status, 'PUBLISHED');
+  assert.equal(readPublishedShell.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(readPublishedShell.payload.empty_catalog_allowed, true);
+  assert.equal(readPublishedShell.payload.cart_merge_forbidden, true);
+  assert.equal(readPublishedShell.payload.other_cart_preserved, true);
+  assert.equal(readPublishedShell.payload.invent_inventory_forbidden, true);
+  assert.equal(readPublishedShell.payload.proposed_copy_production_approved, false);
+  assert.equal(readPublishedShell.payload.catalog_items_invented, false);
+  assert.equal(readPublishedShell.payload.live_payment_executed, false);
+  assert.equal(readPublishedShell.payload.catalog_published, false);
+  assert.equal(readPublishedShell.payload.mark_paid, false);
+  assert.equal(JSON.stringify(readPublishedShell.payload).includes('Catholic list shell'), false);
+  assert.equal(JSON.stringify(readPublishedShell.payload).includes('locale_note'), false);
+  assert.equal(JSON.stringify(readPublishedShell.payload).includes('storefront_id'), false);
+  assert.equal(JSON.stringify(readPublishedShell.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(readPublishedShell.payload).includes('HEBREW_JEWISH'), false);
+  assert.equal(JSON.stringify(readPublishedShell.payload).includes('WITHDRAWN'), false);
   assert.equal((await call(env, '/api/app/catalog/order', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/catalog/order?storefront_key=HEBREW_JEWISH', {token: ownerToken})).response.status, 403);
   assert.equal((await call(env, '/api/app/catalog/order?foo=1', {token: ownerToken})).response.status, 404);

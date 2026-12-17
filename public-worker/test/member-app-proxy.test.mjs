@@ -654,7 +654,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(listShell, /\/api\/app\/catalog\/list-shell/);
   assert.match(listShell, /Carts stay separate/);
   assert.match(listShell, /list-shell-withdraw-form/);
+  assert.match(listShell, /list-shell-command-read-form/);
   assert.match(listShell, /list-shell-withdraw-read-form/);
+  assert.match(listShell, /\/api\/app\/catalog\/list-shell\/command\?request_id=/);
   assert.match(listShell, /\/api\/app\/catalog\/list-shell\/withdraw/);
   assert.match(orders, /\/api\/app\/orders\/shipments/);
   assert.match(orders, /Live carrier tracking is off/);
@@ -9813,6 +9815,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const shellPublishCommand = await proxyPublicRequest(request('/api/app/catalog/list-shell/command?request_id=http-shell-0001', {headers}), env);
+  assert.equal(shellPublishCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/list-shell/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-shell-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/list-shell/command?request_id=http-shell-0001&foo=1', {headers}), env)).status, 404);
   const shellWithdrawRead = await proxyPublicRequest(request('/api/app/catalog/list-shell/withdraw?request_id=http-shell-wd-0001', {headers}), env);
   assert.equal(shellWithdrawRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/catalog/list-shell/withdraw');

@@ -43,6 +43,15 @@
       <button class="button" type="submit">Withdraw shell</button>
       <p id="list-shell-withdraw-status" class="help" role="status" aria-live="polite"></p>
     </form>
+    <form id="list-shell-command-read-form" class="panel">
+      <h2>Read a published list shell</h2>
+      <p>Owner only. Reads a sandbox publish that was already recorded. The note stays hidden. No payment is taken and carts stay separate.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read published shell</button>
+      <p id="list-shell-command-read-status" class="help" role="status" aria-live="polite"></p>
+    </form>
     <form id="list-shell-withdraw-read-form" class="panel">
       <h2>Read a withdrawn list shell</h2>
       <p>Owner only. Reads a sandbox withdrawal that was already recorded. The note stays hidden. The shell stays unpublished. No payment is taken.</p>

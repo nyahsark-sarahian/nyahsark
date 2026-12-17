@@ -1354,6 +1354,7 @@ function publicRoute(pathname, method) {
       '/api/app/vocation-resources/directors/command': ['GET'],
       '/api/app/vocation-resources/director': ['GET'],
       '/api/app/vocation-resources/inquiries': ['GET', 'POST'],
+      '/api/app/vocation-resources/inquiries/command': ['GET'],
       '/api/app/vocation-resources/inquiry': ['GET'],
       '/api/app/vocation-resources/acknowledge': ['POST'],
       '/api/app/adoration-scheduler/schedules': ['GET', 'POST'],
@@ -2585,6 +2586,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vocation-resources/inquiries/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/vocation-resources/directors/command') {

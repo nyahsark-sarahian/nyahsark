@@ -106,6 +106,13 @@
       <label>Safeguarding note <textarea name="safeguarding_note" required minlength="1" maxlength="400">Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
       <button class="button" type="submit">Submit inquiry</button>
     </form>
+    <form id="inquiry-command-read-form" class="panel">
+      <label>Inquiry request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read inquiry command</button>
+      <p class="form-note">The consented summary stays hidden. A later acknowledgment does not change this command.</p>
+    </form>
     <form id="acknowledge-form" class="panel" hidden>
       <h2>Acknowledge an inquiry</h2>
       <p>Owner-only. Acknowledgment does not promise a response or admission.</p>

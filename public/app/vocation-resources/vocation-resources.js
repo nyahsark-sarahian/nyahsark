@@ -215,6 +215,27 @@ document.getElementById('director-form')?.addEventListener('submit', async (even
   'director_id');
 });
 
+document.getElementById('inquiry-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const inquiryRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vocation-resources/inquiries/command?request_id=${encodeURIComponent(inquiryRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inquiry-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Inquiry command read. The consented summary stays hidden. A later acknowledgment does not change this command.'
+        : (payload?.error || 'The inquiry command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('inquiry-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

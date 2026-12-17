@@ -1759,6 +1759,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vocationPages, /path-command-read-form/);
   assert.match(vocationPages, /community-command-read-form/);
   assert.match(vocationPages, /director-command-read-form/);
+  assert.match(vocationPages, /inquiry-command-read-form/);
   assert.match(vocationPages, /\/api\/app\/vocation-resources\/path/);
   assert.match(vocationPages, /\/api\/app\/vocation-resources\/communities/);
   assert.match(vocationPages, /\/api\/app\/vocation-resources\/directors/);
@@ -7658,6 +7659,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?resource_id=eva-res-resource-000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resource?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resources?foo=1', {method: 'POST'}), env)).status, 404);
+  const vocationInquiryCommand = await proxyPublicRequest(request('/api/app/vocation-resources/inquiries/command?request_id=http-voc-inq-000000001'), env);
+  assert.equal(vocationInquiryCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vocation-resources/inquiries/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-voc-inq-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/inquiries/command?request_id=http-voc-inq-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/inquiries/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/inquiries?request_id=http-voc-inq-000000001'), env)).status, 404);
   const vocationDirectorCommand = await proxyPublicRequest(request('/api/app/vocation-resources/directors/command?request_id=http-voc-dir-000000001'), env);
   assert.equal(vocationDirectorCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vocation-resources/directors/command');

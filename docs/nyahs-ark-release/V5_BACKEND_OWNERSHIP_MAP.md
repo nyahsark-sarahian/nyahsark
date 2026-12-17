@@ -464,6 +464,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Synodal withdrawal command read | Synodal withdrawal command read | FamilyTies HTTP 1/1 |
 | Synodal material command read | Synodal material command read | FamilyTies HTTP 1/1 |
 | Synodal progress command read | Synodal progress command read | FamilyTies HTTP 1/1 |
+| Synodal synthesis command read | Synodal synthesis command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -209,6 +209,13 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="synthesis-command-read-form" class="panel">
+      <label>Synthesis request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read synthesis command</button>
+      <p class="form-note">The synthesis, the consultation, the theme, and the narrative summaries stay hidden. The method stays on the synthesis detail. This draft is not an approval. Faith is not inferred. A later approval does not change this command.</p>
+    </form>
     <form id="approve-form" class="panel" hidden>
       <h2>Approve a synthesis</h2>
       <p>Owner-only. Explicit human approval is required.</p>

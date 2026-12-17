@@ -334,6 +334,27 @@ document.getElementById('progress-form')?.addEventListener('submit', async (even
   }, 'material-result', 'Recording progress…', 'Progress could not be recorded.', showMaterial, 'material_id');
 });
 
+document.getElementById('synthesis-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const synthesisRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/synthesis/command?request_id=${encodeURIComponent(synthesisRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('synthesis-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Synthesis command read. The narrative summaries stay hidden. The method stays on the synthesis detail. Faith is not inferred. A later approval does not change this command.'
+        : (payload?.error || 'The synthesis command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('synthesis-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

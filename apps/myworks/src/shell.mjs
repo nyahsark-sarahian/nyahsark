@@ -1411,11 +1411,17 @@ export function createMyWorksShell({
         if (created.owner_subject && listedIntention?.owner_subject && listedIntention.owner_subject !== created.owner_subject) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.privacy_scope != null && listedIntention?.privacy_scope != null && listedIntention.privacy_scope !== created.privacy_scope) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedIntention = rejectIntentionClosed(await client.getIntention(created.intention_id));
         if (created.intention_id && selectedIntention?.intention_id && selectedIntention.intention_id !== created.intention_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (created.owner_subject && selectedIntention?.owner_subject && selectedIntention.owner_subject !== created.owner_subject) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.privacy_scope != null && selectedIntention?.privacy_scope != null && selectedIntention.privacy_scope !== created.privacy_scope) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedIntention?.intention_text && selectedIntention.intention_text !== text) {

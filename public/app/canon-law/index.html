@@ -187,6 +187,13 @@
       </label>
       <button class="button" type="submit">Record flag</button>
     </form>
+    <form id="flag-command-read-form" class="panel">
+      <label>Flag request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read flag command</button>
+      <p class="form-note">The flag, the matter, the issue, and the evidence stay hidden. This open flag is not a finding and is not legal advice. A later dismissal does not change this command.</p>
+    </form>
     <form id="dispose-form" class="panel" hidden>
       <h2>Dispose a flag</h2>
       <p>Owner-only. A qualified human must accept, edit, dismiss, or escalate.</p>

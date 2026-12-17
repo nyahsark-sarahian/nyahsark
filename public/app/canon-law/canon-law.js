@@ -302,6 +302,27 @@ document.getElementById('matter-form')?.addEventListener('submit', async (event)
   }, 'flag-result', 'Opening matter…', 'The matter could not be opened.', null, 'matter_id');
 });
 
+document.getElementById('flag-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const flagRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/flags/command?request_id=${encodeURIComponent(flagRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('flag-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Flag command read. The issue stays hidden. This is not a finding and is not legal advice. A later dismissal does not change this command.'
+        : (payload?.error || 'The flag command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('flag-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

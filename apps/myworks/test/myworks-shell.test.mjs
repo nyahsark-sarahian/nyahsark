@@ -11889,6 +11889,99 @@ test('MyWorks charity save refuses a commerce checkout on the handoff list', asy
   assert.equal(reads, 0);
 });
 
+test('MyWorks intention reload refuses a different owner', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          owner_subject: 'member-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      },
+      async listIntentions() {
+        return {items: [], dispatch: false, live_email: false, faith_scope: 'CATHOLIC'};
+      },
+      async getIntention() {
+        reads += 1;
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          owner_subject: 'member-bbbbbbbb',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const saved = shell.submitIntention();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks intention reload allows an omitted owner', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          owner_subject: 'member-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      },
+      async listIntentions() {
+        return {items: [], dispatch: false, live_email: false, faith_scope: 'CATHOLIC'};
+      },
+      async getIntention() {
+        reads += 1;
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const done = await shell.submitIntention();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private intention saved/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks intention reload refuses a different intention', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

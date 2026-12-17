@@ -1343,6 +1343,9 @@ export function createMyWorksShell({
         if (created.intention_id && selectedIntention?.intention_id && selectedIntention.intention_id !== created.intention_id) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.owner_subject && selectedIntention?.owner_subject && selectedIntention.owner_subject !== created.owner_subject) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (selectedIntention?.intention_text && selectedIntention.intention_text !== text) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }

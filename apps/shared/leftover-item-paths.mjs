@@ -100,6 +100,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/artisan/benefit',
   '/api/app/artisan/benefits/referral',
   '/api/app/artisan/benefits/referrals',
+  '/api/app/artisan/benefits/referrals/recorded',
   '/api/app/artisan/earnings',
   '/api/app/artisan/earnings/approve',
   '/api/app/artisan/earnings/item',

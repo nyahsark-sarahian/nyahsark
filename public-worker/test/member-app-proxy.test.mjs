@@ -853,7 +853,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(learn, /\/api\/app\/myworks\/resources\/command\?request_id=/);
   const assistance = readFileSync(new URL('../../public/myworks/assistance/new/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/assistance/new/assistance.js', import.meta.url), 'utf8');
+  assert.match(assistance, /id="cancel-command-read-form"/);
   assert.match(assistance, /id="request-command-read-form"/);
+  assert.match(assistance, /\/api\/app\/myworks\/request\/cancel\/command\?request_id=/);
   assert.match(assistance, /\/api\/app\/myworks\/requests\/command\?request_id=/);
   assert.match(learn, /\/api\/app\/myworks\/resources/);
   assert.match(learn, /No media file is attached/);
@@ -2609,6 +2611,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources'), env)).status, 200);
+  const pastoralCancelCommand = await proxyPublicRequest(request('/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01'), env);
+  assert.equal(pastoralCancelCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/request/cancel/command');
+  assert.equal(new URL(observed.url).search, '?request_id=myworks-member-request-cancel-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&foo=1'), env)).status, 404);
   const pastoralRequestCommand = await proxyPublicRequest(request('/api/app/myworks/requests/command?request_id=myworks-member-request-create-01'), env);
   assert.equal(pastoralRequestCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/requests/command');

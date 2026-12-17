@@ -592,6 +592,96 @@ test('authenticated MyWorks assistance requests remain member-owned and human-ro
   );
   assert.equal(live.response.status, 200);
   assert.equal(live.payload.status, 'CANCELLED');
+  const second = await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-request-create-02',
+      category: 'PRIEST_ASSISTANCE',
+      summary: 'A second private request',
+      for_self: true
+    }
+  });
+  assert.equal(second.response.status, 201);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-request-cancel-01',
+      assistance_request_id: second.payload.request_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-cancel-hebr01',
+      assistance_request_id: created.payload.request_id,
+      storefront: 'HEBREW_JEWISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-cancel-yidd01',
+      assistance_request_id: created.payload.request_id,
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'myworks-member-cancel-photo1',
+      assistance_request_id: created.payload.request_id,
+      photo: 'visit.jpg'
+    }
+  })).response.status, 400);
+  for (const requestId of ['myworks-member-cancel-hebr01', 'myworks-member-cancel-yidd01', 'myworks-member-cancel-photo1']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM myworks_pastoral_request_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_pastoral_request_commands
+     WHERE request_id=? AND action='CANCEL'`
+  ).bind('myworks-member-request-cancel-01').first()).n, 1);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-create-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel?request_id=myworks-member-request-cancel-01', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&photo=1', {token: ownerToken})).response.status, 400);
+  const readCancel = await call(env, '/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01', {token: ownerToken});
+  assert.equal(readCancel.response.status, 200);
+  assert.equal(readCancel.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readCancel.payload.action, 'CANCEL');
+  assert.equal(readCancel.payload.status, 'CANCELLED');
+  assert.equal(readCancel.payload.category, 'URGENT_DISPATCH');
+  assert.equal(readCancel.payload.urgency, 'URGENT');
+  assert.equal(readCancel.payload.dispatch, false);
+  assert.equal(readCancel.payload.routing, 'HUMAN');
+  assert.equal(readCancel.payload.emergency_dispatch, false);
+  assert.equal(readCancel.payload.mark_paid, false);
+  const cancelText = JSON.stringify(readCancel.payload);
+  assert.equal(cancelText.includes('Need urgent pastoral visit guidance'), false);
+  assert.equal(cancelText.includes('911'), false);
+  assert.equal(cancelText.includes(buyer.subject), false);
+  assert.equal(cancelText.includes(created.payload.request_id), false);
+  assert.equal(cancelText.includes('summary'), false);
+  assert.equal(cancelText.includes('HEBREW_JEWISH'), false);
+  const createStill = await call(env, '/api/app/myworks/requests/command?request_id=myworks-member-request-create-01', {token: ownerToken});
+  assert.equal(createStill.payload.status, 'SUBMITTED');
+  const secondLive = await call(
+    env,
+    `/api/app/myworks/request?request_id=${encodeURIComponent(second.payload.request_id)}`,
+    {token: buyer.token}
+  );
+  assert.equal(secondLive.payload.status, 'SUBMITTED');
 });
 
 test('authenticated MyWorks prayer intentions remain private, principal-owned, and undispatched', async () => {

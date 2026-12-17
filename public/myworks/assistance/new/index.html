@@ -33,6 +33,15 @@
       <li>Urgent categories surface emergency guidance on submit</li>
       <li>Status tracking stays Catholic-scoped and auditable</li>
     </ul>
+    <form id="cancel-command-read-form" class="panel">
+      <h2>Read a recorded cancellation</h2>
+      <p>Owner only. Reads a Catholic cancellation that was already recorded. The summary and the requester stay hidden. Nothing is dispatched.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read cancellation</button>
+      <p id="cancel-command-status" role="status"></p>
+    </form>
     <form id="request-command-read-form" class="panel">
       <h2>Read a recorded request</h2>
       <p>Owner only. Reads a Catholic request that was already recorded. The summary and the requester stay hidden. Nothing is dispatched and no priest is promised.</p>

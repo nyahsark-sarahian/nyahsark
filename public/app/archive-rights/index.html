@@ -165,6 +165,13 @@
       </label>
       <button class="button" type="submit">Open request</button>
     </form>
+    <form id="permission-command-read-form" class="panel">
+      <label>Permission request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read permission command</button>
+      <p class="form-note">The permission, work, requester, intended use, territory, term, media, and audience stay hidden. This submitted request is not the disputed review and it is not the later negotiation row. The disputed review command stays disputed.</p>
+    </form>
     <section id="permission-list" class="panel" data-state="empty">
       <h2>Permission requests</h2>
       <p id="permission-list-copy" data-surface-copy>No permission requests are listed. This is not live email.</p>

@@ -1173,6 +1173,7 @@ function publicRoute(pathname, method) {
       '/api/app/archive-rights/review': ['POST'],
       '/api/app/archive-rights/review/command': ['GET'],
       '/api/app/archive-rights/permissions': ['GET', 'POST'],
+      '/api/app/archive-rights/permissions/command': ['GET'],
       '/api/app/archive-rights/permission': ['GET'],
       '/api/app/archive-rights/messages': ['GET', 'POST'],
       '/api/app/archive-rights/message': ['GET'],
@@ -2523,6 +2524,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/archive-rights/permissions/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/archive-rights/review/command') {

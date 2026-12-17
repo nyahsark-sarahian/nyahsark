@@ -35572,6 +35572,22 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(workCommandAfterReview.response.status, 200);
   assert.equal(workCommandAfterReview.payload.action, 'REGISTER_WORK');
   assert.equal(workCommandAfterReview.payload.status, 'REGISTERED');
+  assert.equal((await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-rgt-prm-000000002',
+      work_id: rightsWorkHttp.payload.work_id,
+      intended_use_summary: 'A buyer may not open this request.',
+      territory_label: 'US-NY',
+      term_label: 'one-time',
+      media_label: 'print',
+      audience_label: 'parish'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-prm-000000002').first(), null);
   const rightsPermissionHttp = await call(env, '/api/app/archive-rights/permissions', {
     method: 'POST',
     token: ownerToken,
@@ -35602,6 +35618,117 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(rightsPermissionGet.payload.intended_use_summary.includes('facsimile'), true);
+  const rightsPermissionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM archive_rights_commands WHERE request_id=?'
+  ).bind('http-rgt-prm-000000001').first();
+  const rightsPermissionPrior = JSON.parse(rightsPermissionStored.result_json);
+  assert.equal(rightsPermissionStored.action, 'OPEN_PERMISSION_REQUEST');
+  assert.equal(rightsPermissionPrior.status, 'SUBMITTED');
+  assert.equal(rightsPermissionPrior.faith_scope, 'CATHOLIC');
+  assert.equal(rightsPermissionPrior.intended_use_summary, 'Exhibit a facsimile in a parish hall.');
+  assert.equal(rightsPermissionPrior.territory_label, 'US-NY');
+  assert.equal(rightsPermissionPrior.term_label, 'one-time');
+  assert.equal(rightsPermissionPrior.media_label, 'print');
+  assert.equal(rightsPermissionPrior.audience_label, 'parish');
+  assert.equal(rightsPermissionPrior.permission_request_id, rightsPermissionHttp.payload.permission_request_id);
+  assert.equal(rightsPermissionPrior.work_id, rightsWorkHttp.payload.work_id);
+  assert.equal(typeof rightsPermissionPrior.requester_subject, 'string');
+  assert.equal(typeof rightsPermissionPrior.content_hash, 'string');
+  assert.equal(rightsPermissionPrior.legal_ownership_claimed, undefined);
+  assert.equal(rightsPermissionPrior.legal_guarantee, undefined);
+  assert.equal(rightsPermissionPrior.confession_content, undefined);
+  assert.equal(rightsPermissionPrior.eligibility_implied, undefined);
+  assert.equal(rightsPermissionPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-rev-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/review/command?request_id=http-rgt-prm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions?request_id=http-rgt-prm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/permission?request_id=http-rgt-prm-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readRightsPermissionCommand = await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001', {token: ownerToken});
+  assert.equal(readRightsPermissionCommand.response.status, 200);
+  assert.equal(readRightsPermissionCommand.payload.found, true);
+  assert.equal(readRightsPermissionCommand.payload.action, 'OPEN_PERMISSION_REQUEST');
+  assert.equal(readRightsPermissionCommand.payload.status, 'SUBMITTED');
+  assert.equal(readRightsPermissionCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readRightsPermissionCommand.payload.legal_guarantee, false);
+  assert.equal(readRightsPermissionCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readRightsPermissionCommand.payload.eligibility_implied, false);
+  assert.equal(readRightsPermissionCommand.payload.confession_content, false);
+  assert.equal(readRightsPermissionCommand.payload.autonomous, false);
+  assert.equal(readRightsPermissionCommand.payload.autonomous_theology, false);
+  assert.equal(readRightsPermissionCommand.payload.teaching_authority, false);
+  assert.equal(readRightsPermissionCommand.payload.canonical_outcome, false);
+  assert.equal(readRightsPermissionCommand.payload.live_email, false);
+  assert.equal(readRightsPermissionCommand.payload.live_email_sent, false);
+  assert.equal(readRightsPermissionCommand.payload.internal_notes_exposed, false);
+  assert.equal(readRightsPermissionCommand.payload.public, false);
+  assert.equal(readRightsPermissionCommand.payload.faith_inferred, false);
+  assert.equal(readRightsPermissionCommand.payload.photo_attached, false);
+  assert.equal(readRightsPermissionCommand.payload.payment_executed, false);
+  assert.equal(readRightsPermissionCommand.payload.catalog_published, false);
+  assert.equal(readRightsPermissionCommand.payload.theology_decided, false);
+  assert.equal(readRightsPermissionCommand.payload.mark_paid, false);
+  assert.equal(readRightsPermissionCommand.payload.emergency_dispatch, false);
+  assert.equal(readRightsPermissionCommand.payload.identity_verified, false);
+  assert.equal(readRightsPermissionCommand.payload.kyc_live, false);
+  assert.equal(readRightsPermissionCommand.payload.payments_enabled, false);
+  assert.equal(readRightsPermissionCommand.payload.file_uploaded, false);
+  assert.equal(readRightsPermissionCommand.payload.live_storage, false);
+  assert.equal(readRightsPermissionCommand.payload.money_moved, false);
+  assert.equal(readRightsPermissionCommand.payload.can_publish, false);
+  assert.equal(readRightsPermissionCommand.payload.binding_determination, false);
+  assert.equal(readRightsPermissionCommand.payload.permission_request_id, undefined);
+  assert.equal(readRightsPermissionCommand.payload.work_id, undefined);
+  assert.equal(readRightsPermissionCommand.payload.requester_subject, undefined);
+  assert.equal(readRightsPermissionCommand.payload.intended_use_summary, undefined);
+  assert.equal(readRightsPermissionCommand.payload.territory_label, undefined);
+  assert.equal(readRightsPermissionCommand.payload.term_label, undefined);
+  assert.equal(readRightsPermissionCommand.payload.media_label, undefined);
+  assert.equal(readRightsPermissionCommand.payload.audience_label, undefined);
+  assert.equal(readRightsPermissionCommand.payload.content_hash, undefined);
+  assert.equal(readRightsPermissionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenRightsPermission = JSON.stringify(readRightsPermissionCommand.payload);
+  assert.equal(typeof rightsPermissionPrior.permission_request_id, 'string');
+  assert.equal(typeof rightsPermissionPrior.work_id, 'string');
+  assert.equal(typeof rightsPermissionPrior.requester_subject, 'string');
+  assert.equal(hiddenRightsPermission.includes(rightsPermissionPrior.permission_request_id), false);
+  assert.equal(hiddenRightsPermission.includes(rightsPermissionPrior.work_id), false);
+  assert.equal(hiddenRightsPermission.includes(rightsPermissionPrior.requester_subject), false);
+  assert.equal(hiddenRightsPermission.includes('Exhibit a facsimile in a parish hall.'), false);
+  assert.equal(hiddenRightsPermission.includes('US-NY'), false);
+  assert.equal(hiddenRightsPermission.includes('one-time'), false);
+  assert.equal(hiddenRightsPermission.includes('print'), false);
+  assert.equal(hiddenRightsPermission.includes('parish'), false);
+  assert.equal(hiddenRightsPermission.includes(rightsPermissionPrior.content_hash), false);
+  assert.equal(hiddenRightsPermission.includes('DISPUTED'), false);
+  assert.equal(hiddenRightsPermission.includes('REVIEW_ASSERTION'), false);
+  assert.equal(hiddenRightsPermission.includes('RECORDED'), false);
+  assert.equal(hiddenRightsPermission.includes('ASSERTED'), false);
+  assert.equal(hiddenRightsPermission.includes('NEGOTIATION'), false);
+  assert.equal(hiddenRightsPermission.includes('GRANTED'), false);
+  assert.equal(hiddenRightsPermission.includes('CATALOG_APPROVED'), false);
+  assert.equal(readRightsPermissionCommand.payload.status === 'DISPUTED', false);
+  assert.equal(readRightsPermissionCommand.payload.status === 'RECORDED', false);
+  assert.equal(readRightsPermissionCommand.payload.status === 'ASSERTED', false);
+  const rightsPermissionList = await call(env, '/api/app/archive-rights/permissions', {token: ownerToken});
+  assert.equal(rightsPermissionList.response.status, 200);
+  assert.equal(JSON.stringify(rightsPermissionList.payload).includes('Exhibit a facsimile in a parish hall.'), false);
+  const reviewCommandAfterPermissionRead = await call(env, '/api/app/archive-rights/review/command?request_id=http-rgt-rev-000000001', {token: ownerToken});
+  assert.equal(reviewCommandAfterPermissionRead.response.status, 200);
+  assert.equal(reviewCommandAfterPermissionRead.payload.action, 'REVIEW_ASSERTION');
+  assert.equal(reviewCommandAfterPermissionRead.payload.status, 'DISPUTED');
+  assert.equal(reviewCommandAfterPermissionRead.payload.legal_ownership_claimed, false);
+  assert.equal(JSON.stringify(reviewCommandAfterPermissionRead.payload).includes('OPEN_PERMISSION_REQUEST'), false);
   const rightsMessageHttp = await call(env, '/api/app/archive-rights/messages', {
     method: 'POST',
     token: ownerToken,
@@ -35612,6 +35739,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(rightsMessageHttp.response.status, 201);
+  const permissionCommandAfterMessage = await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001', {token: ownerToken});
+  assert.equal(permissionCommandAfterMessage.response.status, 200);
+  assert.equal(permissionCommandAfterMessage.payload.action, 'OPEN_PERMISSION_REQUEST');
+  assert.equal(permissionCommandAfterMessage.payload.status, 'SUBMITTED');
+  assert.equal(JSON.stringify(permissionCommandAfterMessage.payload).includes('ADD_REQUEST_MESSAGE'), false);
+  assert.equal(JSON.stringify(permissionCommandAfterMessage.payload).includes('NEGOTIATION'), false);
+  assert.equal(JSON.stringify(permissionCommandAfterMessage.payload).includes('RECORDED'), false);
+  const permissionAfterMessage = await call(
+    env,
+    `/api/app/archive-rights/permission?permission_request_id=${rightsPermissionHttp.payload.permission_request_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(permissionAfterMessage.response.status, 200);
+  assert.equal(permissionAfterMessage.payload.status, 'NEGOTIATION');
   const rightsMessageGet = await call(
     env,
     `/api/app/archive-rights/message?message_id=${rightsMessageHttp.payload.message_id}`,
@@ -35629,6 +35770,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(rightsDecideHttp.response.status, 201);
   assert.equal(rightsDecideHttp.payload.status, 'GRANTED');
+  const permissionCommandAfterDecision = await call(env, '/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001', {token: ownerToken});
+  assert.equal(permissionCommandAfterDecision.response.status, 200);
+  assert.equal(permissionCommandAfterDecision.payload.action, 'OPEN_PERMISSION_REQUEST');
+  assert.equal(permissionCommandAfterDecision.payload.status, 'SUBMITTED');
+  assert.equal(JSON.stringify(permissionCommandAfterDecision.payload).includes('GRANTED'), false);
+  assert.equal(JSON.stringify(permissionCommandAfterDecision.payload).includes('DECIDE_PERMISSION'), false);
+  const permissionAfterDecision = await call(
+    env,
+    `/api/app/archive-rights/permission?permission_request_id=${rightsPermissionHttp.payload.permission_request_id}`,
+    {token: ownerToken}
+  );
+  assert.equal(permissionAfterDecision.response.status, 200);
+  assert.equal(permissionAfterDecision.payload.status, 'GRANTED');
   const rightsLicenseHttp = await call(env, '/api/app/archive-rights/licenses', {
     method: 'POST',
     token: ownerToken,

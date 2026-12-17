@@ -301,6 +301,27 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }, 'assertion-result', 'Reviewing assertion…', 'The assertion could not be reviewed.', loadArchiveRights, showAssertion, 'assertion_id');
 });
 
+document.getElementById('permission-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const permissionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/permissions/command?request_id=${encodeURIComponent(permissionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('permission-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Permission command read. The permission, work, requester, intended use, territory, term, media, and audience stay hidden. The disputed review command stays disputed.'
+        : (payload?.error || 'The permission command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('permission-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

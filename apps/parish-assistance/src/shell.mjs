@@ -2013,6 +2013,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused automated aid.');
         }
         rejectSharedFields(referral);
+        if (created.shared_fields != null && referral?.shared_fields != null && JSON.stringify(referral.shared_fields) !== JSON.stringify(created.shared_fields)) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'referral';
         phase = 'success';
         status = 'Human referral pending consent. No aid promised.';

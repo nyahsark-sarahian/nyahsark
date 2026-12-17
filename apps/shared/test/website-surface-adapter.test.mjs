@@ -2104,6 +2104,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/formation-journal/goals/command',
     '/api/app/formation-journal/checkins/command',
     '/api/app/formation-journal/status/command',
+    '/api/app/evangelization/resources/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

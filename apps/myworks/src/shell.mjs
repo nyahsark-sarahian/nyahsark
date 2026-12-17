@@ -1537,6 +1537,9 @@ export function createMyWorksShell({
         if (created.self != null && selectedSignup?.self != null && selectedSignup.self !== created.self) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.privacy_visibility != null && selectedSignup?.privacy_visibility != null && selectedSignup.privacy_visibility !== created.privacy_visibility) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

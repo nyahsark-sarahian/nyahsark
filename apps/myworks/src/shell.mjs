@@ -1866,6 +1866,9 @@ export function createMyWorksShell({
         if (subscribed.start_minute != null && selectedEvent?.start_minute != null && Number(selectedEvent.start_minute) !== Number(subscribed.start_minute)) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (subscribed.post_type && selectedEvent?.post_type && selectedEvent.post_type !== subscribed.post_type) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'event';
         phase = 'success';
         status = selectedEvent.subscribed

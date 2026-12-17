@@ -4440,6 +4440,85 @@ test('Parish assistance approval reload refuses a different referral', async () 
   assert.equal(reads, before + 1);
 });
 
+test('Parish assistance approval reload refuses a different ministry', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        if (reads === 1) {
+          return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          ministry_id: 'ministry-other',
+          status: 'APPROVED',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async decideReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          status: 'APPROVED',
+          faith_scope: 'CATHOLIC',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const before = reads;
+  const approved = shell.approveReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await approved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, before + 1);
+});
+
+test('Parish assistance approval reload keeps the referral when the ministry is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async getReferral() {
+        reads += 1;
+        if (reads === 1) {
+          return {referral_id: 'ref-aaaaaaaa', status: 'PENDING_CONSENT', aid_promised: false, emergency: false, live_email: false};
+        }
+        return {referral_id: 'ref-aaaaaaaa', status: 'APPROVED', faith_scope: 'CATHOLIC', consent_version: 'local-v1', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          status: 'APPROVED',
+          faith_scope: 'CATHOLIC',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openReferral('ref-aaaaaaaa');
+  const done = await shell.approveReferral();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Referral approved by the requester/i);
+});
+
 test('Parish assistance approval refuses a declined referral', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

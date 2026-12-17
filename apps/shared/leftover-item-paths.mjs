@@ -159,6 +159,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/catalog/legacy-item',
   '/api/app/catalog/lifecycle',
   '/api/app/catalog/list-shell',
+  '/api/app/catalog/list-shell/command',
   '/api/app/catalog/list-shell/withdraw',
   '/api/app/catalog/membership-count',
   '/api/app/catalog/order',

@@ -1094,6 +1094,78 @@ test('authenticated MyWorks volunteer interests are principal-owned, safely proj
     token: buyer.token
   });
   assert.equal(stillCancelled.payload.status, 'CANCELLED');
+
+  const withdrawalCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM myworks_volunteer_review_commands
+     WHERE request_id=? AND action='WITHDRAW_INTEREST' AND result_json<>'{}'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['myworks-volunteer-cancel-hebrew1', {storefront: 'HEBREW_JEWISH'}],
+    ['myworks-volunteer-cancel-yiddish1', {storefront_key: 'ייִדיש'}],
+    ['myworks-volunteer-cancel-photo01', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/myworks/volunteer-signup/cancel', {
+      method: 'POST',
+      token: buyer.token,
+      body: {request_id: requestId, signup_id: created.payload.signup_id, ...extra}
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await withdrawalCommandCount(requestId), 0, requestId);
+  }
+  assert.equal(await withdrawalCommandCount('myworks-volunteer-cancel-0001'), 1);
+  assert.equal(await withdrawalCommandCount('myworks-volunteer-cancel-0002'), 0);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001', {
+    token: buyer.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-create-0001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signup/cancel?request_id=myworks-volunteer-cancel-0001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const withdrawal = await call(env, '/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001', {
+    token: ownerToken
+  });
+  assert.equal(withdrawal.response.status, 200);
+  assert.equal(withdrawal.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(withdrawal.payload, {
+    found: true,
+    request_id: 'myworks-volunteer-cancel-0001',
+    action: 'WITHDRAW_INTEREST',
+    decision: 'WITHDRAWN',
+    signup_status: 'CANCELLED',
+    future_interest_cancelled: true,
+    live_email_sent: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    faith_inferred: false,
+    photo_attached: false,
+    identity_verified: false,
+    assignment_made: false
+  });
+  const withdrawalText = JSON.stringify(withdrawal.payload);
+  assert.equal(withdrawalText.includes(created.payload.signup_id), false);
+  assert.equal(withdrawalText.includes(opportunity.opportunity_id), false);
+  assert.equal(withdrawalText.includes(buyer.subject), false);
+  assert.equal(withdrawalText.includes('Visit the homebound'), false);
+  assert.equal(withdrawalText.includes('content_hash'), false);
+  assert.equal(withdrawalText.includes('HEBREW_JEWISH'), false);
+  const signupStillRequested = await call(env, '/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001', {
+    token: ownerToken
+  });
+  assert.equal(signupStillRequested.payload.status, 'REQUESTED');
+  assert.equal(signupStillRequested.payload.action, 'CREATE_SIGNUP');
 });
 
 test('authenticated Parish Assistance requests stay private, principal-owned, and human-routed through cancellation', async () => {

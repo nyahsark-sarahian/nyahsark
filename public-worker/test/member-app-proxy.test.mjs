@@ -859,6 +859,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/home-parish\/clear\/command\?request_id=/);
   assert.match(offertoryDirectory, /id="home-parish-command-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/home-parish\/command\?request_id=/);
+  assert.match(offertoryDirectory, /id="privacy-command-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/privacy-preferences\/command\?request_id=/);
   assert.match(offertoryDirectory, /id="parish-remove-command-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/saved-parishes\/remove\/command\?request_id=/);
   assert.match(offertoryDirectory, /id="saved-parish-command-read-form"/);
@@ -2631,6 +2633,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/home-parish/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-member-home-set-00001');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&foo=1'), env)).status, 404);
+  const privacyPreferenceCommand = await proxyPublicRequest(request('/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001'), env);
+  assert.equal(privacyPreferenceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/privacy-preferences/command');
+  assert.equal(new URL(observed.url).search, '?request_id=offertory-privacy-save-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001&foo=1'), env)).status, 404);
   const parishRemoveCommand = await proxyPublicRequest(request('/api/app/offertory/saved-parishes/remove/command?request_id=offertory-member-parish-remove-01'), env);
   assert.equal(parishRemoveCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/saved-parishes/remove/command');

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Privacy preference command read | Privacy preference command read | LOCAL_TESTED |
 | Saved parish remove command read | Saved parish remove command read | LOCAL_TESTED |
 | Home parish clear command read | Home parish clear command read | LOCAL_TESTED |
 | Home parish command read | Home parish command read | LOCAL_TESTED |

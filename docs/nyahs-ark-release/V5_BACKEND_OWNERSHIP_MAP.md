@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Privacy preference command read | Privacy preference command read | MyWorks member HTTP 1/1 |
 | Saved parish remove command read | Saved parish remove command read | MyWorks member HTTP 1/1 |
 | Home parish clear command read | Home parish clear command read | MyWorks member HTTP 1/1 |
 | Home parish command read | Home parish command read | MyWorks member HTTP 1/1 |

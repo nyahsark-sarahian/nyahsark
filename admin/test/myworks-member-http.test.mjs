@@ -1866,6 +1866,78 @@ test('authenticated Offertory privacy preferences are principal-owned, private, 
   ]) {
     assert.equal((await call(env, denied, {token: buyer.token})).response.status, 404, denied);
   }
+  assert.equal((await call(env, path, {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-privacy-hebr0001', expected_version: 2, storefront: 'HEBREW_JEWISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, path, {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-privacy-yidd0001', expected_version: 2, storefront_key: 'YIDDISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, path, {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-privacy-photo0001', expected_version: 2, photo: 'note.jpg'}
+  })).response.status, 400);
+  for (const requestId of [
+    'offertory-privacy-inject-0001',
+    'offertory-privacy-cookie-0001',
+    'offertory-privacy-stale-0001',
+    'offertory-privacy-hebr0001',
+    'offertory-privacy-yidd0001',
+    'offertory-privacy-photo0001'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM offertory_privacy_preference_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_privacy_preference_commands
+     WHERE request_id=? AND action='UPDATE_PRIVACY'`
+  ).bind('offertory-privacy-save-00001').first()).n, 1);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'offertory-privacy-owner-login',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-revoke-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences?request_id=offertory-privacy-save-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readPrivacy = await call(env, '/api/app/offertory/privacy-preferences/command?request_id=offertory-privacy-save-00001', {token: ownerToken});
+  assert.equal(readPrivacy.response.status, 200);
+  assert.equal(readPrivacy.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readPrivacy.payload.action, 'UPDATE_PRIVACY');
+  assert.equal(readPrivacy.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(readPrivacy.payload.channel_preference, 'IN_APP');
+  assert.equal(readPrivacy.payload.directory_display, false);
+  assert.equal(readPrivacy.payload.marketing_opt_in, false);
+  assert.equal(readPrivacy.payload.export_consent, false);
+  assert.equal(readPrivacy.payload.content_version, 1);
+  assert.equal(readPrivacy.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readPrivacy.payload.live_email_sent, false);
+  assert.equal(readPrivacy.payload.mark_paid, false);
+  const privacyText = JSON.stringify(readPrivacy.payload);
+  assert.equal(privacyText.includes(buyer.subject), false);
+  assert.equal(privacyText.includes('account_subject'), false);
+  assert.equal(privacyText.includes('content_hash'), false);
+  assert.equal(privacyText.includes('HEBREW_JEWISH'), false);
+  const livePrivacy = await call(env, path, {token: buyer.token});
+  assert.equal(livePrivacy.payload.channel_preference, 'NONE');
+  assert.equal(livePrivacy.payload.content_version, 2);
 });
 
 test('authenticated Offertory pastoral requests stay private, member-owned, and human-routed through cancellation', async () => {

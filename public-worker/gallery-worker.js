@@ -652,6 +652,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/pastoral-request': ['GET'],
       '/api/app/offertory/pastoral-request/cancel': ['POST'],
       '/api/app/offertory/privacy-preferences': ['GET', 'POST'],
+      '/api/app/offertory/privacy-preferences/command': ['GET'],
       '/api/app/offertory/privacy-preferences/revoke': ['POST'],
       '/api/app/rosary/account': ['GET'],
       '/api/app/rosary/prayer-sessions': ['GET', 'POST'],
@@ -2329,6 +2330,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/offertory/home-parish/command') {
+    if (method !== 'GET') return null;
+    if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
+    const requestId = params.get('request_id');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/offertory/privacy-preferences/command') {
     if (method !== 'GET') return null;
     if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
     const requestId = params.get('request_id');

@@ -762,6 +762,151 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded fact claim is read after the claim POST', async () => {
+  const {env} = await fixture();
+  const claimTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM fact_claims`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fclm-boot-0001', handle: 'fclm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fclm-login-001', handle: 'fclm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fclm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'fclm-art-http1',
+    claim_text: 'Sandbox claim stays hidden',
+    context_note: 'Sandbox context stays hidden'
+  };
+  const hebrew = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fclm-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await claimTotal(), 0);
+  const yiddish = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fclm-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await claimTotal(), 0);
+  const photo = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fclm-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await claimTotal(), 0);
+  const blank = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fclm-txt-00001', claim_text: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await claimTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fclm-buyer-001', handle: 'fclm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fclm-blogin-01', handle: 'fclm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fclm-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fclm-buyer-002', claim_text: 'Buyer claim stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await claimTotal(), 1);
+  const created = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await claimTotal(), 2);
+  const replay = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await claimTotal(), 2);
+  const changedClaim = await call(env, '/api/app/fact-checker/claims', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, claim_text: 'Changed claim stays hidden'}
+  });
+  assert.equal(changedClaim.response.status, 409);
+  assert.equal(await claimTotal(), 2);
+  const buyerRead = await call(env, '/api/app/fact-checker/claims/recorded?request_id=fclm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/fact-checker/claims/recorded?request_id=fclm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/fact-checker/claims/recorded?request_id=fclm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/fact-checker/claims/recorded?request_id=fclm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.ai_authorized, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.teaching_authority, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('fac-clm-'), false);
+  assert.equal(hidden.includes('Sandbox claim'), false);
+  assert.equal(hidden.includes('Sandbox context'), false);
+  const command = await call(env, '/api/app/fact-checker/claims/command?request_id=fclm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.public, false);
+  assert.equal(command.payload.ai_authorized, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox claim'), false);
+});
+
 test('recorded cyber check is read after the check POST', async () => {
   const {env} = await fixture();
   const checkTotal = async () => Number((await env.DB.prepare(

@@ -762,6 +762,225 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded adoration substitute offer is read after the acceptance POST', async () => {
+  const {env} = await fixture();
+  const offerTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM adoration_substitute_offers`
+  ).first())?.n || 0);
+  const hash = 'd'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO adoration_schedules(
+      id, public_slug, title, hour_label, timezone_label, capacity, status, faith_scope, content_hash
+    ) VALUES(?, 'sandbox-hour', 'Sandbox hour', 'Sandbox hour', 'UTC', 1, 'OPEN', 'CATHOLIC', ?)`
+  ).bind('ado-sch-000001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO adoration_schedules(
+      id, public_slug, title, hour_label, timezone_label, capacity, status, faith_scope, content_hash
+    ) VALUES(?, 'sandbox-hour-b', 'Sandbox other', 'Sandbox other', 'UTC', 1, 'OPEN', 'CATHOLIC', ?)`
+  ).bind('ado-sch-000002', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO adoration_commitments(
+      id, schedule_id, holder_subject, status, faith_scope, content_hash
+    ) VALUES(?, 'ado-sch-000001', 'ado-holder-01', 'RESERVED', 'CATHOLIC', ?)`
+  ).bind('ado-cmt-000001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO adoration_commitments(
+      id, schedule_id, holder_subject, status, faith_scope, content_hash
+    ) VALUES(?, 'ado-sch-000002', 'ado-holder-02', 'RESERVED', 'CATHOLIC', ?)`
+  ).bind('ado-cmt-000002', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO adoration_substitute_requests(
+      id, commitment_id, requester_subject, status, public_identity_exposed, faith_scope, content_hash
+    ) VALUES(?, 'ado-cmt-000001', 'ado-holder-01', 'OPEN', 0, 'CATHOLIC', ?)`
+  ).bind('ado-sub-000001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO adoration_substitute_requests(
+      id, commitment_id, requester_subject, status, public_identity_exposed, faith_scope, content_hash
+    ) VALUES(?, 'ado-cmt-000002', 'ado-holder-02', 'OPEN', 0, 'CATHOLIC', ?)`
+  ).bind('ado-sub-000002', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ado-off-boot-0001', handle: 'ado-off-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ado-off-login-001', handle: 'ado-off-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ado-off-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ado-off-hebrew-01',
+      substitute_request_id: 'ado-sub-000001',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await offerTotal(), 0);
+  const yiddish = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ado-off-yid-00001',
+      substitute_request_id: 'ado-sub-000001',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await offerTotal(), 0);
+  const photo = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ado-off-photo-001',
+      substitute_request_id: 'ado-sub-000001',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await offerTotal(), 0);
+  const missing = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ado-off-absent-01', substitute_request_id: 'ado-sub-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await offerTotal(), 0);
+  const created = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ado-off-http-0001', substitute_request_id: 'ado-sub-000001'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await offerTotal(), 1);
+  const replay = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ado-off-http-0001', substitute_request_id: 'ado-sub-000001'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await offerTotal(), 1);
+  const changedRequest = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ado-off-http-0001', substitute_request_id: 'ado-sub-000002'}
+  });
+  assert.equal(changedRequest.response.status, 409);
+  assert.equal(await offerTotal(), 1);
+  const later = await call(env, '/api/app/adoration-scheduler/offers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ado-off-later-001', substitute_request_id: 'ado-sub-000001'}
+  });
+  assert.equal(later.response.status, 409);
+  assert.equal(await offerTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ado-off-buyer-001',
+      handle: 'ado-off-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ado-off-blogin-01', handle: 'ado-off-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ado-off-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACCEPTED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.public_roster, false);
+  assert.equal(read.payload.public_identity_exposed, false);
+  assert.equal(read.payload.promise_made, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.request_id, 'ado-off-http-0001');
+  assert.equal(read.payload.offer_id, undefined);
+  assert.equal(read.payload.substitute_request_id, undefined);
+  assert.equal(read.payload.commitment_id, undefined);
+  assert.equal(read.payload.volunteer_subject, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox hour'), false);
+  assert.equal(text.includes('Sandbox other'), false);
+  assert.equal(text.includes('ado-sub-'), false);
+  assert.equal(text.includes('ado-cmt-'), false);
+  assert.equal(text.includes('ado-sch-'), false);
+  assert.equal(text.includes('ado-holder-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/adoration-scheduler/offers/command?request_id=ado-off-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'ACCEPT_SUBSTITUTE');
+  assert.equal(commandStill.payload.status, 'ACCEPTED');
+  assert.equal(commandStill.payload.public_identity_exposed, false);
+  const stored = await env.DB.prepare(
+    `SELECT status, faith_scope FROM adoration_substitute_offers WHERE request_id=?`
+  ).bind('ado-sub-000001').first();
+  assert.equal(stored.status, 'ACCEPTED');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  const storedRequest = await env.DB.prepare(
+    `SELECT status FROM adoration_substitute_requests WHERE id=?`
+  ).bind('ado-sub-000001').first();
+  assert.equal(storedRequest.status, 'FILLED');
+  const storedCommitment = await env.DB.prepare(
+    `SELECT status FROM adoration_commitments WHERE id=?`
+  ).bind('ado-cmt-000001').first();
+  assert.equal(storedCommitment.status, 'COVERED');
+  const otherRequest = await env.DB.prepare(
+    `SELECT status FROM adoration_substitute_requests WHERE id=?`
+  ).bind('ado-sub-000002').first();
+  assert.equal(otherRequest.status, 'OPEN');
+});
+
 test('recorded archive rights message is read after the message POST', async () => {
   const {env} = await fixture();
   const messageTotal = async () => Number((await env.DB.prepare(

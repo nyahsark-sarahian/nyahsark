@@ -2069,6 +2069,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/adoration-scheduler/substitute',
   '/api/app/adoration-scheduler/offers',
   '/api/app/adoration-scheduler/offers/command',
+  '/api/app/adoration-scheduler/offers/recorded',
   '/api/app/adoration-scheduler/offer',
   '/api/app/facilities-management/reports',
   '/api/app/facilities-management/reports/command',
@@ -2738,6 +2739,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/adoration-scheduler/reminders/command',
   '/api/app/adoration-scheduler/substitutes/command',
   '/api/app/adoration-scheduler/offers/command',
+  '/api/app/adoration-scheduler/offers/recorded',
   '/api/app/facilities-management/reports/command',
   '/api/app/facilities-management/work-orders/command',
   '/api/app/facilities-management/transitions/command',
@@ -44505,6 +44507,62 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('offer_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/offers/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const offer = await env.DB.prepare(
+      `SELECT o.status, o.faith_scope, o.id, o.request_id
+       FROM adoration_commands c
+       JOIN adoration_substitute_offers o
+         ON o.id = json_extract(c.result_json, '$.offer_id')
+        AND o.request_id = json_extract(c.result_json, '$.substitute_request_id')
+       WHERE c.request_id=? AND c.action='ACCEPT_SUBSTITUTE'`
+    ).bind(requestId).first();
+    if (!offer || offer.status !== 'ACCEPTED' || offer.faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Adoration substitute offer not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACCEPTED',
+      faith_scope: 'CATHOLIC',
+      public_roster: false,
+      public_identity_exposed: false,
+      promise_made: false,
+      eligibility_implied: false,
+      confession_content: false,
+      autonomous: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false,
+      money_moved: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/adoration-scheduler/offers/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

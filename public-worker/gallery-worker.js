@@ -1463,6 +1463,7 @@ function publicRoute(pathname, method) {
       '/api/app/adoration-scheduler/substitute': ['GET'],
       '/api/app/adoration-scheduler/offers': ['GET', 'POST'],
       '/api/app/adoration-scheduler/offers/command': ['GET'],
+      '/api/app/adoration-scheduler/offers/recorded': ['GET'],
       '/api/app/adoration-scheduler/offer': ['GET'],
       '/api/app/facilities-management/reports': ['GET', 'POST'],
       '/api/app/facilities-management/reports/command': ['GET'],
@@ -3091,6 +3092,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/facilities-management/reports/command') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/adoration-scheduler/offers/recorded') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }

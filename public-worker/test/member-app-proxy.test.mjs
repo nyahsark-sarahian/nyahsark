@@ -1992,6 +1992,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /preference-command-read-form/);
   assert.match(adorationPages, /reminder-command-read-form/);
   assert.match(adorationPages, /substitute-command-read-form/);
+  assert.match(adorationPages, /offer-recorded-read-form/);
   assert.match(adorationPages, /offer-command-read-form/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedule/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/commitments/);
@@ -8459,6 +8460,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?path_id=voc-pth-path-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/path?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/paths?foo=1', {method: 'POST'}), env)).status, 404);
+  const adorationOfferRecord = await proxyPublicRequest(request('/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-http-0001'), env);
+  assert.equal(adorationOfferRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/offers/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ado-off-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/offers/recorded?request_id=ado-off-http-0001&foo=1'), env)).status, 404);
   const adorationOfferCommand = await proxyPublicRequest(request('/api/app/adoration-scheduler/offers/command?request_id=http-ado-off-000000001'), env);
   assert.equal(adorationOfferCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/offers/command');

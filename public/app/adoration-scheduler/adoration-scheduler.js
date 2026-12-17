@@ -289,6 +289,27 @@ document.getElementById('substitute-form')?.addEventListener('submit', async (ev
   'substitute_request_id');
 });
 
+document.getElementById('offer-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const acceptanceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/offers/recorded?request_id=${encodeURIComponent(acceptanceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offer-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored substitute acceptance read. The volunteer, offer, and commitment stay hidden. A public roster is not shown.'
+        : (payload?.error || 'The stored substitute acceptance could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offer-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

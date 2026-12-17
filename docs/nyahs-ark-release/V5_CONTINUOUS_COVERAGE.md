@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Adoration substitute offer record read | Adoration substitute offer record read | LOCAL_TESTED |
 | Archive rights message record read | Archive rights message record read | LOCAL_TESTED |
 | Clergy calendar offer record read | Clergy calendar offer record read | LOCAL_TESTED |
 | Accommodation plan record read | Accommodation plan record read | LOCAL_TESTED |

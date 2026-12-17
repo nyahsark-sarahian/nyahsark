@@ -138,6 +138,14 @@
       <label>Substitute request id <input name="substitute_request_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Accept substitute</button>
     </form>
+    <form id="offer-recorded-read-form" class="panel">
+      <h2>Read a stored substitute acceptance</h2>
+      <p>Owner only. Reads the stored Catholic adoration substitute acceptance for a sandbox request. The volunteer, the offer, and the commitment stay hidden. A public roster is not shown. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored acceptance</button>
+    </form>
     <form id="offer-command-read-form" class="panel">
       <label>Acceptance request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

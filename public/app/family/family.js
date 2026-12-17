@@ -2689,6 +2689,27 @@ expenseLedgerForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-proposal-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/proposals/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('proposal-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored proposal read. The title, summary, family, and account stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored proposal could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-proposal-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

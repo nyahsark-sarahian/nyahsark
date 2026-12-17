@@ -3296,6 +3296,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (saved.staff_fund_admin != null && preferences?.staff_fund_admin != null && preferences.staff_fund_admin !== saved.staff_fund_admin) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (saved.platform_admin != null && preferences?.platform_admin != null && preferences.platform_admin !== saved.platform_admin) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         homeParish = rejectParishWrite(rejectPublicHomeParish(await client.getHomeParish()));
         if (homeParish?.home_parish_id && homeParish.home_parish_id !== parishId) {
           throw new Error('Offertory app refused a canonical registration claim.');

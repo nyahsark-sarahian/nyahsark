@@ -41401,6 +41401,24 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(liturgyNormGet.payload.jurisdiction_label, 'United States');
   assert.equal('jurisdiction_label' in (await call(env, '/api/app/liturgical-rubrics/norms', {token: buyer.token})).payload.items[0], false);
+  const vacantLiturgyPassages = await call(env, '/api/app/liturgical-rubrics/passages', {token: buyer.token});
+  assert.equal(vacantLiturgyPassages.response.status, 200);
+  assert.equal(vacantLiturgyPassages.payload.state, 'empty');
+  assert.equal(vacantLiturgyPassages.payload.silent_jurisdiction, false);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lit-rbc-000000002',
+      norm_id: liturgyNormHttp.payload.norm_id,
+      locator_label: 'n. 43',
+      passage_summary: 'The faithful kneel after the Agnus Dei.',
+      limitations_summary: 'Local adaptations may apply'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-rbc-000000002').first(), null);
   const liturgyPassageHttp = await call(env, '/api/app/liturgical-rubrics/passages', {
     method: 'POST',
     token: ownerToken,
@@ -41413,6 +41431,125 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(liturgyPassageHttp.response.status, 201);
+  const liturgyPassageReplay = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-rbc-000000001',
+      norm_id: liturgyNormHttp.payload.norm_id,
+      locator_label: 'n. 43',
+      passage_summary: 'The faithful kneel after the Agnus Dei.',
+      limitations_summary: 'Local adaptations may apply'
+    }
+  });
+  assert.equal(liturgyPassageReplay.response.status, 200);
+  assert.equal(liturgyPassageReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-rbc-000000001').first()).n, 1);
+  const liturgyPassageStored = await env.DB.prepare(
+    'SELECT action, result_json FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-rbc-000000001').first();
+  const liturgyPassagePrior = JSON.parse(liturgyPassageStored.result_json);
+  assert.equal(liturgyPassageStored.action, 'ADD_RUBRIC_PASSAGE');
+  assert.equal(liturgyPassagePrior.status, 'ACTIVE');
+  assert.equal(liturgyPassagePrior.faith_scope, 'CATHOLIC');
+  assert.equal(liturgyPassagePrior.passage_id, liturgyPassageHttp.payload.passage_id);
+  assert.equal(liturgyPassagePrior.norm_id, liturgyNormHttp.payload.norm_id);
+  assert.equal(liturgyPassagePrior.locator_label, 'n. 43');
+  assert.equal(liturgyPassagePrior.passage_summary, 'The faithful kneel after the Agnus Dei.');
+  assert.equal(liturgyPassagePrior.limitations_summary, 'Local adaptations may apply');
+  assert.equal(typeof liturgyPassagePrior.content_hash, 'string');
+  assert.equal(liturgyPassagePrior.silent_jurisdiction, undefined);
+  assert.equal(liturgyPassagePrior.validity_guaranteed, undefined);
+  assert.equal(liturgyPassagePrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-nrm-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-rbc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages?request_id=http-lit-rbc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passage?request_id=http-lit-rbc-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLiturgyPassageCommand = await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001', {token: ownerToken});
+  assert.equal(readLiturgyPassageCommand.response.status, 200);
+  assert.equal(readLiturgyPassageCommand.payload.found, true);
+  assert.equal(readLiturgyPassageCommand.payload.action, 'ADD_RUBRIC_PASSAGE');
+  assert.equal(readLiturgyPassageCommand.payload.status, 'ACTIVE');
+  assert.equal(readLiturgyPassageCommand.payload.silent_jurisdiction, false);
+  assert.equal(readLiturgyPassageCommand.payload.validity_guaranteed, false);
+  assert.equal(readLiturgyPassageCommand.payload.sacrament_validity, false);
+  assert.equal(readLiturgyPassageCommand.payload.is_finding, false);
+  assert.equal(readLiturgyPassageCommand.payload.legal_advice, false);
+  assert.equal(readLiturgyPassageCommand.payload.outcome_predicted, false);
+  assert.equal(readLiturgyPassageCommand.payload.faith_inferred, false);
+  assert.equal(readLiturgyPassageCommand.payload.ai_final_conclusion, false);
+  assert.equal(readLiturgyPassageCommand.payload.file_uploaded, false);
+  assert.equal(readLiturgyPassageCommand.payload.suitability_scored, false);
+  assert.equal(readLiturgyPassageCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readLiturgyPassageCommand.payload.legal_guarantee, false);
+  assert.equal(readLiturgyPassageCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readLiturgyPassageCommand.payload.eligibility_implied, false);
+  assert.equal(readLiturgyPassageCommand.payload.confession_content, false);
+  assert.equal(readLiturgyPassageCommand.payload.autonomous, false);
+  assert.equal(readLiturgyPassageCommand.payload.autonomous_theology, false);
+  assert.equal(readLiturgyPassageCommand.payload.teaching_authority, false);
+  assert.equal(readLiturgyPassageCommand.payload.canonical_outcome, false);
+  assert.equal(readLiturgyPassageCommand.payload.live_email, false);
+  assert.equal(readLiturgyPassageCommand.payload.live_email_sent, false);
+  assert.equal(readLiturgyPassageCommand.payload.email_sent, false);
+  assert.equal(readLiturgyPassageCommand.payload.internal_notes_exposed, false);
+  assert.equal(readLiturgyPassageCommand.payload.public, false);
+  assert.equal(readLiturgyPassageCommand.payload.photo_attached, false);
+  assert.equal(readLiturgyPassageCommand.payload.payment_executed, false);
+  assert.equal(readLiturgyPassageCommand.payload.live_payment, false);
+  assert.equal(readLiturgyPassageCommand.payload.catalog_published, false);
+  assert.equal(readLiturgyPassageCommand.payload.theology_decided, false);
+  assert.equal(readLiturgyPassageCommand.payload.mark_paid, false);
+  assert.equal(readLiturgyPassageCommand.payload.emergency_dispatch, false);
+  assert.equal(readLiturgyPassageCommand.payload.identity_verified, false);
+  assert.equal(readLiturgyPassageCommand.payload.kyc_live, false);
+  assert.equal(readLiturgyPassageCommand.payload.payments_enabled, false);
+  assert.equal(readLiturgyPassageCommand.payload.live_storage, false);
+  assert.equal(readLiturgyPassageCommand.payload.money_moved, false);
+  assert.equal(readLiturgyPassageCommand.payload.can_publish, false);
+  assert.equal(readLiturgyPassageCommand.payload.binding_determination, false);
+  assert.equal(readLiturgyPassageCommand.payload.passage_id, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.norm_id, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.locator_label, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.passage_summary, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.limitations_summary, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.effective_status, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.content_hash, undefined);
+  assert.equal(readLiturgyPassageCommand.payload.legal_copy, undefined);
+  assert.equal(readLiturgyPassageCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenLiturgyPassage = JSON.stringify(readLiturgyPassageCommand.payload);
+  assert.equal(hiddenLiturgyPassage.includes(liturgyPassagePrior.passage_id), false);
+  assert.equal(hiddenLiturgyPassage.includes(liturgyPassagePrior.norm_id), false);
+  assert.equal(hiddenLiturgyPassage.includes(liturgyPassagePrior.content_hash), false);
+  assert.equal(hiddenLiturgyPassage.includes('n. 43'), false);
+  assert.equal(hiddenLiturgyPassage.includes('kneel'), false);
+  assert.equal(hiddenLiturgyPassage.includes('Agnus'), false);
+  assert.equal(hiddenLiturgyPassage.includes('adaptations'), false);
+  assert.equal(hiddenLiturgyPassage.includes('PUBLISH_NORM'), false);
+  assert.equal(hiddenLiturgyPassage.includes('VERIFIED'), false);
+  assert.equal(hiddenLiturgyPassage.includes('EFFECTIVE'), false);
+  assert.equal(hiddenLiturgyPassage.includes('girm-http'), false);
+  assert.equal(hiddenLiturgyPassage.includes('RUN_APPLICABILITY'), false);
+  assert.equal(hiddenLiturgyPassage.includes('CANDIDATE'), false);
+  assert.equal(hiddenLiturgyPassage.includes('CATALOG_APPROVED'), false);
+  assert.equal(readLiturgyPassageCommand.payload.status === 'VERIFIED', false);
+  assert.equal(readLiturgyPassageCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readLiturgyPassageCommand.payload.silent_jurisdiction === true, false);
+  const liturgyPassageAfterReplay = await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(liturgyPassageAfterReplay.payload), JSON.stringify(readLiturgyPassageCommand.payload));
   const liturgyNormAfterPassage = await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001', {token: ownerToken});
   assert.equal(liturgyNormAfterPassage.response.status, 200);
   assert.equal(liturgyNormAfterPassage.payload.action, 'PUBLISH_NORM');
@@ -41461,6 +41598,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(liturgyRunHttp.response.status, 201);
   assert.equal(liturgyRunHttp.payload.status, 'CANDIDATE');
+  const liturgyPassageAfterRun = await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001', {token: ownerToken});
+  assert.equal(liturgyPassageAfterRun.response.status, 200);
+  assert.equal(liturgyPassageAfterRun.payload.action, 'ADD_RUBRIC_PASSAGE');
+  assert.equal(liturgyPassageAfterRun.payload.status, 'ACTIVE');
+  assert.equal(liturgyPassageAfterRun.payload.silent_jurisdiction, false);
+  assert.equal(JSON.stringify(liturgyPassageAfterRun.payload).includes('RUN_APPLICABILITY'), false);
+  assert.equal(JSON.stringify(liturgyPassageAfterRun.payload).includes('CANDIDATE'), false);
+  assert.equal(JSON.stringify(liturgyPassageAfterRun.payload).includes('2026-12-06'), false);
+  assert.equal(JSON.stringify(liturgyPassageAfterRun.payload).includes('CATALOG_APPROVED'), false);
   const liturgyRunGet = await call(
     env,
     `/api/app/liturgical-rubrics/run?applicability_run_id=${liturgyRunHttp.payload.applicability_run_id}`,

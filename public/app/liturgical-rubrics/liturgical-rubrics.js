@@ -159,6 +159,27 @@ document.getElementById('norm-form')?.addEventListener('submit', async (event) =
   }, 'norm-result', 'Publishing norm…', 'The norm could not be published.', showNorm, 'norm_id');
 });
 
+document.getElementById('passage-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const passageRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/passages/command?request_id=${encodeURIComponent(passageRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('norm-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Passage command read. The summary stays hidden. Jurisdiction is never chosen silently. A later applicability run does not change this command.'
+        : (payload?.error || 'The passage command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('passage-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

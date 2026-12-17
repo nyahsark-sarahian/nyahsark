@@ -480,6 +480,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Homily context command read | Homily context command read | FamilyTies HTTP 1/1 |
 | Homily packet command read | Homily packet command read | FamilyTies HTTP 1/1 |
 | Liturgy norm command read | Liturgy norm command read | FamilyTies HTTP 1/1 |
+| Liturgy passage command read | Liturgy passage command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

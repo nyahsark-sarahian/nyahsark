@@ -123,6 +123,13 @@
       <label>Nonemergency warning <textarea name="nonemergency_warning" required minlength="1" maxlength="400">This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
       <button class="button" type="submit">Register contact</button>
     </form>
+    <form id="contact-command-read-form" class="panel">
+      <label>Contact request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read contact command</button>
+      <p class="form-note">The nonemergency warning stays hidden. The contact channel stays hidden.</p>
+    </form>
     <form id="referral-form" class="panel" hidden>
       <h2>Submit a consented referral</h2>
       <p>Giving and purchases are irrelevant. This is not emergency dispatch.</p>

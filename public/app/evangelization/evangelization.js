@@ -252,6 +252,27 @@ document.getElementById('publish-form')?.addEventListener('submit', async (event
   'packet_id');
 });
 
+document.getElementById('contact-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const contactRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/contacts/command?request_id=${encodeURIComponent(contactRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('contact-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contact command read. The nonemergency warning stays hidden. The contact channel stays hidden.'
+        : (payload?.error || 'The contact command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('contact-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

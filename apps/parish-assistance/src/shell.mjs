@@ -529,6 +529,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.requester_subject && listed?.requester_subject && listed.requester_subject !== created.requester_subject) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.for_self != null && listed?.for_self != null && listed.for_self !== created.for_self) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }

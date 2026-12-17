@@ -1687,4 +1687,55 @@ test('owner publishes a Catholic educational guide with no media file and no doc
   assert.equal(listed.payload.items[0].title, 'HTTP Catholic guide');
   assert.equal(JSON.stringify(listed.payload).includes('content_hash'), false);
   assert.equal(JSON.stringify(listed.payload).includes('price'), false);
+  assert.equal((await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...body, request_id: 'myworks-edu-yidd1', storefront: 'YIDDISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {...body, request_id: 'myworks-edu-photo', photo: 'cover.jpg'}
+  })).response.status, 400);
+  for (const requestId of ['myworks-edu-hebr1', 'myworks-edu-mail1', 'myworks-edu-video', 'myworks-edu-yidd1', 'myworks-edu-photo']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM myworks_learn_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_learn_commands WHERE request_id=?'
+  ).bind('myworks-edu-0001').first()).n, 1);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/myworks/resources/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-missing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/resources?request_id=myworks-edu-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const readResource = await call(env, '/api/app/myworks/resources/command?request_id=myworks-edu-0001', {token: ownerToken});
+  assert.equal(readResource.response.status, 200);
+  assert.equal(readResource.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readResource.payload.found, true);
+  assert.equal(readResource.payload.action, 'CREATE_RESOURCE');
+  assert.equal(readResource.payload.resource_kind, 'ARTICLE');
+  assert.equal(readResource.payload.status, 'PUBLISHED');
+  assert.equal(readResource.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readResource.payload.media_attached, false);
+  assert.equal(readResource.payload.doctrine_answered, false);
+  assert.equal(readResource.payload.live_email_sent, false);
+  assert.equal(readResource.payload.payment_executed, false);
+  assert.equal(readResource.payload.catalog_published, false);
+  assert.equal(readResource.payload.mark_paid, false);
+  assert.equal(JSON.stringify(readResource.payload).includes('HTTP Catholic guide'), false);
+  assert.equal(JSON.stringify(readResource.payload).includes('A short recorded guide'), false);
+  assert.equal(JSON.stringify(readResource.payload).includes('http-guide'), false);
+  assert.equal(JSON.stringify(readResource.payload).includes('public_slug'), false);
+  assert.equal(JSON.stringify(readResource.payload).includes('resource_id'), false);
+  assert.equal(JSON.stringify(readResource.payload).includes('content_hash'), false);
+  assert.equal(JSON.stringify(readResource.payload).includes('HEBREW_JEWISH'), false);
+  const listedStill = await call(env, '/api/app/myworks/resources', {token: buyer.token});
+  assert.equal(listedStill.payload.items[0].title, 'HTTP Catholic guide');
 });

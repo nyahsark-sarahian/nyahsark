@@ -848,7 +848,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/tv\/rooms/);
   const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/learn/learn.js', import.meta.url), 'utf8');
+  assert.match(learn, /id="resource-command-read-form"/);
   assert.match(learn, /id="resource-form"/);
+  assert.match(learn, /\/api\/app\/myworks\/resources\/command\?request_id=/);
   assert.match(learn, /\/api\/app\/myworks\/resources/);
   assert.match(learn, /No media file is attached/);
   assert.match(learn, /no doctrine is answered/);
@@ -2603,6 +2605,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources'), env)).status, 200);
+  const learnResourceCommand = await proxyPublicRequest(request('/api/app/myworks/resources/command?request_id=myworks-edu-0001'), env);
+  assert.equal(learnResourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=myworks-edu-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources/command?request_id=myworks-edu-0001&foo=1'), env)).status, 404);
   const project = await proxyPublicRequest(
     request('/api/app/vault/project?project_id=vault-prj-project-00000001'),
     env

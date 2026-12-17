@@ -18,6 +18,26 @@ function paintList(items) {
   list.hidden = items.length === 0;
 }
 
+document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('resource-command-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/myworks/resources/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Guide command read. The title stays hidden. No media was attached and no doctrine was answered.'
+        : (payload?.error || 'The guide command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

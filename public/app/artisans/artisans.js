@@ -560,6 +560,27 @@ async function openScheduleChange(changeId) {
   );
 }
 
+document.getElementById('ability-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/abilities/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('ability-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ability link read. The assignment, assessment, and rationale stay hidden. Work is not auto-assigned.'
+        : (payload?.error || 'The stored ability link could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('ability-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

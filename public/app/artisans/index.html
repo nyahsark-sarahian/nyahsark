@@ -637,6 +637,14 @@
       <h2>Ability link list</h2>
       <p id="ability-list-copy" data-surface-copy>No assignment ability links are listed yet.</p>
     </section>
+    <form id="ability-recorded-read-form" class="panel">
+      <h2>Read a stored ability link</h2>
+      <p>Owner only. Reads the stored ability link. The assignment, assessment, and rationale stay hidden. Work is not auto-assigned.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored link</button>
+    </form>
     <form id="ability-command-read-form" class="panel">
       <h2>Read an ability link command</h2>
       <p>Owner only. Reads a sandbox ability link that was already recorded. The assignment, assessment, participant, and rationale stay hidden. Work is not auto-assigned. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The ability list stays in place.</p>

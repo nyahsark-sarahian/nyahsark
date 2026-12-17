@@ -1207,6 +1207,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/schedules\/changes/);
   assert.match(artisan, /\/api\/app\/artisan\/schedules\/change/);
   assert.match(artisan, /ability-form/);
+  assert.match(artisan, /ability-recorded-read-form/);
   assert.match(artisan, /ability-command-read-form/);
   assert.match(artisan, /Link assignment ability/);
   assert.match(artisan, /ability-history/);
@@ -3617,6 +3618,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules/change?foo=1'), env)).status, 404);
   const abilities = await proxyPublicRequest(request('/api/app/artisan/abilities'), env);
   assert.equal(abilities.status, 200);
+  const artisanAbilityRecord = await proxyPublicRequest(
+    request('/api/app/artisan/abilities/recorded?request_id=abl-art-http01'),
+    env
+  );
+  assert.equal(artisanAbilityRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/abilities/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=abl-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/abilities/recorded?request_id=abl-art-http01&foo=1'), env)).status, 404);
   const abilityCommand = await proxyPublicRequest(
     request('/api/app/artisan/abilities?request_id=http-artisan-ability-00001'),
     env

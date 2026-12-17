@@ -762,6 +762,228 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan ability link is read after the ability POST', async () => {
+  const {env} = await fixture();
+  const linkTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_assignment_ability_links`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'abl-boot-00001', handle: 'abl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'abl-login-0001', handle: 'abl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'abl-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'abl-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const offer = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'abl-asg-000001',
+      participant_id: profile.payload.participant_id,
+      title: 'Sandbox assignment',
+      summary: 'Sandbox note'
+    }
+  });
+  assert.equal(offer.response.status, 201);
+  const drafted = await call(env, '/api/app/artisan/assessments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'abl-skl-000001',
+      motor_level: 'SUPPORT',
+      attention_level: 'GUIDED',
+      communication_level: 'UNKNOWN',
+      notes: 'Sandbox assessment'
+    }
+  });
+  assert.equal(drafted.response.status, 201);
+  const assessment = await env.DB.prepare(
+    `SELECT id, status FROM artisan_skill_assessments`
+  ).first();
+  const body = {
+    request_id: 'abl-art-http01',
+    assignment_id: offer.payload.assignment_id,
+    assessment_id: assessment.id,
+    motor_requirement: 'SUPPORT',
+    attention_requirement: 'GUIDED',
+    communication_requirement: 'UNKNOWN',
+    selection_rationale: 'Sandbox ability'
+  };
+  const hebrew = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'abl-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await linkTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'abl-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await linkTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'abl-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await linkTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'abl-miss-00001', assignment_id: 'abl-asg-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await linkTotal(), 0);
+  const draftLink = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'abl-draft-0001'}
+  });
+  assert.equal(draftLink.response.status, 409);
+  assert.equal(await linkTotal(), 0);
+  const submitted = await call(env, '/api/app/artisan/assessments/submit', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'abl-sub-000001', assessment_id: assessment.id}
+  });
+  assert.equal(submitted.response.status, 200);
+  const created = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await linkTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await linkTotal(), 1);
+  const changedRationale = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, selection_rationale: 'Changed ability'}
+  });
+  assert.equal(changedRationale.response.status, 409);
+  assert.equal(await linkTotal(), 1);
+  const second = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'abl-art-http02'}
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await linkTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'abl-buyer-0001', handle: 'abl-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'abl-blogin-001', handle: 'abl-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'abl-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/abilities', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'abl-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await linkTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/abilities/recorded?request_id=abl-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/abilities/recorded?request_id=abl-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/abilities/recorded?request_id=abl-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/abilities/recorded?request_id=abl-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/abilities/recorded?request_id=abl-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.motor_requirement, 'SUPPORT');
+  assert.equal(read.payload.attention_requirement, 'GUIDED');
+  assert.equal(read.payload.communication_requirement, 'UNKNOWN');
+  assert.equal(read.payload.auto_assigned, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'abl-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT assignment_id, assessment_id, selection_rationale, auto_assigned
+     FROM artisan_assignment_ability_links`
+  ).first();
+  assert.equal(Number(stored.auto_assigned), 0);
+  assert.equal(stored.selection_rationale, 'Sandbox ability');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.assignment_id), false);
+  assert.equal(text.includes(stored.assessment_id), false);
+  assert.equal(text.includes(stored.selection_rationale), false);
+  assert.equal(text.includes('artisan-asg-'), false);
+  assert.equal(text.includes('artisan-skill-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('Sandbox assessment'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/abilities?request_id=abl-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.auto_assigned, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.selection_rationale), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.assignment_id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.assessment_id), false);
+});
+
 test('recorded artisan instruction step is read after the pack POST', async () => {
   const {env} = await fixture();
   const stepTotal = async () => Number((await env.DB.prepare(

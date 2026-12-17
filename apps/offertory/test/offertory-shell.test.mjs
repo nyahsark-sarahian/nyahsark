@@ -39379,6 +39379,82 @@ test('Offertory parish removal keeps a home when the registration flag is omitte
   assert.match(done.status, /Saved parish removed/i);
 });
 
+test('Offertory parish removal list refuses a different staff access', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', parish_id: 'parish-aaaaaaaa', saved: false, cleared_home: false, grants_staff_access: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', grants_staff_access: true, items: []};
+      }
+    }
+  });
+  const removed = shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await removed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 1);
+});
+
+test('Offertory parish removal list refuses staff access marked false', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', parish_id: 'parish-aaaaaaaa', saved: false, cleared_home: false, grants_staff_access: true, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE', grants_staff_access: true, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', grants_staff_access: false, items: []};
+      }
+    }
+  });
+  const removed = shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await removed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 1);
+});
+
+test('Offertory parish removal keeps the list when staff access is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: 'member-aaaaaaaa', parish_id: 'parish-aaaaaaaa', saved: false, cleared_home: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: 'parish-other', privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        return {account_subject: 'member-aaaaaaaa', grants_staff_access: false, items: [{parish_id: 'parish-other'}]};
+      }
+    }
+  });
+  const done = await shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Saved parish removed/i);
+});
+
 test('Offertory preference save refuses a canonical home parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

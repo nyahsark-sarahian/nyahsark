@@ -1354,6 +1354,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/inquiry/);
   assert.match(artisan, /Contact stays encrypted/);
   assert.match(artisan, /settlement-list/);
+  assert.match(artisan, /settlement-recorded-read-form/);
   assert.match(artisan, /settlement-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
   assert.match(artisan, /Live payment stays off/);
@@ -4354,6 +4355,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   }), env)).status, 200);
   const settlementsList = await proxyPublicRequest(request('/api/app/artisan/settlements'), env);
   assert.equal(settlementsList.status, 200);
+  const artisanSettlementRecord = await proxyPublicRequest(
+    request('/api/app/artisan/settlements/recorded?request_id=set-art-http01'),
+    env
+  );
+  assert.equal(artisanSettlementRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/settlements/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=set-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/settlements/recorded?request_id=set-art-http01&foo=1'), env)).status, 404);
   const settlementCommand = await proxyPublicRequest(
     request('/api/app/artisan/settlements?request_id=http-artisan-set-0001'),
     env

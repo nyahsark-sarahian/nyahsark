@@ -762,6 +762,265 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan settlement reconciliation is read after the settlement POST', async () => {
+  const {env} = await fixture();
+  const settlementTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_settlement_reconciliations`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'set-boot-00001', handle: 'set-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'set-login-0001', handle: 'set-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'set-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'set-art-http01',
+    participant_id: 'set-par-miss1',
+    agreement_id: 'set-agr-miss1',
+    period_label: 'Sandbox period',
+    gross_cents: 2500,
+    adjustment_cents: 0,
+    export_duplicate_guard: 'settle-guard-01'
+  };
+  const hebrew = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'set-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await settlementTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'set-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await settlementTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'set-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await settlementTotal(), 0);
+  const paid = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'set-pay-000001', live_payment_executed: true}
+  });
+  assert.equal(paid.response.status, 400);
+  assert.equal(await settlementTotal(), 0);
+  const negative = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'set-neg-000001', gross_cents: -1}
+  });
+  assert.equal(negative.response.status, 400);
+  assert.equal(await settlementTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await settlementTotal(), 0);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'set-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const missingAgreement = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'set-agr-000001', participant_id: profile.payload.participant_id}
+  });
+  assert.equal(missingAgreement.response.status, 404);
+  assert.equal(await settlementTotal(), 0);
+  const agreement = await call(env, '/api/app/artisan/agreements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'set-agr-000002',
+      participant_id: profile.payload.participant_id,
+      agreement_type: 'EMPLOYMENT',
+      label: 'Sandbox agreement',
+      currency: 'USD',
+      rate_cents: 2500,
+      effective_from: 1700000000
+    }
+  });
+  assert.equal(agreement.response.status, 201);
+  const created = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      ...body,
+      participant_id: profile.payload.participant_id,
+      agreement_id: agreement.payload.agreement_id
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await settlementTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      ...body,
+      participant_id: profile.payload.participant_id,
+      agreement_id: agreement.payload.agreement_id
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await settlementTotal(), 1);
+  const changedPeriod = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      ...body,
+      participant_id: profile.payload.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: 'Changed period'
+    }
+  });
+  assert.equal(changedPeriod.response.status, 409);
+  assert.equal(await settlementTotal(), 1);
+  const second = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'set-art-http02',
+      participant_id: profile.payload.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: 'Sandbox period',
+      gross_cents: 2500,
+      adjustment_cents: 0,
+      export_duplicate_guard: 'settle-guard-01'
+    }
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await settlementTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'set-buyer-0001', handle: 'set-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'set-blogin-001', handle: 'set-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'set-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/settlements', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'set-buyer-0002',
+      participant_id: profile.payload.participant_id,
+      agreement_id: agreement.payload.agreement_id,
+      period_label: 'Sandbox period',
+      gross_cents: 2500,
+      adjustment_cents: 0,
+      export_duplicate_guard: 'settle-guard-02'
+    }
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await settlementTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/settlements/recorded?request_id=set-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/settlements/recorded?request_id=set-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/settlements/recorded?request_id=set-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/settlements/recorded?request_id=set-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/settlements/recorded?request_id=set-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECONCILED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.live_payment_executed, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'set-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, participant_id, agreement_id, period_label, gross_cents, adjustment_cents, status, export_duplicate_guard, faith_scope
+     FROM artisan_settlement_reconciliations`
+  ).first();
+  assert.equal(stored.status, 'RECONCILED');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(Number(stored.gross_cents), 2500);
+  assert.equal(Number(stored.adjustment_cents), 0);
+  assert.equal(stored.period_label, 'Sandbox period');
+  assert.equal(stored.export_duplicate_guard, 'settle-guard-01');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.participant_id), false);
+  assert.equal(text.includes(stored.agreement_id), false);
+  assert.equal(text.includes(stored.period_label), false);
+  assert.equal(text.includes(stored.export_duplicate_guard), false);
+  assert.equal(text.includes('2500'), false);
+  assert.equal(text.includes('artisan-set-'), false);
+  assert.equal(text.includes('artisan-agr-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('Sandbox agreement'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/settlements?request_id=set-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'RECONCILED');
+  assert.equal(commandStill.payload.faith_scope, 'CATHOLIC');
+  assert.equal(commandStill.payload.live_payment_executed, false);
+  const commandText = JSON.stringify(commandStill.payload);
+  assert.equal(commandText.includes('2500'), false);
+  assert.equal(commandText.includes(stored.period_label), false);
+  assert.equal(commandText.includes(stored.export_duplicate_guard), false);
+  assert.equal(commandText.includes(stored.id), false);
+  assert.equal(commandText.includes(stored.participant_id), false);
+  assert.equal(commandText.includes(stored.agreement_id), false);
+});
+
 test('recorded artisan privacy incident is read after the incident POST', async () => {
   const {env} = await fixture();
   const incidentTotal = async () => Number((await env.DB.prepare(

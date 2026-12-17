@@ -934,6 +934,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/application': ['GET'],
       '/api/app/artisan/inquiry': ['GET', 'POST'],
       '/api/app/artisan/settlements': ['GET', 'POST'],
+      '/api/app/artisan/settlements/recorded': ['GET'],
       '/api/app/artisan/settlement': ['GET'],
       '/api/app/artisan/progress': ['GET', 'POST'],
       '/api/app/artisan/progress/item': ['GET'],
@@ -6652,6 +6653,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!applicationId || params.getAll('application_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(applicationId)) return null;
     return `?application_id=${encodeURIComponent(applicationId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/settlements/recorded') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/settlements') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;

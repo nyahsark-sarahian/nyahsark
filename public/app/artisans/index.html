@@ -1318,6 +1318,14 @@
       <h2>Sandbox settlements</h2>
       <p id="settlement-list-copy" data-surface-copy>No settlement is listed. Sandbox recon only. Live payment stays off.</p>
     </section>
+    <form id="settlement-recorded-read-form" class="panel">
+      <h2>Read a stored settlement reconciliation</h2>
+      <p>Owner only. Reads the stored reconciled settlement. The reconciliation, participant, agreement, period, and amounts stay hidden. Nothing is marked paid.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored settlement</button>
+    </form>
     <form id="settlement-command-read-form" class="panel">
       <h2>Read a settlement reconciliation</h2>
       <p>Owner only. Reads a sandbox reconciliation that was already recorded. A template approval, a material reservation, a privacy incident, and a paid mark stay off this read. The reconciliation, participant, agreement, period, and amounts stay hidden. The catalog stays unpublished. Nothing is marked paid. Live payment stays off. Faith is not inferred and no email is sent. The settlement list stays in place.</p>

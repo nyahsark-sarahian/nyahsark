@@ -1685,6 +1685,27 @@ async function openIncident(incidentId) {
   );
 }
 
+document.getElementById('settlement-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/settlements/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('settlement-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored settlement reconciliation read. The reconciliation, participant, agreement, period, and amounts stay hidden. Nothing is marked paid.'
+        : (payload?.error || 'The stored settlement reconciliation could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('settlement-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

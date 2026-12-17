@@ -252,6 +252,27 @@ document.getElementById('institute-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('archive-collection-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/collections/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('collection-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored archive collection read. The collection and title stay hidden. Access stays member. The collection does not publish itself.'
+        : (payload?.error || 'The stored archive collection could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('collection-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

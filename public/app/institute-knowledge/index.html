@@ -88,6 +88,14 @@
       </label>
       <button class="button" type="submit">Create collection</button>
     </form>
+    <form id="archive-collection-recorded-read-form" class="panel">
+      <h2>Read a stored archive collection</h2>
+      <p>Owner only. Reads the stored active member collection. The collection and title stay hidden. The collection does not publish itself.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored collection</button>
+    </form>
     <form id="collection-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

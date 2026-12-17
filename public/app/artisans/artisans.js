@@ -2962,6 +2962,27 @@ document.getElementById('assessment-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('schedule-change-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/schedules/changes/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('schedule-change-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Recorded schedule change read. The reason, schedule, and maker stay hidden. The catalog stays unpublished. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The recorded schedule change could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('schedule-change-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

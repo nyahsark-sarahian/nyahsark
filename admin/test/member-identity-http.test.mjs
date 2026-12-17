@@ -762,6 +762,223 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan schedule change is read after the change POST', async () => {
+  const {env} = await fixture();
+  const changeCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_schedule_change_requests WHERE request_id=?`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'artn-sch-boot-000001', handle: 'artn-sch-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'artn-sch-login-00001', handle: 'artn-sch-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const owner = await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('artn-sch-owner').first();
+  const hash = 'b'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO artisan_participants(
+      id, account_subject, display_name, preferred_language, communication_preference, privacy_level, content_hash
+    ) VALUES(?, ?, 'Sandbox maker', 'en', 'email', 'PRIVATE', ?)`
+  ).bind('artn-sch-part-0001', owner.account_subject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO artisan_schedule_entries(
+      id, participant_id, timezone, starts_at, ends_at, category, status, note, content_hash
+    ) VALUES(?, ?, 'UTC', 1800000000, 1800003600, 'WORK', 'SCHEDULED', 'Sandbox note', ?)`
+  ).bind('artn-sch-entry-001', 'artn-sch-part-0001', hash).run();
+  const hebrew = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-hebrew-0001',
+      schedule_id: 'artn-sch-entry-001',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Sandbox reason',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await changeCount('artn-sch-hebrew-0001'), 0);
+  const yiddish = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-yiddish-001',
+      schedule_id: 'artn-sch-entry-001',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Sandbox reason',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await changeCount('artn-sch-yiddish-001'), 0);
+  const photo = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-photo-00001',
+      schedule_id: 'artn-sch-entry-001',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Sandbox reason',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await changeCount('artn-sch-photo-00001'), 0);
+  const missing = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-absent-0001',
+      schedule_id: 'artn-sch-entry-404',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Sandbox reason'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await changeCount('artn-sch-absent-0001'), 0);
+  const created = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-http-000001',
+      schedule_id: 'artn-sch-entry-001',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Sandbox reason'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await changeCount('artn-sch-http-000001'), 1);
+  const replay = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-http-000001',
+      schedule_id: 'artn-sch-entry-001',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Sandbox reason'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await changeCount('artn-sch-http-000001'), 1);
+  const changedReason = await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-http-000001',
+      schedule_id: 'artn-sch-entry-001',
+      proposed_starts_at: 1800007200,
+      proposed_ends_at: 1800010800,
+      reason: 'Changed reason'
+    }
+  });
+  assert.equal(changedReason.response.status, 409);
+  assert.equal(await changeCount('artn-sch-http-000001'), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-sch-buyer-0001',
+      handle: 'artn-sch-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'artn-sch-blogin-0001', handle: 'artn-sch-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'artn-sch-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-absent-0001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REQUESTED');
+  assert.equal(read.payload.proposed_starts_at, 1800007200);
+  assert.equal(read.payload.proposed_ends_at, 1800010800);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'artn-sch-http-000001');
+  assert.equal(read.payload.reason, undefined);
+  assert.equal(read.payload.change_id, undefined);
+  assert.equal(read.payload.schedule_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox reason'), false);
+  assert.equal(text.includes('Sandbox maker'), false);
+  assert.equal(text.includes('Sandbox note'), false);
+  assert.equal(text.includes('artn-sch-entry-'), false);
+  assert.equal(text.includes('artn-sch-part-'), false);
+  assert.equal(text.includes(owner.account_subject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/schedules/changes/command?request_id=artn-sch-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'REQUEST_CHANGE');
+  assert.equal(commandStill.payload.status, 'REQUESTED');
+  const stored = await env.DB.prepare(
+    `SELECT status, reason, proposed_starts_at, proposed_ends_at FROM artisan_schedule_change_requests WHERE request_id=?`
+  ).bind('artn-sch-http-000001').first();
+  assert.equal(stored.status, 'REQUESTED');
+  assert.equal(stored.reason, 'Sandbox reason');
+  assert.equal(Number(stored.proposed_starts_at), 1800007200);
+  assert.equal(Number(stored.proposed_ends_at), 1800010800);
+});
+
 test('recorded artisan QC review is read after the review POST', async () => {
   const {env} = await fixture();
   const reviewCount = async (requestId) => Number((await env.DB.prepare(

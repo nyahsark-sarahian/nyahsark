@@ -507,6 +507,14 @@
       </label>
       <button class="button" type="submit">Request change</button>
     </form>
+    <form id="schedule-change-recorded-read-form" class="panel">
+      <h2>Read a recorded schedule change</h2>
+      <p>Owner only. Reads the stored Catholic schedule change for a sandbox request. The reason, the schedule, and the maker stay hidden. The catalog stays unpublished. Nothing is marked paid. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recorded change</button>
+    </form>
     <form id="schedule-change-command-read-form" class="panel">
       <h2>Read a schedule change command</h2>
       <p>Owner only. Reads a sandbox schedule change that was already requested. The reason and proposed times stay hidden. The schedule command stays scheduled. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

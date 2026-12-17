@@ -1386,6 +1386,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/schedule',
   '/api/app/artisan/schedules/changes',
   '/api/app/artisan/schedules/changes/command',
+  '/api/app/artisan/schedules/changes/recorded',
   '/api/app/artisan/schedules/change',
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
@@ -2370,6 +2371,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/schedule',
   '/api/app/artisan/schedules/change',
   '/api/app/artisan/schedules/changes/command',
+  '/api/app/artisan/schedules/changes/recorded',
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessments/submit/command',
@@ -18419,6 +18421,58 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberArtisanScheduleChanges(env.DB, principal));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/schedules/changes/recorded') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const change = await env.DB.prepare(
+      `SELECT id, schedule_id, status, proposed_starts_at, proposed_ends_at, reason
+       FROM artisan_schedule_change_requests WHERE request_id=?`
+    ).bind(requestId).first();
+    const proposedStarts = change?.proposed_starts_at == null ? null : Number(change.proposed_starts_at);
+    const proposedEnds = change?.proposed_ends_at == null ? null : Number(change.proposed_ends_at);
+    if (
+      !change
+      || change.status !== 'REQUESTED'
+      || typeof change.reason !== 'string'
+      || (proposedStarts != null && !Number.isSafeInteger(proposedStarts))
+      || (proposedEnds != null && !Number.isSafeInteger(proposedEnds))
+    ) {
+      throw new HttpError(404, 'Schedule change not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'REQUESTED',
+      proposed_starts_at: proposedStarts,
+      proposed_ends_at: proposedEnds,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/schedules/changes/command') {
     const requestId = url.searchParams.get('request_id');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
@@ -18484,6 +18538,9 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/schedules/changes') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.storefront || body?.storefront_key || body?.photo || body?.file || body?.object_key) {
+      throw new HttpError(400, 'Storefront, photos, and files stay off');
+    }
     const result = await requestMemberArtisanScheduleChange(env.DB, principal, {
       requestId: body.request_id,
       scheduleId: body.schedule_id,

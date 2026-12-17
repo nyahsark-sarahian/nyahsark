@@ -1148,6 +1148,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /instruction-publish-form/);
   assert.match(artisan, /Publish instruction pack/);
   assert.match(artisan, /\/api\/app\/artisan\/instructions\/publish/);
+  assert.match(artisan, /schedule-change-recorded-read-form/);
   assert.match(artisan, /schedule-change-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/schedules\/changes\/command\?request_id=/);
   assert.match(artisan, /The reason and proposed times stay hidden/);
@@ -3351,6 +3352,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(instructionsPublish.status, 200);
+  const scheduleChangeRecord = await proxyPublicRequest(request('/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-http-000001'), env);
+  assert.equal(scheduleChangeRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/schedules/changes/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=artn-sch-http-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules/changes/recorded?request_id=artn-sch-http-000001&foo=1'), env)).status, 404);
   const scheduleChangeCommand = await proxyPublicRequest(request('/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001'), env);
   assert.equal(scheduleChangeCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/schedules/changes/command');

@@ -2074,6 +2074,27 @@ document.getElementById('family-rsvp-command-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-calendar-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/calendar/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('event-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored family event read. The family and the title stay hidden. No email was sent and no payment was taken.'
+        : (payload?.error || 'The stored family event could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-calendar-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

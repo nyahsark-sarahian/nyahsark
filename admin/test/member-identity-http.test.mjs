@@ -762,6 +762,180 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family calendar event is read after the calendar POST', async () => {
+  const {env} = await fixture();
+  const eventTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_calendar_events`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fam-cal-boot-0001', handle: 'fam-cal-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fam-cal-login-001', handle: 'fam-cal-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fam-cal-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'fam-cal-http-0001',
+    family_id: 'fam-cal-000001',
+    title: 'Sandbox supper',
+    starts_at: 1700000000,
+    timezone: 'America/New_York'
+  };
+  const hebrew = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-cal-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-cal-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const photo = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-cal-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const missing = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-cal-absent-01', family_id: 'fam-cal-absent1'}
+  });
+  assert.equal(missing.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const hash = 'e'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO family_spaces(id, display_name, creator_subject, status, content_hash)
+     VALUES('fam-cal-000001', 'Sandbox family', ?, 'ACTIVE', ?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO family_memberships(
+      id, family_id, account_subject, role, status, content_hash
+    ) VALUES('fam-mem-000001', 'fam-cal-000001', ?, 'ADMIN', 'ACTIVE', ?)`
+  ).bind(ownerSubject, 'f'.repeat(64)).run();
+  const created = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await eventTotal(), 1);
+  const replay = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventTotal(), 1);
+  const changedTitle = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed supper'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await eventTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fam-cal-buyer-001',
+      handle: 'fam-cal-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fam-cal-blogin-01', handle: 'fam-cal-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fam-cal-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fam-cal-bpost-01'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await eventTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/calendar/recorded?request_id=fam-cal-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/calendar/recorded?request_id=fam-cal-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/calendar/recorded?request_id=fam-cal-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/family/calendar/recorded?request_id=fam-cal-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/family/calendar/recorded?request_id=fam-cal-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SCHEDULED');
+  assert.equal(read.payload.visibility, 'FAMILY_ONLY');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.request_id, 'fam-cal-http-0001');
+  assert.equal(read.payload.title, undefined);
+  assert.equal(read.payload.family_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox supper'), false);
+  assert.equal(text.includes('Sandbox family'), false);
+  assert.equal(text.includes('fam-mem-'), false);
+  assert.equal(text.includes('family-evt-'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/calendar?request_id=fam-cal-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'SCHEDULED');
+  assert.equal(commandStill.payload.visibility, 'FAMILY_ONLY');
+  const stored = await env.DB.prepare(
+    `SELECT status, visibility FROM family_calendar_events`
+  ).first();
+  assert.equal(stored.status, 'SCHEDULED');
+  assert.equal(stored.visibility, 'FAMILY_ONLY');
+});
+
 test('recorded preservation event is read after the preservation POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

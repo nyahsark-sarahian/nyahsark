@@ -1549,6 +1549,9 @@ export function createMyWorksShell({
         if (created.automatic_assignment != null && selectedSignup?.automatic_assignment != null && selectedSignup.automatic_assignment !== created.automatic_assignment) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.assignment_promised != null && selectedSignup?.assignment_promised != null && selectedSignup.assignment_promised !== created.assignment_promised) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

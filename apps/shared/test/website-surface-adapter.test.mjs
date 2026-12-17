@@ -2049,6 +2049,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/curial-drafting/resolve/command',
     '/api/app/archive-rights/works/command',
     '/api/app/archive-rights/assertions/command',
+    '/api/app/archive-rights/evidence/command',
+    '/api/app/archive-rights/review/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

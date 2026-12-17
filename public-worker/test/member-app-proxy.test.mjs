@@ -814,6 +814,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /invitation-result/);
   assert.match(family, /space-result/);
   assert.match(family, /family-space-form/);
+  assert.match(family, /family-space-recorded-read-form/);
   assert.match(family, /family-space-read-form/);
   assert.match(family, /accept-read-form/);
   assert.match(family, /family-invitation-command-read-form/);
@@ -2532,6 +2533,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     env
   );
   assert.equal(space.status, 200);
+  const familySpaceRecord = await proxyPublicRequest(
+    request('/api/app/family/space/recorded?request_id=fam-spc-http-01'),
+    env
+  );
+  assert.equal(familySpaceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/space/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=fam-spc-http-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/space/recorded?request_id=fam-spc-http-01&foo=1'), env)).status, 404);
   const familySpaceRead = await proxyPublicRequest(
     request('/api/app/family/space?request_id=http-fam-space-0001'),
     env

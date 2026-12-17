@@ -43,6 +43,13 @@
       <label>Sensitivity <input name="sensitivity_label" type="text" required minlength="1" maxlength="120"></label>
       <button class="button" type="submit">Preserve resource</button>
     </form>
+    <form id="resource-command-read-form" class="panel">
+      <label>Resource request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read resource command</button>
+      <p class="form-note">The provenance stays hidden. The reviewed translation command stays reviewed.</p>
+    </form>
     <form id="publication-form" class="panel" hidden>
       <h2>Publish approved access</h2>
       <p>Owner-only. Restricted community access is never shown to the public catalog.</p>

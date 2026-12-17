@@ -2009,6 +2009,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/manuscript-transcription/translations/command',
   '/api/app/manuscript-transcription/translation',
   '/api/app/language-preservation/resources',
+  '/api/app/language-preservation/resources/command',
   '/api/app/language-preservation/resource',
   '/api/app/language-preservation/publications',
   '/api/app/language-preservation/publication',
@@ -2569,6 +2570,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/manuscript-transcription/transcriptions/command',
   '/api/app/manuscript-transcription/verify/command',
   '/api/app/manuscript-transcription/translations/command',
+  '/api/app/language-preservation/resources/command',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -40172,6 +40174,7 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/resources') {
+    if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberLanguageResources(
       env.DB, principal, url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
@@ -40183,6 +40186,125 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('resource_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/language-preservation/resources/command') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const row = await env.DB.prepare(
+      'SELECT action, result_json FROM language_preservation_commands WHERE request_id=? ORDER BY created_at DESC LIMIT 1'
+    ).bind(requestId).first();
+    const prior = row?.result_json ? JSON.parse(row.result_json) : null;
+    if (
+      row?.action !== 'PRESERVE_RESOURCE'
+      || prior?.status !== 'PRESERVED'
+      || prior?.faith_scope !== 'CATHOLIC'
+      || prior?.source_altered !== false
+      || prior?.speaker_consent !== true
+      || prior?.public_default !== false
+      || typeof prior?.content_hash !== 'string'
+      || typeof prior?.resource_id !== 'string'
+      || typeof prior?.public_slug !== 'string'
+      || typeof prior?.title !== 'string'
+      || typeof prior?.language_code !== 'string'
+      || typeof prior?.dialect_label !== 'string'
+      || prior?.provenance_label != null
+      || prior?.rights_label != null
+      || prior?.classification_label != null
+      || prior?.sensitivity_label != null
+      || prior?.translation_text != null
+      || prior?.transcript_or_captions != null
+      || prior?.coverage_honesty_note != null
+      || prior?.vault_bytes === true
+      || prior?.emergency_dispatch === true
+      || prior?.is_finding === true
+      || prior?.legal_advice === true
+      || prior?.outcome_predicted === true
+      || prior?.faith_inferred === true
+      || prior?.ai_final_conclusion === true
+      || prior?.file_uploaded === true
+      || prior?.suitability_scored === true
+      || prior?.legal_ownership_claimed === true
+      || prior?.legal_guarantee === true
+      || prior?.confession_content === true
+      || prior?.eligibility_implied === true
+      || prior?.autonomous_theology === true
+      || prior?.autonomous === true
+      || prior?.binding_determination === true
+      || prior?.money_moved === true
+      || prior?.public === true
+      || prior?.live_storage === true
+      || prior?.live_email === true
+      || prior?.payment_executed === true
+    ) throw new HttpError(404, 'Not found');
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'PRESERVE_RESOURCE',
+      status: 'PRESERVED',
+      source_altered: false,
+      speaker_consent: true,
+      public_default: false,
+      vault_bytes: false,
+      emergency_dispatch: false,
+      surveillance_or_control: false,
+      public_roster: false,
+      public_identity_exposed: false,
+      suitability_recommendation: false,
+      promise_made: false,
+      ranking_inferred: false,
+      giving_or_purchase_involved: false,
+      is_finding: false,
+      legal_advice: false,
+      outcome_predicted: false,
+      faith_inferred: false,
+      ai_final_conclusion: false,
+      file_uploaded: false,
+      suitability_scored: false,
+      legal_ownership_claimed: false,
+      legal_guarantee: false,
+      faith_scope: 'CATHOLIC',
+      eligibility_implied: false,
+      confession_content: false,
+      autonomous: false,
+      autonomous_theology: false,
+      teaching_authority: false,
+      canonical_outcome: false,
+      live_email: false,
+      live_email_sent: false,
+      email_sent: false,
+      internal_notes_exposed: false,
+      public: false,
+      photo_attached: false,
+      payment_executed: false,
+      live_payment: false,
+      catalog_published: false,
+      theology_decided: false,
+      mark_paid: false,
+      identity_verified: false,
+      kyc_live: false,
+      payments_enabled: false,
+      live_storage: false,
+      money_moved: false,
+      can_publish: false,
+      binding_determination: false
+    }, 200, {
+      'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
+    });
   }
   if (request.method === 'POST' && url.pathname === '/api/app/language-preservation/resources') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

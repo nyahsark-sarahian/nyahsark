@@ -49219,6 +49219,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       sensitivity_label: 'Community'
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-res-000000003').first()).n, 0);
   assert.equal((await call(env, '/api/app/language-preservation/resources', {
     method: 'POST',
     token: ownerToken,
@@ -49236,6 +49239,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       public_default: true
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-res-000000002').first()).n, 0);
   const languageResourceHttp = await call(env, '/api/app/language-preservation/resources', {
     method: 'POST',
     token: ownerToken,
@@ -49273,6 +49279,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(languageResourceReplay.response.status, 200);
   assert.equal(languageResourceReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-res-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/language-preservation/resource?resource_id=${languageResourceHttp.payload.resource_id}`,
@@ -49314,6 +49323,94 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   )).payload.transcript_or_captions, 'Sample caption set');
   assert.equal('transcript_or_captions' in (await call(env, '/api/app/language-preservation/publications', {token: buyer.token})).payload.items[0], false);
+  const languageResourceStored = await env.DB.prepare(
+    'SELECT action, result_json FROM language_preservation_commands WHERE request_id=?'
+  ).bind('http-lan-res-000000001').first();
+  const languageResourcePrior = JSON.parse(languageResourceStored.result_json);
+  assert.equal(languageResourceStored.action, 'PRESERVE_RESOURCE');
+  assert.equal(languageResourcePrior.status, 'PRESERVED');
+  assert.equal(languageResourcePrior.source_altered, false);
+  assert.equal(languageResourcePrior.speaker_consent, true);
+  assert.equal(languageResourcePrior.public_default, false);
+  assert.equal(languageResourcePrior.resource_id, languageResourceHttp.payload.resource_id);
+  assert.equal(languageResourcePrior.public_slug, 'latin-chant-http');
+  assert.equal(languageResourcePrior.title, 'Latin chant text');
+  assert.equal(languageResourcePrior.language_code, 'la');
+  assert.equal(languageResourcePrior.dialect_label, 'Ecclesiastical Latin');
+  assert.equal(languageResourcePrior.provenance_label, undefined);
+  assert.equal(languageResourcePrior.rights_label, undefined);
+  assert.equal(languageResourcePrior.classification_label, undefined);
+  assert.equal(languageResourcePrior.sensitivity_label, undefined);
+  assert.equal(typeof languageResourcePrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-mss-tl-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-lan-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources?request_id=http-lan-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resource?request_id=http-lan-res-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLanguageResourceCommand = await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001', {token: ownerToken});
+  assert.equal(readLanguageResourceCommand.response.status, 200);
+  assert.equal(readLanguageResourceCommand.payload.found, true);
+  assert.equal(readLanguageResourceCommand.payload.action, 'PRESERVE_RESOURCE');
+  assert.equal(readLanguageResourceCommand.payload.status, 'PRESERVED');
+  assert.equal(readLanguageResourceCommand.payload.source_altered, false);
+  assert.equal(readLanguageResourceCommand.payload.speaker_consent, true);
+  assert.equal(readLanguageResourceCommand.payload.public_default, false);
+  assert.equal(readLanguageResourceCommand.payload.vault_bytes, false);
+  assert.equal(readLanguageResourceCommand.payload.emergency_dispatch, false);
+  assert.equal(readLanguageResourceCommand.payload.provenance_label, undefined);
+  assert.equal(readLanguageResourceCommand.payload.title, undefined);
+  assert.equal(readLanguageResourceCommand.payload.public_slug, undefined);
+  assert.equal(readLanguageResourceCommand.payload.dialect_label, undefined);
+  assert.equal(readLanguageResourceCommand.payload.language_code, undefined);
+  assert.equal(readLanguageResourceCommand.payload.resource_id, undefined);
+  assert.equal(readLanguageResourceCommand.payload.rights_label, undefined);
+  assert.equal(readLanguageResourceCommand.payload.content_hash, undefined);
+  assert.equal(readLanguageResourceCommand.payload.legal_copy, undefined);
+  assert.equal(readLanguageResourceCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenLanguageResource = JSON.stringify(readLanguageResourceCommand.payload);
+  assert.equal(hiddenLanguageResource.includes(languageResourcePrior.resource_id), false);
+  assert.equal(hiddenLanguageResource.includes(languageResourcePrior.content_hash), false);
+  assert.equal(hiddenLanguageResource.includes('latin-chant-http'), false);
+  assert.equal(hiddenLanguageResource.includes('Latin chant text'), false);
+  assert.equal(hiddenLanguageResource.includes('Ecclesiastical Latin'), false);
+  assert.equal(hiddenLanguageResource.includes('Parish choir archive'), false);
+  assert.equal(hiddenLanguageResource.includes('Community rights'), false);
+  assert.equal(hiddenLanguageResource.includes('Liturgical text'), false);
+  assert.equal(hiddenLanguageResource.includes('Sample caption'), false);
+  assert.equal(hiddenLanguageResource.includes('Partial dialect'), false);
+  assert.equal(hiddenLanguageResource.includes('PUBLIC_APPROVED'), false);
+  assert.equal(hiddenLanguageResource.includes('APPROVED'), false);
+  assert.equal(hiddenLanguageResource.includes('CREATE_TRANSLATION'), false);
+  assert.equal(hiddenLanguageResource.includes('REVIEWED'), false);
+  assert.equal(hiddenLanguageResource.includes('English'), false);
+  assert.equal(hiddenLanguageResource.includes('In the name of the Lord'), false);
+  assert.equal(hiddenLanguageResource.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenLanguageResource.includes('legal advice'), false);
+  assert.equal(hiddenLanguageResource.includes('emergency dispatch'), false);
+  assert.equal(readLanguageResourceCommand.payload.status === 'APPROVED', false);
+  assert.equal(readLanguageResourceCommand.payload.action === 'PUBLISH_RESOURCE_ACCESS', false);
+  assert.equal(readLanguageResourceCommand.payload.public_default === true, false);
+  const languageResourceAgain = await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(languageResourceAgain.payload), JSON.stringify(readLanguageResourceCommand.payload));
+  const manuscriptTranslationAfterResource = await call(env, '/api/app/manuscript-transcription/translations/command?request_id=http-mss-tl-000000001', {token: ownerToken});
+  assert.equal(manuscriptTranslationAfterResource.payload.action, 'CREATE_TRANSLATION');
+  assert.equal(manuscriptTranslationAfterResource.payload.status, 'REVIEWED');
+  assert.equal(manuscriptTranslationAfterResource.payload.illegible_claim, false);
+  assert.equal(manuscriptTranslationAfterResource.payload.human_reviewed, true);
+  assert.equal(manuscriptTranslationAfterResource.payload.translation_text, undefined);
+  assert.equal(JSON.stringify(manuscriptTranslationAfterResource.payload).includes('PRESERVE_RESOURCE'), false);
+  assert.equal(JSON.stringify(manuscriptTranslationAfterResource.payload).includes('PRESERVED'), false);
+  assert.equal(JSON.stringify(manuscriptTranslationAfterResource.payload).includes('Parish choir'), false);
+  assert.equal(JSON.stringify(manuscriptTranslationAfterResource.payload).includes('latin-chant-http'), false);
   const restrictedLanguageHttp = await call(env, '/api/app/language-preservation/resources', {
     method: 'POST',
     token: ownerToken,

@@ -1829,6 +1829,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(manuscriptPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(manuscriptPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(manuscriptPages), false);
+  assert.match(languagePreservePages, /resource-command-read-form/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resources/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resource/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/publications/);
@@ -7976,6 +7977,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?manuscript_id=mss-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const languageResourceCommand = await proxyPublicRequest(request('/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001'), env);
+  assert.equal(languageResourceCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/resources/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-lan-res-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources?request_id=http-lan-res-000000001'), env)).status, 404);
   const languageListProxy = await proxyPublicRequest(request('/api/app/language-preservation/resources'), env);
   assert.equal(languageListProxy.status, 200);
   const languageResourceRow = await proxyPublicRequest(

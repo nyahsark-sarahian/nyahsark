@@ -103,6 +103,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const resourceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/language-preservation/resources/command?request_id=${encodeURIComponent(resourceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Resource command read. The provenance stays hidden. The reviewed translation command stays reviewed.'
+        : (payload?.error || 'The resource command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

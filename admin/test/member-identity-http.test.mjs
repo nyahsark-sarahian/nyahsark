@@ -762,6 +762,199 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded sacramental appointment request is read after the request POST', async () => {
+  const {env} = await fixture();
+  const requestTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM sacramental_appointment_requests`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sreq-boot-0001', handle: 'sreq-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sreq-login-001', handle: 'sreq-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sreq-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sreq-off-miss1',
+      offering_id: 'sreq-off-miss1',
+      candidate_given_name: 'Sandbox given',
+      candidate_family_name: 'Sandbox family',
+      preference_window: 'Sandbox window',
+      authority_basis: 'PARENT_GUARDIAN'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await requestTotal(), 0);
+  const offering = await call(env, '/api/app/sacramental-scheduling/offerings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sreq-off-00001',
+      parish_id: 'sreq-par-00001',
+      public_slug: 'sandbox-baptism',
+      sacrament_type: 'BAPTISM',
+      title: 'Sandbox baptism',
+      preparation_version: 'v1',
+      preparation_summary: 'Sandbox preparation stays hidden',
+      capacity_per_slot: 4
+    }
+  });
+  assert.equal(offering.response.status, 201);
+  const body = {
+    request_id: 'sreq-art-http1',
+    offering_id: offering.payload.offering_id,
+    candidate_given_name: 'Sandbox given',
+    candidate_family_name: 'Sandbox family',
+    preference_window: 'Sandbox window',
+    authority_basis: 'PARENT_GUARDIAN'
+  };
+  const hebrew = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sreq-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await requestTotal(), 0);
+  const yiddish = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sreq-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await requestTotal(), 0);
+  const photo = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sreq-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const basis = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sreq-bas-00001', authority_basis: 'LEGAL'}
+  });
+  assert.equal(basis.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const blankName = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sreq-nam-00001', candidate_given_name: ''}
+  });
+  assert.equal(blankName.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sreq-buyer-001', handle: 'sreq-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sreq-blogin-01', handle: 'sreq-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sreq-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'sreq-buyer-002', candidate_given_name: 'Buyer given'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await requestTotal(), 1);
+  const created = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await requestTotal(), 2);
+  const replay = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await requestTotal(), 2);
+  const changedName = await call(env, '/api/app/sacramental-scheduling/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, candidate_given_name: 'Changed given'}
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await requestTotal(), 2);
+  const buyerRead = await call(env, '/api/app/sacramental-scheduling/appointment-requests/recorded?request_id=sreq-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/sacramental-scheduling/appointment-requests/recorded?request_id=sreq-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/sacramental-scheduling/appointment-requests/recorded?request_id=sreq-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/sacramental-scheduling/appointment-requests/recorded?request_id=sreq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.sacrament_type, 'BAPTISM');
+  assert.equal(read.payload.authority_basis, 'PARENT_GUARDIAN');
+  assert.equal(read.payload.appointment_implied, false);
+  assert.equal(read.payload.eligibility_implied, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('sac-req-'), false);
+  assert.equal(hidden.includes('sac-off-'), false);
+  assert.equal(hidden.includes('Sandbox given'), false);
+  assert.equal(hidden.includes('Sandbox family'), false);
+  assert.equal(hidden.includes('Sandbox window'), false);
+  assert.equal(hidden.includes('Sandbox baptism'), false);
+  const command = await call(env, '/api/app/sacramental-scheduling/requests/command?request_id=sreq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.sacrament_type, 'BAPTISM');
+  assert.equal(command.payload.appointment_implied, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox given'), false);
+  const preparation = await call(env, '/api/app/sacramental-scheduling/requests/recorded?request_id=sreq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(preparation.response.status, 200);
+  assert.equal(preparation.payload.item_code, 'PARISH_PACKET');
+  assert.equal(preparation.payload.status, 'MISSING');
+});
+
 test('recorded ethics comparison is read after the comparison POST', async () => {
   const {env} = await fixture();
   const comparisonTotal = async () => Number((await env.DB.prepare(

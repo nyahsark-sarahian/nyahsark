@@ -269,6 +269,27 @@ document.getElementById('preparation-recorded-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('scheduling-appointment-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/appointment-requests/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('request-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored appointment request read. The request, offering, candidate names, and preference window stay hidden. Appointment is not implied. Eligibility is not implied. No file is uploaded.'
+        : (payload?.error || 'The stored appointment request could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('request-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

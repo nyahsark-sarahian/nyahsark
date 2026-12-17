@@ -1616,6 +1616,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.parish_public_id && accommodation?.parish_public_id && accommodation.parish_public_id !== created.parish_public_id) {
           throw new Error('Parish assistance app refused an availability promise.');
         }
+        if (created.requester_subject && accommodation?.requester_subject && accommodation.requester_subject !== created.requester_subject) {
+          throw new Error('Parish assistance app refused an availability promise.');
+        }
         route = 'accommodation';
         phase = 'success';
         status = 'Accommodation request submitted. Availability is not promised.';

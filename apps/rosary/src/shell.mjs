@@ -670,6 +670,9 @@ export function createRosaryShell({session, client} = {}) {
         if (started.notification_delivery != null && prayer?.notification_delivery != null && prayer.notification_delivery !== started.notification_delivery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (started.shared != null && prayer?.shared != null && prayer.shared !== started.shared) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'pray';
         phase = 'success';
         const startedGuide = describeBead(prayer.bead_index, mystery);

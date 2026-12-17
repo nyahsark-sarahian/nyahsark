@@ -296,6 +296,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/crisis-coordination/incidents/command',
   '/api/app/crisis-coordination/report',
   '/api/app/crisis-coordination/reports/command',
+  '/api/app/crisis-coordination/reports/recorded',
   '/api/app/crisis-coordination/task',
   '/api/app/crisis-coordination/tasks/command',
   '/api/app/curial-drafting/draft',

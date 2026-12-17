@@ -2269,6 +2269,27 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('artifact-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/artifacts/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored artifact read. The artifact, submission, and title stay hidden. The catalog stays unpublished.'
+        : (payload?.error || 'The stored artifact could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('artifact-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

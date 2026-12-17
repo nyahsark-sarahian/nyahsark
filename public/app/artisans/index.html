@@ -316,6 +316,14 @@
       </label>
       <button class="button" type="submit">Save artifact</button>
     </form>
+    <form id="artifact-recorded-read-form" class="panel">
+      <h2>Read a stored artifact</h2>
+      <p>Owner only. Reads the stored artifact. The artifact, submission, and title stay hidden. The catalog stays unpublished.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored artifact</button>
+    </form>
     <form id="artifact-command-read-form" class="panel">
       <h2>Read an artifact</h2>
       <p>Owner only. Reads a sandbox artifact that was already recorded. A publication, a content review, and a catalog approval stay off this read. The artifact, submission, and title stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

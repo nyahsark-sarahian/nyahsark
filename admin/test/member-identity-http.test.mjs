@@ -762,6 +762,249 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan artifact is read after the artifact POST', async () => {
+  const {env} = await fixture();
+  const artifactTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_artifacts`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'arf-boot-00001', handle: 'arf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'arf-login-0001', handle: 'arf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arf-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arf-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const offer = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arf-asg-000001',
+      participant_id: profile.payload.participant_id,
+      title: 'Sandbox assignment',
+      summary: 'Sandbox note'
+    }
+  });
+  assert.equal(offer.response.status, 201);
+  const accepted = await call(env, '/api/app/artisan/assignments/respond', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arf-acc-000001',
+      assignment_id: offer.payload.assignment_id,
+      action: 'ACCEPT'
+    }
+  });
+  assert.equal(accepted.response.status, 200);
+  const submission = await call(env, '/api/app/artisan/submissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arf-sub-000001',
+      assignment_id: offer.payload.assignment_id,
+      note: 'Sandbox submission'
+    }
+  });
+  assert.equal(submission.response.status, 201);
+  const body = {
+    request_id: 'arf-art-http01',
+    submission_id: submission.payload.submission_id,
+    title: 'Sandbox artifact'
+  };
+  const hebrew = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await artifactTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await artifactTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const email = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-mail-00001', live_email_sent: true}
+  });
+  assert.equal(email.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const payment = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-pay-000001', payment_executed: true}
+  });
+  assert.equal(payment.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-miss-00001', submission_id: 'arf-sub-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await artifactTotal(), 0);
+  const unapproved = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-wait-00001'}
+  });
+  assert.equal(unapproved.response.status, 409);
+  assert.equal(await artifactTotal(), 0);
+  const review = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arf-rev-000001',
+      submission_id: submission.payload.submission_id,
+      decision: 'APPROVE',
+      feedback: 'Sandbox review'
+    }
+  });
+  assert.equal(review.response.status, 201);
+  const created = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await artifactTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await artifactTotal(), 1);
+  const changedTitle = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed artifact'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await artifactTotal(), 1);
+  const second = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arf-art-http02'}
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await artifactTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'arf-buyer-0001', handle: 'arf-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'arf-blogin-001', handle: 'arf-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'arf-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/artifacts', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'arf-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await artifactTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/artifacts/recorded?request_id=arf-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/artifacts/recorded?request_id=arf-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/artifacts/recorded?request_id=arf-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/artifacts/recorded?request_id=arf-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/artifacts/recorded?request_id=arf-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.rights_status, 'PENDING');
+  assert.equal(read.payload.consent_status, 'NONE');
+  assert.equal(read.payload.catalog_unassigned, true);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'arf-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, submission_id, participant_id, title, rights_status, consent_status
+     FROM artisan_artifacts`
+  ).first();
+  assert.equal(stored.rights_status, 'PENDING');
+  assert.equal(stored.consent_status, 'NONE');
+  assert.equal(stored.title, 'Sandbox artifact');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.submission_id), false);
+  assert.equal(text.includes(stored.participant_id), false);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes('artisan-artf-'), false);
+  assert.equal(text.includes('artisan-sub-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/artifacts?request_id=arf-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.rights_status, 'PENDING');
+  assert.equal(commandStill.payload.consent_status, 'NONE');
+  assert.equal(commandStill.payload.catalog_unassigned, true);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+});
+
 test('recorded artisan time entry is read after the time POST', async () => {
   const {env} = await fixture();
   const timeTotal = async () => Number((await env.DB.prepare(

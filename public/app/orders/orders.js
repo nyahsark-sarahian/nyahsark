@@ -595,6 +595,27 @@ async function submitSupport(form) {
   }
 }
 
+document.getElementById('support-message-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/orders/support-cases/messages/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Support message command read. The message stays hidden. No email was sent and no refund was taken.'
+        : (payload?.error || 'The support message could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 supportForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   await submitSupport(supportForm);

@@ -1354,6 +1354,14 @@
       <button class="button" type="submit">Read export command</button>
     </form>
 
+    <form id="support-message-command-read-form" class="panel">
+      <h2>Read a support message command</h2>
+      <p>Owner only. Reads a sandbox customer message that was already recorded. The message, the case, and the order stay hidden. No email is sent and no refund is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read message command</button>
+    </form>
     <section id="support-thread" class="panel" hidden>
       <h2>In-app customer service</h2>
       <p id="support-thread-copy" class="help">No Catholic support case is open for this order. Live email no. Live refund no.</p>

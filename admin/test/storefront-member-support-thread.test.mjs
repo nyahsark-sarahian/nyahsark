@@ -396,6 +396,108 @@ test('T-WEB-05 member support routes stay Catholic, hide other buyers, and refus
   });
   assert.equal(followUp.response.status, 201);
   assert.equal(followUp.payload.author_role, 'CUSTOMER');
+  const messageReplay = await call(env, '/api/app/orders/support-cases/messages', {
+    method: 'POST',
+    token: member.token,
+    body: {
+      request_id: 'csup-http-msg-0001',
+      order_ref: 'DEMO-ORDER-0001',
+      body_summary: 'Still waiting on a verified update.'
+    }
+  });
+  assert.equal(messageReplay.response.status, 200);
+  assert.equal(messageReplay.payload.idempotent, true);
+  const changedMessage = await call(env, '/api/app/orders/support-cases/messages', {
+    method: 'POST',
+    token: member.token,
+    body: {
+      request_id: 'csup-http-msg-0001',
+      order_ref: 'DEMO-ORDER-0001',
+      body_summary: 'A different follow-up.'
+    }
+  });
+  assert.equal(changedMessage.response.status, 409);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages', {
+    method: 'POST',
+    token: member.token,
+    body: {
+      request_id: 'csup-http-msg-mail-01',
+      order_ref: 'DEMO-ORDER-0001',
+      body_summary: 'Still waiting on a verified update.',
+      live_email_sent: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages', {
+    method: 'POST',
+    token: member.token,
+    body: {
+      request_id: 'csup-http-msg-hebr-01',
+      order_ref: 'DEMO-ORDER-0001',
+      body_summary: 'Still waiting on a verified update.',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages', {
+    method: 'POST',
+    token: stranger.token,
+    body: {
+      request_id: 'csup-http-msg-other-01',
+      order_ref: 'DEMO-ORDER-0001',
+      body_summary: 'Please reply to my case.'
+    }
+  })).response.status, 404);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_order_support_commands WHERE request_id='csup-http-msg-0001'`
+  ).first()).n, 1);
+  for (const refusedMessage of ['csup-http-msg-mail-01', 'csup-http-msg-hebr-01', 'csup-http-msg-other-01']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_order_support_commands WHERE request_id=?'
+    ).bind(refusedMessage).first()).n, 0);
+  }
+  const messageCommandPath = '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001';
+  assert.equal((await call(env, messageCommandPath, {token: member.token})).response.status, 403);
+  assert.equal((await call(env, messageCommandPath, {token: stranger.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-open-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/shipment-messages?request_id=csup-http-msg-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const messageCommand = await call(env, messageCommandPath, {token: ownerToken});
+  assert.equal(messageCommand.response.status, 200);
+  assert.equal(messageCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(messageCommand.payload.found, true);
+  assert.equal(messageCommand.payload.action, 'ADD_MEMBER_SUPPORT_MESSAGE');
+  assert.equal(messageCommand.payload.author_role, 'CUSTOMER');
+  assert.equal(messageCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(messageCommand.payload.message_hidden, true);
+  assert.equal(messageCommand.payload.live_email_sent, false);
+  assert.equal(messageCommand.payload.live_refund_executed, false);
+  assert.equal(messageCommand.payload.payment_executed, false);
+  assert.equal(messageCommand.payload.mark_paid, false);
+  assert.equal(messageCommand.payload.body_summary, undefined);
+  assert.equal(messageCommand.payload.message_id, undefined);
+  assert.equal(messageCommand.payload.case_id, undefined);
+  assert.equal(messageCommand.payload.order_ref, undefined);
+  const messageText = JSON.stringify(messageCommand.payload);
+  const storedMessage = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_order_support_commands WHERE request_id='csup-http-msg-0001'`
+  ).first()).result_json);
+  assert.equal(messageText.includes(storedMessage.body_summary), false);
+  assert.equal(messageText.includes(storedMessage.message_id), false);
+  assert.equal(messageText.includes(storedMessage.case_id), false);
+  assert.equal(messageText.includes(storedMessage.order_ref), false);
+  assert.equal(messageText.includes('Still waiting on a verified update.'), false);
+  assert.equal(messageText.includes('DEMO-ORDER-0001'), false);
+  assert.equal(messageText.includes('USD'), false);
+  assert.equal(messageText.includes('HEBREW_JEWISH'), false);
+  assert.equal(messageText.includes('Yiddish'), false);
+  const messageCommandAgain = await call(env, messageCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(messageCommandAgain.payload), messageText);
 
   const loaded = await call(env, '/api/app/orders/support-case?order_ref=DEMO-ORDER-0001', {token: member.token});
   assert.equal(loaded.response.status, 200);

@@ -136,3 +136,23 @@ document.getElementById('travel-remove-command-read-form')?.addEventListener('su
     button.disabled = false;
   }
 });
+
+document.getElementById('support-case-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('support-case-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/support/cases/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Support case command read. The subject and details stay hidden. No email was sent.'
+        : (payload?.error || 'The support case command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

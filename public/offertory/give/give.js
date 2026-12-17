@@ -116,3 +116,23 @@ document.getElementById('travel-visit-command-read-form')?.addEventListener('sub
     button.disabled = false;
   }
 });
+
+document.getElementById('travel-remove-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('travel-remove-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/travel-visits/remove/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Travel removal command read. The parish and note stay hidden.'
+        : (payload?.error || 'The travel removal command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

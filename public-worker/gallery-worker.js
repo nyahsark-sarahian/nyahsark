@@ -654,6 +654,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/donation-intents/command': ['GET'],
       '/api/app/offertory/memorial-gifts/command': ['GET'],
       '/api/app/offertory/travel-visits/command': ['GET'],
+      '/api/app/offertory/travel-visits/remove/command': ['GET'],
       '/api/app/offertory/home-parish/clear': ['POST'],
       '/api/app/offertory/home-parish/clear/command': ['GET'],
       '/api/app/offertory/pastoral-requests': ['GET', 'POST'],
@@ -2440,6 +2441,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/offertory/travel-visits/command') {
+    if (method !== 'GET') return null;
+    if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
+    const requestId = params.get('request_id');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/offertory/travel-visits/remove/command') {
     if (method !== 'GET') return null;
     if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
     const requestId = params.get('request_id');

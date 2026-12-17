@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Travel removal command read | Travel removal command read | LOCAL_TESTED |
 | Travel visit command read | Travel visit command read | LOCAL_TESTED |
 | Memorial gift command read | Memorial gift command read | LOCAL_TESTED |
 | Donation intent command read | Donation intent command read | LOCAL_TESTED |

@@ -1918,6 +1918,9 @@ export function createMyWorksShell({
         if (unsubscribed.event_date && selectedEvent?.event_date && selectedEvent.event_date !== unsubscribed.event_date) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (unsubscribed.start_minute != null && selectedEvent?.start_minute != null && Number(selectedEvent.start_minute) !== Number(unsubscribed.start_minute)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'event';
         phase = 'success';
         status = 'Unsubscribed in-app. No live email. Not dispatched.';

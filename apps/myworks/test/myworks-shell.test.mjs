@@ -4701,6 +4701,72 @@ test('MyWorks event unsubscribe reload refuses a different event date', async ()
   assert.equal(reads, 1);
 });
 
+test('MyWorks event unsubscribe reload refuses a different start minute', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', start_minute: 540, subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', start_minute: 600, subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks event unsubscribe reload refuses a zero start minute that differs', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', start_minute: 0, subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', start_minute: 30, subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks event unsubscribe reload allows an omitted start minute', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async unsubscribeEvent() {
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', start_minute: 540, subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      },
+      async getEvent() {
+        reads += 1;
+        return {event_id: 'event-aaaaaaaa', post_id: 'event-aaaaaaaa', subscribed: false, post_type: 'EVENT', dispatch: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.unsubscribeEvent('event-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks event unsubscribe reload allows an omitted event date', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

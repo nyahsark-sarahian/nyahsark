@@ -768,6 +768,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assignments/decline/command': ['GET'],
       '/api/app/artisan/assignments/help/command': ['GET'],
       '/api/app/artisan/assignments/owner-decline/command': ['GET'],
+      '/api/app/artisan/assignments/owner-help/command': ['GET'],
       '/api/app/artisan/assignments/owner-decision': ['GET', 'POST'],
       '/api/app/artisan/times': ['GET', 'POST'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
@@ -2509,6 +2510,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/artisan/assignments' && method === 'POST') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/artisan/assignments/owner-help/command') {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/assignments/owner-decline/command') {
     const requestId = params.get('request_id');

@@ -16319,6 +16319,104 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const ownerAcceptStill = await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001', {token: ownerToken});
   assert.equal(ownerAcceptStill.response.status, 200);
   assert.equal(ownerAcceptStill.payload.status, 'ACCEPTED');
+  const ownerHelpOffer = await createArtisanAssignment(env.DB, {
+    requestId: 'http-asg-owner-help-offr',
+    participantId: profiled.payload.participant.participant_id,
+    title: 'HTTP owner help task'
+  }, {subject: ownerSubject, ownerSubject});
+  const ownerHelpCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM artisan_assignment_commands WHERE request_id=? AND action='REQUEST_HELP'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['http-asg-owner-help-hebr', {storefront_key: 'HEBREW_JEWISH'}],
+    ['http-asg-owner-help-yid1', {storefront_key: 'ייִדיש'}],
+    ['http-asg-owner-help-photo', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/artisan/assignments/owner-decision', {
+      method: 'POST',
+      token: ownerToken,
+      body: {
+        request_id: requestId,
+        assignment_id: ownerHelpOffer.assignment_id,
+        action: 'REQUEST_HELP',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, requestId.endsWith('photo') ? 400 : 403, requestId);
+    assert.equal(await ownerHelpCount(requestId), 0, requestId);
+  }
+  const ownerHelped = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-asg-owner-help-001',
+      assignment_id: ownerHelpOffer.assignment_id,
+      action: 'REQUEST_HELP'
+    }
+  });
+  assert.equal(ownerHelped.response.status, 201);
+  assert.equal(ownerHelped.payload.status, 'OFFERED');
+  assert.equal(ownerHelped.payload.support_needed, true);
+  const ownerHelpChanged = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-asg-owner-help-001',
+      assignment_id: ownerHelpOffer.assignment_id,
+      action: 'DECLINE'
+    }
+  });
+  assert.equal(ownerHelpChanged.response.status, 409);
+  assert.equal(await ownerHelpCount('http-asg-owner-help-001'), 1);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-asg-owner-help-001', {
+    token: maker.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-asg-owner-dec-0001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-artisan-help-00001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-asg-owner-help-001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-asg-owner-help-001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-asg-owner-help-001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const readOwnerHelp = await call(env, '/api/app/artisan/assignments/owner-help/command?request_id=http-asg-owner-help-001', {
+    token: ownerToken
+  });
+  assert.equal(readOwnerHelp.response.status, 200);
+  assert.equal(readOwnerHelp.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(readOwnerHelp.payload, {
+    found: true,
+    request_id: 'http-asg-owner-help-001',
+    action: 'REQUEST_HELP',
+    status: 'OFFERED',
+    support_needed: true,
+    identity_verified: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    photo_attached: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    theology_decided: false
+  });
+  const ownerHelpText = JSON.stringify(readOwnerHelp.payload);
+  assert.equal(ownerHelpText.includes(ownerHelpOffer.assignment_id), false);
+  assert.equal(ownerHelpText.includes(profiled.payload.participant.participant_id), false);
+  assert.equal(ownerHelpText.includes('HTTP owner help task'), false);
+  assert.equal(ownerHelpText.includes('content_hash'), false);
+  assert.equal(ownerHelpText.includes('HEBREW_JEWISH'), false);
+  const ownerDeclineStill = await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-owner-dec-0001', {token: ownerToken});
+  assert.equal(ownerDeclineStill.response.status, 200);
+  assert.equal(ownerDeclineStill.payload.action, 'DECLINE');
+  assert.equal(ownerDeclineStill.payload.status, 'DECLINED');
   const submitted = await call(env, '/api/app/artisan/submissions', {
     method: 'POST',
     token: maker.token,

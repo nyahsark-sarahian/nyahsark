@@ -183,6 +183,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/cart',
   '/api/app/cart/controls/command',
   '/api/app/cart/controls/event/command',
+  '/api/app/cart/controls/event/recorded',
   '/api/app/cart/controls/quote/command',
   '/api/app/cart/controls/reconcile/command',
   '/api/app/cart/controls/recovery/command',

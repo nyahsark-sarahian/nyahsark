@@ -1073,6 +1073,9 @@ export function createMyWorksShell({
         if (matched?.authority_note && matched.authority_note !== sentAuthority) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.emergency_guidance && matched?.emergency_guidance && matched.emergency_guidance !== created.emergency_guidance) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = rejectPastoralWrite(await client.getRequest(created.request_id), {status: 'SUBMITTED', forSelf: false});
         if (created.request_id && selectedRequest?.request_id && selectedRequest.request_id !== created.request_id) {
           throw new Error('MyWorks app refused a dispatch promise.');

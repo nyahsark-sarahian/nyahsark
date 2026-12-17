@@ -2815,6 +2815,27 @@ document.getElementById('assessment-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('schedule-change-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/schedules/changes/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('schedule-change-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Schedule change command read. The reason and proposed times stay hidden. The schedule command stays scheduled. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The schedule change could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('schedule-change-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -749,6 +749,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/schedules': ['GET', 'POST'],
       '/api/app/artisan/schedule': ['GET'],
       '/api/app/artisan/schedules/changes': ['GET', 'POST'],
+      '/api/app/artisan/schedules/changes/command': ['GET'],
       '/api/app/artisan/schedules/change': ['GET'],
       '/api/app/artisan/profile': ['GET', 'POST'],
       '/api/app/artisan/assessments': ['GET', 'POST'],
@@ -5291,6 +5292,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!helpId || params.getAll('help_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(helpId)) return null;
     return `?help_id=${encodeURIComponent(helpId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/schedules/changes/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/schedules') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;

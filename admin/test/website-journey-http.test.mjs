@@ -12901,6 +12901,89 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       reason: 'Need a later studio morning'
     }
   })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-artisan-schg-00001',
+      schedule_id: scheduled.payload.schedule_id,
+      proposed_starts_at: 1_800_007_200,
+      proposed_ends_at: 1_800_010_800,
+      reason: 'Need an earlier studio start'
+    }
+  })).response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_schedule_commands WHERE request_id='http-artisan-schg-00001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM artisan_schedule_commands WHERE request_id='http-artisan-sched-00001'`
+  ).first()).action, 'CREATE');
+  for (const refusedChange of [
+    'http-artisan-schg-00002',
+    'http-artisan-schg-00003',
+    'http-artisan-schg-00004',
+    'http-artisan-schg-empty01'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM artisan_schedule_commands WHERE request_id=?'
+    ).bind(refusedChange).first()).n, 0);
+  }
+  const changeCommandPath = '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001';
+  assert.equal((await call(env, changeCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, changeCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-sched-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules?request_id=http-artisan-schg-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/command?request_id=http-artisan-schg-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const changeCommand = await call(env, changeCommandPath, {token: ownerToken});
+  assert.equal(changeCommand.response.status, 200);
+  assert.equal(changeCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(changeCommand.payload.found, true);
+  assert.equal(changeCommand.payload.action, 'REQUEST_CHANGE');
+  assert.equal(changeCommand.payload.status, 'REQUESTED');
+  assert.equal(changeCommand.payload.payment_executed, false);
+  assert.equal(changeCommand.payload.catalog_published, false);
+  assert.equal(changeCommand.payload.mark_paid, false);
+  assert.equal(changeCommand.payload.emergency_dispatch, false);
+  assert.equal(changeCommand.payload.identity_verified, false);
+  assert.equal(changeCommand.payload.reason, undefined);
+  assert.equal(changeCommand.payload.change_id, undefined);
+  assert.equal(changeCommand.payload.schedule_id, undefined);
+  const changeText = JSON.stringify(changeCommand.payload);
+  const storedChange = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM artisan_schedule_commands WHERE request_id='http-artisan-schg-00001'`
+  ).first()).result_json);
+  assert.equal(storedChange.note ?? null, null);
+  assert.equal(storedChange.account_subject ?? null, null);
+  assert.equal(changeText.includes(storedChange.reason), false);
+  assert.equal(changeText.includes(storedChange.change_id), false);
+  assert.equal(changeText.includes(storedChange.schedule_id), false);
+  assert.equal(changeText.includes(storedChange.participant_id), false);
+  assert.equal(changeText.includes('1800007200'), false);
+  assert.equal(changeText.includes('1800010800'), false);
+  assert.equal(changeText.includes('HTTP studio morning'), false);
+  assert.equal(changeText.includes('CREATE'), false);
+  assert.equal(changeText.includes('SCHEDULED'), false);
+  assert.equal(changeText.includes('HEBREW'), false);
+  assert.equal(changeText.includes('Yiddish'), false);
+  const changeCommandAgain = await call(env, changeCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(changeCommandAgain.payload), changeText);
+  const scheduleAfterChangeCommand = await call(env, '/api/app/artisan/schedules?request_id=http-artisan-sched-00001', {token: ownerToken});
+  assert.equal(scheduleAfterChangeCommand.response.status, 200);
+  assert.equal(scheduleAfterChangeCommand.payload.found, true);
+  assert.equal(scheduleAfterChangeCommand.payload.status, 'SCHEDULED');
+  assert.equal(scheduleAfterChangeCommand.payload.category, 'WORK');
+  assert.equal(scheduleAfterChangeCommand.payload.catalog_published, false);
+  assert.equal(JSON.stringify(scheduleAfterChangeCommand.payload).includes('REQUEST_CHANGE'), false);
+  assert.equal(JSON.stringify(scheduleAfterChangeCommand.payload).includes('REQUESTED'), false);
+  assert.equal(JSON.stringify(scheduleAfterChangeCommand.payload).includes('Need a later studio morning'), false);
+  assert.equal(JSON.stringify(scheduleAfterChangeCommand.payload).includes('HTTP studio morning'), false);
   assert.equal((await call(env, '/api/app/artisan/assessments', {
     method: 'POST',
     token: maker.token,

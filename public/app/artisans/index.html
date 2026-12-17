@@ -451,6 +451,14 @@
       </label>
       <button class="button" type="submit">Request change</button>
     </form>
+    <form id="schedule-change-command-read-form" class="panel">
+      <h2>Read a schedule change command</h2>
+      <p>Owner only. Reads a sandbox schedule change that was already requested. The reason and proposed times stay hidden. The schedule command stays scheduled. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read schedule change</button>
+    </form>
     <section id="assessment-list" class="panel" data-state="empty">
       <h2>Skill assessment list</h2>
       <p id="assessment-list-copy" data-surface-copy>No skill assessments are listed yet.</p>

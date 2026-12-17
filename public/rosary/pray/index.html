@@ -35,10 +35,20 @@
     </ul>
     <p>Signed-in prayer start, advance, and complete commands are available on the Worker. This page stays usable without JavaScript and does not require a storefront choice.</p>
     <p><a class="button" href="/rosary/">Back to Rosary</a></p>
+    <form id="prayer-start-command-read-form" class="panel">
+      <h2>Read a recorded prayer start</h2>
+      <p>Owner only. Reads a Catholic Rosary prayer start that was already recorded. The session and the account stay hidden. Illuminated progress stays off this read. Live email stays off. Payments stay off. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read prayer start</button>
+      <p id="prayer-start-command-status" role="status"></p>
+    </form>
     <noscript>
       <p>Mystery labels remain readable without JavaScript. Live bead advance requires a signed-in session.</p>
     </noscript>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/rosary/">Rosary home</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module" src="/rosary/pray/pray.js"></script>
 </body>
 </html>

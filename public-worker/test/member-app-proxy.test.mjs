@@ -857,6 +857,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/join/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/invite/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms/);
+  const prayer = readFileSync(new URL('../../public/rosary/pray/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/rosary/pray/pray.js', import.meta.url), 'utf8');
+  assert.match(prayer, /id="prayer-start-command-read-form"/);
+  assert.match(prayer, /\/api\/app\/rosary\/prayer-sessions\/command\?request_id=/);
   const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/learn/learn.js', import.meta.url), 'utf8');
   assert.match(learn, /id="resource-command-read-form"/);
@@ -2712,6 +2716,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-edu-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources/command?request_id=myworks-edu-0001&foo=1'), env)).status, 404);
+  const prayerStartCommand = await proxyPublicRequest(request('/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001'), env);
+  assert.equal(prayerStartCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/rosary/prayer-sessions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=rosary-member-prayer-start-001');
+  assert.equal((await proxyPublicRequest(request('/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001&foo=1'), env)).status, 404);
   const volunteerSignupCommand = await proxyPublicRequest(request('/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001'), env);
   assert.equal(volunteerSignupCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/volunteer-signups/command');

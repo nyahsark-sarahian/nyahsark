@@ -2432,6 +2432,90 @@ test('authenticated Rosary account verification is bound only to the verified me
   ]) {
     assert.equal((await call(env, path, {token: buyer.token})).response.status, 404, path);
   }
+
+  const startCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM rosary_prayer_commands
+     WHERE request_id=? AND action='START' AND result_json<>'{}'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['rosary-prayer-hebrew-0001', {storefront: 'HEBREW_JEWISH'}],
+    ['rosary-prayer-yiddish-0001', {storefront_key: 'ייִדיש'}],
+    ['rosary-prayer-photo-000001', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/rosary/prayer-sessions', {
+      method: 'POST',
+      token: buyer.token,
+      body: {request_id: requestId, mystery_set: 'SORROWFUL', ...extra}
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await startCommandCount(requestId), 0, requestId);
+  }
+  const mysteryConflict = await call(env, '/api/app/rosary/prayer-sessions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'rosary-member-prayer-start-001', mystery_set: 'JOYFUL'}
+  });
+  assert.equal(mysteryConflict.response.status, 409);
+  assert.equal(await startCommandCount('rosary-member-prayer-start-001'), 1);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001', {
+    token: buyer.token
+  })).response.status, 403);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'rosary-prayer-owner-read-01',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rosary-member-account-create-01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions?request_id=rosary-member-prayer-start-001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const command = await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001', {
+    token: ownerToken
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(command.payload, {
+    found: true,
+    request_id: 'rosary-member-prayer-start-001',
+    action: 'START',
+    mystery_set: 'SORROWFUL',
+    status: 'ACTIVE',
+    bead_index: 0,
+    illuminated: false,
+    offline_checkpoint: false,
+    live_email_sent: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    faith_inferred: false,
+    photo_attached: false,
+    identity_verified: false,
+    hardware_control: false
+  });
+  const commandText = JSON.stringify(command.payload);
+  assert.equal(commandText.includes(started.payload.session_id), false);
+  assert.equal(commandText.includes(created.account_id), false);
+  assert.equal(commandText.includes(buyer.subject), false);
+  assert.equal(commandText.includes('Rosary Member'), false);
+  assert.equal(commandText.includes('content_hash'), false);
+  assert.equal(commandText.includes('HEBREW_JEWISH'), false);
 });
 
 test('owner publishes a Catholic educational guide with no media file and no doctrine answer', async () => {

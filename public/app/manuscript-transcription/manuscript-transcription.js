@@ -172,6 +172,27 @@ document.getElementById('page-form')?.addEventListener('submit', async (event) =
   'page_id');
 });
 
+document.getElementById('transcription-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const transcriptionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/manuscript-transcription/transcriptions/command?request_id=${encodeURIComponent(transcriptionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('transcription-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Transcription command read. Diplomatic text stays hidden. The captured page command stays captured.'
+        : (payload?.error || 'The transcription command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('transcription-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

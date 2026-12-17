@@ -88,6 +88,13 @@
       <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
       <button class="button" type="submit">Record transcription</button>
     </form>
+    <form id="transcription-command-read-form" class="panel">
+      <label>Transcription request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read transcription command</button>
+      <p class="form-note">Diplomatic text stays hidden. The captured page command stays captured.</p>
+    </form>
     <form id="verify-form" class="panel" hidden>
       <h2>Verify a transcription</h2>
       <label>Transcription id <input name="transcription_id" type="text" required minlength="8" maxlength="80"></label>

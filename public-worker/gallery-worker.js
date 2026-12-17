@@ -856,6 +856,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/helps/acknowledge/command': ['GET'],
       '/api/app/artisan/help': ['GET'],
       '/api/app/artisan/schedules': ['GET', 'POST'],
+      '/api/app/artisan/schedules/recorded': ['GET'],
       '/api/app/artisan/schedule': ['GET'],
       '/api/app/artisan/schedules/changes': ['GET', 'POST'],
       '/api/app/artisan/schedules/changes/command': ['GET'],
@@ -6160,6 +6161,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/schedules/changes/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/schedules/recorded') {
     if (method !== 'GET') return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

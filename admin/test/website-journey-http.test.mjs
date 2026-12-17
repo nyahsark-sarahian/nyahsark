@@ -41920,6 +41920,38 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(readLiturgyConfirmCommand.payload.human_confirmed === false, false);
   const liturgyConfirmAfterReplay = await call(env, '/api/app/liturgical-rubrics/confirm/command?request_id=http-lit-cnf-000000001', {token: ownerToken});
   assert.equal(JSON.stringify(liturgyConfirmAfterReplay.payload), JSON.stringify(readLiturgyConfirmCommand.payload));
+  const vacantLiturgyPlans = await call(env, '/api/app/liturgical-rubrics/plans', {token: buyer.token});
+  assert.equal(vacantLiturgyPlans.response.status, 200);
+  assert.equal(vacantLiturgyPlans.payload.state, 'empty');
+  assert.equal(vacantLiturgyPlans.payload.validity_guaranteed, false);
+  assert.equal(vacantLiturgyPlans.payload.silent_jurisdiction, false);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-pln-000000002',
+      public_slug: 'validity-plan-http',
+      title: 'Validity refused HTTP',
+      celebration_label: 'Sunday Mass',
+      validity_guaranteed: true
+    }
+  })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-pln-000000002').first(), null);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-lit-pln-000000003',
+      public_slug: 'buyer-plan-http',
+      title: 'Buyer plan HTTP',
+      celebration_label: 'Sunday Mass'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-pln-000000003').first(), null);
   const liturgyPlanHttp = await call(env, '/api/app/liturgical-rubrics/plans', {
     method: 'POST',
     token: ownerToken,
@@ -41932,6 +41964,122 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(liturgyPlanHttp.response.status, 201);
   assert.equal(liturgyPlanHttp.payload.validity_guaranteed, false);
+  const liturgyPlanReplay = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-lit-pln-000000001',
+      public_slug: 'sunday-plan-http',
+      title: 'Sunday Mass plan HTTP',
+      celebration_label: 'Sunday Mass'
+    }
+  });
+  assert.equal(liturgyPlanReplay.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-pln-000000001').first()).n, 1);
+  const liturgyPlanStored = await env.DB.prepare(
+    'SELECT action, result_json FROM liturgy_rubrics_commands WHERE request_id=?'
+  ).bind('http-lit-pln-000000001').first();
+  const liturgyPlanPrior = JSON.parse(liturgyPlanStored.result_json);
+  assert.equal(liturgyPlanStored.action, 'CREATE_PLAN');
+  assert.equal(liturgyPlanPrior.status, 'DRAFT');
+  assert.equal(liturgyPlanPrior.validity_guaranteed, false);
+  assert.equal(liturgyPlanPrior.silent_jurisdiction, undefined);
+  assert.equal(liturgyPlanPrior.faith_scope, 'CATHOLIC');
+  assert.equal(liturgyPlanPrior.plan_id, liturgyPlanHttp.payload.plan_id);
+  assert.equal(liturgyPlanPrior.public_slug, 'sunday-plan-http');
+  assert.equal(liturgyPlanPrior.title, 'Sunday Mass plan HTTP');
+  assert.equal(liturgyPlanPrior.celebration_label, 'Sunday Mass');
+  assert.equal(typeof liturgyPlanPrior.version_number, 'number');
+  assert.equal(typeof liturgyPlanPrior.content_hash, 'string');
+  assert.equal(liturgyPlanPrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-cnf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/confirm/command?request_id=http-lit-pln-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans?request_id=http-lit-pln-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plan?request_id=http-lit-pln-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readLiturgyPlanCommand = await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001', {token: ownerToken});
+  assert.equal(readLiturgyPlanCommand.response.status, 200);
+  assert.equal(readLiturgyPlanCommand.payload.found, true);
+  assert.equal(readLiturgyPlanCommand.payload.action, 'CREATE_PLAN');
+  assert.equal(readLiturgyPlanCommand.payload.status, 'DRAFT');
+  assert.equal(readLiturgyPlanCommand.payload.silent_jurisdiction, false);
+  assert.equal(readLiturgyPlanCommand.payload.validity_guaranteed, false);
+  assert.equal(readLiturgyPlanCommand.payload.sacrament_validity, false);
+  assert.equal(readLiturgyPlanCommand.payload.is_finding, false);
+  assert.equal(readLiturgyPlanCommand.payload.legal_advice, false);
+  assert.equal(readLiturgyPlanCommand.payload.outcome_predicted, false);
+  assert.equal(readLiturgyPlanCommand.payload.faith_inferred, false);
+  assert.equal(readLiturgyPlanCommand.payload.ai_final_conclusion, false);
+  assert.equal(readLiturgyPlanCommand.payload.file_uploaded, false);
+  assert.equal(readLiturgyPlanCommand.payload.suitability_scored, false);
+  assert.equal(readLiturgyPlanCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readLiturgyPlanCommand.payload.legal_guarantee, false);
+  assert.equal(readLiturgyPlanCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readLiturgyPlanCommand.payload.eligibility_implied, false);
+  assert.equal(readLiturgyPlanCommand.payload.confession_content, false);
+  assert.equal(readLiturgyPlanCommand.payload.autonomous, false);
+  assert.equal(readLiturgyPlanCommand.payload.autonomous_theology, false);
+  assert.equal(readLiturgyPlanCommand.payload.teaching_authority, false);
+  assert.equal(readLiturgyPlanCommand.payload.canonical_outcome, false);
+  assert.equal(readLiturgyPlanCommand.payload.live_email, false);
+  assert.equal(readLiturgyPlanCommand.payload.live_email_sent, false);
+  assert.equal(readLiturgyPlanCommand.payload.email_sent, false);
+  assert.equal(readLiturgyPlanCommand.payload.internal_notes_exposed, false);
+  assert.equal(readLiturgyPlanCommand.payload.public, false);
+  assert.equal(readLiturgyPlanCommand.payload.photo_attached, false);
+  assert.equal(readLiturgyPlanCommand.payload.payment_executed, false);
+  assert.equal(readLiturgyPlanCommand.payload.live_payment, false);
+  assert.equal(readLiturgyPlanCommand.payload.catalog_published, false);
+  assert.equal(readLiturgyPlanCommand.payload.theology_decided, false);
+  assert.equal(readLiturgyPlanCommand.payload.mark_paid, false);
+  assert.equal(readLiturgyPlanCommand.payload.emergency_dispatch, false);
+  assert.equal(readLiturgyPlanCommand.payload.identity_verified, false);
+  assert.equal(readLiturgyPlanCommand.payload.kyc_live, false);
+  assert.equal(readLiturgyPlanCommand.payload.payments_enabled, false);
+  assert.equal(readLiturgyPlanCommand.payload.live_storage, false);
+  assert.equal(readLiturgyPlanCommand.payload.money_moved, false);
+  assert.equal(readLiturgyPlanCommand.payload.can_publish, false);
+  assert.equal(readLiturgyPlanCommand.payload.binding_determination, false);
+  assert.equal(readLiturgyPlanCommand.payload.plan_id, undefined);
+  assert.equal(readLiturgyPlanCommand.payload.public_slug, undefined);
+  assert.equal(readLiturgyPlanCommand.payload.title, undefined);
+  assert.equal(readLiturgyPlanCommand.payload.celebration_label, undefined);
+  assert.equal(readLiturgyPlanCommand.payload.version_number, undefined);
+  assert.equal(readLiturgyPlanCommand.payload.content_hash, undefined);
+  assert.equal(readLiturgyPlanCommand.payload.legal_copy, undefined);
+  assert.equal(readLiturgyPlanCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenLiturgyPlan = JSON.stringify(readLiturgyPlanCommand.payload);
+  assert.equal(hiddenLiturgyPlan.includes(liturgyPlanPrior.plan_id), false);
+  assert.equal(hiddenLiturgyPlan.includes(liturgyPlanPrior.content_hash), false);
+  assert.equal(hiddenLiturgyPlan.includes('sunday-plan-http'), false);
+  assert.equal(hiddenLiturgyPlan.includes('Sunday Mass plan'), false);
+  assert.equal(hiddenLiturgyPlan.includes('Sunday'), false);
+  assert.equal(hiddenLiturgyPlan.includes('CONFIRM_APPLICABILITY'), false);
+  assert.equal(hiddenLiturgyPlan.includes('CONFIRMED'), false);
+  assert.equal(hiddenLiturgyPlan.includes('ADD_PLAN_ITEM'), false);
+  assert.equal(hiddenLiturgyPlan.includes('PENDING'), false);
+  assert.equal(hiddenLiturgyPlan.includes('APPROVED'), false);
+  assert.equal(hiddenLiturgyPlan.includes('altar'), false);
+  assert.equal(hiddenLiturgyPlan.includes('CATALOG_APPROVED'), false);
+  assert.equal(readLiturgyPlanCommand.payload.status === 'APPROVED', false);
+  assert.equal(readLiturgyPlanCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readLiturgyPlanCommand.payload.validity_guaranteed === true, false);
+  assert.equal(readLiturgyPlanCommand.payload.silent_jurisdiction === true, false);
+  const liturgyPlanAfterReplay = await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(liturgyPlanAfterReplay.payload), JSON.stringify(readLiturgyPlanCommand.payload));
   const liturgyConfirmAfterPlan = await call(env, '/api/app/liturgical-rubrics/confirm/command?request_id=http-lit-cnf-000000001', {token: ownerToken});
   assert.equal(liturgyConfirmAfterPlan.response.status, 200);
   assert.equal(liturgyConfirmAfterPlan.payload.action, 'CONFIRM_APPLICABILITY');
@@ -41993,6 +42141,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(liturgyApproveHttp.response.status, 201);
   assert.equal(liturgyApproveHttp.payload.status, 'APPROVED');
+  const liturgyPlanAfterApprove = await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001', {token: ownerToken});
+  assert.equal(liturgyPlanAfterApprove.response.status, 200);
+  assert.equal(liturgyPlanAfterApprove.payload.action, 'CREATE_PLAN');
+  assert.equal(liturgyPlanAfterApprove.payload.status, 'DRAFT');
+  assert.equal(liturgyPlanAfterApprove.payload.silent_jurisdiction, false);
+  assert.equal(liturgyPlanAfterApprove.payload.validity_guaranteed, false);
+  assert.equal(JSON.stringify(liturgyPlanAfterApprove.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(liturgyPlanAfterApprove.payload).includes('ADD_PLAN_ITEM'), false);
+  assert.equal(JSON.stringify(liturgyPlanAfterApprove.payload).includes('altar'), false);
+  assert.equal(JSON.stringify(liturgyPlanAfterApprove.payload).includes('CATALOG_APPROVED'), false);
+  const liturgyConfirmAfterApprove = await call(env, '/api/app/liturgical-rubrics/confirm/command?request_id=http-lit-cnf-000000001', {token: ownerToken});
+  assert.equal(liturgyConfirmAfterApprove.payload.action, 'CONFIRM_APPLICABILITY');
+  assert.equal(liturgyConfirmAfterApprove.payload.status, 'CONFIRMED');
+  assert.equal(liturgyConfirmAfterApprove.payload.human_confirmed, true);
+  assert.equal(liturgyConfirmAfterApprove.payload.silent_jurisdiction, false);
   assert.equal((await call(
     env,
     `/api/app/liturgical-rubrics/norm?norm_id=${liturgyNormHttp.payload.norm_id}&storefront_key=HEBREW_JEWISH`,

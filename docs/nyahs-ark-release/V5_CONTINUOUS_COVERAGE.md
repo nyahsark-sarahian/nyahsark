@@ -456,6 +456,7 @@
 | Liturgy passage command read | Liturgy passage command read | LOCAL_TESTED |
 | Liturgy applicability command read | Liturgy applicability command read | LOCAL_TESTED |
 | Liturgy confirmation command read | Liturgy confirmation command read | LOCAL_TESTED |
+| Liturgy plan command read | Liturgy plan command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

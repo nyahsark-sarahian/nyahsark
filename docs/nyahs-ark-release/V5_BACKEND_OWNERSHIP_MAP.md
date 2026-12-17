@@ -483,6 +483,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Liturgy passage command read | Liturgy passage command read | FamilyTies HTTP 1/1 |
 | Liturgy applicability command read | Liturgy applicability command read | FamilyTies HTTP 1/1 |
 | Liturgy confirmation command read | Liturgy confirmation command read | FamilyTies HTTP 1/1 |
+| Liturgy plan command read | Liturgy plan command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

@@ -283,6 +283,27 @@ document.getElementById('confirm-form')?.addEventListener('submit', async (event
   }, 'run-result', 'Confirming applicability…', 'The run could not be confirmed.', showRun, 'applicability_run_id');
 });
 
+document.getElementById('plan-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const planRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/plans/command?request_id=${encodeURIComponent(planRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Plan command read. The celebration stays hidden. Approval is never a validity guarantee. A later item does not change this command.'
+        : (payload?.error || 'The plan command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('plan-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1672,6 +1672,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.triage_request_id && triage?.triage_request_id && triage.triage_request_id !== created.triage_request_id) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        if (created.parish_id && triage?.parish_id && triage.parish_id !== created.parish_id) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'triage';
         phase = 'success';
         status = 'Triage submitted for a human coordinator. No aid promised.';

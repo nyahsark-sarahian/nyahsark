@@ -3021,6 +3021,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.details_summary && opened?.details_summary && opened.details_summary !== created.details_summary) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.donation_reference && opened?.donation_reference && opened.donation_reference !== created.donation_reference) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedSupport = rejectSupportAutomation(await client.getSupport(created.case_id));
         if (selectedSupport?.category && selectedSupport.category !== category) {
           throw new Error('Offertory app refused a charged or emailed response');
@@ -3044,6 +3047,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.details_summary && selectedSupport?.details_summary && selectedSupport.details_summary !== created.details_summary) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.donation_reference && selectedSupport?.donation_reference && selectedSupport.donation_reference !== created.donation_reference) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         route = 'support-case';

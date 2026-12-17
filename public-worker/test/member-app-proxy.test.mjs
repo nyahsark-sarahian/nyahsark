@@ -753,6 +753,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /control-quote-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/quote\/command\?request_id=/);
   assert.match(cart, /The configuration label and the SKU stay hidden/);
+  assert.match(cart, /control-seed-recorded-read-form/);
   assert.match(cart, /control-seed-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/command\?request_id=/);
   assert.match(cart, /Reads a sandbox SKU seed that was already recorded/);
@@ -4103,6 +4104,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartQuotePost.status, 200);
+  const stockSeedRecord = await proxyPublicRequest(
+    request('/api/app/cart/controls/recorded?request_id=seed-sku-http-01'),
+    env
+  );
+  assert.equal(stockSeedRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=seed-sku-http-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/recorded?request_id=seed-sku-http-01&foo=1'), env)).status, 404);
   const seedCommand = await proxyPublicRequest(
     request('/api/app/cart/controls/command?request_id=http-cctrl-seed-0001'),
     env

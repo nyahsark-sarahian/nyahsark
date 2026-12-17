@@ -762,6 +762,167 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded shared stock seed is read after the seed POST', async () => {
+  const {env} = await fixture();
+  const skuTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_shared_stock_skus`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'seed-sku-boot-001', handle: 'seed-sku-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'seed-sku-login-01', handle: 'seed-sku-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'seed-sku-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'seed-sku-http-01',
+    sku_code: 'csku-http',
+    on_hand_units: 4
+  };
+  const hebrew = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'seed-sku-hebrew1', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await skuTotal(), 0);
+  const yiddish = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'seed-sku-yid-001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await skuTotal(), 0);
+  const photo = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'seed-sku-photo-1', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await skuTotal(), 0);
+  const paid = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'seed-sku-paid-01', live_payment_executed: true}
+  });
+  assert.equal(paid.response.status, 400);
+  assert.equal(await skuTotal(), 0);
+  const created = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await skuTotal(), 1);
+  const replay = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await skuTotal(), 1);
+  const changedCode = await call(env, '/api/app/cart/controls', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, sku_code: 'csku-chg'}
+  });
+  assert.equal(changedCode.response.status, 409);
+  assert.equal(await skuTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'seed-sku-buyer-1',
+      handle: 'seed-sku-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'seed-sku-blogin1', handle: 'seed-sku-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'seed-sku-bpw-001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/cart/controls/recorded?request_id=seed-sku-http-01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/cart/controls/recorded?request_id=seed-sku-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/cart/controls/recorded?request_id=seed-sku-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/cart/controls/recorded?request_id=seed-sku-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/cart/controls/recorded?request_id=seed-sku-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.on_hand_units, 4);
+  assert.equal(read.payload.reserved_units, 0);
+  assert.equal(read.payload.available_units, 4);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.hebrew_goods_invented, false);
+  assert.equal(read.payload.live_payment_executed, false);
+  assert.equal(read.payload.request_id, 'seed-sku-http-01');
+  assert.equal(read.payload.sku_code, undefined);
+  assert.equal(read.payload.sku_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('csku-http'), false);
+  assert.equal(text.includes('cstock-'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/cart/controls/command?request_id=seed-sku-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'SEED_SKU');
+  assert.equal(commandStill.payload.on_hand_units, 4);
+  assert.equal(commandStill.payload.reserved_units, 0);
+  const stored = await env.DB.prepare(
+    `SELECT on_hand_units, reserved_units, storefront_key, hebrew_goods_invented, live_payment_executed
+     FROM commerce_shared_stock_skus`
+  ).first();
+  assert.equal(stored.on_hand_units, 4);
+  assert.equal(stored.reserved_units, 0);
+  assert.equal(stored.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(stored.hebrew_goods_invented, 0);
+  assert.equal(stored.live_payment_executed, 0);
+});
+
 test('recorded cart-control recovery is read after the recovery POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

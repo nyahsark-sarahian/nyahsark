@@ -2297,6 +2297,27 @@ relationshipForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-forum-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/forum/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('post-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored post read. The title, body, and family stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored post could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-forum-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

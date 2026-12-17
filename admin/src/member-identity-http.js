@@ -1343,6 +1343,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/relationships',
   '/api/app/family/relationships/recorded',
   '/api/app/family/forum',
+  '/api/app/family/forum/recorded',
   '/api/app/family/comments',
   '/api/app/family/rsvp',
   '/api/app/family/rsvp/recorded',
@@ -2209,6 +2210,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/household/members',
   '/api/app/family/household/memories',
   '/api/app/family/forum',
+  '/api/app/family/forum/recorded',
   '/api/app/family/invitation',
   '/api/app/family/invitations/accept',
   '/api/app/family/person',
@@ -15037,9 +15039,62 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyForum(env.DB, principal, url.searchParams.get('family_id')));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/forum/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.post_kind, p.visibility, p.moderation_state
+       FROM family_posts p
+       JOIN family_forum_commands c
+         ON c.action='CREATE_POST'
+        AND c.request_id=?
+        AND c.post_id=p.id
+       WHERE p.post_kind='DISCUSSION'
+         AND p.visibility='FAMILY_ONLY'
+         AND p.moderation_state='VISIBLE'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].post_kind !== 'DISCUSSION'
+      || rows[0].visibility !== 'FAMILY_ONLY'
+      || rows[0].moderation_state !== 'VISIBLE'
+    ) {
+      throw new HttpError(404, 'Family post not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      post_kind: 'DISCUSSION',
+      visibility: 'FAMILY_ONLY',
+      moderation_state: 'VISIBLE',
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/family/forum') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (
+      body?.storefront != null || body?.storefront_key != null
+      || body?.photo != null || body?.file != null || body?.object_key != null
+    ) throw new HttpError(400, 'Storefront and photos stay off');
     const result = await createMemberFamilyPost(env.DB, principal, {
       requestId: body.request_id,
       familyId: body.family_id,

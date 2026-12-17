@@ -186,6 +186,14 @@
       <h2>Work progress</h2>
       <p id="progress-list-copy" data-surface-copy>No work progress is listed. Public ranking stays off. Files stay off.</p>
     </section>
+    <form id="work-progress-recorded-read-form" class="panel">
+      <h2>Read a stored work progress</h2>
+      <p>Owner only. Reads the stored in-progress record. The progress, assignment, participant, note, and percent stay hidden. Public ranking stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored progress</button>
+    </form>
     <form id="progress-command-read-form" class="panel">
       <h2>Read a work-progress command</h2>
       <p>Owner only. Reads a sandbox progress record that was already saved. A published video and a video-access grant stay off this read. The progress, assignment, participant, note, and percent stay hidden. Public ranking stays off. The catalog stays unpublished. Nothing is marked paid. Faith is not inferred and no email is sent. The progress list stays in place.</p>

@@ -1359,6 +1359,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
   assert.match(artisan, /Live payment stays off/);
   assert.match(artisan, /progress-list/);
+  assert.match(artisan, /work-progress-recorded-read-form/);
   assert.match(artisan, /progress-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/progress/);
   assert.match(artisan, /Public ranking stays off/);
@@ -4386,6 +4387,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(settlementsPost.status, 200);
   const progressList = await proxyPublicRequest(request('/api/app/artisan/progress'), env);
   assert.equal(progressList.status, 200);
+  const artisanWorkProgressRecord = await proxyPublicRequest(
+    request('/api/app/artisan/progress/recorded?request_id=prg-art-http01'),
+    env
+  );
+  assert.equal(artisanWorkProgressRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/progress/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=prg-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/progress/recorded?request_id=prg-art-http01&foo=1'), env)).status, 404);
   const progressCommand = await proxyPublicRequest(
     request('/api/app/artisan/progress?request_id=http-artisan-prg-0001'),
     env

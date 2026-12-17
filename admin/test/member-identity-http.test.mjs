@@ -762,6 +762,218 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan work progress is read after the progress POST', async () => {
+  const {env} = await fixture();
+  const progressTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_work_progress`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'prg-boot-00001', handle: 'prg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'prg-login-0001', handle: 'prg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'prg-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'prg-art-http01',
+    assignment_id: 'prg-asg-miss1',
+    progress_percent: 25
+  };
+  const hebrew = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prg-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await progressTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prg-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await progressTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prg-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const ranked = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prg-rank-00001', public_ranking: true}
+  });
+  assert.equal(ranked.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await progressTotal(), 0);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'prg-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const offer = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'prg-asg-000001',
+      participant_id: profile.payload.participant_id,
+      title: 'Sandbox assignment',
+      summary: 'Sandbox note'
+    }
+  });
+  assert.equal(offer.response.status, 201);
+  const tooHigh = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'prg-pct-000001',
+      assignment_id: offer.payload.assignment_id,
+      progress_percent: 101
+    }
+  });
+  assert.equal(tooHigh.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const created = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, assignment_id: offer.payload.assignment_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await progressTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, assignment_id: offer.payload.assignment_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await progressTotal(), 1);
+  const changedPercent = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, assignment_id: offer.payload.assignment_id, progress_percent: 40}
+  });
+  assert.equal(changedPercent.response.status, 409);
+  assert.equal(await progressTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'prg-buyer-0001', handle: 'prg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'prg-blogin-001', handle: 'prg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'prg-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/progress', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'prg-buyer-0002',
+      assignment_id: offer.payload.assignment_id,
+      progress_percent: 25
+    }
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await progressTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/progress/recorded?request_id=prg-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/progress/recorded?request_id=prg-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/progress/recorded?request_id=prg-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/progress/recorded?request_id=prg-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/progress/recorded?request_id=prg-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'IN_PROGRESS');
+  assert.equal(read.payload.public_ranking, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'prg-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, assignment_id, participant_subject, progress_percent, note_summary, status, faith_scope
+     FROM artisan_work_progress`
+  ).first();
+  assert.equal(stored.status, 'IN_PROGRESS');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(Number(stored.progress_percent), 25);
+  assert.equal(stored.note_summary, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.assignment_id), false);
+  assert.equal(text.includes(stored.participant_subject), false);
+  assert.equal(text.includes('25'), false);
+  assert.equal(text.includes('artisan-prg-'), false);
+  assert.equal(text.includes('artisan-asg-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('Sandbox assignment'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/progress?request_id=prg-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'IN_PROGRESS');
+  assert.equal(commandStill.payload.public_ranking, false);
+  assert.equal(commandStill.payload.file_uploaded, false);
+  assert.equal(commandStill.payload.faith_scope, 'CATHOLIC');
+  const commandText = JSON.stringify(commandStill.payload);
+  assert.equal(commandText.includes('25'), false);
+  assert.equal(commandText.includes(stored.id), false);
+  assert.equal(commandText.includes(stored.assignment_id), false);
+  assert.equal(commandText.includes(stored.participant_subject), false);
+});
+
 test('recorded artisan settlement reconciliation is read after the settlement POST', async () => {
   const {env} = await fixture();
   const settlementTotal = async () => Number((await env.DB.prepare(

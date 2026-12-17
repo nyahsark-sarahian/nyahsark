@@ -2415,6 +2415,27 @@ async function loadTimeList() {
   );
 }
 
+document.getElementById('work-progress-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/progress/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('progress-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored work progress read. The progress, assignment, participant, note, and percent stay hidden. Public ranking stays off.'
+        : (payload?.error || 'The stored work progress could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('progress-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

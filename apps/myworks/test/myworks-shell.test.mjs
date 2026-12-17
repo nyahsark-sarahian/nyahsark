@@ -6458,6 +6458,122 @@ test('MyWorks request reload keeps the request when the emergency guidance flag 
   assert.match(done.status, /Submitted for human priest routing/i);
 });
 
+test('MyWorks request list refuses a different emergency guidance text', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          emergency_guidance: 'Call the parish office.',
+          status: 'SUBMITTED',
+          for_self: true,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            emergency_guidance: 'Call 911 for an emergency.',
+            status: 'SUBMITTED',
+            for_self: true,
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            immediate_availability_promised: false
+          }],
+          dispatch: false,
+          live_email: false,
+          routing: 'HUMAN'
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          emergency_guidance: 'Call the parish office.',
+          status: 'SUBMITTED',
+          for_self: true,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const saved = shell.submitRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks request list keeps the request when the emergency guidance text is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          emergency_guidance: 'Call the parish office.',
+          status: 'SUBMITTED',
+          for_self: true,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            status: 'SUBMITTED',
+            for_self: true,
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            immediate_availability_promised: false
+          }],
+          dispatch: false,
+          live_email: false,
+          routing: 'HUMAN'
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const done = await shell.submitRequest();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Call the parish office/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks request reload refuses a different emergency guidance text', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

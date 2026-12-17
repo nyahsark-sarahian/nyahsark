@@ -615,6 +615,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.timezone && listedPlan?.timezone && listedPlan.timezone !== expected.timezone) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.policyVersion && listedPlan?.policy_version && listedPlan.policy_version !== expected.policyVersion) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -660,6 +663,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.timezone && selectedPlan?.timezone && selectedPlan.timezone !== expected.timezone) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.policyVersion && selectedPlan?.policy_version && selectedPlan.policy_version !== expected.policyVersion) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -2133,7 +2139,8 @@ export function createOffertoryShell({client, session} = {}) {
           nextDueDate: paused.next_due_date,
           planStatus: paused.status,
           contentHash: paused.content_hash,
-          timezone: paused.timezone
+          timezone: paused.timezone,
+          policyVersion: paused.policy_version
         });
       });
     },

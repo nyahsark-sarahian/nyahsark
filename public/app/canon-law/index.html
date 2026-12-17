@@ -166,6 +166,13 @@
       </label>
       <button class="button" type="submit">Open matter</button>
     </form>
+    <form id="matter-command-read-form" class="panel">
+      <label>Matter request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read matter command</button>
+      <p class="form-note">The matter, the slug, and the title stay hidden. This open matter is not a finding and is not legal advice. A later flag does not change this command.</p>
+    </form>
     <form id="flag-form" class="panel" hidden>
       <h2>Flag a potential issue</h2>
       <p>Owner-only. Issue flags are never findings.</p>

@@ -39609,6 +39609,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(licensedGet.payload.treatment_summary.includes('Licensed'), true);
+  const vacantCanonMatters = await call(env, '/api/app/canon-law/matters', {token: buyer.token});
+  assert.equal(vacantCanonMatters.response.status, 200);
+  assert.equal(vacantCanonMatters.payload.state, 'empty');
+  assert.equal(vacantCanonMatters.payload.is_finding, false);
+  assert.equal((await call(env, '/api/app/canon-law/matters', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-can-mat-000000002',
+      public_slug: 'demo-matter-http',
+      title: 'HTTP compliance review',
+      document_version_label: 'v1'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-mat-000000002').first(), null);
   const canonMatterHttp = await call(env, '/api/app/canon-law/matters', {
     method: 'POST',
     token: ownerToken,
@@ -39620,6 +39637,116 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(canonMatterHttp.response.status, 201);
+  const canonMatterReplay = await call(env, '/api/app/canon-law/matters', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-mat-000000001',
+      public_slug: 'demo-matter-http',
+      title: 'HTTP compliance review',
+      document_version_label: 'v1'
+    }
+  });
+  assert.equal(canonMatterReplay.response.status, 200);
+  assert.equal(canonMatterReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-mat-000000001').first()).n, 1);
+  const canonMatterStored = await env.DB.prepare(
+    'SELECT action, result_json FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-mat-000000001').first();
+  const canonMatterPrior = JSON.parse(canonMatterStored.result_json);
+  assert.equal(canonMatterStored.action, 'OPEN_MATTER');
+  assert.equal(canonMatterPrior.status, 'OPEN');
+  assert.equal(canonMatterPrior.faith_scope, 'CATHOLIC');
+  assert.equal(canonMatterPrior.matter_id, canonMatterHttp.payload.matter_id);
+  assert.equal(canonMatterPrior.public_slug, 'demo-matter-http');
+  assert.equal(canonMatterPrior.title, 'HTTP compliance review');
+  assert.equal(canonMatterPrior.document_version_label, 'v1');
+  assert.equal(typeof canonMatterPrior.content_hash, 'string');
+  assert.equal(canonMatterPrior.is_finding, undefined);
+  assert.equal(canonMatterPrior.legal_advice, undefined);
+  assert.equal(canonMatterPrior.outcome_predicted, undefined);
+  assert.equal(canonMatterPrior.faith_inferred, undefined);
+  assert.equal(canonMatterPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-jur-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-mat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/matters?request_id=http-can-mat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/matter?request_id=http-can-mat-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCanonMatterCommand = await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001', {token: ownerToken});
+  assert.equal(readCanonMatterCommand.response.status, 200);
+  assert.equal(readCanonMatterCommand.payload.found, true);
+  assert.equal(readCanonMatterCommand.payload.action, 'OPEN_MATTER');
+  assert.equal(readCanonMatterCommand.payload.status, 'OPEN');
+  assert.equal(readCanonMatterCommand.payload.document_version_label, 'v1');
+  assert.equal(readCanonMatterCommand.payload.is_finding, false);
+  assert.equal(readCanonMatterCommand.payload.legal_advice, false);
+  assert.equal(readCanonMatterCommand.payload.outcome_predicted, false);
+  assert.equal(readCanonMatterCommand.payload.faith_inferred, false);
+  assert.equal(readCanonMatterCommand.payload.ai_final_conclusion, false);
+  assert.equal(readCanonMatterCommand.payload.file_uploaded, false);
+  assert.equal(readCanonMatterCommand.payload.suitability_scored, false);
+  assert.equal(readCanonMatterCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readCanonMatterCommand.payload.legal_guarantee, false);
+  assert.equal(readCanonMatterCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCanonMatterCommand.payload.eligibility_implied, false);
+  assert.equal(readCanonMatterCommand.payload.confession_content, false);
+  assert.equal(readCanonMatterCommand.payload.autonomous, false);
+  assert.equal(readCanonMatterCommand.payload.autonomous_theology, false);
+  assert.equal(readCanonMatterCommand.payload.teaching_authority, false);
+  assert.equal(readCanonMatterCommand.payload.canonical_outcome, false);
+  assert.equal(readCanonMatterCommand.payload.live_email, false);
+  assert.equal(readCanonMatterCommand.payload.live_email_sent, false);
+  assert.equal(readCanonMatterCommand.payload.email_sent, false);
+  assert.equal(readCanonMatterCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCanonMatterCommand.payload.public, false);
+  assert.equal(readCanonMatterCommand.payload.photo_attached, false);
+  assert.equal(readCanonMatterCommand.payload.payment_executed, false);
+  assert.equal(readCanonMatterCommand.payload.live_payment, false);
+  assert.equal(readCanonMatterCommand.payload.catalog_published, false);
+  assert.equal(readCanonMatterCommand.payload.theology_decided, false);
+  assert.equal(readCanonMatterCommand.payload.mark_paid, false);
+  assert.equal(readCanonMatterCommand.payload.emergency_dispatch, false);
+  assert.equal(readCanonMatterCommand.payload.identity_verified, false);
+  assert.equal(readCanonMatterCommand.payload.kyc_live, false);
+  assert.equal(readCanonMatterCommand.payload.payments_enabled, false);
+  assert.equal(readCanonMatterCommand.payload.live_storage, false);
+  assert.equal(readCanonMatterCommand.payload.money_moved, false);
+  assert.equal(readCanonMatterCommand.payload.can_publish, false);
+  assert.equal(readCanonMatterCommand.payload.binding_determination, false);
+  assert.equal(readCanonMatterCommand.payload.matter_id, undefined);
+  assert.equal(readCanonMatterCommand.payload.public_slug, undefined);
+  assert.equal(readCanonMatterCommand.payload.title, undefined);
+  assert.equal(readCanonMatterCommand.payload.content_hash, undefined);
+  assert.equal(readCanonMatterCommand.payload.legal_copy, undefined);
+  assert.equal(readCanonMatterCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenCanonMatter = JSON.stringify(readCanonMatterCommand.payload);
+  assert.equal(hiddenCanonMatter.includes(canonMatterPrior.matter_id), false);
+  assert.equal(hiddenCanonMatter.includes(canonMatterPrior.content_hash), false);
+  assert.equal(hiddenCanonMatter.includes('demo-matter-http'), false);
+  assert.equal(hiddenCanonMatter.includes('HTTP compliance review'), false);
+  assert.equal(hiddenCanonMatter.includes('CREATE_ISSUE_FLAG'), false);
+  assert.equal(hiddenCanonMatter.includes('Potential parish-statute'), false);
+  assert.equal(hiddenCanonMatter.includes('PUBLISH_JURISPRUDENCE'), false);
+  assert.equal(hiddenCanonMatter.includes('PUBLISHED'), false);
+  assert.equal(hiddenCanonMatter.includes('LICENSED'), false);
+  assert.equal(hiddenCanonMatter.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenCanonMatter.includes('does not constitute legal advice'), false);
+  assert.equal(readCanonMatterCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readCanonMatterCommand.payload.is_finding === true, false);
+  const canonMatterAfterReplay = await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(canonMatterAfterReplay.payload), JSON.stringify(readCanonMatterCommand.payload));
   const canonMatterGet = await call(
     env,
     `/api/app/canon-law/matter?matter_id=${canonMatterHttp.payload.matter_id}`,
@@ -39649,6 +39776,15 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(canonFlagHttp.response.status, 201);
   assert.equal(canonFlagHttp.payload.is_finding, false);
+  const canonMatterAfterFlag = await call(env, '/api/app/canon-law/matters/command?request_id=http-can-mat-000000001', {token: ownerToken});
+  assert.equal(canonMatterAfterFlag.response.status, 200);
+  assert.equal(canonMatterAfterFlag.payload.action, 'OPEN_MATTER');
+  assert.equal(canonMatterAfterFlag.payload.status, 'OPEN');
+  assert.equal(canonMatterAfterFlag.payload.document_version_label, 'v1');
+  assert.equal(canonMatterAfterFlag.payload.is_finding, false);
+  assert.equal(JSON.stringify(canonMatterAfterFlag.payload).includes('CREATE_ISSUE_FLAG'), false);
+  assert.equal(JSON.stringify(canonMatterAfterFlag.payload).includes('Potential parish-statute'), false);
+  assert.equal(JSON.stringify(canonMatterAfterFlag.payload).includes('Compared against c. 515'), false);
   const canonFlagGet = await call(
     env,
     `/api/app/canon-law/flag?flag_id=${canonFlagHttp.payload.flag_id}`,

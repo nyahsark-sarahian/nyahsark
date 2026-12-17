@@ -270,6 +270,27 @@ document.getElementById('jurisprudence-form')?.addEventListener('submit', async 
   }, 'jurisprudence-result', 'Publishing decision…', 'The decision could not be published.', showDecision, 'jurisprudence_id');
 });
 
+document.getElementById('matter-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const matterRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/matters/command?request_id=${encodeURIComponent(matterRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('flag-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Matter command read. The title stays hidden. This is not a finding and is not legal advice. A later flag does not change this command.'
+        : (payload?.error || 'The matter command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('matter-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1648,6 +1648,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(canonPages, /provision-command-read-form/);
   assert.match(canonPages, /search-command-read-form/);
   assert.match(canonPages, /jurisprudence-command-read-form/);
+  assert.match(canonPages, /matter-command-read-form/);
   assert.match(canonPages, /\/api\/app\/canon-law\/source/);
   assert.match(canonPages, /\/api\/app\/canon-law\/search/);
   assert.match(canonPages, /\/api\/app\/canon-law\/jurisprudence/);
@@ -7052,6 +7053,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?consultation_id=syn-con-consult-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultation?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultations?foo=1', {method: 'POST'}), env)).status, 404);
+  const canonMatterCommand = await proxyPublicRequest(request('/api/app/canon-law/matters/command?request_id=http-can-mat-000000001'), env);
+  assert.equal(canonMatterCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/matters/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-can-mat-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matters/command?request_id=http-can-mat-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matters/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matters?request_id=http-can-mat-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matter?request_id=http-can-mat-000000001'), env)).status, 404);
   const canonDecisionCommand = await proxyPublicRequest(request('/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001'), env);
   assert.equal(canonDecisionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/jurisprudence/command');

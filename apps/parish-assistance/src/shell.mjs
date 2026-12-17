@@ -703,6 +703,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.status != null && listed?.status != null && listed.status !== recorded.status) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.faith_scope && listed?.faith_scope && listed.faith_scope !== recorded.faith_scope) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         if (selected?.request_id && selected.request_id !== assistanceRequestId) {

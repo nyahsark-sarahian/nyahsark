@@ -2085,6 +2085,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/homily-research/patristic-passages/command',
     '/api/app/homily-research/context/command',
     '/api/app/homily-research/packets/command',
+    '/api/app/liturgical-rubrics/norms/command',
+    '/api/app/liturgical-rubrics/passages/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

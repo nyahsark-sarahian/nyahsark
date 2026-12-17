@@ -21416,6 +21416,170 @@ test('Offertory plan schedule reload refuses a different daylight-saving flag', 
   assert.equal(reads, 1);
 });
 
+test('Offertory plan schedule list refuses a different month-end flag', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          cadence: 'MONTHLY',
+          next_due_date: '2026-12-01',
+          amount_cents: 2500,
+          month_day: 15,
+          last_payment_status: 'FAILED',
+          weekday: 0,
+          effective_from: '2026-12-15',
+          version: 2,
+          status: 'ACTIVE',
+          action: 'CHANGE_SCHEDULE',
+          month_end_adjusted: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            donor_subject: 'donor-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            cadence: 'MONTHLY',
+            next_due_date: '2026-12-01',
+            amount_cents: 2500,
+            month_day: 15,
+            last_payment_status: 'FAILED',
+            weekday: 0,
+            effective_from: '2026-12-15',
+            version: 2,
+            status: 'ACTIVE',
+            month_end_adjusted: true,
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          cadence: 'MONTHLY',
+          next_due_date: '2026-12-01',
+          amount_cents: 2500,
+          month_day: 15,
+          last_payment_status: 'FAILED',
+          weekday: 0,
+          effective_from: '2026-12-15',
+          version: 2,
+          status: 'ACTIVE',
+          month_end_adjusted: false,
+          charged: false
+        };
+      }
+    }
+  });
+  const changed = shell.changePlanSchedule('plan-aaaaaaaa', 1, 15);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await changed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan schedule reload refuses a different month-end flag', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          cadence: 'MONTHLY',
+          next_due_date: '2026-12-01',
+          amount_cents: 2500,
+          month_day: 15,
+          last_payment_status: 'FAILED',
+          weekday: 0,
+          effective_from: '2026-12-15',
+          version: 2,
+          status: 'ACTIVE',
+          action: 'CHANGE_SCHEDULE',
+          month_end_adjusted: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            donor_subject: 'donor-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            cadence: 'MONTHLY',
+            next_due_date: '2026-12-01',
+            amount_cents: 2500,
+            month_day: 15,
+            last_payment_status: 'FAILED',
+            weekday: 0,
+            effective_from: '2026-12-15',
+            version: 2,
+            status: 'ACTIVE',
+            month_end_adjusted: false,
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          donor_subject: 'donor-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          cadence: 'MONTHLY',
+          next_due_date: '2026-12-01',
+          amount_cents: 2500,
+          month_day: 15,
+          last_payment_status: 'FAILED',
+          weekday: 0,
+          effective_from: '2026-12-15',
+          version: 2,
+          status: 'ACTIVE',
+          month_end_adjusted: true,
+          charged: false
+        };
+      }
+    }
+  });
+  const changed = shell.changePlanSchedule('plan-aaaaaaaa', 1, 15);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await changed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan weekday change refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

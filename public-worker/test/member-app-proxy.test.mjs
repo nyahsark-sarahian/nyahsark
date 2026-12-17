@@ -852,6 +852,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-ballot-vote-command-read-form/);
   assert.match(family, /family-archive-command-read-form/);
   assert.match(family, /family-media-command-read-form/);
+  assert.match(family, /family-occasion-recorded-read-form/);
   assert.match(family, /family-occasion-command-read-form/);
   assert.match(family, /family-timeline-command-read-form/);
   assert.match(family, /family-tv-room-form/);
@@ -9178,6 +9179,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(occasionList.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const occasionRecord = await proxyPublicRequest(
+    request('/api/app/family/occasions/recorded?request_id=occ-not-http1'),
+    env
+  );
+  assert.equal(occasionRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/occasions/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=occ-not-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/occasions/recorded?request_id=occ-not-http1&foo=1'), env)).status, 404);
   const occasionCommand = await proxyPublicRequest(
     request('/api/app/family/occasions?request_id=http-family-occ-bday'),
     env

@@ -3070,6 +3070,27 @@ mediaForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-occasion-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/occasions/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('occasion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored occasion notice read. The person, family, and notice stay hidden. Live email and push stayed off. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored occasion notice could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-occasion-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

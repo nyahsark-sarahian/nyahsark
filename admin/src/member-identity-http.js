@@ -1370,6 +1370,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/media',
   '/api/app/family/media/item',
   '/api/app/family/occasions',
+  '/api/app/family/occasions/recorded',
   '/api/app/family/occasions/item',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
@@ -2263,6 +2264,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/media',
   '/api/app/family/media/item',
   '/api/app/family/occasions',
+  '/api/app/family/occasions/recorded',
   '/api/app/family/occasions/item',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
@@ -16095,9 +16097,69 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyOccasionNotice(env.DB, principal, url.searchParams.get('notice_id')));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/occasions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT n.occasion_kind, n.occurs_on, n.channel, n.status, n.live_email_sent, n.live_push_sent
+       FROM family_occasion_notices n
+       JOIN family_occasion_notice_commands c
+         ON c.action='ENQUEUE_NOTICE'
+        AND c.request_id=?
+        AND c.notice_id=n.id
+       WHERE n.occasion_kind='BIRTHDAY'
+         AND n.occurs_on='2026-06-15'
+         AND n.channel='IN_APP'
+         AND n.status='QUEUED'
+         AND n.live_email_sent=0
+         AND n.live_push_sent=0`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].occasion_kind !== 'BIRTHDAY'
+      || rows[0].occurs_on !== '2026-06-15'
+      || rows[0].channel !== 'IN_APP'
+      || rows[0].status !== 'QUEUED'
+      || Number(rows[0].live_email_sent) !== 0
+      || Number(rows[0].live_push_sent) !== 0
+    ) {
+      throw new HttpError(404, 'Family occasion notice not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      occasion_kind: 'BIRTHDAY',
+      occurs_on: '2026-06-15',
+      channel: 'IN_APP',
+      status: 'QUEUED',
+      live_email_sent: false,
+      live_push_sent: false,
+      faith_inferred: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/family/occasions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.photo != null || body?.file != null || body?.object_key != null) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
     const result = await enqueueMemberFamilyOccasionNotice(env.DB, principal, {
       requestId: body.request_id,
       familyId: body.family_id,

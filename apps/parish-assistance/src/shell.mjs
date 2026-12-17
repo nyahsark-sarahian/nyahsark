@@ -1801,6 +1801,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.referral_id && referral?.referral_id && referral.referral_id !== created.referral_id) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        if (created.ministry_id && referral?.ministry_id && referral.ministry_id !== created.ministry_id) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         rejectSharedFields(referral);
         route = 'referral';
         phase = 'success';

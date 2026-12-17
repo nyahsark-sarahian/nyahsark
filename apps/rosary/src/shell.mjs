@@ -1072,6 +1072,9 @@ export function createRosaryShell({session, client} = {}) {
         if (created.status != null && listed?.status != null && listed.status !== created.status) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (created.group_kind != null && listed?.group_kind != null && listed.group_kind !== created.group_kind) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         selectedGroup = rejectGroupKind(rejectGroupWrite(await client.getGroup(created.group_id)), 'PRIVATE');
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'OWNER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');

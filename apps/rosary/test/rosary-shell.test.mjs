@@ -6243,6 +6243,123 @@ test('Rosary group create list keeps the group when the status is omitted', asyn
   assert.equal(reads, 1);
 });
 
+test('Rosary group create list refuses an empty group kind', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            group_kind: '',
+            status: 'ACTIVE',
+            display_name: 'Evening circle',
+            public_slug: 'evening-circle',
+            role: 'OWNER',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          membership_status: 'ACTIVE',
+          role: 'OWNER',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group create list keeps the group when the group kind is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            group_kind: 'PRIVATE',
+            status: 'ACTIVE',
+            display_name: 'Evening circle',
+            public_slug: 'evening-circle',
+            role: 'OWNER',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          membership_status: 'ACTIVE',
+          role: 'OWNER',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private group created/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group create refuses a different group name', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

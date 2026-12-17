@@ -62,6 +62,14 @@
       </label>
       <button class="button" type="submit">Publish module</button>
     </form>
+    <form id="cyber-module-recorded-read-form" class="panel">
+      <h2>Read a stored cyber module</h2>
+      <p>Owner only. Reads the stored published module. The module, slug, title, and summary stay hidden. Safety is not guaranteed. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored module</button>
+    </form>
     <form id="module-command-read-form" class="panel">
       <h2>Read a module command</h2>
       <p>Owner only. Reads a sandbox learning module that was already recorded. Guidance and a message check stay off this read. The module list stays a list. The module, slug, title, summary, and account stay hidden. The topic stays with the command. This published module is not an artisan catalog approval. Safety is not guaranteed. No account action runs. No exploit payload is returned. Dispatch is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

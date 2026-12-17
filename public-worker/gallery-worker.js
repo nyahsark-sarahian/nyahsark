@@ -1026,6 +1026,7 @@ function publicRoute(pathname, method) {
       '/api/app/catholic-charities/inquiry': ['GET'],
       '/api/app/cyber-coach/modules': ['GET', 'POST'],
       '/api/app/cyber-coach/modules/command': ['GET'],
+      '/api/app/cyber-coach/modules/recorded': ['GET'],
       '/api/app/cyber-coach/module': ['GET'],
       '/api/app/cyber-coach/guidance': ['GET', 'POST'],
       '/api/app/cyber-coach/guidance/command': ['GET'],
@@ -4428,6 +4429,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/cyber-coach/guidance/command') {
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/cyber-coach/modules/recorded') {
     if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

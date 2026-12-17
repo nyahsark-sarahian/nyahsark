@@ -159,6 +159,27 @@ async function loadCyberCoach() {
   if (query.get('check_id')) await showCheck(query.get('check_id'));
 }
 
+document.getElementById('cyber-module-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cyber-coach/modules/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('module-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored cyber module read. The module, slug, title, and summary stay hidden. Safety is not guaranteed. No file is uploaded.'
+        : (payload?.error || 'The stored cyber module could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('module-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

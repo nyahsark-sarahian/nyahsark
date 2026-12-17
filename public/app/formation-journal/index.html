@@ -41,6 +41,13 @@
       </label>
       <button class="button" type="submit">Store entry</button>
     </form>
+    <form id="entry-command-read-form" class="panel">
+      <label>Entry request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read entry command</button>
+      <p class="form-note">The entry, the member, the ciphertext, and the key envelope stay hidden. The server cannot read plaintext. A later seal does not change this command.</p>
+    </form>
     <form id="seal-form" class="panel" hidden>
       <h2>Seal an entry</h2>
       <label>Entry id

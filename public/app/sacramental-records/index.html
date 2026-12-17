@@ -67,6 +67,14 @@
       </label>
       <button class="button" type="submit">Publish custodian</button>
     </form>
+    <form id="custodian-recorded-read-form" class="panel">
+      <h2>Read a stored sacramental custodian</h2>
+      <p>Owner only. Reads the stored published custodian. The custodian, slug, name, diocese, and contact stay hidden. Person match is not returned. Dispatch is not promised. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored custodian</button>
+    </form>
     <form id="custodian-command-read-form" class="panel">
       <h2>Read a custodian command</h2>
       <p>Owner only. Reads a sandbox custodian that was already recorded. A certificate request stays off this read. The custodian list stays a list. The custodian, slug, name, diocese, contact, and account stay hidden. This published custodian is not an artisan catalog approval. Person match is not returned. Dispatch is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

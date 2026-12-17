@@ -1608,6 +1608,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/safeguarding/referral',
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodians/command',
+  '/api/app/sacramental-records/custodians/recorded',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/requests',
   '/api/app/sacramental-records/requests/command',
@@ -2650,6 +2651,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/safeguarding/referrals/command',
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodians/command',
+  '/api/app/sacramental-records/custodians/recorded',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/requests/command',
   '/api/app/sacramental-records/request',
@@ -27462,6 +27464,62 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/custodians/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT c.status, c.region_code, c.register_coverage, c.faith_scope
+       FROM sacramental_custodians c
+       JOIN sacramental_records_commands k
+         ON k.action='PUBLISH_CUSTODIAN'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.custodian_id')=c.id
+       WHERE c.status='PUBLISHED'
+         AND c.region_code='US'
+         AND c.register_coverage='BAPTISM'
+         AND c.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'PUBLISHED'
+      || rows[0].region_code !== 'US'
+      || rows[0].register_coverage !== 'BAPTISM'
+      || rows[0].faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Sacramental custodian not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PUBLISHED',
+      region_code: 'US',
+      register_coverage: 'BAPTISM',
+      faith_scope: 'CATHOLIC',
+      person_match_returned: false,
+      dispatch_promised: false,
+      file_uploaded: false,
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/custodians/command') {
     if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

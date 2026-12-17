@@ -116,6 +116,27 @@ async function loadSacramentalRecords() {
   if (query.get('record_request_id')) await showRequest(query.get('record_request_id'));
 }
 
+document.getElementById('custodian-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-records/custodians/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('custodian-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored sacramental custodian read. The custodian, slug, name, diocese, and contact stay hidden. Person match is not returned. Dispatch is not promised. No file is uploaded.'
+        : (payload?.error || 'The stored sacramental custodian could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('custodian-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

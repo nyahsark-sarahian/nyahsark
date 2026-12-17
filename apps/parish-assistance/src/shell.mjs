@@ -557,6 +557,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.requester_subject && selected?.requester_subject && selected.requester_subject !== created.requester_subject) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.authority_note && selected?.authority_note && selected.authority_note !== created.authority_note) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = {...selected, public_directory: false, live_email: false};
         phase = selected?.request_id ? 'success' : 'empty';
         status = 'Submitted for a human minister. Track this request here. Not emergency dispatch.';

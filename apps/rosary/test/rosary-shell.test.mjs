@@ -3347,6 +3347,169 @@ test('Rosary memorial reload refuses a different amount', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary memorial list refuses a different donor reference', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          intent_id: 'memorial-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          donor_reference: 'NA-DON-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          charged: false,
+          payment_attempted: false,
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listMemorials() {
+        return {
+          memorial_handoff: true,
+          charged: false,
+          live_email: false,
+          hardware: false,
+          items: [{
+            memorial_id: 'memorial-aaaaaaaa',
+            intent_id: 'memorial-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            donor_reference: 'NA-DON-bbbbbbbb',
+            amount_cents: 100,
+            status: 'INTENT_RECORDED',
+            dedication_visibility: 'PRIVATE',
+            dedication_consent_recorded: true,
+            memorial_handoff: true,
+            currency_code: 'USD',
+            cadence: 'ONE_TIME',
+            visibility: 'NAMED',
+            charged: false,
+            payment_attempted: false,
+            live_email: false,
+            hardware: false
+          }]
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          donor_reference: 'NA-DON-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          charged: false
+        };
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial list keeps the handoff when the donor reference is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          intent_id: 'memorial-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          donor_reference: 'NA-DON-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          charged: false,
+          payment_attempted: false,
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listMemorials() {
+        return {
+          memorial_handoff: true,
+          charged: false,
+          live_email: false,
+          hardware: false,
+          items: [{
+            memorial_id: 'memorial-aaaaaaaa',
+            intent_id: 'memorial-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            amount_cents: 100,
+            status: 'INTENT_RECORDED',
+            dedication_visibility: 'PRIVATE',
+            dedication_consent_recorded: true,
+            memorial_handoff: true,
+            currency_code: 'USD',
+            cadence: 'ONE_TIME',
+            visibility: 'NAMED',
+            charged: false,
+            payment_attempted: false,
+            live_email: false,
+            hardware: false
+          }]
+        };
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          donor_reference: 'NA-DON-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          charged: false
+        };
+      }
+    }
+  });
+  const done = await shell.submitMemorial();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary memorial list refuses a different parish', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -1082,6 +1082,14 @@
       <h2>Support messages</h2>
       <p id="support-message-list-copy" data-surface-copy>No support message is listed. Messages stay queued. Live email stays off.</p>
     </section>
+    <form id="support-message-recorded-read-form" class="panel">
+      <h2>Read a stored support message</h2>
+      <p>Owner only. Reads the stored queued message. The message, grant, participant, and body stay hidden. No email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored message</button>
+    </form>
     <form id="support-message-command-read-form" class="panel">
       <h2>Read a support message command</h2>
       <p>Owner only. Reads a sandbox message that was already queued. A support grant and a revoke stay off this read. The message, grant, participant, and body stay hidden. Faith is not inferred and no email is sent. The message list stays in place.</p>

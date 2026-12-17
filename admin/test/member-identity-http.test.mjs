@@ -762,6 +762,204 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan support message is read after the message POST', async () => {
+  const {env} = await fixture();
+  const messageTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_support_messages`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'smsg-boot-0001', handle: 'smsg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smsg-login-001', handle: 'smsg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smsg-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'smsg-art-http01',
+    grant_id: 'smsg-grt-miss1',
+    body_summary: 'Sandbox message'
+  };
+  const hebrew = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smsg-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await messageTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smsg-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await messageTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smsg-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await messageTotal(), 0);
+  const emailed = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smsg-mail-0001', live_email_sent: true}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await messageTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smsg-empty-001', body_summary: ''}
+  });
+  assert.equal(empty.response.status, 400);
+  assert.equal(await messageTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await messageTotal(), 0);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smsg-prof-0001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const grant = await call(env, '/api/app/artisan/support-grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smsg-grant-001',
+      participant_id: profile.payload.participant_id,
+      support_subject: 'support-subject-01'
+    }
+  });
+  assert.equal(grant.response.status, 201);
+  const created = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, grant_id: grant.payload.grant_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await messageTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, grant_id: grant.payload.grant_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await messageTotal(), 1);
+  const changedBody = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, grant_id: grant.payload.grant_id, body_summary: 'Changed message'}
+  });
+  assert.equal(changedBody.response.status, 409);
+  assert.equal(await messageTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smsg-buyer-001', handle: 'smsg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smsg-blogin-01', handle: 'smsg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'smsg-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/support-messages', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'smsg-buyer-002', grant_id: grant.payload.grant_id}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await messageTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/support-messages/recorded?request_id=smsg-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/support-messages/recorded?request_id=smsg-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/support-messages/recorded?request_id=smsg-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/support-messages/recorded?request_id=smsg-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/support-messages/recorded?request_id=smsg-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.notification_status, 'QUEUED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'smsg-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, grant_id, participant_id, body_summary, notification_status, faith_scope
+     FROM artisan_support_messages`
+  ).first();
+  assert.equal(stored.notification_status, 'QUEUED');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.body_summary, 'Sandbox message');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.grant_id), false);
+  assert.equal(text.includes(stored.participant_id), false);
+  assert.equal(text.includes(stored.body_summary), false);
+  assert.equal(text.includes('artisan-smsg-'), false);
+  assert.equal(text.includes('artisan-sgr-'), false);
+  assert.equal(text.includes('artisan-person-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/support-messages?request_id=smsg-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.notification_status, 'QUEUED');
+  assert.equal(commandStill.payload.faith_scope, 'CATHOLIC');
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.body_summary), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.grant_id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.participant_id), false);
+});
+
 test('recorded artisan support grant is read after the grant POST', async () => {
   const {env} = await fixture();
   const grantTotal = async () => Number((await env.DB.prepare(

@@ -1168,6 +1168,27 @@ document.getElementById('support-revoke-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('support-message-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/support-messages/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('support-message-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored support message read. The message, grant, participant, and body stay hidden. No email is sent.'
+        : (payload?.error || 'The stored support message could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('support-message-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

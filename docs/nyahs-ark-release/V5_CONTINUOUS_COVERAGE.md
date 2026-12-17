@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan independent arrangement read | Artisan independent arrangement read | LOCAL_TESTED |
 | Artisan skills progress read | Artisan skills progress read | LOCAL_TESTED |
 | Artisan skills enrollment read | Artisan skills enrollment read | LOCAL_TESTED |
 | Artisan skills module read | Artisan skills module read | LOCAL_TESTED |

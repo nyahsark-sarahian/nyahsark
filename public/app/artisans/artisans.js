@@ -3396,6 +3396,27 @@ document.getElementById('skills-module-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('independent-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/independent-agreements/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('independent-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored independent arrangement read. The arrangement, participant, and label stay hidden. The catalog stays unassigned.'
+        : (payload?.error || 'The stored independent arrangement could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('independent-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

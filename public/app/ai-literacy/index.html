@@ -127,6 +127,14 @@
       </label>
       <button class="button" type="submit">Publish exercise</button>
     </form>
+    <form id="literacy-exercise-recorded-read-form" class="panel">
+      <h2>Read a stored literacy exercise</h2>
+      <p>Owner only. Reads the stored published exercise. The exercise and scenario stay hidden. The exercise stays synthetic. It does not grade itself.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored exercise</button>
+    </form>
     <form id="exercise-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

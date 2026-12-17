@@ -293,6 +293,27 @@ document.getElementById('lesson-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('literacy-exercise-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ai-literacy/exercises/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('exercise-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored literacy exercise read. The exercise and scenario stay hidden. The exercise stays synthetic. It does not grade itself.'
+        : (payload?.error || 'The stored literacy exercise could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('exercise-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

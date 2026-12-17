@@ -295,6 +295,27 @@ document.getElementById('publish-document-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('ethics-comparison-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ethics/comparisons/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('comparison-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ethics comparison read. The comparison, project, documents, and summary stay hidden. Publication stays off. No file is uploaded.'
+        : (payload?.error || 'The stored ethics comparison could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('comparison-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

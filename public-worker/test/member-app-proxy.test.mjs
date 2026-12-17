@@ -1576,6 +1576,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ethics, /document-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/document/);
   assert.match(ethics, /\/api\/app\/ethics\/comparisons/);
+  assert.match(ethics, /ethics-comparison-recorded-read-form/);
   assert.match(ethics, /comparison-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/comparison/);
   assert.match(ethics, /This is not autonomous theology/);
@@ -6163,6 +6164,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const ethicsComparisons = await proxyPublicRequest(request('/api/app/ethics/comparisons'), env);
   assert.equal(ethicsComparisons.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons?request_id=http-eth-cmp-0000001'), env)).status, 404);
+  const ethicsComparisonRecord = await proxyPublicRequest(
+    request('/api/app/ethics/comparisons/recorded?request_id=ecmp-art-http1'),
+    env
+  );
+  assert.equal(ethicsComparisonRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/comparisons/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ecmp-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/comparisons/recorded?request_id=ecmp-art-http1&foo=1'), env)).status, 404);
   const ethicsComparisonCommand = await proxyPublicRequest(
     request('/api/app/ethics/comparisons/command?request_id=http-eth-cmp-0000001'),
     env

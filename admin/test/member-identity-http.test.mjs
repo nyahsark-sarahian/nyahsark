@@ -762,6 +762,229 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded ethics comparison is read after the comparison POST', async () => {
+  const {env} = await fixture();
+  const comparisonTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ethics_comparisons`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ecmp-boot-0001', handle: 'ecmp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ecmp-login-001', handle: 'ecmp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ecmp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const oneDocument = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ecmp-one-00001',
+      project_id: 'ecmp-prj-00001',
+      document_ids: ['ecmp-doc-00001'],
+      comparison_summary: 'Too few documents',
+      unresolved_conflict: true
+    }
+  });
+  assert.equal(oneDocument.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const first = await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ecmp-doc-00001',
+      public_slug: 'sandbox-compare-a',
+      title: 'Sandbox alpha',
+      authority_level: 'PAPAL',
+      edition_label: 'Sandbox edition',
+      locator: 'Sandbox locator'
+    }
+  });
+  assert.equal(first.response.status, 201);
+  const second = await call(env, '/api/app/ethics/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ecmp-doc-00002',
+      public_slug: 'sandbox-compare-b',
+      title: 'Sandbox beta',
+      authority_level: 'CATECHISM',
+      edition_label: 'Sandbox edition',
+      locator: 'Sandbox locator'
+    }
+  });
+  assert.equal(second.response.status, 201);
+  const project = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ecmp-prj-00001',
+      title: 'Sandbox project',
+      question_summary: 'A general research question stays hidden'
+    }
+  });
+  assert.equal(project.response.status, 201);
+  const documentIds = [first.payload.document_id, second.payload.document_id];
+  const body = {
+    request_id: 'ecmp-art-http1',
+    project_id: project.payload.project_id,
+    document_ids: documentIds,
+    comparison_summary: 'Sandbox summary stays hidden',
+    unresolved_conflict: true
+  };
+  const hebrew = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ecmp-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await comparisonTotal(), 0);
+  const yiddish = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ecmp-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await comparisonTotal(), 0);
+  const photo = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ecmp-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const blank = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ecmp-sum-00001', comparison_summary: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const repeated = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ecmp-dup-00001', document_ids: [documentIds[0], documentIds[0]]}
+  });
+  assert.equal(repeated.response.status, 400);
+  assert.equal(await comparisonTotal(), 0);
+  const missing = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ecmp-prj-miss1', project_id: 'ecmp-prj-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await comparisonTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ecmp-buyer-001', handle: 'ecmp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ecmp-blogin-01', handle: 'ecmp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ecmp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerProject = await call(env, '/api/app/ethics/projects', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ecmp-prj-00002',
+      title: 'Buyer project',
+      question_summary: 'A buyer research question stays hidden'
+    }
+  });
+  assert.equal(buyerProject.response.status, 201);
+  const buyerPost = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'ecmp-buyer-002', project_id: buyerProject.payload.project_id, comparison_summary: 'Buyer summary stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await comparisonTotal(), 1);
+  const created = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await comparisonTotal(), 2);
+  const replay = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await comparisonTotal(), 2);
+  const changedSummary = await call(env, '/api/app/ethics/comparisons', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, comparison_summary: 'Changed summary stays hidden'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await comparisonTotal(), 2);
+  const buyerRead = await call(env, '/api/app/ethics/comparisons/recorded?request_id=ecmp-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ethics/comparisons/recorded?request_id=ecmp-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ethics/comparisons/recorded?request_id=ecmp-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ethics/comparisons/recorded?request_id=ecmp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'BLOCKED');
+  assert.equal(read.payload.unresolved_conflict, true);
+  assert.equal(read.payload.publication_allowed, false);
+  assert.equal(read.payload.document_count, 2);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('eth-cmp-'), false);
+  assert.equal(hidden.includes('eth-prj-'), false);
+  assert.equal(hidden.includes('eth-doc-'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  assert.equal(hidden.includes('Sandbox alpha'), false);
+  assert.equal(hidden.includes('Sandbox beta'), false);
+  const command = await call(env, '/api/app/ethics/comparisons/command?request_id=ecmp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'BLOCKED');
+  assert.equal(command.payload.unresolved_conflict, true);
+  assert.equal(command.payload.publication_allowed, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox summary'), false);
+});
+
 test('recorded magisterial document is read after the document POST', async () => {
   const {env} = await fixture();
   const documentTotal = async () => Number((await env.DB.prepare(

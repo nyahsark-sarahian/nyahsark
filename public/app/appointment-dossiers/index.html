@@ -160,6 +160,13 @@
       </label>
       <button class="button" type="submit">Record finding</button>
     </form>
+    <form id="finding-command-read-form" class="panel">
+      <label>Finding request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read finding command</button>
+      <p class="form-note">The finding, the dossier, the requirement set, and the evidence stay hidden. This recorded missing item is not suitability and it is not the approved set. The approved set command stays approved. A later review stage does not change this command.</p>
+    </form>
     <section id="finding-list" class="panel" data-state="empty">
       <h2>Findings</h2>
       <p id="finding-list-copy" data-surface-copy>No requirement findings are listed. Completeness is never suitability.</p>

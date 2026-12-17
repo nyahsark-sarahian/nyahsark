@@ -254,6 +254,27 @@ document.getElementById('set-form')?.addEventListener('submit', async (event) =>
   }, 'finding-result', 'Approving set…', 'The requirement set could not be approved.', null, 'requirement_set_id');
 });
 
+document.getElementById('finding-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const findingRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/findings/command?request_id=${encodeURIComponent(findingRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('finding-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Finding command read. The evidence stays hidden. Suitability is not inferred. The approved set command stays approved.'
+        : (payload?.error || 'The finding command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('finding-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

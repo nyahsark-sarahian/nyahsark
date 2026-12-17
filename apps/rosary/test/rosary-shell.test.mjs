@@ -8336,6 +8336,143 @@ test('Rosary prayer start reload keeps the session when the created time is omit
   assert.equal(reads, 1);
 });
 
+test('Rosary prayer start reload refuses a different privacy scope', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1,
+          created_at: 1700000000,
+          privacy_scope: 'PRIVATE'
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1,
+          created_at: 1700000000,
+          privacy_scope: 'PUBLIC'
+        };
+      }
+    }
+  });
+  const done = await shell.startPray();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer start reload refuses an empty privacy scope', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1,
+          created_at: 1700000000,
+          privacy_scope: ''
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1,
+          created_at: 1700000000,
+          privacy_scope: 'PRIVATE'
+        };
+      }
+    }
+  });
+  const done = await shell.startPray();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer start reload keeps the session when the privacy scope is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1,
+          created_at: 1700000000
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          illuminated: false,
+          hardware: false,
+          offline_checkpoint: true,
+          content_version: 1,
+          created_at: 1700000000,
+          privacy_scope: 'PRIVATE'
+        };
+      }
+    }
+  });
+  const done = await shell.startPray();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No hardware/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary prayer start reload refuses a different mystery', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

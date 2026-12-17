@@ -84,6 +84,13 @@
       </label>
       <button class="button" type="submit">Add reading</button>
     </form>
+    <form id="reading-command-read-form" class="panel">
+      <label>Reading request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read reading command</button>
+      <p class="form-note">The title, the source, the private note, and the member stay hidden. Reading choices never leak. A later progress record does not change this command.</p>
+    </form>
     <form id="progress-form" class="panel" hidden>
       <h2>Record reading progress</h2>
       <label>Reading item id

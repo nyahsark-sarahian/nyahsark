@@ -228,6 +228,27 @@ document.getElementById('seal-form')?.addEventListener('submit', async (event) =
   }, 'entry-result', 'Sealing entry…', 'The entry could not be sealed.', showEntry, 'entry_id');
 });
 
+document.getElementById('reading-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const readingRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/reading/command?request_id=${encodeURIComponent(readingRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reading-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Reading command read. The title stays hidden. Reading choices never leak. A later progress record does not change this command.'
+        : (payload?.error || 'The reading command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('reading-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

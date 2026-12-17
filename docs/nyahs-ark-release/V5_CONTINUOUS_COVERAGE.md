@@ -466,6 +466,7 @@
 | Sacred music rehearsal command read | Sacred music rehearsal command read | LOCAL_TESTED |
 | Formation journal entry command read | Formation journal entry command read | LOCAL_TESTED |
 | Formation journal seal command read | Formation journal seal command read | LOCAL_TESTED |
+| Formation journal reading command read | Formation journal reading command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

@@ -2549,6 +2549,27 @@ reunionRsvpForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-expense-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/expenses/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('expense-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored expense read. The label, reunion, and account stay hidden. Nothing was charged.'
+        : (payload?.error || 'The stored expense could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-expense-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

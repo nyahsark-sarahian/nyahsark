@@ -762,6 +762,187 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family reunion expense is read after the expense POST', async () => {
+  const {env} = await fixture();
+  const expenseTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_reunion_expenses`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rexp-boot-0001', handle: 'rexp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rexp-login-001', handle: 'rexp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rexp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rexp-space-001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const reunion = await call(env, '/api/app/family/reunions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rexp-reun-0001', family_id: space.payload.family_id, title: 'Sandbox reunion'}
+  });
+  assert.equal(reunion.response.status, 201);
+  const reunionId = reunion.payload.reunion_id;
+  const body = {
+    request_id: 'exp-reu-http01',
+    reunion_id: reunionId,
+    label: 'Sandbox meal',
+    amount_cents: 100,
+    currency_code: 'USD'
+  };
+  const hebrew = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rexp-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await expenseTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rexp-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await expenseTotal(), 0);
+  const photo = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rexp-photo-001', photo: 'receipt.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await expenseTotal(), 0);
+  const missing = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rexp-miss-0001', reunion_id: 'rexp-reun-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await expenseTotal(), 0);
+  const created = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await expenseTotal(), 1);
+  const replay = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await expenseTotal(), 1);
+  const changedAmount = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, amount_cents: 200}
+  });
+  assert.equal(changedAmount.response.status, 409);
+  assert.equal(await expenseTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rexp-buyer-001', handle: 'rexp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rexp-blogin-01', handle: 'rexp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rexp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rexp-buyer-002',
+      reunion_id: reunionId,
+      label: 'Sandbox meal',
+      amount_cents: 100,
+      currency_code: 'USD'
+    }
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await expenseTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/reunions/expenses/recorded?request_id=exp-reu-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/reunions/expenses/recorded?request_id=rexp-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/reunions/expenses/recorded?request_id=exp-reu-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/reunions/expenses/recorded?request_id=exp-reu-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/reunions/expenses/recorded?request_id=exp-reu-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.amount_cents, 100);
+  assert.equal(read.payload.currency_code, 'USD');
+  assert.equal(read.payload.charged, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.payment_moved, false);
+  assert.equal(read.payload.request_id, 'exp-reu-http01');
+  assert.equal(read.payload.expense_id, undefined);
+  const stored = await env.DB.prepare(
+    `SELECT status, amount_cents, currency_code, label, recorded_by_subject FROM family_reunion_expenses`
+  ).first();
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(stored.amount_cents, 100);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.label), false);
+  assert.equal(text.includes(stored.recorded_by_subject), false);
+  assert.equal(text.includes('fam-exp-'), false);
+  assert.equal(text.includes('fam-reu-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/reunions/expenses?request_id=exp-reu-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'RECORDED');
+  assert.equal(commandStill.payload.amount_cents, 100);
+  assert.equal(commandStill.payload.currency_code, 'USD');
+  assert.equal(commandStill.payload.charged, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.label), false);
+});
+
 test('recorded family reunion RSVP is read after the RSVP POST', async () => {
   const {env} = await fixture();
   const rsvpTotal = async () => Number((await env.DB.prepare(

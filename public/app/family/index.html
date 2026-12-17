@@ -783,6 +783,14 @@
       </label>
       <button class="button" type="submit">Save reunion RSVP</button>
     </form>
+    <form id="family-reunion-expense-recorded-read-form" class="panel">
+      <h2>Read a stored reunion expense</h2>
+      <p>Owner only. Reads the stored sandbox amount. Nothing is charged. The label, reunion, and account stay hidden. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored expense</button>
+    </form>
     <form id="family-reunion-expense-read-form" class="panel">
       <h2>Read a reunion expense command</h2>
       <p>Owner only. Reads a sandbox expense that was already saved. The expense, reunion, and label stay hidden. No payment runs. The expense list stays in place.</p>

@@ -19253,6 +19253,197 @@ test('Parish assistance request save refuses a non-Catholic scope', async () => 
   assert.equal(reads, 0);
 });
 
+test('Parish assistance request list refuses a receipt authority note', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          category_id: 'cat-aaaaaaaa',
+          summary: 'A visit when a minister is free.',
+          authority_note: 'Parish office asked.',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {
+          items: [{
+            request_id: 'request-aaaaaaaa',
+            status: 'SUBMITTED',
+            for_self: true,
+            category_id: 'cat-aaaaaaaa',
+            summary: 'A visit when a minister is free.',
+            authority_note: 'A different note.',
+            faith_scope: 'CATHOLIC',
+            live_email: false,
+            emergency: false,
+            aid_promised: false
+          }]
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          category_id: 'cat-aaaaaaaa',
+          summary: 'A visit when a minister is free.',
+          authority_note: 'Parish office asked.',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      }
+    }
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A visit when a minister is free.');
+  const opened = shell.submitRequest();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance request list keeps the request when the receipt authority note is empty', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          category_id: 'cat-aaaaaaaa',
+          summary: 'A visit when a minister is free.',
+          authority_note: '',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {
+          items: [{
+            request_id: 'request-aaaaaaaa',
+            status: 'SUBMITTED',
+            for_self: true,
+            category_id: 'cat-aaaaaaaa',
+            summary: 'A visit when a minister is free.',
+            authority_note: 'Parish office asked.',
+            faith_scope: 'CATHOLIC',
+            live_email: false,
+            emergency: false,
+            aid_promised: false
+          }]
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          category_id: 'cat-aaaaaaaa',
+          summary: 'A visit when a minister is free.',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      }
+    }
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A visit when a minister is free.');
+  const done = await shell.submitRequest();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Submitted for a human minister/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance request list keeps the request when the receipt authority note is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          category_id: 'cat-aaaaaaaa',
+          summary: 'A visit when a minister is free.',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false
+        };
+      },
+      async listMine() {
+        return {
+          items: [{
+            request_id: 'request-aaaaaaaa',
+            status: 'SUBMITTED',
+            for_self: true,
+            category_id: 'cat-aaaaaaaa',
+            summary: 'A visit when a minister is free.',
+            authority_note: 'Parish office asked.',
+            faith_scope: 'CATHOLIC',
+            live_email: false,
+            emergency: false,
+            aid_promised: false
+          }]
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'request-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: true,
+          category_id: 'cat-aaaaaaaa',
+          summary: 'A visit when a minister is free.',
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      }
+    }
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A visit when a minister is free.');
+  const done = await shell.submitRequest();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Submitted for a human minister/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance request list refuses a non-Catholic scope', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

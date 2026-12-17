@@ -2187,6 +2187,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/offertory/saved-parishes/remove/command',
     '/api/app/offertory/privacy-preferences/command',
     '/api/app/offertory/privacy-preferences/revoke/command',
+    '/api/app/members/command',
     '/api/app/ops-health/calibration',
     '/api/app/orders/ai-assist/capabilities',
     '/api/app/orders/ai-budget',

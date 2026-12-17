@@ -101,6 +101,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('work-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const manuscriptRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/manuscript-transcription/works/command?request_id=${encodeURIComponent(manuscriptRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('work-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Manuscript command read. The provenance stays hidden. The source stays unaltered.'
+        : (payload?.error || 'The manuscript command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -493,6 +493,7 @@
 | Facilities transition command read | Facilities transition command read | LOCAL_TESTED |
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
+| Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

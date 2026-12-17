@@ -48483,6 +48483,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       provenance_label: 'Diocesan archive gift 1890'
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-wrk-000000003').first()).n, 0);
   assert.equal((await call(env, '/api/app/manuscript-transcription/works', {
     method: 'POST',
     token: ownerToken,
@@ -48495,6 +48498,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       source_altered: true
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-wrk-000000002').first()).n, 0);
   const manuscriptWorkHttp = await call(env, '/api/app/manuscript-transcription/works', {
     method: 'POST',
     token: ownerToken,
@@ -48522,6 +48528,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(manuscriptWorkReplay.response.status, 200);
   assert.equal(manuscriptWorkReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-wrk-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/manuscript-transcription/work?manuscript_id=${manuscriptWorkHttp.payload.manuscript_id}`,
@@ -48563,6 +48572,89 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   )).payload.image_hash, '4'.repeat(64));
   assert.equal('image_hash' in (await call(env, '/api/app/manuscript-transcription/pages', {token: buyer.token})).payload.items[0], false);
+  const manuscriptWorkStored = await env.DB.prepare(
+    'SELECT action, result_json FROM manuscript_commands WHERE request_id=?'
+  ).bind('http-mss-wrk-000000001').first();
+  const manuscriptWorkPrior = JSON.parse(manuscriptWorkStored.result_json);
+  assert.equal(manuscriptWorkStored.action, 'INGEST_MANUSCRIPT');
+  assert.equal(manuscriptWorkPrior.status, 'INGESTING');
+  assert.equal(manuscriptWorkPrior.source_altered, false);
+  assert.equal(manuscriptWorkPrior.manuscript_id, manuscriptWorkHttp.payload.manuscript_id);
+  assert.equal(manuscriptWorkPrior.public_slug, 'demo-codex-http');
+  assert.equal(manuscriptWorkPrior.title, 'Demo codex');
+  assert.equal(manuscriptWorkPrior.provenance_label, 'Diocesan archive gift 1890');
+  assert.equal(typeof manuscriptWorkPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-pg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-fac-rdg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/readings/command?request_id=http-mss-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-mss-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works?request_id=http-mss-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/work?request_id=http-mss-wrk-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readManuscriptWorkCommand = await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001', {token: ownerToken});
+  assert.equal(readManuscriptWorkCommand.response.status, 200);
+  assert.equal(readManuscriptWorkCommand.payload.found, true);
+  assert.equal(readManuscriptWorkCommand.payload.action, 'INGEST_MANUSCRIPT');
+  assert.equal(readManuscriptWorkCommand.payload.status, 'INGESTING');
+  assert.equal(readManuscriptWorkCommand.payload.source_altered, false);
+  assert.equal(readManuscriptWorkCommand.payload.vault_bytes, false);
+  assert.equal(readManuscriptWorkCommand.payload.emergency_dispatch, false);
+  assert.equal(readManuscriptWorkCommand.payload.provenance_label, undefined);
+  assert.equal(readManuscriptWorkCommand.payload.title, undefined);
+  assert.equal(readManuscriptWorkCommand.payload.manuscript_id, undefined);
+  assert.equal(readManuscriptWorkCommand.payload.public_slug, undefined);
+  assert.equal(readManuscriptWorkCommand.payload.content_hash, undefined);
+  assert.equal(readManuscriptWorkCommand.payload.legal_copy, undefined);
+  assert.equal(readManuscriptWorkCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenManuscriptWork = JSON.stringify(readManuscriptWorkCommand.payload);
+  assert.equal(hiddenManuscriptWork.includes(manuscriptWorkPrior.manuscript_id), false);
+  assert.equal(hiddenManuscriptWork.includes(manuscriptWorkPrior.public_slug), false);
+  assert.equal(hiddenManuscriptWork.includes(manuscriptWorkPrior.provenance_label), false);
+  assert.equal(hiddenManuscriptWork.includes(manuscriptWorkPrior.title), false);
+  assert.equal(hiddenManuscriptWork.includes(manuscriptWorkPrior.content_hash), false);
+  assert.equal(hiddenManuscriptWork.includes('Diocesan archive gift 1890'), false);
+  assert.equal(hiddenManuscriptWork.includes('Demo codex'), false);
+  assert.equal(hiddenManuscriptWork.includes('Archive rights'), false);
+  assert.equal(hiddenManuscriptWork.includes('1890'), false);
+  assert.equal(hiddenManuscriptWork.includes('QC'), false);
+  assert.equal(hiddenManuscriptWork.includes('CAPTURED'), false);
+  assert.equal(hiddenManuscriptWork.includes('CAPTURE_PAGE'), false);
+  assert.equal(hiddenManuscriptWork.includes('sRGB'), false);
+  assert.equal(hiddenManuscriptWork.includes('INGEST_METER_READING'), false);
+  assert.equal(hiddenManuscriptWork.includes('RECORDED'), false);
+  assert.equal(hiddenManuscriptWork.includes('120'), false);
+  assert.equal(hiddenManuscriptWork.includes('OPEN'), false);
+  assert.equal(hiddenManuscriptWork.includes('ACTIVE'), false);
+  assert.equal(hiddenManuscriptWork.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenManuscriptWork.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenManuscriptWork.includes('legal advice'), false);
+  assert.equal(hiddenManuscriptWork.includes('emergency dispatch'), false);
+  assert.equal(readManuscriptWorkCommand.payload.source_altered === true, false);
+  assert.equal(readManuscriptWorkCommand.payload.status === 'QC', false);
+  const manuscriptWorkAgain = await call(env, '/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(manuscriptWorkAgain.payload), JSON.stringify(readManuscriptWorkCommand.payload));
+  const facilitiesReadingAfterManuscript = await call(env, '/api/app/facilities-management/readings/command?request_id=http-fac-rdg-000000001', {token: ownerToken});
+  assert.equal(facilitiesReadingAfterManuscript.payload.action, 'INGEST_METER_READING');
+  assert.equal(facilitiesReadingAfterManuscript.payload.status, 'RECORDED');
+  assert.equal(facilitiesReadingAfterManuscript.payload.reading_value, undefined);
+  assert.equal(JSON.stringify(facilitiesReadingAfterManuscript.payload).includes('INGEST_MANUSCRIPT'), false);
+  assert.equal(JSON.stringify(facilitiesReadingAfterManuscript.payload).includes('INGESTING'), false);
+  assert.equal(JSON.stringify(facilitiesReadingAfterManuscript.payload).includes('120'), false);
+  const journalReadingAfterManuscript = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterManuscript.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterManuscript.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterManuscript.payload.public_metadata_leaked, false);
   const manuscriptTranscriptionHttp = await call(env, '/api/app/manuscript-transcription/transcriptions', {
     method: 'POST',
     token: ownerToken,

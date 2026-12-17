@@ -39,6 +39,13 @@
       <label>Provenance <textarea name="provenance_label" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Ingest manuscript</button>
     </form>
+    <form id="work-command-read-form" class="panel">
+      <label>Manuscript request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read manuscript command</button>
+      <p class="form-note">The provenance stays hidden. The source stays unaltered.</p>
+    </form>
     <form id="page-form" class="panel" hidden>
       <h2>Capture a page checksum</h2>
       <p>Owner-only. This stores a hash, not an image file.</p>

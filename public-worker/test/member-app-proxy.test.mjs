@@ -1811,6 +1811,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(facilitiesPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(facilitiesPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(facilitiesPages), false);
+  assert.match(manuscriptPages, /work-command-read-form/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/works/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/work/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/pages/);
@@ -7903,6 +7904,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?report_id=fac-rpt-report-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/report?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/reports?foo=1', {method: 'POST'}), env)).status, 404);
+  const manuscriptWorkCommand = await proxyPublicRequest(request('/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001'), env);
+  assert.equal(manuscriptWorkCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/works/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-mss-wrk-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works?request_id=http-mss-wrk-000000001'), env)).status, 404);
   const manuscriptListProxy = await proxyPublicRequest(request('/api/app/manuscript-transcription/works'), env);
   assert.equal(manuscriptListProxy.status, 200);
   const manuscriptWorkRow = await proxyPublicRequest(

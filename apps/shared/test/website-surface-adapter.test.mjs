@@ -2175,6 +2175,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/cart/controls/command',
     '/api/app/orders/product-kinds/command',
     '/api/app/orders/variants/command',
+    '/api/app/orders/return-reviews/command',
     '/api/app/ops-health/calibration',
     '/api/app/orders/ai-assist/capabilities',
     '/api/app/orders/ai-budget',

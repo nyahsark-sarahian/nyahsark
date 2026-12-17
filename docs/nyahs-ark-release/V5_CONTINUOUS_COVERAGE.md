@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Preservation event read | Preservation event read | LOCAL_TESTED |
 | Tribunal status event read | Tribunal status event read | LOCAL_TESTED |
 | Staff export audit read | Staff export audit read | LOCAL_TESTED |
 | Staff fulfillment audit read | Staff fulfillment audit read | LOCAL_TESTED |

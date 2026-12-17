@@ -1673,6 +1673,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /record-command-read-form/);
   assert.match(institute, /restricted-record-command-read-form/);
   assert.match(institute, /contribution-command-read-form/);
+  assert.match(institute, /preservation-recorded-read-form/);
   assert.match(institute, /preservation-command-read-form/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institute/);
   assert.match(institute, /\/api\/app\/institute-knowledge\/records/);
@@ -6704,6 +6705,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(preservation.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/preservation');
   assert.equal(new URL(observed.url).search, '');
+  const preservationRecord = await proxyPublicRequest(request('/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-http-0001'), env);
+  assert.equal(preservationRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/preservation/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=rik-pre-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-http-0001&foo=1'), env)).status, 404);
   const preservationCommand = await proxyPublicRequest(request('/api/app/institute-knowledge/preservation/command?request_id=http-rik-pre-000000001'), env);
   assert.equal(preservationCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/preservation/command');

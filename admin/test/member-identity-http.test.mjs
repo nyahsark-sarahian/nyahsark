@@ -762,6 +762,194 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded preservation event is read after the preservation POST', async () => {
+  const {env} = await fixture();
+  const eventTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM preservation_events`
+  ).first())?.n || 0);
+  const hash = 'e'.repeat(64);
+  const checksum = 'a'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO religious_institutes(
+      id, public_slug, name, community_label, status, faith_scope, content_hash
+    ) VALUES('rik-ins-000001', 'rik-sandbox', 'Sandbox institute', 'Sandbox community', 'ACTIVE', 'CATHOLIC', ?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO knowledge_contributions(
+      id, institute_id, contributor_subject, title, summary, consent_version,
+      status, self_published, faith_scope, content_hash
+    ) VALUES(
+      'rik-con-000001', 'rik-ins-000001', 'buyer-subject-01', 'Sandbox title',
+      'Sandbox summary', 'consent-v1', 'APPRAISED', 0, 'CATHOLIC', ?
+    )`
+  ).bind('f'.repeat(64)).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rik-pre-boot-0001', handle: 'rik-pre-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rik-pre-login-001', handle: 'rik-pre-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rik-pre-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'rik-pre-http-0001',
+    contribution_id: 'rik-con-000001',
+    event_type: 'FIXITY_CHECK',
+    before_checksum: checksum,
+    after_checksum: checksum
+  };
+  const hebrew = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rik-pre-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const yiddish = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rik-pre-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const photo = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rik-pre-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const missing = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rik-pre-absent-01', contribution_id: 'rik-con-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await eventTotal(), 0);
+  const created = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await eventTotal(), 1);
+  const replay = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventTotal(), 1);
+  const changedChecksum = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, after_checksum: 'b'.repeat(64)}
+  });
+  assert.equal(changedChecksum.response.status, 409);
+  assert.equal(await eventTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rik-pre-buyer-001',
+      handle: 'rik-pre-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rik-pre-blogin-01', handle: 'rik-pre-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rik-pre-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/institute-knowledge/preservation', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'rik-pre-bpost-001'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await eventTotal(), 1);
+  const buyerRead = await call(env, '/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/institute-knowledge/preservation/recorded?request_id=rik-pre-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.event_type, 'FIXITY_CHECK');
+  assert.equal(read.payload.result, 'PASSED');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.live_storage, false);
+  assert.equal(read.payload.request_id, 'rik-pre-http-0001');
+  assert.equal(read.payload.contribution_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox title'), false);
+  assert.equal(text.includes('Sandbox summary'), false);
+  assert.equal(text.includes('rik-con-'), false);
+  assert.equal(text.includes('rik-ins-'), false);
+  assert.equal(text.includes(checksum), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/institute-knowledge/preservation/command?request_id=rik-pre-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'RECORD_PRESERVATION');
+  assert.equal(commandStill.payload.status, 'RECORDED');
+  assert.equal(commandStill.payload.result, 'PASSED');
+  assert.equal(commandStill.payload.event_type, 'FIXITY_CHECK');
+  assert.equal(commandStill.payload.contribution_status, 'PRESERVED');
+  const stored = await env.DB.prepare(
+    `SELECT event_type, result, status FROM preservation_events`
+  ).first();
+  assert.equal(stored.event_type, 'FIXITY_CHECK');
+  assert.equal(stored.result, 'PASSED');
+  assert.equal(stored.status, 'RECORDED');
+  const contribution = await env.DB.prepare(
+    `SELECT status FROM knowledge_contributions WHERE id='rik-con-000001'`
+  ).first();
+  assert.equal(contribution.status, 'PRESERVED');
+});
+
 test('recorded tribunal status event is read after the status POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

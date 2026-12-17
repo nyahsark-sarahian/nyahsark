@@ -409,6 +409,27 @@ document.getElementById('contribution-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('preservation-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/institute-knowledge/preservation/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('event-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored preservation event read. The contribution and the checksums stay hidden. No file was uploaded and no email was sent.'
+        : (payload?.error || 'The stored preservation event could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('preservation-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

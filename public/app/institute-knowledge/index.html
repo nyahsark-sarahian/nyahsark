@@ -201,6 +201,14 @@
       </label>
       <button class="button" type="submit">Record preservation</button>
     </form>
+    <form id="preservation-recorded-read-form" class="panel">
+      <h2>Read a stored preservation event</h2>
+      <p>Owner only. Reads the stored Catholic preservation event for a sandbox request. The contribution and the checksums stay hidden. This does not upload a file or send email.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored preservation</button>
+    </form>
     <form id="preservation-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

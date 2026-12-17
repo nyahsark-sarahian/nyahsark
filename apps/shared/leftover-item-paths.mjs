@@ -494,6 +494,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/offertory/saved-parishes/remove',
   '/api/app/offertory/saved-parishes/remove/command',
   '/api/app/offertory/support/cases/command',
+  '/api/app/offertory/support/cases/messages/command',
   '/api/app/offertory/travel-visits/command',
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/ops-health/alerts/command',

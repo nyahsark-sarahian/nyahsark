@@ -203,6 +203,27 @@ document.getElementById('provision-form')?.addEventListener('submit', async (eve
   }, 'source-result', 'Adding provision…', 'The provision could not be added.', showSource, 'source_id');
 });
 
+document.getElementById('search-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const searchRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/search/command?request_id=${encodeURIComponent(searchRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('search-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Search command read. The query stays hidden. This is not a finding and is not legal advice. A later decision does not change this command.'
+        : (payload?.error || 'The search command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('search-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

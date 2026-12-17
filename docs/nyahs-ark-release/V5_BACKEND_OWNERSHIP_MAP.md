@@ -468,6 +468,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Synodal approval command read | Synodal approval command read | FamilyTies HTTP 1/1 |
 | Canon source command read | Canon source command read | FamilyTies HTTP 1/1 |
 | Canon provision command read | Canon provision command read | FamilyTies HTTP 1/1 |
+| Canon search command read | Canon search command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

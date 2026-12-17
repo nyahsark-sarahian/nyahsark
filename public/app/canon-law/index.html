@@ -97,6 +97,13 @@
       </label>
       <button class="button" type="submit">Record search</button>
     </form>
+    <form id="search-command-read-form" class="panel">
+      <label>Search request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read search command</button>
+      <p class="form-note">The query, the jurisdiction, and the hits stay hidden. This recorded search is not a finding and is not legal advice. A later decision does not change this command.</p>
+    </form>
     <section id="search-result" class="panel" data-state="empty">
       <h2>Search run</h2>
       <p id="search-result-copy" data-surface-copy>No search run is open.</p>

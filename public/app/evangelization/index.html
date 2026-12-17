@@ -137,6 +137,13 @@
       <label>Consented summary <textarea name="consented_summary" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Submit referral</button>
     </form>
+    <form id="referral-command-read-form" class="panel">
+      <label>Referral request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read referral command</button>
+      <p class="form-note">The consented summary stays hidden. The verified contact command stays a contact.</p>
+    </form>
     <section id="contact-list" class="panel" data-state="empty">
       <h2>Pastoral contacts</h2>
       <p id="contact-list-copy" data-surface-copy>No verified pastoral contacts are listed. This is not emergency dispatch.</p>

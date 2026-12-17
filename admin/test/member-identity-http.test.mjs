@@ -762,6 +762,190 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family relationship is read after the relationship POST', async () => {
+  const {env} = await fixture();
+  const relationshipTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_relationship_versions`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rel-boot-00001', handle: 'rel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rel-login-0001', handle: 'rel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rel-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rel-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const personA = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rel-per-a00001', family_id: familyId, display_name: 'Sandbox elder'}
+  });
+  assert.equal(personA.response.status, 201);
+  const personB = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rel-per-b00001', family_id: familyId, display_name: 'Sandbox younger'}
+  });
+  assert.equal(personB.response.status, 201);
+  const body = {
+    request_id: 'rel-fam-http01',
+    family_id: familyId,
+    person_a_id: personA.payload.person_id,
+    person_b_id: personB.payload.person_id,
+    relationship_type: 'SIBLING_OF'
+  };
+  const hebrew = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rel-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await relationshipTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rel-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await relationshipTotal(), 0);
+  const photo = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rel-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await relationshipTotal(), 0);
+  const missing = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rel-miss-00001', family_id: 'rel-fam-miss01'}
+  });
+  assert.equal(missing.response.status, 403);
+  assert.equal(await relationshipTotal(), 0);
+  const missingPerson = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rel-pmiss0001', person_a_id: 'rel-per-miss01'}
+  });
+  assert.equal(missingPerson.response.status, 404);
+  assert.equal(await relationshipTotal(), 0);
+  const created = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await relationshipTotal(), 1);
+  const replay = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await relationshipTotal(), 1);
+  const changedType = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, relationship_type: 'PARENT_OF'}
+  });
+  assert.equal(changedType.response.status, 409);
+  assert.equal(await relationshipTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rel-buyer-0001', handle: 'rel-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rel-blogin-001', handle: 'rel-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rel-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/relationships', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'rel-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await relationshipTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/relationships/recorded?request_id=rel-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/relationships/recorded?request_id=rel-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/relationships/recorded?request_id=rel-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/relationships/recorded?request_id=rel-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/relationships/recorded?request_id=rel-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.relationship_type, 'SIBLING_OF');
+  assert.equal(read.payload.status, 'PROPOSED');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'rel-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT person_a_id, person_b_id, relationship_type, status FROM family_relationship_versions`
+  ).first();
+  assert.equal(stored.relationship_type, 'SIBLING_OF');
+  assert.equal(stored.status, 'PROPOSED');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.person_a_id), false);
+  assert.equal(text.includes(stored.person_b_id), false);
+  assert.equal(text.includes('family-rel-'), false);
+  assert.equal(text.includes('family-person-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/relationships?request_id=rel-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.relationship_type, 'SIBLING_OF');
+  assert.equal(commandStill.payload.status, 'PROPOSED');
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.person_a_id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes('family-rel-'), false);
+});
+
 test('recorded family person is read after the person POST', async () => {
   const {env} = await fixture();
   const personTotal = async () => Number((await env.DB.prepare(

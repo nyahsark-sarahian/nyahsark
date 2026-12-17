@@ -3363,6 +3363,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.fee_cents != null && confirmation?.fee_cents != null && Number(confirmation.fee_cents) !== Number(created.fee_cents)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fee_covered != null && confirmation?.fee_covered != null && confirmation.fee_covered !== created.fee_covered) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = confirmation.notice || 'In-app Offertory record only. No email was sent. No payment was attempted.';
       });

@@ -40825,6 +40825,29 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       human_reviewed: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-ctx-000000002').first(), null);
+  const vacantHomilyContext = await call(env, '/api/app/homily-research/context', {token: buyer.token});
+  assert.equal(vacantHomilyContext.response.status, 200);
+  assert.equal(vacantHomilyContext.payload.state, 'empty');
+  assert.equal(vacantHomilyContext.payload.presented_as_doctrine, false);
+  assert.equal((await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hom-ctx-000000003',
+      public_slug: 'demo-context-http',
+      title: 'Historical setting',
+      context_summary: 'First-century Judea',
+      source_citation: 'Demo handbook p. 12',
+      limitations_summary: 'Interpretive assistance only',
+      human_reviewed: true
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-ctx-000000003').first(), null);
   const contextHttp = await call(env, '/api/app/homily-research/context', {
     method: 'POST',
     token: ownerToken,
@@ -40840,6 +40863,130 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(contextHttp.response.status, 201);
   assert.equal(contextHttp.payload.presented_as_doctrine, false);
+  const contextReplay = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-ctx-000000001',
+      public_slug: 'demo-context-http',
+      title: 'Historical setting',
+      context_summary: 'First-century Judea',
+      source_citation: 'Demo handbook p. 12',
+      limitations_summary: 'Interpretive assistance only',
+      human_reviewed: true
+    }
+  });
+  assert.equal(contextReplay.response.status, 200);
+  assert.equal(contextReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-ctx-000000001').first()).n, 1);
+  const homilyContextStored = await env.DB.prepare(
+    'SELECT action, result_json FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-ctx-000000001').first();
+  const homilyContextPrior = JSON.parse(homilyContextStored.result_json);
+  assert.equal(homilyContextStored.action, 'REVIEW_CONTEXT');
+  assert.equal(homilyContextPrior.status, 'REVIEWED');
+  assert.equal(homilyContextPrior.presented_as_doctrine, false);
+  assert.equal(homilyContextPrior.human_reviewed, true);
+  assert.equal(homilyContextPrior.faith_scope, 'CATHOLIC');
+  assert.equal(homilyContextPrior.context_entry_id, contextHttp.payload.context_entry_id);
+  assert.equal(homilyContextPrior.public_slug, 'demo-context-http');
+  assert.equal(homilyContextPrior.title, 'Historical setting');
+  assert.equal(homilyContextPrior.context_summary, 'First-century Judea');
+  assert.equal(homilyContextPrior.source_citation, 'Demo handbook p. 12');
+  assert.equal(homilyContextPrior.limitations_summary, 'Interpretive assistance only');
+  assert.equal(typeof homilyContextPrior.content_hash, 'string');
+  assert.equal(homilyContextPrior.invented_or_conflated, undefined);
+  assert.equal(homilyContextPrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/context/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-pps-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/patristic-passages/command?request_id=http-hom-ctx-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context?request_id=http-hom-ctx-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context-entry?request_id=http-hom-ctx-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHomilyContextCommand = await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001', {token: ownerToken});
+  assert.equal(readHomilyContextCommand.response.status, 200);
+  assert.equal(readHomilyContextCommand.payload.found, true);
+  assert.equal(readHomilyContextCommand.payload.action, 'REVIEW_CONTEXT');
+  assert.equal(readHomilyContextCommand.payload.status, 'REVIEWED');
+  assert.equal(readHomilyContextCommand.payload.presented_as_doctrine, false);
+  assert.equal(readHomilyContextCommand.payload.human_reviewed, true);
+  assert.equal(readHomilyContextCommand.payload.invented_or_conflated, false);
+  assert.equal(readHomilyContextCommand.payload.final_homily, false);
+  assert.equal(readHomilyContextCommand.payload.is_finding, false);
+  assert.equal(readHomilyContextCommand.payload.legal_advice, false);
+  assert.equal(readHomilyContextCommand.payload.outcome_predicted, false);
+  assert.equal(readHomilyContextCommand.payload.faith_inferred, false);
+  assert.equal(readHomilyContextCommand.payload.ai_final_conclusion, false);
+  assert.equal(readHomilyContextCommand.payload.file_uploaded, false);
+  assert.equal(readHomilyContextCommand.payload.suitability_scored, false);
+  assert.equal(readHomilyContextCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readHomilyContextCommand.payload.legal_guarantee, false);
+  assert.equal(readHomilyContextCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHomilyContextCommand.payload.eligibility_implied, false);
+  assert.equal(readHomilyContextCommand.payload.confession_content, false);
+  assert.equal(readHomilyContextCommand.payload.autonomous, false);
+  assert.equal(readHomilyContextCommand.payload.autonomous_theology, false);
+  assert.equal(readHomilyContextCommand.payload.teaching_authority, false);
+  assert.equal(readHomilyContextCommand.payload.canonical_outcome, false);
+  assert.equal(readHomilyContextCommand.payload.live_email, false);
+  assert.equal(readHomilyContextCommand.payload.live_email_sent, false);
+  assert.equal(readHomilyContextCommand.payload.email_sent, false);
+  assert.equal(readHomilyContextCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHomilyContextCommand.payload.public, false);
+  assert.equal(readHomilyContextCommand.payload.photo_attached, false);
+  assert.equal(readHomilyContextCommand.payload.payment_executed, false);
+  assert.equal(readHomilyContextCommand.payload.live_payment, false);
+  assert.equal(readHomilyContextCommand.payload.catalog_published, false);
+  assert.equal(readHomilyContextCommand.payload.theology_decided, false);
+  assert.equal(readHomilyContextCommand.payload.mark_paid, false);
+  assert.equal(readHomilyContextCommand.payload.emergency_dispatch, false);
+  assert.equal(readHomilyContextCommand.payload.identity_verified, false);
+  assert.equal(readHomilyContextCommand.payload.kyc_live, false);
+  assert.equal(readHomilyContextCommand.payload.payments_enabled, false);
+  assert.equal(readHomilyContextCommand.payload.live_storage, false);
+  assert.equal(readHomilyContextCommand.payload.money_moved, false);
+  assert.equal(readHomilyContextCommand.payload.can_publish, false);
+  assert.equal(readHomilyContextCommand.payload.binding_determination, false);
+  assert.equal(readHomilyContextCommand.payload.context_entry_id, undefined);
+  assert.equal(readHomilyContextCommand.payload.public_slug, undefined);
+  assert.equal(readHomilyContextCommand.payload.title, undefined);
+  assert.equal(readHomilyContextCommand.payload.context_summary, undefined);
+  assert.equal(readHomilyContextCommand.payload.source_citation, undefined);
+  assert.equal(readHomilyContextCommand.payload.limitations_summary, undefined);
+  assert.equal(readHomilyContextCommand.payload.content_hash, undefined);
+  assert.equal(readHomilyContextCommand.payload.legal_copy, undefined);
+  assert.equal(readHomilyContextCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHomilyContext = JSON.stringify(readHomilyContextCommand.payload);
+  assert.equal(hiddenHomilyContext.includes(homilyContextPrior.context_entry_id), false);
+  assert.equal(hiddenHomilyContext.includes(homilyContextPrior.content_hash), false);
+  assert.equal(hiddenHomilyContext.includes('demo-context-http'), false);
+  assert.equal(hiddenHomilyContext.includes('Historical setting'), false);
+  assert.equal(hiddenHomilyContext.includes('Judea'), false);
+  assert.equal(hiddenHomilyContext.includes('handbook'), false);
+  assert.equal(hiddenHomilyContext.includes('Interpretive'), false);
+  assert.equal(hiddenHomilyContext.includes('ADD_PATRISTIC_PASSAGE'), false);
+  assert.equal(hiddenHomilyContext.includes('ACTIVE'), false);
+  assert.equal(hiddenHomilyContext.includes('CREATE_PACKET'), false);
+  assert.equal(hiddenHomilyContext.includes('christmas-http'), false);
+  assert.equal(hiddenHomilyContext.includes('CATALOG_APPROVED'), false);
+  assert.equal(readHomilyContextCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readHomilyContextCommand.payload.status === 'ACTIVE', false);
+  assert.equal(readHomilyContextCommand.payload.presented_as_doctrine === true, false);
+  assert.equal(readHomilyContextCommand.payload.human_reviewed === false, false);
+  const homilyContextAfterReplay = await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(homilyContextAfterReplay.payload), JSON.stringify(readHomilyContextCommand.payload));
   const homilyPatristicAfterContext = await call(env, '/api/app/homily-research/patristic-passages/command?request_id=http-hom-pps-000000001', {token: ownerToken});
   assert.equal(homilyPatristicAfterContext.response.status, 200);
   assert.equal(homilyPatristicAfterContext.payload.action, 'ADD_PATRISTIC_PASSAGE');
@@ -40869,6 +41016,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(packetHttp.response.status, 201);
   assert.equal(packetHttp.payload.presented_as_doctrine, false);
+  const homilyContextAfterPacket = await call(env, '/api/app/homily-research/context/command?request_id=http-hom-ctx-000000001', {token: ownerToken});
+  assert.equal(homilyContextAfterPacket.response.status, 200);
+  assert.equal(homilyContextAfterPacket.payload.action, 'REVIEW_CONTEXT');
+  assert.equal(homilyContextAfterPacket.payload.status, 'REVIEWED');
+  assert.equal(homilyContextAfterPacket.payload.presented_as_doctrine, false);
+  assert.equal(homilyContextAfterPacket.payload.human_reviewed, true);
+  assert.equal(JSON.stringify(homilyContextAfterPacket.payload).includes('CREATE_PACKET'), false);
+  assert.equal(JSON.stringify(homilyContextAfterPacket.payload).includes('christmas-http'), false);
+  assert.equal(JSON.stringify(homilyContextAfterPacket.payload).includes('CATALOG_APPROVED'), false);
+  const homilyPatristicAfterPacket = await call(env, '/api/app/homily-research/patristic-passages/command?request_id=http-hom-pps-000000001', {token: ownerToken});
+  assert.equal(homilyPatristicAfterPacket.payload.action, 'ADD_PATRISTIC_PASSAGE');
+  assert.equal(homilyPatristicAfterPacket.payload.status, 'ACTIVE');
   const packetGet = await call(
     env,
     `/api/app/homily-research/packet?packet_id=${packetHttp.payload.packet_id}`,

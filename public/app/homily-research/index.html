@@ -198,6 +198,13 @@
       </label>
       <button class="button" type="submit">Review context</button>
     </form>
+    <form id="context-command-read-form" class="panel">
+      <label>Context request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read context command</button>
+      <p class="form-note">The entry, the slug, the title, the summary, the citation, and the limitations stay hidden. This reviewed note is not doctrine. A later packet does not change this command.</p>
+    </form>
     <section id="context-list" class="panel" data-state="empty">
       <h2>Context</h2>
       <p id="context-list-copy" data-surface-copy>No reviewed context is listed. Assistance is never doctrine.</p>

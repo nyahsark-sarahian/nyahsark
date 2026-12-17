@@ -326,6 +326,27 @@ document.getElementById('patristics-search-form')?.addEventListener('submit', as
   paintSurface(panel, 'ready', items.map((item) => item.locator_label).join('; ') + '. Qualification is required.');
 });
 
+document.getElementById('context-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const contextRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/context/command?request_id=${encodeURIComponent(contextRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('context-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Context command read. The summary stays hidden. This note is not doctrine. A later packet does not change this command.'
+        : (payload?.error || 'The context command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('context-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

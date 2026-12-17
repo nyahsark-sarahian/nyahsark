@@ -647,6 +647,14 @@
       <h2>Membership kind</h2>
       <p id="product-kind-history-copy" data-surface-copy>No membership kind is open. Payment stays off.</p>
     </section>
+    <form id="product-kind-command-read-form" class="panel">
+      <h2>Read a product kind command</h2>
+      <p>Owner only. Reads a Catholic kind assignment that was already recorded. The membership and the kind label stay hidden. No payment is taken and no Hebrew goods are created.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read kind command</button>
+    </form>
     <form id="product-kind-form" class="panel">
       <h2>Look up a membership kind</h2>
       <label>Membership

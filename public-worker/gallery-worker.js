@@ -602,6 +602,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/lead-times': ['GET', 'POST'],
       '/api/app/orders/lead-time': ['GET'],
       '/api/app/orders/product-kinds': ['GET', 'POST'],
+      '/api/app/orders/product-kinds/command': ['GET'],
       '/api/app/orders/product-kind': ['GET'],
       '/api/app/orders/variants': ['GET', 'POST'],
       '/api/app/orders/variant': ['GET'],
@@ -4928,6 +4929,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(variantId)
       ? `?variant_id=${encodeURIComponent(variantId)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/product-kinds/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/orders/product-kind') {
     const membershipId = params.get('membership_id');

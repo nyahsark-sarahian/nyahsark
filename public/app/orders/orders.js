@@ -1807,6 +1807,27 @@ async function openProductKind(membershipId) {
   paintSurface(panel, 'ready', `${detail.payload.kind_label}. Payment stays off. No order was placed.`);
 }
 
+document.getElementById('product-kind-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/orders/product-kinds/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('product-kind-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Product kind command read. The membership and the kind label stay hidden. No payment was taken.'
+        : (payload?.error || 'The product kind could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('product-kind-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   await openProductKind(event.currentTarget.elements.namedItem('membership_id').value);

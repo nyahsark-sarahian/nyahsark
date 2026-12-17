@@ -1206,6 +1206,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/lead-times',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kinds',
+  '/api/app/orders/product-kinds/command',
   '/api/app/orders/product-kind',
   '/api/app/orders/variants',
   '/api/app/orders/variant',
@@ -2181,6 +2182,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/apparel/option',
   '/api/app/orders/lead-time',
   '/api/app/orders/product-kind',
+  '/api/app/orders/product-kinds/command',
   '/api/app/orders/variants',
   '/api/app/orders/variant',
   '/api/app/orders/boundary',
@@ -6998,6 +7000,67 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('membership_id'),
       {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/product-kinds/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM catalog_product_kind_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const kindCodes = new Set(['ORIGINAL_PAINTING', 'REPRODUCTION_PRINT', 'STATUE_DEVOTIONAL', 'ROSARY', 'JEWELRY']);
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'ASSIGN_MEMBERSHIP_KIND'
+      || saved.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || saved.faith_scope !== 'CATHOLIC'
+      || !kindCodes.has(saved.kind_code)
+      || typeof saved.supports_unique_stock !== 'boolean'
+      || typeof saved.supports_variants !== 'boolean'
+      || typeof saved.kind_label !== 'string'
+      || typeof saved.membership_id !== 'string'
+      || typeof saved.content_hash !== 'string'
+    ) {
+      throw new HttpError(404, 'Product kind command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'ASSIGN_MEMBERSHIP_KIND',
+      kind_code: saved.kind_code,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      faith_scope: 'CATHOLIC',
+      supports_unique_stock: saved.supports_unique_stock,
+      supports_variants: saved.supports_variants,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      live_email_sent: false,
+      theology_decided: false,
+      order_placed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/product-kinds') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

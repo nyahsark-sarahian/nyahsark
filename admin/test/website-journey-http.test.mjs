@@ -3171,6 +3171,31 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       storefront_key: 'HEBREW_JEWISH'
     }
   })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-kind-maker', membership_id: kindMembership, kind_code: 'ROSARY'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-kind-pay',
+      membership_id: kindMembership,
+      kind_code: 'ROSARY',
+      payment_executed: true
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-kind-yidd',
+      membership_id: kindMembership,
+      kind_code: 'ROSARY',
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 403);
   const savedKind = await call(env, '/api/app/orders/product-kinds', {
     method: 'POST',
     token: ownerToken,
@@ -3180,6 +3205,67 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedKind.payload.kind_code, 'ROSARY');
   assert.equal(savedKind.payload.order_placed, false);
   assert.equal('public_title' in savedKind.payload, false);
+  const kindReplay = await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-kind-0001', membership_id: kindMembership, kind_code: 'ROSARY'}
+  });
+  assert.equal(kindReplay.response.status, 200);
+  assert.equal(kindReplay.payload.idempotent, true);
+  const kindChanged = await call(env, '/api/app/orders/product-kinds', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-kind-0001', membership_id: kindMembership, kind_code: 'JEWELRY'}
+  });
+  assert.equal(kindChanged.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM catalog_product_kind_commands WHERE request_id='http-kind-0001'`
+  ).first()).n, 1);
+  for (const refusedKind of ['http-kind-buyer', 'http-kind-photo', 'http-kind-hebr', 'http-kind-maker', 'http-kind-pay', 'http-kind-yidd']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM catalog_product_kind_commands WHERE request_id=?'
+    ).bind(refusedKind).first()).n, 0);
+  }
+  const kindCommandPath = '/api/app/orders/product-kinds/command?request_id=http-kind-0001';
+  assert.equal((await call(env, kindCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, kindCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const kindCommand = await call(env, kindCommandPath, {token: ownerToken});
+  assert.equal(kindCommand.response.status, 200);
+  assert.equal(kindCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(kindCommand.payload.found, true);
+  assert.equal(kindCommand.payload.action, 'ASSIGN_MEMBERSHIP_KIND');
+  assert.equal(kindCommand.payload.kind_code, 'ROSARY');
+  assert.equal(kindCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(kindCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(kindCommand.payload.supports_unique_stock, false);
+  assert.equal(kindCommand.payload.supports_variants, true);
+  assert.equal(kindCommand.payload.payment_executed, false);
+  assert.equal(kindCommand.payload.order_placed, false);
+  assert.equal(kindCommand.payload.mark_paid, false);
+  assert.equal(kindCommand.payload.membership_id, undefined);
+  assert.equal(kindCommand.payload.kind_label, undefined);
+  assert.equal(kindCommand.payload.content_hash, undefined);
+  const kindCommandText = JSON.stringify(kindCommand.payload);
+  const storedKind = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM catalog_product_kind_commands WHERE request_id='http-kind-0001'`
+  ).first()).result_json);
+  assert.equal(kindCommandText.includes(storedKind.membership_id), false);
+  assert.equal(kindCommandText.includes(storedKind.kind_label), false);
+  assert.equal(kindCommandText.includes(storedKind.content_hash), false);
+  assert.equal(kindCommandText.includes('Rosary'), false);
+  assert.equal(kindCommandText.includes('HEBREW_JEWISH'), false);
+  assert.equal(kindCommandText.includes('Yiddish'), false);
+  const kindCommandAgain = await call(env, kindCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(kindCommandAgain.payload), kindCommandText);
   const kindDetail = await call(env, `/api/app/orders/product-kind?membership_id=${kindMembership}`, {token: buyer.token});
   assert.equal(kindDetail.response.status, 200);
   assert.equal(kindDetail.payload.kind_label, 'Rosary');
@@ -3252,6 +3338,11 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(savedVariant.response.status, 201);
   assert.equal(savedVariant.payload.price_selected, false);
+  const kindAfterVariant = await call(env, '/api/app/orders/product-kinds/command?request_id=http-kind-0001', {token: ownerToken});
+  assert.equal(kindAfterVariant.response.status, 200);
+  assert.equal(kindAfterVariant.payload.action, 'ASSIGN_MEMBERSHIP_KIND');
+  assert.equal(kindAfterVariant.payload.kind_code, 'ROSARY');
+  assert.equal(kindAfterVariant.payload.supports_variants, true);
   assert.equal(savedVariant.payload.photo_uploaded, false);
   assert.equal(savedVariant.payload.order_placed, false);
   const listedVariants = await call(env, '/api/app/orders/variants?kind_code=ROSARY', {token: buyer.token});

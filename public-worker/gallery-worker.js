@@ -1294,6 +1294,7 @@ function publicRoute(pathname, method) {
       '/api/app/liturgical-rubrics/approve': ['POST'],
       '/api/app/liturgical-rubrics/approve/command': ['GET'],
       '/api/app/sacred-music/works': ['GET', 'POST'],
+      '/api/app/sacred-music/works/command': ['GET'],
       '/api/app/sacred-music/work': ['GET'],
       '/api/app/sacred-music/plans': ['GET', 'POST'],
       '/api/app/sacred-music/plan': ['GET'],
@@ -2564,6 +2565,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/sacred-music/works/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/liturgical-rubrics/approve/command') {

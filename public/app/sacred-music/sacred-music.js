@@ -167,6 +167,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('work-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const workRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/works/command?request_id=${encodeURIComponent(workRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('work-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Work command read. The edition stays hidden. Choir rosters are never public. A later plan does not change this command.'
+        : (payload?.error || 'The work command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

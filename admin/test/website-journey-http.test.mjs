@@ -42503,6 +42503,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       liturgical_approval: 'APPROVED'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-wrk-000000002').first(), null);
   const musicWorkHttp = await call(env, '/api/app/sacred-music/works', {
     method: 'POST',
     token: ownerToken,
@@ -42533,6 +42536,113 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(musicWorkReplay.response.status, 200);
   assert.equal(musicWorkReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-wrk-000000001').first()).n, 1);
+  const musicWorkStored = await env.DB.prepare(
+    'SELECT action, result_json FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-wrk-000000001').first();
+  const musicWorkPrior = JSON.parse(musicWorkStored.result_json);
+  assert.equal(musicWorkStored.action, 'CATALOG_WORK');
+  assert.equal(musicWorkPrior.status, 'CATALOGED');
+  assert.equal(musicWorkPrior.rights_status, 'LICENSED');
+  assert.equal(musicWorkPrior.liturgical_approval, 'APPROVED');
+  assert.equal(musicWorkPrior.public_slug, 'ave-maria-http');
+  assert.equal(musicWorkPrior.title, 'Ave Maria HTTP');
+  assert.equal(musicWorkPrior.composer_label, 'Schubert');
+  assert.equal(musicWorkPrior.edition_label, 'Demo edition');
+  assert.equal(musicWorkPrior.faith_scope, 'CATHOLIC');
+  assert.equal(musicWorkPrior.work_id, musicWorkHttp.payload.work_id);
+  assert.equal(typeof musicWorkPrior.content_hash, 'string');
+  assert.equal(musicWorkPrior.public_roster, undefined);
+  assert.equal(musicWorkPrior.performance_scored, undefined);
+  assert.equal(musicWorkPrior.voice_biometrics, undefined);
+  assert.equal(musicWorkPrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-lit-apr-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/liturgical-rubrics/approve/command?request_id=http-mus-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/works?request_id=http-mus-wrk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/work?request_id=http-mus-wrk-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readMusicWorkCommand = await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001', {token: ownerToken});
+  assert.equal(readMusicWorkCommand.response.status, 200);
+  assert.equal(readMusicWorkCommand.payload.found, true);
+  assert.equal(readMusicWorkCommand.payload.action, 'CATALOG_WORK');
+  assert.equal(readMusicWorkCommand.payload.status, 'CATALOGED');
+  assert.equal(readMusicWorkCommand.payload.public_roster, false);
+  assert.equal(readMusicWorkCommand.payload.performance_scored, false);
+  assert.equal(readMusicWorkCommand.payload.voice_biometrics, false);
+  assert.equal(readMusicWorkCommand.payload.is_finding, false);
+  assert.equal(readMusicWorkCommand.payload.legal_advice, false);
+  assert.equal(readMusicWorkCommand.payload.outcome_predicted, false);
+  assert.equal(readMusicWorkCommand.payload.faith_inferred, false);
+  assert.equal(readMusicWorkCommand.payload.ai_final_conclusion, false);
+  assert.equal(readMusicWorkCommand.payload.file_uploaded, false);
+  assert.equal(readMusicWorkCommand.payload.suitability_scored, false);
+  assert.equal(readMusicWorkCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readMusicWorkCommand.payload.legal_guarantee, false);
+  assert.equal(readMusicWorkCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readMusicWorkCommand.payload.eligibility_implied, false);
+  assert.equal(readMusicWorkCommand.payload.confession_content, false);
+  assert.equal(readMusicWorkCommand.payload.autonomous, false);
+  assert.equal(readMusicWorkCommand.payload.autonomous_theology, false);
+  assert.equal(readMusicWorkCommand.payload.teaching_authority, false);
+  assert.equal(readMusicWorkCommand.payload.canonical_outcome, false);
+  assert.equal(readMusicWorkCommand.payload.live_email, false);
+  assert.equal(readMusicWorkCommand.payload.live_email_sent, false);
+  assert.equal(readMusicWorkCommand.payload.email_sent, false);
+  assert.equal(readMusicWorkCommand.payload.internal_notes_exposed, false);
+  assert.equal(readMusicWorkCommand.payload.public, false);
+  assert.equal(readMusicWorkCommand.payload.photo_attached, false);
+  assert.equal(readMusicWorkCommand.payload.payment_executed, false);
+  assert.equal(readMusicWorkCommand.payload.live_payment, false);
+  assert.equal(readMusicWorkCommand.payload.catalog_published, false);
+  assert.equal(readMusicWorkCommand.payload.theology_decided, false);
+  assert.equal(readMusicWorkCommand.payload.mark_paid, false);
+  assert.equal(readMusicWorkCommand.payload.emergency_dispatch, false);
+  assert.equal(readMusicWorkCommand.payload.identity_verified, false);
+  assert.equal(readMusicWorkCommand.payload.kyc_live, false);
+  assert.equal(readMusicWorkCommand.payload.payments_enabled, false);
+  assert.equal(readMusicWorkCommand.payload.live_storage, false);
+  assert.equal(readMusicWorkCommand.payload.money_moved, false);
+  assert.equal(readMusicWorkCommand.payload.can_publish, false);
+  assert.equal(readMusicWorkCommand.payload.binding_determination, false);
+  assert.equal(readMusicWorkCommand.payload.work_id, undefined);
+  assert.equal(readMusicWorkCommand.payload.public_slug, undefined);
+  assert.equal(readMusicWorkCommand.payload.title, undefined);
+  assert.equal(readMusicWorkCommand.payload.composer_label, undefined);
+  assert.equal(readMusicWorkCommand.payload.edition_label, undefined);
+  assert.equal(readMusicWorkCommand.payload.rights_status, undefined);
+  assert.equal(readMusicWorkCommand.payload.liturgical_approval, undefined);
+  assert.equal(readMusicWorkCommand.payload.content_hash, undefined);
+  assert.equal(readMusicWorkCommand.payload.legal_copy, undefined);
+  assert.equal(readMusicWorkCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenMusicWork = JSON.stringify(readMusicWorkCommand.payload);
+  assert.equal(hiddenMusicWork.includes(musicWorkPrior.work_id), false);
+  assert.equal(hiddenMusicWork.includes(musicWorkPrior.content_hash), false);
+  assert.equal(hiddenMusicWork.includes('ave-maria-http'), false);
+  assert.equal(hiddenMusicWork.includes('Ave Maria'), false);
+  assert.equal(hiddenMusicWork.includes('Schubert'), false);
+  assert.equal(hiddenMusicWork.includes('Demo edition'), false);
+  assert.equal(hiddenMusicWork.includes('LICENSED'), false);
+  assert.equal(hiddenMusicWork.includes('APPROVED'), false);
+  assert.equal(hiddenMusicWork.includes('CREATE_PLAN'), false);
+  assert.equal(hiddenMusicWork.includes('sunday-music-http'), false);
+  assert.equal(hiddenMusicWork.includes('CATALOG_APPROVED'), false);
+  assert.equal(readMusicWorkCommand.payload.status === 'APPROVED', false);
+  assert.equal(readMusicWorkCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readMusicWorkCommand.payload.public_roster === true, false);
+  const musicWorkAfterReplay = await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(musicWorkAfterReplay.payload), JSON.stringify(readMusicWorkCommand.payload));
   const musicWorkGet = await call(
     env,
     `/api/app/sacred-music/work?work_id=${musicWorkHttp.payload.work_id}`,
@@ -42553,6 +42663,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(musicPlanHttp.response.status, 201);
   assert.equal(musicPlanHttp.payload.status, 'APPROVED');
+  const musicWorkAfterPlan = await call(env, '/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001', {token: ownerToken});
+  assert.equal(musicWorkAfterPlan.response.status, 200);
+  assert.equal(musicWorkAfterPlan.payload.action, 'CATALOG_WORK');
+  assert.equal(musicWorkAfterPlan.payload.status, 'CATALOGED');
+  assert.equal(musicWorkAfterPlan.payload.public_roster, false);
+  assert.equal(JSON.stringify(musicWorkAfterPlan.payload).includes('CREATE_PLAN'), false);
+  assert.equal(JSON.stringify(musicWorkAfterPlan.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(musicWorkAfterPlan.payload).includes('sunday-music-http'), false);
+  assert.equal(JSON.stringify(musicWorkAfterPlan.payload).includes('Sunday'), false);
+  assert.equal(JSON.stringify(musicWorkAfterPlan.payload).includes('CATALOG_APPROVED'), false);
   const musicPlanGet = await call(
     env,
     `/api/app/sacred-music/plan?plan_id=${musicPlanHttp.payload.plan_id}`,

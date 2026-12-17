@@ -59,6 +59,13 @@
       </label>
       <button class="button" type="submit">Catalog work</button>
     </form>
+    <form id="work-command-read-form" class="panel">
+      <label>Work request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read work command</button>
+      <p class="form-note">The work, the slug, the title, the composer, the edition, the rights, and the liturgical approval stay hidden. A cataloged work is not an artisan catalog approval. Choir rosters are never public. A later plan does not change this command.</p>
+    </form>
     <section id="work-list" class="panel" data-state="empty">
       <h2>Works</h2>
       <p id="work-list-copy" data-surface-copy>No cataloged sacred music works are listed.</p>

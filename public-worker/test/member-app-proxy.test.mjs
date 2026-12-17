@@ -1700,6 +1700,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(liturgyPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(liturgyPages), false);
   assert.match(musicPages, /\/api\/app\/sacred-music\/works/);
+  assert.match(musicPages, /work-command-read-form/);
   assert.match(musicPages, /\/api\/app\/sacred-music\/work/);
   assert.match(musicPages, /\/api\/app\/sacred-music\/plans/);
   assert.match(musicPages, /\/api\/app\/sacred-music\/resources/);
@@ -7377,6 +7378,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?norm_id=lit-nrm-norm-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norm?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms?foo=1', {method: 'POST'}), env)).status, 404);
+  const musicWorkCommand = await proxyPublicRequest(request('/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001'), env);
+  assert.equal(musicWorkCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/works/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-mus-wrk-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works?request_id=http-mus-wrk-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/work?request_id=http-mus-wrk-000000001'), env)).status, 404);
   const musicListProxy = await proxyPublicRequest(request('/api/app/sacred-music/works'), env);
   assert.equal(musicListProxy.status, 200);
   const musicWorkRow = await proxyPublicRequest(

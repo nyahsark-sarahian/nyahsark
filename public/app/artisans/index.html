@@ -505,6 +505,14 @@
       <input name="assessment_id" type="hidden">
       <button class="button" type="submit">Submit assessment</button>
     </form>
+    <form id="assessment-submit-command-read-form" class="panel">
+      <h2>Read an assessment submit command</h2>
+      <p>Owner only. Reads a sandbox assessment that was already submitted. The notes stay hidden. The draft command stays a draft. Work is not auto-assigned. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read assessment submit</button>
+    </form>
     <section id="ability-list" class="panel" data-state="empty">
       <h2>Ability link list</h2>
       <p id="ability-list-copy" data-surface-copy>No assignment ability links are listed yet.</p>

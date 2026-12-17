@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Assessment submit command read | Assessment submit command read | LOCAL_TESTED |
 | Engraving validation command read | Engraving validation command read | LOCAL_TESTED |
 | Rollback smoke command read | Rollback smoke command read | LOCAL_TESTED |
 | Health alert command read | Health alert command read | LOCAL_TESTED |

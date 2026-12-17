@@ -13074,6 +13074,78 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       assessment_id: assessed.payload.assessment_id
     }
   })).response.status, 404);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_skill_assessment_commands WHERE request_id='http-artisan-assess-submit-1'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT action FROM artisan_skill_assessment_commands WHERE request_id='http-artisan-assess-00001'`
+  ).first()).action, 'CREATE');
+  for (const refusedSubmit of [
+    'http-artisan-assess-submit-2',
+    'http-artisan-assess-submit-3',
+    'http-artisan-assess-submit-empty'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM artisan_skill_assessment_commands WHERE request_id=?'
+    ).bind(refusedSubmit).first()).n, 0);
+  }
+  const submitCommandPath = '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1';
+  assert.equal((await call(env, submitCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, submitCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-submit-1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assessments/submit/command?request_id=http-artisan-assess-submit-1&photo=1', {token: ownerToken})).response.status, 400);
+  const submitCommand = await call(env, submitCommandPath, {token: ownerToken});
+  assert.equal(submitCommand.response.status, 200);
+  assert.equal(submitCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(submitCommand.payload.found, true);
+  assert.equal(submitCommand.payload.action, 'SUBMIT');
+  assert.equal(submitCommand.payload.status, 'SUBMITTED');
+  assert.equal(submitCommand.payload.content_version, 2);
+  assert.equal(submitCommand.payload.auto_assigned, false);
+  assert.equal(submitCommand.payload.payment_executed, false);
+  assert.equal(submitCommand.payload.catalog_published, false);
+  assert.equal(submitCommand.payload.mark_paid, false);
+  assert.equal(submitCommand.payload.emergency_dispatch, false);
+  assert.equal(submitCommand.payload.identity_verified, false);
+  assert.equal(submitCommand.payload.live_email_sent, false);
+  assert.equal(submitCommand.payload.faith_inferred, false);
+  assert.equal(submitCommand.payload.assessment_id, undefined);
+  assert.equal(submitCommand.payload.content_hash, undefined);
+  assert.equal(submitCommand.payload.participant_id, undefined);
+  const submitText = JSON.stringify(submitCommand.payload);
+  const storedSubmit = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM artisan_skill_assessment_commands WHERE request_id='http-artisan-assess-submit-1'`
+  ).first()).result_json);
+  assert.equal(storedSubmit.fine_motor_notes ?? null, null);
+  assert.equal(storedSubmit.account_subject ?? null, null);
+  assert.equal(submitText.includes(storedSubmit.content_hash), false);
+  assert.equal(submitText.includes(storedSubmit.assessment_id), false);
+  assert.equal(submitText.includes(storedSubmit.participant_id), false);
+  assert.equal(submitText.includes('Uses large grips'), false);
+  assert.equal(submitText.includes('large_controls'), false);
+  assert.equal(submitText.includes('simple_view'), false);
+  assert.equal(submitText.includes('DRAFT'), false);
+  assert.equal(submitText.includes('CREATE'), false);
+  assert.equal(submitText.includes('content_hash'), false);
+  assert.equal(submitText.includes('HEBREW'), false);
+  assert.equal(submitText.includes('Yiddish'), false);
+  const submitCommandAgain = await call(env, submitCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(submitCommandAgain.payload), submitText);
+  const draftAfterSubmit = await call(env, '/api/app/artisan/assessments?request_id=http-artisan-assess-00001', {token: ownerToken});
+  assert.equal(draftAfterSubmit.response.status, 200);
+  assert.equal(draftAfterSubmit.payload.found, true);
+  assert.equal(draftAfterSubmit.payload.status, 'DRAFT');
+  assert.equal(draftAfterSubmit.payload.auto_assigned, false);
+  assert.equal(JSON.stringify(draftAfterSubmit.payload).includes('SUBMIT'), false);
+  assert.equal(JSON.stringify(draftAfterSubmit.payload).includes('Uses large grips'), false);
   assert.equal((await call(env, '/api/app/artisan/abilities', {
     method: 'POST',
     token: maker.token,

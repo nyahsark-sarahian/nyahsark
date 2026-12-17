@@ -1328,6 +1328,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/instructions',
   '/api/app/artisan/instruction',
   '/api/app/artisan/assessments/submit',
+  '/api/app/artisan/assessments/submit/command',
   '/api/app/artisan/instructions/publish',
   '/api/app/artisan/skills/programs',
   '/api/app/artisan/skills/program',
@@ -2229,6 +2230,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/schedules/change',
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
+  '/api/app/artisan/assessments/submit/command',
   '/api/app/artisan/assessment',
   '/api/app/artisan/abilities',
   '/api/app/artisan/ability',
@@ -14700,6 +14702,70 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessment') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanAssessment(env.DB, principal, url.searchParams.get('assessment_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessments/submit/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM artisan_skill_assessment_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'SUBMIT'
+      || saved.status !== 'SUBMITTED'
+      || saved.auto_assigned !== false
+      || saved.content_version !== 2
+      || typeof saved.assessment_id !== 'string'
+      || typeof saved.participant_id !== 'string'
+      || typeof saved.content_hash !== 'string'
+      || saved.fine_motor_notes != null
+      || saved.accommodations != null
+      || saved.motor_level != null
+      || saved.account_subject != null
+      || saved.payment_executed != null
+      || saved.catalog_published != null
+      || saved.live_email_sent != null
+      || saved.faith_inferred != null
+    ) {
+      throw new HttpError(404, 'Assessment submit not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'SUBMIT',
+      status: 'SUBMITTED',
+      content_version: 2,
+      auto_assigned: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      hebrew_goods_invented: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/artisan/assessments/submit') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

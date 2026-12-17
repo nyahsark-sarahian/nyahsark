@@ -2664,6 +2664,27 @@ document.getElementById('profile-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('assessment-submit-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/assessments/submit/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assessment-history'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Assessment submit command read. The notes stay hidden. The draft command stays a draft. Work is not auto-assigned. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The assessment submit could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assessment-submit-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

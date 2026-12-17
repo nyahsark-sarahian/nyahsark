@@ -762,6 +762,174 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan privacy incident is read after the incident POST', async () => {
+  const {env} = await fixture();
+  const incidentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_privacy_incidents`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'prv-boot-00001', handle: 'prv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'prv-login-0001', handle: 'prv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'prv-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'prv-art-http01',
+    summary: 'Sandbox incident'
+  };
+  const hebrew = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await incidentTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await incidentTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await incidentTotal(), 0);
+  const emailed = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-mail-00001', live_email_sent: true}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await incidentTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-sum-000001', summary: ''}
+  });
+  assert.equal(empty.response.status, 400);
+  assert.equal(await incidentTotal(), 0);
+  const created = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await incidentTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await incidentTotal(), 1);
+  const changedSummary = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, summary: 'Changed incident'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await incidentTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'prv-buyer-0001', handle: 'prv-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'prv-blogin-001', handle: 'prv-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'prv-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/incidents', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'prv-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await incidentTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/incidents/recorded?request_id=prv-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/incidents/recorded?request_id=prv-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/incidents/recorded?request_id=prv-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/incidents/recorded?request_id=prv-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/incidents/recorded?request_id=prv-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ROUTED');
+  assert.equal(read.payload.human_appeal_available, true);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.participant_attached, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'prv-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, participant_id, summary, status, human_appeal_available, faith_scope
+     FROM artisan_privacy_incidents`
+  ).first();
+  assert.equal(stored.status, 'ROUTED');
+  assert.equal(stored.participant_id, null);
+  assert.equal(Number(stored.human_appeal_available), 1);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.summary, 'Sandbox incident');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.summary), false);
+  assert.equal(text.includes('artisan-prv-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/incidents?request_id=prv-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'ROUTED');
+  assert.equal(commandStill.payload.human_appeal_available, true);
+  assert.equal(commandStill.payload.faith_scope, 'CATHOLIC');
+  const commandText = JSON.stringify(commandStill.payload);
+  assert.equal(commandText.includes(stored.summary), false);
+  assert.equal(commandText.includes(stored.id), false);
+});
+
 test('recorded artisan material reservation is read after the material POST', async () => {
   const {env} = await fixture();
   const reservationTotal = async () => Number((await env.DB.prepare(

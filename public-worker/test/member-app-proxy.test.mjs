@@ -1342,6 +1342,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /material-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/materials/);
   assert.match(artisan, /incident-list/);
+  assert.match(artisan, /incident-recorded-read-form/);
   assert.match(artisan, /incident-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/incidents/);
   assert.match(artisan, /Human appeal stays available/);
@@ -4280,6 +4281,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(materialsPost.status, 200);
   const incidentsList = await proxyPublicRequest(request('/api/app/artisan/incidents'), env);
   assert.equal(incidentsList.status, 200);
+  const artisanIncidentRecord = await proxyPublicRequest(
+    request('/api/app/artisan/incidents/recorded?request_id=prv-art-http01'),
+    env
+  );
+  assert.equal(artisanIncidentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/incidents/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=prv-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/incidents/recorded?request_id=prv-art-http01&foo=1'), env)).status, 404);
   const incidentCommand = await proxyPublicRequest(
     request('/api/app/artisan/incidents?request_id=http-artisan-prv-0001'),
     env

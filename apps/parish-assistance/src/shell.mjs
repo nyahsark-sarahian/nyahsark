@@ -1195,6 +1195,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
+        const listedActivated = (queue.accepted_assignments || []).find((item) => item?.assignment_id === activated.assignment_id);
+        if (activated.request_id && listedActivated?.request_id && listedActivated.request_id !== activated.request_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'assignment';
         phase = 'success';
         status = 'Scheduler-active assignment. Restricted notes only. IN_SERVICE is not recorded.';

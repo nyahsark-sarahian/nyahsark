@@ -683,6 +683,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /control-quote-command-read-form/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/quote\/command\?request_id=/);
+  assert.match(cart, /The configuration label and the SKU stay hidden/);
   assert.match(cart, /control-reserve-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/reserve\/command\?request_id=/);
   assert.match(cart, /The SKU and the reservation stay hidden/);
@@ -3596,6 +3599,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartReservePost.status, 200);
+  const quoteCommand = await proxyPublicRequest(
+    request('/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001'),
+    env
+  );
+  assert.equal(quoteCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/quote/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cctrl-quote-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&foo=1'), env)).status, 404);
   const cartQuotePost = await proxyPublicRequest(request('/api/app/cart/controls/quote', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

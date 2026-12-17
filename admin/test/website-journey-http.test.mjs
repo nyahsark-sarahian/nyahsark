@@ -546,6 +546,38 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal((await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-rsv-oversell'`
   ).first()).n, 0);
+  assert.equal((await call(env, '/api/app/cart/controls/quote', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-cctrl-quote-maker',
+      sku_id: seeded.payload.sku_id,
+      configuration_label: 'Unframed 8x10',
+      merchandise_cents: 10000
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/quote', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-quote-hebr',
+      sku_id: seeded.payload.sku_id,
+      configuration_label: 'Unframed 8x10',
+      merchandise_cents: 10000,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/quote', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-quote-pay',
+      sku_id: seeded.payload.sku_id,
+      configuration_label: 'Unframed 8x10',
+      merchandise_cents: 10000,
+      live_payment_executed: true
+    }
+  })).response.status, 400);
   const quoted = await call(env, '/api/app/cart/controls/quote', {
     method: 'POST',
     token: buyer.token,
@@ -558,6 +590,81 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(quoted.response.status, 201);
   assert.equal(quoted.payload.total_cents, 12300);
+  const quoteReplay = await call(env, '/api/app/cart/controls/quote', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-quote-0001',
+      sku_id: seeded.payload.sku_id,
+      configuration_label: 'Unframed 8x10',
+      merchandise_cents: 10000
+    }
+  });
+  assert.equal(quoteReplay.response.status, 200);
+  assert.equal(quoteReplay.payload.idempotent, true);
+  const quoteChanged = await call(env, '/api/app/cart/controls/quote', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cctrl-quote-0001',
+      sku_id: seeded.payload.sku_id,
+      configuration_label: 'Framed 8x10',
+      merchandise_cents: 10000
+    }
+  });
+  assert.equal(quoteChanged.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-quote-0001'`
+  ).first()).n, 1);
+  for (const refusedQuote of ['http-cctrl-quote-maker', 'http-cctrl-quote-hebr', 'http-cctrl-quote-pay']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id=?'
+    ).bind(refusedQuote).first()).n, 0);
+  }
+  const quoteCommandPath = '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001';
+  assert.equal((await call(env, quoteCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, quoteCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-rsv-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const quoteCommand = await call(env, quoteCommandPath, {token: ownerToken});
+  assert.equal(quoteCommand.response.status, 200);
+  assert.equal(quoteCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(quoteCommand.payload.found, true);
+  assert.equal(quoteCommand.payload.action, 'QUOTE');
+  assert.equal(quoteCommand.payload.merchandise_cents, 10000);
+  assert.equal(quoteCommand.payload.tax_cents, 800);
+  assert.equal(quoteCommand.payload.shipping_cents, 1500);
+  assert.equal(quoteCommand.payload.total_cents, 12300);
+  assert.equal(quoteCommand.payload.currency, 'USD');
+  assert.equal(quoteCommand.payload.live_payment_executed, false);
+  assert.equal(quoteCommand.payload.payment_executed, false);
+  assert.equal(quoteCommand.payload.mark_paid, false);
+  assert.equal(quoteCommand.payload.configuration_label, undefined);
+  assert.equal(quoteCommand.payload.sku_id, undefined);
+  assert.equal(quoteCommand.payload.quote_id, undefined);
+  const quoteText = JSON.stringify(quoteCommand.payload);
+  const storedQuote = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_cart_control_commands WHERE request_id='http-cctrl-quote-0001'`
+  ).first()).result_json);
+  assert.equal(quoteText.includes(storedQuote.configuration_label), false);
+  assert.equal(quoteText.includes(storedQuote.sku_id), false);
+  assert.equal(quoteText.includes(storedQuote.quote_id), false);
+  assert.equal(quoteText.includes('Unframed 8x10'), false);
+  assert.equal(quoteText.includes('HEBREW_JEWISH'), false);
+  assert.equal(quoteText.includes('Yiddish'), false);
+  const quoteCommandAgain = await call(env, quoteCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(quoteCommandAgain.payload), quoteText);
+  const reserveAfterQuote = await call(env, '/api/app/cart/controls/reserve/command?request_id=http-cctrl-rsv-0001', {token: ownerToken});
+  assert.equal(reserveAfterQuote.response.status, 200);
+  assert.equal(reserveAfterQuote.payload.action, 'RESERVE');
+  assert.equal(reserveAfterQuote.payload.status, 'ACTIVE');
   const timeout = await call(env, '/api/app/cart/controls/event', {
     method: 'POST',
     token: buyer.token,

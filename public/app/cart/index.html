@@ -134,6 +134,14 @@
       <label>Merchandise cents <input name="merchandise_cents" type="number" min="0" max="100000000" required value="10000"></label>
       <button class="button light" type="submit">Quote Catholic configuration</button>
     </form>
+    <form id="control-quote-command-read-form" class="panel">
+      <h2>Read a configuration quote command</h2>
+      <p>Owner only. Reads a sandbox quote that was already recorded. The configuration label and the SKU stay hidden. No payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read quote command</button>
+    </form>
     <form id="control-event-form" class="panel" hidden>
       <h2>Provider event</h2>
       <p>Timeout, duplicate, and out-of-order events stay sandbox-only.</p>

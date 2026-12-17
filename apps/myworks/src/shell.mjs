@@ -1002,6 +1002,9 @@ export function createMyWorksShell({
         if (created.content_hash && selectedRequest?.content_hash && selectedRequest.content_hash !== created.content_hash) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.content_version != null && selectedRequest?.content_version != null && Number(selectedRequest.content_version) !== Number(created.content_version)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (selectedRequest?.summary && selectedRequest.summary !== sentSummary) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }

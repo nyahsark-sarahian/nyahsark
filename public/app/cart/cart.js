@@ -598,6 +598,27 @@ document.getElementById('control-seed-command-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('control-reserve-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cart/controls/reserve/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('control-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored stock reservation read. The SKU stays hidden. No payment was taken and no Hebrew goods were created.'
+        : (payload?.error || 'The stored stock reservation could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('control-reserve-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -134,6 +134,14 @@
       </label>
       <button class="button" type="submit">Read seed command</button>
     </form>
+    <form id="control-reserve-recorded-read-form" class="panel">
+      <h2>Read a stored stock reservation</h2>
+      <p>Owner only. Reads the stored Catholic reservation for a sandbox request. The SKU stays hidden. This does not take a payment or create Hebrew goods.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored reservation</button>
+    </form>
     <form id="control-reserve-command-read-form" class="panel">
       <h2>Read a stock reserve command</h2>
       <p>Owner only. Reads a sandbox reservation that was already recorded. The SKU and the reservation stay hidden. No payment is taken and no Hebrew goods are created.</p>

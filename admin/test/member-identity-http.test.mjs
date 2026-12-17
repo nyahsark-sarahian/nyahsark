@@ -762,6 +762,191 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded shared stock reservation is read after the reserve POST', async () => {
+  const {env} = await fixture();
+  const reservationTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_reservations`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rsv-stk-boot-001', handle: 'rsv-stk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rsv-stk-login-01', handle: 'rsv-stk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rsv-stk-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  await env.DB.prepare(
+    `INSERT INTO commerce_shared_stock_skus(
+      id, sku_code, on_hand_units, reserved_units, storefront_key,
+      hebrew_goods_invented, live_payment_executed, created_by_subject, content_hash
+    ) VALUES('rsv-sku-000001', 'rsku-rsv', 10, 0, 'CATHOLIC_CHRISTIAN', 0, 0, ?, ?)`
+  ).bind(ownerSubject, 'e'.repeat(64)).run();
+  const body = {
+    request_id: 'rsv-stk-http-01',
+    sku_id: 'rsv-sku-000001',
+    quantity: 2
+  };
+  const hebrew = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rsv-stk-hebrew1', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reservationTotal(), 0);
+  const yiddish = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rsv-stk-yid-001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reservationTotal(), 0);
+  const photo = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rsv-stk-photo-1', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reservationTotal(), 0);
+  const paid = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rsv-stk-paid-01', live_payment_executed: true}
+  });
+  assert.equal(paid.response.status, 400);
+  assert.equal(await reservationTotal(), 0);
+  const missing = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rsv-stk-absent1', sku_id: 'rsv-sku-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await reservationTotal(), 0);
+  const oversell = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'rsv-stk-over-01', quantity: 11}
+  });
+  assert.equal(oversell.response.status, 409);
+  assert.equal(await reservationTotal(), 0);
+  const created = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await reservationTotal(), 1);
+  const replay = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reservationTotal(), 1);
+  const changedQuantity = await call(env, '/api/app/cart/controls/reserve', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, quantity: 3}
+  });
+  assert.equal(changedQuantity.response.status, 409);
+  assert.equal(await reservationTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rsv-stk-buyer-1',
+      handle: 'rsv-stk-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rsv-stk-blogin1', handle: 'rsv-stk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rsv-stk-bpw-001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/cart/controls/reserve/recorded?request_id=rsv-stk-http-01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/cart/controls/reserve/recorded?request_id=rsv-stk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/cart/controls/reserve/recorded?request_id=rsv-stk-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/cart/controls/reserve/recorded?request_id=rsv-stk-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/cart/controls/reserve/recorded?request_id=rsv-stk-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.quantity, 2);
+  assert.equal(read.payload.reserved_units, 2);
+  assert.equal(read.payload.available_units, 8);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.hebrew_goods_invented, false);
+  assert.equal(read.payload.request_id, 'rsv-stk-http-01');
+  assert.equal(read.payload.sku_id, undefined);
+  assert.equal(read.payload.reservation_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('rsv-sku-'), false);
+  assert.equal(text.includes('rsku-rsv'), false);
+  assert.equal(text.includes('crsv-'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/cart/controls/reserve/command?request_id=rsv-stk-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'RESERVE');
+  assert.equal(commandStill.payload.status, 'ACTIVE');
+  assert.equal(commandStill.payload.quantity, 2);
+  assert.equal(commandStill.payload.reserved_units, 2);
+  assert.equal(commandStill.payload.available_units, 8);
+  const stored = await env.DB.prepare(
+    `SELECT quantity, status FROM commerce_cart_reservations`
+  ).first();
+  assert.equal(stored.quantity, 2);
+  assert.equal(stored.status, 'ACTIVE');
+  const stock = await env.DB.prepare(
+    `SELECT reserved_units, on_hand_units FROM commerce_shared_stock_skus WHERE id='rsv-sku-000001'`
+  ).first();
+  assert.equal(stock.reserved_units, 2);
+  assert.equal(stock.on_hand_units, 10);
+});
+
 test('recorded shared stock seed is read after the seed POST', async () => {
   const {env} = await fixture();
   const skuTotal = async () => Number((await env.DB.prepare(

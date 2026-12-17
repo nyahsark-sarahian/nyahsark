@@ -2334,7 +2334,8 @@ export function createOffertoryShell({client, session} = {}) {
           planStatus: cancelled.status,
           contentHash: cancelled.content_hash,
           timezone: cancelled.timezone,
-          policyVersion: cancelled.policy_version
+          policyVersion: cancelled.policy_version,
+          dstObserved: cancelled.dst_observed
         });
       });
     },

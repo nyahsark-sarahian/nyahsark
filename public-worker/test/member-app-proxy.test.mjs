@@ -1774,6 +1774,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vocationPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(vocationPages), false);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedules/);
+  assert.match(adorationPages, /schedule-command-read-form/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedule/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/commitments/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/preferences/);
@@ -7729,6 +7730,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?path_id=voc-pth-path-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/path?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/paths?foo=1', {method: 'POST'}), env)).status, 404);
+  const adorationScheduleCommand = await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules/command?request_id=http-ado-sch-000000001'), env);
+  assert.equal(adorationScheduleCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/schedules/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ado-sch-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules/command?request_id=http-ado-sch-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules?request_id=http-ado-sch-000000001'), env)).status, 404);
   const adorationListProxy = await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules'), env);
   assert.equal(adorationListProxy.status, 200);
   const adorationScheduleRow = await proxyPublicRequest(

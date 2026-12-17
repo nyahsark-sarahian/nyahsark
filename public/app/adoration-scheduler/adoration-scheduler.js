@@ -121,6 +121,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('schedule-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const scheduleRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/schedules/command?request_id=${encodeURIComponent(scheduleRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('schedule-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Schedule command read. The hour label stays hidden. A later reservation does not change this command.'
+        : (payload?.error || 'The schedule command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('schedule-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

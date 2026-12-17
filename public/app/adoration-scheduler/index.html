@@ -39,6 +39,13 @@
       <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
       <button class="button" type="submit">Open schedule</button>
     </form>
+    <form id="schedule-command-read-form" class="panel">
+      <label>Schedule request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read schedule command</button>
+      <p class="form-note">The hour label stays hidden. A later reservation does not change this command.</p>
+    </form>
     <form id="reserve-form" class="panel" hidden>
       <h2>Reserve an hour</h2>
       <label>Schedule id <input name="schedule_id" type="text" required minlength="8" maxlength="80"></label>

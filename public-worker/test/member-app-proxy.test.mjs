@@ -857,6 +857,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/join/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms\/invite/);
   assert.match(family, /\/api\/app\/family\/tv\/rooms/);
+  const profileSettings = readFileSync(new URL('../../public/myworks/settings/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/myworks/settings/settings.js', import.meta.url), 'utf8');
+  assert.match(profileSettings, /id="profile-command-read-form"/);
+  assert.match(profileSettings, /\/api\/app\/myworks\/profile\/command\?request_id=/);
   const assistanceRequest = readFileSync(new URL('../../public/parish-assistance/request/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/parish-assistance/request/request.js', import.meta.url), 'utf8');
   assert.match(assistanceRequest, /id="assistance-request-command-read-form"/);
@@ -2732,6 +2736,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/requests/command');
   assert.equal(new URL(observed.url).search, '?request_id=parish-member-create-command-001');
   assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/requests/command?request_id=parish-member-create-command-001&foo=1'), env)).status, 404);
+  const myworksProfileCommand = await proxyPublicRequest(request('/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1'), env);
+  assert.equal(myworksProfileCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/profile/command');
+  assert.equal(new URL(observed.url).search, '?request_id=myworks-http-profile-create-1');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1&foo=1'), env)).status, 404);
   const assistanceCancelCommand = await proxyPublicRequest(request('/api/app/parish-assistance/request/cancel/command?request_id=parish-member-cancel-command-01'), env);
   assert.equal(assistanceCancelCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/request/cancel/command');

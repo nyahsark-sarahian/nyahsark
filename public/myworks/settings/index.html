@@ -33,7 +33,17 @@
     </ul>
     <p>Owner and self-authorized profile commands are available on the Worker. This settings page stays readable without JavaScript.</p>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
+    <form id="profile-command-read-form" class="panel">
+      <h2>Read a recorded profile</h2>
+      <p>Owner only. Reads a Catholic MyWorks profile that was already recorded. The profile, the account, and the display name stay hidden. Storefront choice is not inferred. Live email stays off. Payments stay off. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read profile</button>
+      <p id="profile-command-status" role="status"></p>
+    </form>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/myworks/">MyWorks home</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module" src="/myworks/settings/settings.js"></script>
 </body>
 </html>

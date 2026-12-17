@@ -741,6 +741,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/ballots/votes': ['GET', 'POST'],
       '/api/app/family/ballots/vote': ['GET'],
       '/api/app/myworks/profile': ['GET', 'POST'],
+      '/api/app/myworks/profile/command': ['GET'],
       '/api/app/myworks/profile/detail': ['GET'],
       '/api/app/myworks/requests': ['GET', 'POST'],
       '/api/app/myworks/requests/command': ['GET'],
@@ -2174,6 +2175,11 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
       : null
   );
 
+  if (pathname === '/api/app/myworks/profile/command') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
   if (pathname === '/api/app/myworks/profile') {
     return entries.length === 0 ? '' : null;
   }

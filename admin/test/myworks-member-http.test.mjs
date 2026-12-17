@@ -309,6 +309,96 @@ test('authenticated MyWorks member routes own profile identity and expose only v
     '/api/app/myworks/opportunities?limit=5&limit=6',
     {token: buyer.token}
   )).response.status, 404);
+
+  const profileCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM myworks_profile_commands WHERE request_id=? AND action='CREATE'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['myworks-profile-hebrew-0001', {storefront: 'HEBREW_JEWISH'}],
+    ['myworks-profile-yiddish-001', {storefront_key: 'ייִדיש'}],
+    ['myworks-profile-photo-00001', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/myworks/profile', {
+      method: 'POST',
+      token: buyer.token,
+      body: {request_id: requestId, display_name: 'Pat', ...extra}
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await profileCommandCount(requestId), 0, requestId);
+  }
+  const renamed = await call(env, '/api/app/myworks/profile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'myworks-http-profile-create-1', display_name: 'Patricia'}
+  });
+  assert.equal(renamed.response.status, 409);
+  const second = await call(env, '/api/app/myworks/profile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'myworks-http-profile-create-3', display_name: 'Pat'}
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await profileCommandCount('myworks-http-profile-create-1'), 1);
+  assert.equal(await profileCommandCount('myworks-http-profile-create-2'), 0);
+  assert.equal(await profileCommandCount('myworks-http-profile-create-3'), 0);
+  assert.equal(await profileCommandCount('myworks-http-profile-bad-001'), 0);
+  assert.equal((await call(env, '/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1', {
+    token: buyer.token
+  })).response.status, 403);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'myworks-profile-owner-read1',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/myworks/profile/command?request_id=myworks-http-church-public-01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/profile?request_id=myworks-http-profile-create-1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const command = await call(env, '/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1', {
+    token: ownerToken
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(command.payload, {
+    found: true,
+    request_id: 'myworks-http-profile-create-1',
+    action: 'CREATE',
+    status: 'ACTIVE',
+    privacy_level: 'PRIVATE',
+    preferred_language: 'en',
+    faith_scope: 'CATHOLIC',
+    storefront_inferred: false,
+    live_email_sent: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    faith_inferred: false,
+    photo_attached: false,
+    identity_verified: false
+  });
+  const commandText = JSON.stringify(command.payload);
+  assert.equal(commandText.includes(created.payload.profile_id), false);
+  assert.equal(commandText.includes(buyer.subject), false);
+  assert.equal(commandText.includes('Pat'), false);
+  assert.equal(commandText.includes('content_hash'), false);
+  assert.equal(commandText.includes('HEBREW_JEWISH'), false);
 });
 
 test('authenticated MyWorks assistance requests remain member-owned and human-routed through cancellation', async () => {

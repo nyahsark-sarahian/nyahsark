@@ -5112,6 +5112,62 @@ test('MyWorks signup reload allows an omitted content hash', async () => {
   assert.equal(reads, 1);
 });
 
+test('MyWorks signup reload refuses a different volunteer subject', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', volunteer_subject: 'subject-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', volunteer_subject: 'subject-bbbbbbbb', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks signup reload allows an omitted volunteer subject', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', volunteer_subject: 'subject-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Volunteer signup requested/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks signup reload allows an omitted accommodation note', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

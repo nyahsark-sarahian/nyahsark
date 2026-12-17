@@ -761,6 +761,201 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded contractor application is read after the application POST', async () => {
+  const {env} = await fixture();
+  const applicationCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM contractor_qualification_applications WHERE request_id=?`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ctr-app-boot-000001', handle: 'ctr-app-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctr-app-login-00001', handle: 'ctr-app-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-hebrew-0001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await applicationCount('ctr-app-hebrew-0001'), 0);
+  const yiddish = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-yiddish-001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await applicationCount('ctr-app-yiddish-001'), 0);
+  const photo = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-photo-00001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true,
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await applicationCount('ctr-app-photo-00001'), 0);
+  const unattested = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-attest-0001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: false
+    }
+  });
+  assert.equal(unattested.response.status, 400);
+  assert.equal(await applicationCount('ctr-app-attest-0001'), 0);
+  const created = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-http-000001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await applicationCount('ctr-app-http-000001'), 1);
+  const replay = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-http-000001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await applicationCount('ctr-app-http-000001'), 1);
+  const conflict = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-http-000001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'ARTIST',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(conflict.response.status, 409);
+  assert.equal(await applicationCount('ctr-app-http-000001'), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-app-buyer-00001',
+      handle: 'ctr-app-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctr-app-blogin-0001', handle: 'ctr-app-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ctr-app-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/contractor/applications/recorded?request_id=ctr-app-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missing = await call(env, '/api/app/contractor/applications/recorded?request_id=ctr-app-absent-001', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const extra = await call(env, '/api/app/contractor/applications/recorded?request_id=ctr-app-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/contractor/applications/recorded?request_id=ctr-app-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/contractor/applications/recorded?request_id=ctr-app-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.status, 'APPLIED');
+  assert.equal(read.payload.seller_type, 'MERCHANT');
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.catholic_attestation, true);
+  assert.equal(read.payload.kyc_live, false);
+  assert.equal(read.payload.payments_enabled, false);
+  assert.equal(read.payload.live, false);
+  assert.equal(read.payload.hebrew_invented, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'ctr-app-http-000001');
+  assert.equal(read.payload.application_id, undefined);
+  assert.equal(read.payload.display_name, undefined);
+  assert.equal(read.payload.account_id, undefined);
+  assert.equal(read.payload.id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox merchant'), false);
+  assert.equal(text.includes('member-acct-'), false);
+  assert.equal(text.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(text.includes('does not constitute legal advice'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/contractor/applications/command?request_id=ctr-app-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'APPLIED');
+  assert.equal(await applicationCount('ctr-app-http-000001'), 1);
+  const stored = await env.DB.prepare(
+    `SELECT status, seller_type FROM contractor_qualification_applications WHERE request_id=?`
+  ).bind('ctr-app-http-000001').first();
+  assert.equal(stored.status, 'APPLIED');
+  assert.equal(stored.seller_type, 'MERCHANT');
+});
+
 test('recorded sandbox cart line is read after the member line POST', async () => {
   const {sqlite, env} = await fixture();
   const listing = seedCatholicListing(sqlite);

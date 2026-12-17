@@ -61,6 +61,14 @@
       </label>
       <button class="button" type="submit">Read application command</button>
     </form>
+    <form id="application-recorded-read-form" class="panel">
+      <h2>Read an application record</h2>
+      <p>Owner only. Reads a recorded Catholic contractor application. The display name and the application stay hidden. Live KYC stays off. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read application record</button>
+    </form>
     <section id="application-result" class="panel" data-state="empty">
       <h2>Application</h2>
       <p id="application-result-copy" data-surface-copy>No contractor application is open. Live KYC is off. Live payment is off.</p>

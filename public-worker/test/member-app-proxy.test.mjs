@@ -1187,6 +1187,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /seller_type/);
   assert.match(contractor, /application-result/);
   assert.match(contractor, /application-command-read-form/);
+  assert.match(contractor, /application-recorded-read-form/);
+  assert.match(contractor, /\/api\/app\/contractor\/applications\/recorded\?request_id=/);
   assert.match(contractor, /data-app-state="empty"/);
   assert.match(contractor, /Live KYC is off/);
   assert.match(contractor, /\/api\/app\/contractor\/storefronts/);
@@ -4217,6 +4219,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-contractor-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications/command?request_id=http-contractor-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications/command'), env)).status, 404);
+  const contractorApplicationRecord = await proxyPublicRequest(
+    request('/api/app/contractor/applications/recorded?request_id=ctr-app-http-000001'),
+    env
+  );
+  assert.equal(contractorApplicationRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/contractor/applications/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ctr-app-http-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications/recorded?request_id=ctr-app-http-000001&foo=1'), env)).status, 404);
   const contractorApplicationsStill = await proxyPublicRequest(request('/api/app/contractor/applications'), env);
   assert.equal(contractorApplicationsStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/contractor/applications');

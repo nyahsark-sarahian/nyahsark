@@ -324,6 +324,27 @@ document.getElementById('application-command-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('application-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/applications/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('application-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor application record read. The display name and the application stay hidden. Live KYC stays off. Payments stay off.'
+        : (payload?.error || 'The contractor application record could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const form = document.getElementById('application-form');
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();

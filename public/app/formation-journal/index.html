@@ -101,6 +101,13 @@
       </label>
       <button class="button" type="submit">Record progress</button>
     </form>
+    <form id="progress-command-read-form" class="panel">
+      <label>Progress request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read progress command</button>
+      <p class="form-note">The progress record and the reading item stay hidden. A later goal does not change this command.</p>
+    </form>
     <section id="reading-list" class="panel" data-state="empty">
       <h2>Reading</h2>
       <p id="reading-list-copy" data-surface-copy>No private reading items are listed. Reading choices never leak.</p>

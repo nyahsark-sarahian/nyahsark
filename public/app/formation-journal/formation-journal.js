@@ -260,6 +260,27 @@ document.getElementById('reading-form')?.addEventListener('submit', async (event
   }, 'reading-result', 'Adding reading…', 'The reading item could not be added.', showReading, 'reading_item_id');
 });
 
+document.getElementById('progress-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const progressRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/progress/command?request_id=${encodeURIComponent(progressRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('progress-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Progress command read. The reading item stays hidden. A later goal does not change this command.'
+        : (payload?.error || 'The progress command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('progress-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

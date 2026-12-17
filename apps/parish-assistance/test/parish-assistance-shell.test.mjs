@@ -16203,6 +16203,182 @@ test('Parish assistance assignment activate refuses a different assignment', asy
   assert.equal(reads, 0);
 });
 
+test('Parish assistance assignment activate reload refuses a different created time', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let assignmentReads = 0;
+  let queueReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async activateAssignment() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          created_at: 1700000000,
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          in_service: false,
+          full_notes: false,
+          live_email: false,
+          emergency: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async getAssignment() {
+        assignmentReads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          created_at: 1700000001,
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          in_service: false,
+          full_notes: false,
+          live_email: false,
+          emergency: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        queueReads += 1;
+        return {live_email: false, emergency: false, open_requests: [], proposed_assignments: [], accepted_assignments: []};
+      }
+    }
+  });
+  const activated = shell.activateAssignment('asg-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await activated;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(assignmentReads, 1);
+  assert.equal(queueReads, 0);
+});
+
+test('Parish assistance assignment activate reload refuses a created time marked zero', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let assignmentReads = 0;
+  let queueReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async activateAssignment() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          created_at: 0,
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          in_service: false,
+          full_notes: false,
+          live_email: false,
+          emergency: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async getAssignment() {
+        assignmentReads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          created_at: 120,
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          in_service: false,
+          full_notes: false,
+          live_email: false,
+          emergency: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        queueReads += 1;
+        return {live_email: false, emergency: false, open_requests: [], proposed_assignments: [], accepted_assignments: []};
+      }
+    }
+  });
+  const activated = shell.activateAssignment('asg-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await activated;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(assignmentReads, 1);
+  assert.equal(queueReads, 0);
+});
+
+test('Parish assistance assignment activate reload keeps the assignment when the created time is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let assignmentReads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async activateAssignment() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          in_service: false,
+          full_notes: false,
+          live_email: false,
+          emergency: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async getAssignment() {
+        assignmentReads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          created_at: 1700000000,
+          reason: 'Human coordinator assigned a verified priest. No availability promise.',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          in_service: false,
+          full_notes: false,
+          live_email: false,
+          emergency: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        return {live_email: false, emergency: false, open_requests: [], proposed_assignments: [], accepted_assignments: []};
+      }
+    }
+  });
+  const activated = shell.activateAssignment('asg-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await activated;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduler-active assignment/i);
+  assert.equal(assignmentReads, 1);
+});
+
 test('Parish assistance assignment activate reload refuses a different assignment', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

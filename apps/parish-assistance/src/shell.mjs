@@ -1220,6 +1220,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (activated.reason && selectedAssignment?.reason && selectedAssignment.reason !== activated.reason) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (activated.created_at != null && selectedAssignment?.created_at != null && Number(selectedAssignment.created_at) !== Number(activated.created_at)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         queue = assertQueueClosed(await client.ministerQueue());
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         const listedActivated = (queue.accepted_assignments || []).find((item) => item?.assignment_id === activated.assignment_id);

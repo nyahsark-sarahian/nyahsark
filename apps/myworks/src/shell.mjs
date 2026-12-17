@@ -1675,6 +1675,9 @@ export function createMyWorksShell({
         if (withdrawn.speaker_role && selectedTestimony?.speaker_role && selectedTestimony.speaker_role !== withdrawn.speaker_role) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (withdrawn.media_ref && selectedTestimony?.media_ref && selectedTestimony.media_ref !== withdrawn.media_ref) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         const payload = await client.searchTestimonies(String(testimonyQuery || '').trim() || 'mercy');
         if (payload.dispatch || payload.live_email) throw new Error('MyWorks app refused a dispatch promise.');
         testimonies = Array.isArray(payload.items) ? payload.items : [];

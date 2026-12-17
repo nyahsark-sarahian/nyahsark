@@ -41,6 +41,14 @@
       </label>
       <button class="button" type="submit">Open TV room</button>
     </form>
+    <form id="family-tv-room-recorded-read-form" class="panel">
+      <h2>Read a stored TV room</h2>
+      <p>Owner only. Reads the stored room. The title and family stay hidden. Media stays synthetic and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored room</button>
+    </form>
     <form id="family-tv-room-read-form" class="panel">
       <h2>Read a TV room</h2>
       <p>Owner only. Reads a sandbox room that was already opened. The title, family, and account stay hidden. Media stays synthetic, live video stays off, and no email is sent.</p>

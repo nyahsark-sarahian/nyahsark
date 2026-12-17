@@ -722,6 +722,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/post': ['GET'],
       '/api/app/family/space': ['GET', 'POST'],
       '/api/app/family/space/recorded': ['GET'],
+      '/api/app/family/space/membership/recorded': ['GET'],
       '/api/app/family/tv/rooms': ['GET', 'POST'],
       '/api/app/family/tv/rooms/snapshot': ['GET'],
       '/api/app/family/tv/rooms/invite': ['GET', 'POST'],
@@ -8796,6 +8797,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/family/invitations/accept') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/space/membership/recorded') {
+    if (method !== 'GET') return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

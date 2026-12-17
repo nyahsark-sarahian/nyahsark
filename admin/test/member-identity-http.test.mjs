@@ -762,6 +762,157 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family membership is read after the space POST', async () => {
+  const {env} = await fixture();
+  const membershipTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_memberships`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fam-mem-boot-001', handle: 'fam-mem-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fam-mem-login-01', handle: 'fam-mem-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fam-mem-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {request_id: 'fam-mem-http-01', display_name: 'Sandbox household'};
+  const hebrew = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-mem-heb-0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await membershipTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-mem-yid-0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await membershipTotal(), 0);
+  const photo = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-mem-photo-01', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await membershipTotal(), 0);
+  const emailed = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-mem-mail-001', live_email_sent: true}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await membershipTotal(), 0);
+  const created = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await membershipTotal(), 1);
+  const replay = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await membershipTotal(), 1);
+  const changedName = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, display_name: 'Changed household'}
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await membershipTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fam-mem-buyer-01',
+      handle: 'fam-mem-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fam-mem-blogin1', handle: 'fam-mem-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fam-mem-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/family/space/membership/recorded?request_id=fam-mem-http-01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/space/membership/recorded?request_id=fam-mem-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/space/membership/recorded?request_id=fam-mem-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/space/membership/recorded?request_id=fam-mem-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/space/membership/recorded?request_id=fam-mem-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.role, 'ADMIN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.invitation_only, true);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.request_id, 'fam-mem-http-01');
+  assert.equal(read.payload.family_id, undefined);
+  assert.equal(read.payload.membership_id, undefined);
+  const stored = await env.DB.prepare(
+    `SELECT m.role, m.status, m.account_subject, s.display_name
+     FROM family_memberships m
+     JOIN family_spaces s ON s.id=m.family_id`
+  ).first();
+  assert.equal(stored.role, 'ADMIN');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.display_name, 'Sandbox household');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.display_name), false);
+  assert.equal(text.includes(stored.account_subject), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/space?request_id=fam-mem-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'ACTIVE');
+  assert.equal(commandStill.payload.invitation_only, true);
+});
+
 test('recorded family space is read after the space POST', async () => {
   const {env} = await fixture();
   const spaceTotal = async () => Number((await env.DB.prepare(

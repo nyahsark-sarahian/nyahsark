@@ -1287,6 +1287,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedCampaign?.fund_id && pledged?.fund_id && pledged.fund_id !== selectedCampaign.fund_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fund_id && pledged?.fund_id && pledged.fund_id !== created.fund_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedCampaign?.campaign_id && pledged?.campaign_id && pledged.campaign_id !== selectedCampaign.campaign_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

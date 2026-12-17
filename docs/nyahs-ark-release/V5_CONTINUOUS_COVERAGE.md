@@ -435,6 +435,7 @@
 | Synodal grant command read | Synodal grant command read | LOCAL_TESTED |
 | Synodal response command read | Synodal response command read | LOCAL_TESTED |
 | Synodal withdrawal command read | Synodal withdrawal command read | LOCAL_TESTED |
+| Synodal material command read | Synodal material command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

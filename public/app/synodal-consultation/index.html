@@ -153,6 +153,13 @@
       </label>
       <button class="button" type="submit">Publish material</button>
     </form>
+    <form id="material-command-read-form" class="panel">
+      <label>Material request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read material command</button>
+      <p class="form-note">The material, the consultation, the slug, the title, and the source stay hidden. The body stays on the material detail. This approved material is not a catalog approval. Faith is not inferred. A later progress record does not change this command.</p>
+    </form>
     <section id="material-list" class="panel" data-state="empty">
       <h2>Materials</h2>
       <p id="material-list-copy" data-surface-copy>No approved discussion materials are listed. Drafts do not leak.</p>

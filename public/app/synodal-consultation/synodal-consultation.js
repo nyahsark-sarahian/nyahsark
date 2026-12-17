@@ -267,6 +267,27 @@ document.getElementById('withdraw-form')?.addEventListener('submit', async (even
   }, 'response-result', 'Withdrawing response…', 'The response could not be withdrawn.', showResponse, 'response_id');
 });
 
+document.getElementById('material-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const materialRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/materials/command?request_id=${encodeURIComponent(materialRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('material-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Material command read. The title and the source stay hidden. The body stays on the material detail. Faith is not inferred. A later progress record does not change this command.'
+        : (payload?.error || 'The material command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('material-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -762,6 +762,200 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded staff fulfillment audit is read after the fulfillment POST', async () => {
+  const {env} = await fixture();
+  const auditTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_staff_order_audit WHERE action='UPDATE_FULFILLMENT'`
+  ).first())?.n || 0);
+  await env.DB.prepare(
+    `INSERT INTO commerce_customer_order_snapshots(
+      order_ref, customer_subject, storefront_id, storefront_key, version,
+      financial_state, fulfillment_state, currency, lines_json, content_hash
+    ) VALUES(
+      'stf-ord-0001', 'buyer-subject-01', '00000000-0000-5100-8000-000000000001',
+      'CATHOLIC_CHRISTIAN', 1, 'PENDING', 'UNFULFILLED', 'USD', '[]', ?
+    )`
+  ).bind('c'.repeat(64)).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'stf-ful-boot-0001', handle: 'stf-ful-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'stf-ful-login-001', handle: 'stf-ful-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'stf-ful-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'stf-ful-http-0001',
+    order_ref: 'stf-ord-0001',
+    expected_version: 1,
+    fulfillment_state: 'PROCESSING',
+    note: 'Sandbox note',
+    staff_role: 'OWNER'
+  };
+  const hebrew = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await auditTotal(), 0);
+  const yiddish = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await auditTotal(), 0);
+  const photo = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await auditTotal(), 0);
+  const mailed = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-mail-0001', live_email_sent: true}
+  });
+  assert.equal(mailed.response.status, 400);
+  assert.equal(await auditTotal(), 0);
+  const missing = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-absent-01', order_ref: 'stf-ord-absent'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await auditTotal(), 0);
+  const wrongVersion = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-wrong-001', expected_version: 9}
+  });
+  assert.equal(wrongVersion.response.status, 409);
+  assert.equal(await auditTotal(), 0);
+  const created = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await auditTotal(), 1);
+  const replay = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await auditTotal(), 1);
+  const changedStatus = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, fulfillment_state: 'SHIPPED'}
+  });
+  assert.equal(changedStatus.response.status, 409);
+  assert.equal(await auditTotal(), 1);
+  const later = await call(env, '/api/app/orders/staff/fulfillment', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-ful-later-001', expected_version: 1}
+  });
+  assert.equal(later.response.status, 409);
+  assert.equal(await auditTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'stf-ful-buyer-001',
+      handle: 'stf-ful-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'stf-ful-blogin-01', handle: 'stf-ful-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'stf-ful-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/orders/staff/fulfillment/recorded?request_id=stf-ful-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/orders/staff/fulfillment/recorded?request_id=stf-ful-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/orders/staff/fulfillment/recorded?request_id=stf-ful-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/orders/staff/fulfillment/recorded?request_id=stf-ful-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/orders/staff/fulfillment/recorded?request_id=stf-ful-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'UPDATE_FULFILLMENT');
+  assert.equal(read.payload.from_fulfillment, 'UNFULFILLED');
+  assert.equal(read.payload.to_fulfillment, 'PROCESSING');
+  assert.equal(read.payload.storefront_moved, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.live_refund_executed, false);
+  assert.equal(read.payload.request_id, 'stf-ful-http-0001');
+  assert.equal(read.payload.order_ref, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox note'), false);
+  assert.equal(text.includes('stf-ord-'), false);
+  assert.equal(text.includes('buyer-subject'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/orders/staff/fulfillment/command?request_id=stf-ful-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'UPDATE_FULFILLMENT');
+  assert.equal(commandStill.payload.fulfillment_state, 'PROCESSING');
+  assert.equal(commandStill.payload.previous_fulfillment_state, 'UNFULFILLED');
+  assert.equal(commandStill.payload.version, 2);
+  const stored = await env.DB.prepare(
+    `SELECT action, from_fulfillment, to_fulfillment FROM commerce_staff_order_audit WHERE action='UPDATE_FULFILLMENT'`
+  ).first();
+  assert.equal(stored.action, 'UPDATE_FULFILLMENT');
+  assert.equal(stored.from_fulfillment, 'UNFULFILLED');
+  assert.equal(stored.to_fulfillment, 'PROCESSING');
+  const snapshot = await env.DB.prepare(
+    `SELECT fulfillment_state, version FROM commerce_customer_order_snapshots WHERE order_ref='stf-ord-0001'`
+  ).first();
+  assert.equal(snapshot.fulfillment_state, 'PROCESSING');
+  assert.equal(snapshot.version, 2);
+});
+
 test('recorded catalog search-text event is read after the seo POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

@@ -1213,6 +1213,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/staff/audit',
   '/api/app/orders/staff/fulfillment',
   '/api/app/orders/staff/fulfillment/command',
+  '/api/app/orders/staff/fulfillment/recorded',
   '/api/app/orders/staff/export',
   '/api/app/orders/staff/export/command',
   '/api/app/orders/confirmation',
@@ -2261,6 +2262,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/staff/item',
   '/api/app/orders/staff/audit',
   '/api/app/orders/staff/fulfillment/command',
+  '/api/app/orders/staff/fulfillment/recorded',
   '/api/app/orders/staff/export/command',
   '/api/app/orders/confirmation',
   '/api/app/orders/shipment',
@@ -11973,6 +11975,66 @@ async function dispatchMember(request, env, url) {
         live_refund_executed: false,
         live_email_sent: false
       }))
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/staff/fulfillment/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${requestId}\naudit`));
+    const auditId = `staffaud-${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('').slice(0, 32)}`;
+    const listed = await env.DB.prepare(
+      `SELECT a.action, a.from_fulfillment, a.to_fulfillment
+       FROM commerce_staff_order_audit a
+       JOIN commerce_staff_order_commands c ON c.action=a.action AND c.request_id=?
+       WHERE a.id=?
+         AND a.storefront_key='CATHOLIC_CHRISTIAN'
+         AND a.action='UPDATE_FULFILLMENT'
+         AND a.live_refund_executed=0
+         AND a.live_email_sent=0
+         AND a.storefront_moved=0`
+    ).bind(requestId, auditId).all();
+    const rows = listed?.results ?? [];
+    const states = new Set([
+      'UNFULFILLED', 'PROCESSING', 'PARTIALLY_FULFILLED', 'SHIPPED', 'DELIVERED',
+      'CANCELLED', 'ON_HOLD', 'UNKNOWN'
+    ]);
+    const row = rows[0];
+    if (rows.length !== 1 || row.action !== 'UPDATE_FULFILLMENT' || !states.has(row.from_fulfillment) || !states.has(row.to_fulfillment)) {
+      throw new HttpError(404, 'Fulfillment audit not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'UPDATE_FULFILLMENT',
+      from_fulfillment: row.from_fulfillment,
+      to_fulfillment: row.to_fulfillment,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      storefront_moved: false,
+      live_email_sent: false,
+      live_refund_executed: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      photo_attached: false,
+      theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/staff/fulfillment/command') {

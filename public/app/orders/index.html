@@ -1207,6 +1207,14 @@
       </label>
       <button class="button" type="submit">Record status</button>
     </form>
+    <form id="staff-fulfillment-recorded-read-form" class="panel">
+      <h2>Read a stored fulfillment audit</h2>
+      <p>Owner only. Reads the stored Catholic fulfillment audit for a sandbox request. The order and the note stay hidden. The order stays on this storefront. No email is sent and no refund is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored fulfillment</button>
+    </form>
     <form id="staff-fulfillment-command-read-form" class="panel">
       <h2>Read a fulfillment command</h2>
       <p>Owner only. Reads a sandbox fulfillment status that was already recorded. The order and the note stay hidden. The order stays on this storefront. No email is sent and no refund is taken. Nothing is marked paid.</p>

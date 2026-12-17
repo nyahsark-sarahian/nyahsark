@@ -762,6 +762,171 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family reunion location is read after the propose POST', async () => {
+  const {env} = await fixture();
+  const proposalTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_reunion_location_proposals`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'loc-boot-00001', handle: 'loc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'loc-login-0001', handle: 'loc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'loc-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'loc-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const reunion = await call(env, '/api/app/family/reunions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'loc-reun-00001', family_id: space.payload.family_id, title: 'Sandbox reunion'}
+  });
+  assert.equal(reunion.response.status, 201);
+  const reunionId = reunion.payload.reunion_id;
+  assert.equal(typeof reunionId, 'string');
+  const body = {request_id: 'loc-http-00001', reunion_id: reunionId, location_label: 'Parish hall'};
+  const hebrew = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'loc-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await proposalTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'loc-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await proposalTotal(), 0);
+  const photo = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'loc-photo-0001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await proposalTotal(), 0);
+  const missing = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'loc-miss-00001', reunion_id: 'loc-reun-absent'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await proposalTotal(), 0);
+  const created = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await proposalTotal(), 1);
+  const replay = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await proposalTotal(), 1);
+  const changedPlace = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, location_label: 'Parish lawn'}
+  });
+  assert.equal(changedPlace.response.status, 409);
+  assert.equal(await proposalTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'loc-buyer-0001', handle: 'loc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'loc-blogin-001', handle: 'loc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'loc-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'loc-buyer-0002', reunion_id: reunionId, location_label: 'Parish hall'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await proposalTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/reunions/locations/recorded?request_id=loc-http-00001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/reunions/locations/recorded?request_id=loc-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/reunions/locations/recorded?request_id=loc-http-00001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/reunions/locations/recorded?request_id=loc-http-00001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/reunions/locations/recorded?request_id=loc-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'loc-http-00001');
+  assert.equal(read.payload.proposal_id, undefined);
+  assert.equal(read.payload.location_label, undefined);
+  const stored = await env.DB.prepare(
+    `SELECT status, location_label, proposed_by_subject FROM family_reunion_location_proposals`
+  ).first();
+  assert.equal(stored.status, 'OPEN');
+  assert.equal(stored.location_label, 'Parish hall');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.location_label), false);
+  assert.equal(text.includes(stored.proposed_by_subject), false);
+  assert.equal(text.includes('fam-loc-'), false);
+  assert.equal(text.includes('fam-reu-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/reunions/locations?request_id=loc-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'OPEN');
+  assert.equal(JSON.stringify(commandStill.payload).includes('Parish hall'), false);
+});
+
 test('recorded family reunion is read after the reunion POST', async () => {
   const {env} = await fixture();
   const reunionTotal = async () => Number((await env.DB.prepare(

@@ -2372,6 +2372,27 @@ reunionForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-location-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/locations/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('location-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored location read. The proposal, reunion, family, and place stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored location could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-location-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

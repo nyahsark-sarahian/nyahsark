@@ -270,6 +270,27 @@ document.getElementById('evidence-form')?.addEventListener('submit', async (even
   }, 'assertion-result', 'Recording evidence…', 'The evidence could not be recorded.', loadArchiveRights, showAssertion, 'assertion_id');
 });
 
+document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const reviewRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/review/command?request_id=${encodeURIComponent(reviewRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assertion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Review command read. The assertion stays hidden. The recorded evidence command stays recorded.'
+        : (payload?.error || 'The review command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -135,6 +135,13 @@
       </label>
       <button class="button" type="submit">Review assertion</button>
     </form>
+    <form id="review-command-read-form" class="panel">
+      <label>Review request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read review command</button>
+      <p class="form-note">The assertion stays hidden. This disputed review is not the asserted ownership and it is not the recorded evidence. The recorded evidence command stays recorded.</p>
+    </form>
     <form id="permission-form" class="panel" hidden>
       <h2>Open a permission request</h2>
       <p>Owner-only. Messages stay in-app. This is not live email.</p>

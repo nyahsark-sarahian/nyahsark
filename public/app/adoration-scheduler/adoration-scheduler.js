@@ -121,6 +121,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('adoration-schedule-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/schedules/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('schedule-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored adoration hour read. Capacity stays one. The hour, title, and timezone stay hidden. No commitment is attached.'
+        : (payload?.error || 'The stored adoration hour could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('schedule-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

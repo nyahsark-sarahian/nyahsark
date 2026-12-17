@@ -762,6 +762,238 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded adoration schedule is read after the schedule POST', async () => {
+  const {env} = await fixture();
+  const scheduleTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM adoration_schedules`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'asch-boot-0001', handle: 'asch-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'asch-login-001', handle: 'asch-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-heb-00001',
+      public_slug: 'sandbox-adoration',
+      title: 'Sandbox title',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await scheduleTotal(), 0);
+  const yiddish = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-yid-00001',
+      public_slug: 'sandbox-adoration',
+      title: 'Sandbox title',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await scheduleTotal(), 0);
+  const photo = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-photo-001',
+      public_slug: 'sandbox-adoration',
+      title: 'Sandbox title',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await scheduleTotal(), 0);
+  const autonomous = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-aut-00001',
+      public_slug: 'sandbox-adoration',
+      title: 'Sandbox title',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone',
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await scheduleTotal(), 0);
+  const crowded = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-cap-00001',
+      public_slug: 'sandbox-adoration',
+      title: 'Sandbox title',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone',
+      capacity: 2
+    }
+  });
+  assert.equal(crowded.response.status, 400);
+  assert.equal(await scheduleTotal(), 0);
+  const slug = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-slg-00001',
+      public_slug: 'Bad-Slug',
+      title: 'Sandbox title',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await scheduleTotal(), 0);
+  const blankTitle = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-ttl-00001',
+      public_slug: 'sandbox-adoration',
+      title: '',
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  assert.equal(blankTitle.response.status, 400);
+  assert.equal(await scheduleTotal(), 0);
+  const blankHour = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'asch-hr-000001',
+      public_slug: 'sandbox-adoration',
+      title: 'Sandbox title',
+      hour_label: '',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  assert.equal(blankHour.response.status, 400);
+  assert.equal(await scheduleTotal(), 0);
+  const body = {
+    request_id: 'asch-art-http1',
+    public_slug: 'sandbox-adoration',
+    title: 'Sandbox title',
+    hour_label: 'Friday hour',
+    timezone_label: 'Sandbox zone'
+  };
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'asch-buyer-001', handle: 'asch-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'asch-blogin-001', handle: 'asch-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'asch-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'asch-buyer-002', public_slug: 'buyer-adoration', title: 'Buyer title stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await scheduleTotal(), 0);
+  const created = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await scheduleTotal(), 1);
+  const replay = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await scheduleTotal(), 1);
+  const changedTitle = await call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed title'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await scheduleTotal(), 1);
+  const buyerRead = await call(env, '/api/app/adoration-scheduler/schedules/recorded?request_id=asch-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/adoration-scheduler/schedules/recorded?request_id=asch-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/adoration-scheduler/schedules/recorded?request_id=asch-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/adoration-scheduler/schedules/recorded?request_id=asch-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.capacity, 1);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ado-sch-'), false);
+  assert.equal(hidden.includes('sandbox-adoration'), false);
+  assert.equal(hidden.includes('Sandbox title'), false);
+  assert.equal(hidden.includes('Friday hour'), false);
+  assert.equal(hidden.includes('Sandbox zone'), false);
+  const command = await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=asch-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.capacity, 1);
+  assert.equal(command.payload.public_slug, 'sandbox-adoration');
+  assert.equal(command.payload.title, 'Sandbox title');
+  assert.equal(command.payload.timezone_label, 'Sandbox zone');
+  assert.equal(JSON.stringify(command.payload).includes('Friday hour'), false);
+});
+
 test('recorded meter reading is read after the reading POST', async () => {
   const {env} = await fixture();
   const readingTotal = async () => Number((await env.DB.prepare(

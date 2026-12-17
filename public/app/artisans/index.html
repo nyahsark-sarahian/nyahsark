@@ -567,6 +567,14 @@
       <h2>Skill assessment list</h2>
       <p id="assessment-list-copy" data-surface-copy>No skill assessments are listed yet.</p>
     </section>
+    <form id="assessment-recorded-read-form" class="panel">
+      <h2>Read a stored skill assessment</h2>
+      <p>Owner only. Reads the stored draft. The assessment, notes, and accommodations stay hidden. This is not a medical diagnosis.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored assessment</button>
+    </form>
     <form id="assessment-command-read-form" class="panel">
       <h2>Read a skill assessment command</h2>
       <p>Owner only. Reads a sandbox skill assessment that was already recorded. A submitted assessment stays off this read. The assessment, notes, and accommodations stay hidden. This is not a medical diagnosis. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The assessment list stays in place.</p>

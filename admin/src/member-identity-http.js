@@ -1436,6 +1436,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/schedules/change',
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
+  '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessment',
   '/api/app/artisan/abilities',
   '/api/app/artisan/ability',
@@ -2476,6 +2477,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/schedules/changes/recorded',
   '/api/app/artisan/profile',
   '/api/app/artisan/assessments',
+  '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessments/submit/command',
   '/api/app/artisan/assessment',
   '/api/app/artisan/abilities',
@@ -21074,6 +21076,61 @@ async function dispatchMember(request, env, url) {
     });
     return publicJson(result, result.idempotent ? 200 : 201);
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessments/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT a.status, a.motor_level, a.attention_level, a.communication_level
+       FROM artisan_skill_assessments a
+       JOIN artisan_skill_assessment_commands c
+         ON c.action='CREATE'
+        AND c.request_id=?
+        AND c.assessment_id=a.id
+       WHERE a.status='DRAFT'
+         AND a.motor_level='SUPPORT'
+         AND a.attention_level='GUIDED'
+         AND a.communication_level='UNKNOWN'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'DRAFT'
+      || rows[0].motor_level !== 'SUPPORT'
+      || rows[0].attention_level !== 'GUIDED'
+      || rows[0].communication_level !== 'UNKNOWN'
+    ) {
+      throw new HttpError(404, 'Assessment not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'DRAFT',
+      motor_level: 'SUPPORT',
+      attention_level: 'GUIDED',
+      communication_level: 'UNKNOWN',
+      auto_assigned: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/assessments') {
     if (url.searchParams.has('request_id')) {
       const requestId = url.searchParams.get('request_id');
@@ -21131,6 +21188,9 @@ async function dispatchMember(request, env, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.storefront || body?.storefront_key || body?.photo || body?.file || body?.object_key) {
+      throw new HttpError(400, 'Storefront, photos, and files stay off');
+    }
     const result = await createMemberArtisanAssessment(env.DB, principal, {
       requestId: body.request_id,
       motorLevel: body.motor_level,

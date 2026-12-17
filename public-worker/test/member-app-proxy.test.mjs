@@ -1711,6 +1711,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(triage), false);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/profiles/);
+  assert.match(accommodate, /accommodate-profile-recorded-read-form/);
   assert.match(accommodate, /profile-command-read-form/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/profile/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/requests/);
@@ -7029,6 +7030,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const accommodateProfiles = await proxyPublicRequest(request('/api/app/disability-accommodation/profiles'), env);
   assert.equal(accommodateProfiles.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles?request_id=http-acc-prf-000000001'), env)).status, 404);
+  const accommodateProfileRecord = await proxyPublicRequest(
+    request('/api/app/disability-accommodation/profiles/recorded?request_id=aprf-art-http1'),
+    env
+  );
+  assert.equal(accommodateProfileRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/profiles/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=aprf-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/profiles/recorded?request_id=aprf-art-http1&foo=1'), env)).status, 404);
   const accommodateProfileCommand = await proxyPublicRequest(request('/api/app/disability-accommodation/profiles/command?request_id=http-acc-prf-000000001'), env);
   assert.equal(accommodateProfileCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/profiles/command');

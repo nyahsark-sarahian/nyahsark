@@ -45,6 +45,14 @@
       </label>
       <button class="button" type="submit">Save profile</button>
     </form>
+    <form id="accommodate-profile-recorded-read-form" class="panel">
+      <h2>Read a stored accessibility profile</h2>
+      <p>Owner only. Reads the stored active profile. The profile and preferences stay hidden. A diagnosis is not captured. The profile stays private.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored profile</button>
+    </form>
     <form id="profile-command-read-form" class="panel">
       <label>Recorded profile
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

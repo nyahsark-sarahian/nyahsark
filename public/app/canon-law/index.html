@@ -137,6 +137,13 @@
       </label>
       <button class="button" type="submit">Publish decision</button>
     </form>
+    <form id="jurisprudence-command-read-form" class="panel">
+      <label>Decision request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read decision command</button>
+      <p class="form-note">The decision, the slug, the tribunal, and the treatment stay hidden. This published decision is licensed. It is not a finding and is not legal advice. A later private decision does not change this command.</p>
+    </form>
     <section id="jurisprudence-list" class="panel" data-state="empty">
       <h2>Jurisprudence</h2>
       <p id="jurisprudence-list-copy" data-surface-copy>No licensed jurisprudence is listed. Private decisions stay compartmented.</p>

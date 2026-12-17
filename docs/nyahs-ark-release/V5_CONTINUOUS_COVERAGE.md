@@ -442,6 +442,7 @@
 | Canon source command read | Canon source command read | LOCAL_TESTED |
 | Canon provision command read | Canon provision command read | LOCAL_TESTED |
 | Canon search command read | Canon search command read | LOCAL_TESTED |
+| Canon licensed decision command read | Canon licensed decision command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

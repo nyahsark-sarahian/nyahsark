@@ -39397,6 +39397,27 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(canonSearchGet.payload.query_text, 'parish');
+  const vacantCanonJurisprudence = await call(env, '/api/app/canon-law/jurisprudence', {token: buyer.token});
+  assert.equal(vacantCanonJurisprudence.response.status, 200);
+  assert.equal(vacantCanonJurisprudence.payload.state, 'empty');
+  assert.equal(vacantCanonJurisprudence.payload.is_finding, false);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-can-jur-000000003',
+      public_slug: 'licensed-http',
+      tribunal_label: 'Demo Rota',
+      decision_date_label: '2020-01-15',
+      procedural_posture: 'definitive sentence summary',
+      stable_locator: 'rota-http-2020-001',
+      treatment_summary: 'Licensed summary only.',
+      access_class: 'LICENSED'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-jur-000000003').first(), null);
   const licensedHttp = await call(env, '/api/app/canon-law/jurisprudence', {
     method: 'POST',
     token: ownerToken,
@@ -39412,6 +39433,131 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(licensedHttp.response.status, 201);
+  const licensedReplay = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-can-jur-000000001',
+      public_slug: 'licensed-http',
+      tribunal_label: 'Demo Rota',
+      decision_date_label: '2020-01-15',
+      procedural_posture: 'definitive sentence summary',
+      stable_locator: 'rota-http-2020-001',
+      treatment_summary: 'Licensed summary only.',
+      access_class: 'LICENSED'
+    }
+  });
+  assert.equal(licensedReplay.response.status, 200);
+  assert.equal(licensedReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-jur-000000001').first()).n, 1);
+  const canonLicensedStored = await env.DB.prepare(
+    'SELECT action, result_json FROM canon_law_commands WHERE request_id=?'
+  ).bind('http-can-jur-000000001').first();
+  const canonLicensedPrior = JSON.parse(canonLicensedStored.result_json);
+  assert.equal(canonLicensedStored.action, 'PUBLISH_JURISPRUDENCE');
+  assert.equal(canonLicensedPrior.status, 'PUBLISHED');
+  assert.equal(canonLicensedPrior.access_class, 'LICENSED');
+  assert.equal(canonLicensedPrior.faith_scope, 'CATHOLIC');
+  assert.equal(canonLicensedPrior.jurisprudence_id, licensedHttp.payload.jurisprudence_id);
+  assert.equal(canonLicensedPrior.public_slug, 'licensed-http');
+  assert.equal(canonLicensedPrior.tribunal_label, 'Demo Rota');
+  assert.equal(canonLicensedPrior.decision_date_label, '2020-01-15');
+  assert.equal(canonLicensedPrior.procedural_posture, 'definitive sentence summary');
+  assert.equal(canonLicensedPrior.stable_locator, 'rota-http-2020-001');
+  assert.equal(canonLicensedPrior.treatment_summary, 'Licensed summary only.');
+  assert.equal(typeof canonLicensedPrior.content_hash, 'string');
+  assert.equal(canonLicensedPrior.is_finding, undefined);
+  assert.equal(canonLicensedPrior.legal_advice, undefined);
+  assert.equal(canonLicensedPrior.outcome_predicted, undefined);
+  assert.equal(canonLicensedPrior.faith_inferred, undefined);
+  assert.equal(canonLicensedPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-run-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/search/command?request_id=http-can-jur-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence?request_id=http-can-jur-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/decision?request_id=http-can-jur-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readCanonLicensedCommand = await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001', {token: ownerToken});
+  assert.equal(readCanonLicensedCommand.response.status, 200);
+  assert.equal(readCanonLicensedCommand.payload.found, true);
+  assert.equal(readCanonLicensedCommand.payload.action, 'PUBLISH_JURISPRUDENCE');
+  assert.equal(readCanonLicensedCommand.payload.status, 'PUBLISHED');
+  assert.equal(readCanonLicensedCommand.payload.access_class, 'LICENSED');
+  assert.equal(readCanonLicensedCommand.payload.is_finding, false);
+  assert.equal(readCanonLicensedCommand.payload.legal_advice, false);
+  assert.equal(readCanonLicensedCommand.payload.outcome_predicted, false);
+  assert.equal(readCanonLicensedCommand.payload.faith_inferred, false);
+  assert.equal(readCanonLicensedCommand.payload.ai_final_conclusion, false);
+  assert.equal(readCanonLicensedCommand.payload.file_uploaded, false);
+  assert.equal(readCanonLicensedCommand.payload.suitability_scored, false);
+  assert.equal(readCanonLicensedCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readCanonLicensedCommand.payload.legal_guarantee, false);
+  assert.equal(readCanonLicensedCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readCanonLicensedCommand.payload.eligibility_implied, false);
+  assert.equal(readCanonLicensedCommand.payload.confession_content, false);
+  assert.equal(readCanonLicensedCommand.payload.autonomous, false);
+  assert.equal(readCanonLicensedCommand.payload.autonomous_theology, false);
+  assert.equal(readCanonLicensedCommand.payload.teaching_authority, false);
+  assert.equal(readCanonLicensedCommand.payload.canonical_outcome, false);
+  assert.equal(readCanonLicensedCommand.payload.live_email, false);
+  assert.equal(readCanonLicensedCommand.payload.live_email_sent, false);
+  assert.equal(readCanonLicensedCommand.payload.email_sent, false);
+  assert.equal(readCanonLicensedCommand.payload.internal_notes_exposed, false);
+  assert.equal(readCanonLicensedCommand.payload.public, false);
+  assert.equal(readCanonLicensedCommand.payload.photo_attached, false);
+  assert.equal(readCanonLicensedCommand.payload.payment_executed, false);
+  assert.equal(readCanonLicensedCommand.payload.live_payment, false);
+  assert.equal(readCanonLicensedCommand.payload.catalog_published, false);
+  assert.equal(readCanonLicensedCommand.payload.theology_decided, false);
+  assert.equal(readCanonLicensedCommand.payload.mark_paid, false);
+  assert.equal(readCanonLicensedCommand.payload.emergency_dispatch, false);
+  assert.equal(readCanonLicensedCommand.payload.identity_verified, false);
+  assert.equal(readCanonLicensedCommand.payload.kyc_live, false);
+  assert.equal(readCanonLicensedCommand.payload.payments_enabled, false);
+  assert.equal(readCanonLicensedCommand.payload.live_storage, false);
+  assert.equal(readCanonLicensedCommand.payload.money_moved, false);
+  assert.equal(readCanonLicensedCommand.payload.can_publish, false);
+  assert.equal(readCanonLicensedCommand.payload.binding_determination, false);
+  assert.equal(readCanonLicensedCommand.payload.jurisprudence_id, undefined);
+  assert.equal(readCanonLicensedCommand.payload.public_slug, undefined);
+  assert.equal(readCanonLicensedCommand.payload.tribunal_label, undefined);
+  assert.equal(readCanonLicensedCommand.payload.decision_date_label, undefined);
+  assert.equal(readCanonLicensedCommand.payload.procedural_posture, undefined);
+  assert.equal(readCanonLicensedCommand.payload.stable_locator, undefined);
+  assert.equal(readCanonLicensedCommand.payload.treatment_summary, undefined);
+  assert.equal(readCanonLicensedCommand.payload.content_hash, undefined);
+  assert.equal(readCanonLicensedCommand.payload.legal_copy, undefined);
+  assert.equal(readCanonLicensedCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenCanonLicensed = JSON.stringify(readCanonLicensedCommand.payload);
+  assert.equal(hiddenCanonLicensed.includes(canonLicensedPrior.jurisprudence_id), false);
+  assert.equal(hiddenCanonLicensed.includes(canonLicensedPrior.content_hash), false);
+  assert.equal(hiddenCanonLicensed.includes('licensed-http'), false);
+  assert.equal(hiddenCanonLicensed.includes('Demo Rota'), false);
+  assert.equal(hiddenCanonLicensed.includes('2020-01-15'), false);
+  assert.equal(hiddenCanonLicensed.includes('definitive sentence'), false);
+  assert.equal(hiddenCanonLicensed.includes('rota-http-2020-001'), false);
+  assert.equal(hiddenCanonLicensed.includes('Licensed summary'), false);
+  assert.equal(hiddenCanonLicensed.includes('COMPARTMENTED'), false);
+  assert.equal(hiddenCanonLicensed.includes('PRIVATE'), false);
+  assert.equal(hiddenCanonLicensed.includes('SEARCH_CORPUS'), false);
+  assert.equal(hiddenCanonLicensed.includes('RECORDED'), false);
+  assert.equal(hiddenCanonLicensed.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenCanonLicensed.includes('does not constitute legal advice'), false);
+  assert.equal(readCanonLicensedCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readCanonLicensedCommand.payload.is_finding === true, false);
+  const canonLicensedAfterReplay = await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(canonLicensedAfterReplay.payload), JSON.stringify(readCanonLicensedCommand.payload));
   const canonSearchAfterJurisprudence = await call(env, '/api/app/canon-law/search/command?request_id=http-can-run-000000001', {token: ownerToken});
   assert.equal(canonSearchAfterJurisprudence.response.status, 200);
   assert.equal(canonSearchAfterJurisprudence.payload.action, 'SEARCH_CORPUS');
@@ -39439,6 +39585,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(privateHttp.response.status, 201);
   assert.equal(privateHttp.payload.status, 'COMPARTMENTED');
+  assert.equal((await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000002', {token: ownerToken})).response.status, 404);
+  const canonLicensedAfterPrivate = await call(env, '/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001', {token: ownerToken});
+  assert.equal(canonLicensedAfterPrivate.response.status, 200);
+  assert.equal(canonLicensedAfterPrivate.payload.action, 'PUBLISH_JURISPRUDENCE');
+  assert.equal(canonLicensedAfterPrivate.payload.status, 'PUBLISHED');
+  assert.equal(canonLicensedAfterPrivate.payload.access_class, 'LICENSED');
+  assert.equal(canonLicensedAfterPrivate.payload.is_finding, false);
+  assert.equal(canonLicensedAfterPrivate.payload.legal_advice, false);
+  assert.equal(JSON.stringify(canonLicensedAfterPrivate.payload).includes('COMPARTMENTED'), false);
+  assert.equal(JSON.stringify(canonLicensedAfterPrivate.payload).includes('PRIVATE'), false);
+  assert.equal(JSON.stringify(canonLicensedAfterPrivate.payload).includes('private-http'), false);
+  assert.equal(JSON.stringify(canonLicensedAfterPrivate.payload).includes('Local tribunal'), false);
+  assert.equal(JSON.stringify(canonLicensedAfterPrivate.payload).includes('Compartmented private'), false);
   assert.equal((await call(
     env,
     `/api/app/canon-law/decision?jurisprudence_id=${privateHttp.payload.jurisprudence_id}`,

@@ -234,6 +234,27 @@ document.getElementById('search-form')?.addEventListener('submit', async (event)
   }, 'search-result', 'Recording search…', 'The search could not be recorded.', showSearch, 'search_run_id');
 });
 
+document.getElementById('jurisprudence-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const decisionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/jurisprudence/command?request_id=${encodeURIComponent(decisionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('jurisprudence-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Decision command read. The treatment stays hidden. This published decision is licensed. This is not a finding and is not legal advice. A later private decision does not change this command.'
+        : (payload?.error || 'The decision command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('jurisprudence-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

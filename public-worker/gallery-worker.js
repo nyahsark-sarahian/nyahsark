@@ -1243,6 +1243,7 @@ function publicRoute(pathname, method) {
       '/api/app/canon-law/search/command': ['GET'],
       '/api/app/canon-law/search-run': ['GET'],
       '/api/app/canon-law/jurisprudence': ['GET', 'POST'],
+      '/api/app/canon-law/jurisprudence/command': ['GET'],
       '/api/app/canon-law/decision': ['GET'],
       '/api/app/canon-law/matters': ['GET', 'POST'],
       '/api/app/canon-law/matter': ['GET'],
@@ -2547,6 +2548,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/canon-law/jurisprudence/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/canon-law/search/command') {

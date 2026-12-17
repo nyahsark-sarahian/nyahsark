@@ -3356,6 +3356,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedParish.region && listedParish?.region && listedParish.region !== selectedParish.region) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (selectedParish.country_code && listedParish?.country_code && listedParish.country_code !== selectedParish.country_code) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         selectedSavedParish = rejectCharged(await client.getSavedParish(selectedParish.parish_id));
         if (selectedSavedParish.grants_staff_access || selectedSavedParish.canonical_registration) {
           throw new Error('Offertory app refused a canonical registration claim.');
@@ -3376,6 +3379,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         if (selectedParish.region && selectedSavedParish?.region && selectedSavedParish.region !== selectedParish.region) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
+        if (selectedParish.country_code && selectedSavedParish?.country_code && selectedSavedParish.country_code !== selectedParish.country_code) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
         route = 'saved-parish';

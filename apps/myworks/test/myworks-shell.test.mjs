@@ -6662,6 +6662,144 @@ test('MyWorks on-behalf reload keeps the request when the content hash is omitte
   assert.match(done.status, /Submitted on behalf of another person/i);
 });
 
+test('MyWorks on-behalf reload refuses a different content version', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          content_version: 1,
+          status: 'SUBMITTED',
+          for_self: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {items: [], dispatch: false, live_email: false, routing: 'HUMAN'};
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          content_version: 0,
+          status: 'SUBMITTED',
+          for_self: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const saved = shell.submitOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks on-behalf reload refuses a content version marked zero', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          content_version: 0,
+          status: 'SUBMITTED',
+          for_self: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {items: [], dispatch: false, live_email: false, routing: 'HUMAN'};
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          content_version: 1,
+          status: 'SUBMITTED',
+          for_self: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const saved = shell.submitOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks on-behalf reload keeps the request when the content version is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          content_version: 1,
+          status: 'SUBMITTED',
+          for_self: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {items: [], dispatch: false, live_email: false, routing: 'HUMAN'};
+      },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          status: 'SUBMITTED',
+          for_self: false,
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  shell.setNotes('A visit after Mass.');
+  const done = await shell.submitOnBehalf();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Submitted on behalf of another person/i);
+});
+
 test('MyWorks request cancel refuses a different request', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

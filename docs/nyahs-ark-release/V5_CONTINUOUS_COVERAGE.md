@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family media read | Family media read | LOCAL_TESTED |
 | Family archive record read | Family archive record read | LOCAL_TESTED |
 | Family occasion notice read | Family occasion notice read | LOCAL_TESTED |
 | Family ballot vote read | Family ballot vote read | LOCAL_TESTED |

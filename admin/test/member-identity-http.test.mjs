@@ -762,6 +762,198 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family media is read after the media POST', async () => {
+  const {env} = await fixture();
+  const mediaTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_media`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'med-boot-00001', handle: 'med-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'med-login-0001', handle: 'med-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'med-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'med-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const body = {
+    request_id: 'med-fam-http01',
+    family_id: familyId,
+    media_kind: 'PHOTO',
+    title: 'Sandbox photo',
+    note: 'Sandbox note'
+  };
+  const hebrew = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'med-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await mediaTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'med-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await mediaTotal(), 0);
+  const photo = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'med-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await mediaTotal(), 0);
+  const objectKey = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'med-obj-000001', object_key: 'media/shot.png'}
+  });
+  assert.equal(objectKey.response.status, 400);
+  assert.equal(await mediaTotal(), 0);
+  const storage = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'med-stor-00001', live_storage: true}
+  });
+  assert.equal(storage.response.status, 400);
+  assert.equal(await mediaTotal(), 0);
+  const missing = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'med-miss-00001', family_id: 'med-fam-miss01'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await mediaTotal(), 0);
+  const created = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await mediaTotal(), 1);
+  const replay = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await mediaTotal(), 1);
+  const changedTitle = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed photo'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await mediaTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'med-buyer-0001', handle: 'med-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'med-blogin-001', handle: 'med-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'med-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/media', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'med-buyer-0002',
+      family_id: familyId,
+      media_kind: 'PHOTO',
+      title: 'Sandbox photo',
+      note: 'Sandbox note'
+    }
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await mediaTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/media/recorded?request_id=med-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/media/recorded?request_id=med-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/media/recorded?request_id=med-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/media/recorded?request_id=med-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/media/recorded?request_id=med-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.media_kind, 'PHOTO');
+  assert.equal(read.payload.listing_status, 'NONE');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.live_storage, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'med-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT media_kind, listing_status, title, note, object_key, youtube_video_id, uploaded_by_subject
+     FROM family_media`
+  ).first();
+  assert.equal(stored.media_kind, 'PHOTO');
+  assert.equal(stored.listing_status, 'NONE');
+  assert.equal(stored.object_key, null);
+  assert.equal(stored.youtube_video_id, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes(stored.note), false);
+  assert.equal(text.includes(stored.uploaded_by_subject), false);
+  assert.equal(text.includes('fam-media-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/media?request_id=med-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.media_kind, 'PHOTO');
+  assert.equal(commandStill.payload.listing_status, 'NONE');
+  assert.equal(commandStill.payload.status, 'ACTIVE');
+  assert.equal(commandStill.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.note), false);
+});
+
 test('recorded family archive record is read after the archive POST', async () => {
   const {env} = await fixture();
   const recordTotal = async () => Number((await env.DB.prepare(

@@ -1380,6 +1380,7 @@ function publicRoute(pathname, method) {
       '/api/app/facilities-management/reports/command': ['GET'],
       '/api/app/facilities-management/report': ['GET'],
       '/api/app/facilities-management/work-orders': ['GET', 'POST'],
+      '/api/app/facilities-management/work-orders/command': ['GET'],
       '/api/app/facilities-management/work-order': ['GET'],
       '/api/app/facilities-management/transitions': ['GET', 'POST'],
       '/api/app/facilities-management/transition': ['GET'],
@@ -2594,6 +2595,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/facilities-management/work-orders/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/facilities-management/reports/command') {

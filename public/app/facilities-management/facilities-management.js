@@ -149,6 +149,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   'report_id');
 });
 
+document.getElementById('work-order-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const workOrderRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/work-orders/command?request_id=${encodeURIComponent(workOrderRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('work-order-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Work order command read. The parts label stays hidden. The submitted report command stays submitted.'
+        : (payload?.error || 'The work order command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-order-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1794,6 +1794,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(adorationPages), false);
   assert.match(facilitiesPages, /report-command-read-form/);
+  assert.match(facilitiesPages, /work-order-command-read-form/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/reports/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/report/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/work-orders/);
@@ -7824,6 +7825,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?schedule_id=ado-sch-schedule-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedule?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules?foo=1', {method: 'POST'}), env)).status, 404);
+  const facilitiesWorkOrderCommand = await proxyPublicRequest(request('/api/app/facilities-management/work-orders/command?request_id=http-fac-wo-000000001'), env);
+  assert.equal(facilitiesWorkOrderCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/work-orders/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fac-wo-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/work-orders/command?request_id=http-fac-wo-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/work-orders/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/work-orders?request_id=http-fac-wo-000000001'), env)).status, 404);
   const facilitiesReportCommand = await proxyPublicRequest(request('/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001'), env);
   assert.equal(facilitiesReportCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/reports/command');

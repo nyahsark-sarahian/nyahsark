@@ -489,6 +489,7 @@
 | Adoration substitute command read | Adoration substitute command read | LOCAL_TESTED |
 | Adoration acceptance command read | Adoration acceptance command read | LOCAL_TESTED |
 | Facilities report command read | Facilities report command read | LOCAL_TESTED |
+| Facilities work order command read | Facilities work order command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

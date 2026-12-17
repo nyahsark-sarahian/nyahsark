@@ -1870,6 +1870,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-rights/permission',
   '/api/app/archive-rights/messages',
   '/api/app/archive-rights/messages/command',
+  '/api/app/archive-rights/messages/recorded',
   '/api/app/archive-rights/message',
   '/api/app/archive-rights/decide',
   '/api/app/archive-rights/decide/command',
@@ -2668,6 +2669,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-rights/review/command',
   '/api/app/archive-rights/permissions/command',
   '/api/app/archive-rights/messages/command',
+  '/api/app/archive-rights/messages/recorded',
   '/api/app/archive-rights/decide/command',
   '/api/app/archive-rights/licenses/command',
   '/api/app/archive-rights/terms/command',
@@ -35892,6 +35894,62 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/messages/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const message = await env.DB.prepare(
+      `SELECT m.status, m.faith_scope, m.id, m.request_id_ref
+       FROM archive_rights_commands c
+       JOIN archive_rights_request_messages m
+         ON m.id = json_extract(c.result_json, '$.message_id')
+        AND m.request_id_ref = json_extract(c.result_json, '$.permission_request_id')
+       WHERE c.request_id=? AND c.action='ADD_REQUEST_MESSAGE'`
+    ).bind(requestId).first();
+    if (!message || message.status !== 'RECORDED' || message.faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Archive rights message not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'RECORDED',
+      faith_scope: 'CATHOLIC',
+      legal_ownership_claimed: false,
+      legal_guarantee: false,
+      eligibility_implied: false,
+      confession_content: false,
+      autonomous: false,
+      binding_determination: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false,
+      money_moved: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/messages/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

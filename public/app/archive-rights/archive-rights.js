@@ -336,6 +336,27 @@ document.getElementById('permission-form')?.addEventListener('submit', async (ev
   }, 'permission-result', 'Opening request…', 'The permission request could not be opened.', loadArchiveRights, showPermission, 'permission_request_id');
 });
 
+document.getElementById('message-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const messageRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/messages/recorded?request_id=${encodeURIComponent(messageRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('permission-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored archive rights message read. The message, permission, author, and summary stay hidden. Legal ownership is not claimed.'
+        : (payload?.error || 'The stored archive rights message could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('message-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

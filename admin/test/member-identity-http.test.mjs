@@ -762,6 +762,212 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded archive rights message is read after the message POST', async () => {
+  const {env} = await fixture();
+  const messageTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM archive_rights_request_messages`
+  ).first())?.n || 0);
+  const hash = 'c'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO archive_rights_works(
+      id, public_slug, title, work_type, creator_label, status, faith_scope, content_hash
+    ) VALUES(?, 'sandbox-work', 'Sandbox title', 'Sandbox type', 'Sandbox creator', 'REGISTERED', 'CATHOLIC', ?)`
+  ).bind('rgt-wrk-000001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO archive_rights_permission_requests(
+      id, work_id, requester_subject, intended_use_summary, territory_label, term_label,
+      media_label, audience_label, status, faith_scope, content_hash
+    ) VALUES(?, 'rgt-wrk-000001', 'rgt-subject-01', 'Sandbox use', 'Sandbox place', 'Sandbox term', 'Sandbox media', 'Sandbox audience', 'SUBMITTED', 'CATHOLIC', ?)`
+  ).bind('rgt-prm-000001', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rgt-msg-boot-0001', handle: 'rgt-msg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rgt-msg-login-001', handle: 'rgt-msg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-hebrew-01',
+      permission_request_id: 'rgt-prm-000001',
+      message_summary: 'Sandbox summary',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await messageTotal(), 0);
+  const yiddish = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-yid-00001',
+      permission_request_id: 'rgt-prm-000001',
+      message_summary: 'Sandbox summary',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await messageTotal(), 0);
+  const photo = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-photo-001',
+      permission_request_id: 'rgt-prm-000001',
+      message_summary: 'Sandbox summary',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await messageTotal(), 0);
+  const missing = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-absent-01',
+      permission_request_id: 'rgt-prm-absent1',
+      message_summary: 'Sandbox summary'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await messageTotal(), 0);
+  const created = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-http-0001',
+      permission_request_id: 'rgt-prm-000001',
+      message_summary: 'Sandbox summary'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await messageTotal(), 1);
+  const replay = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-http-0001',
+      permission_request_id: 'rgt-prm-000001',
+      message_summary: 'Sandbox summary'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await messageTotal(), 1);
+  const changedSummary = await call(env, '/api/app/archive-rights/messages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-http-0001',
+      permission_request_id: 'rgt-prm-000001',
+      message_summary: 'Changed summary'
+    }
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await messageTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rgt-msg-buyer-001',
+      handle: 'rgt-msg-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rgt-msg-blogin-01', handle: 'rgt-msg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rgt-msg-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/archive-rights/messages/recorded?request_id=rgt-msg-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/archive-rights/messages/recorded?request_id=rgt-msg-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/archive-rights/messages/recorded?request_id=rgt-msg-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/archive-rights/messages/recorded?request_id=rgt-msg-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/archive-rights/messages/recorded?request_id=rgt-msg-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.legal_ownership_claimed, false);
+  assert.equal(read.payload.legal_guarantee, false);
+  assert.equal(read.payload.binding_determination, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.money_moved, false);
+  assert.equal(read.payload.request_id, 'rgt-msg-http-0001');
+  assert.equal(read.payload.message_id, undefined);
+  assert.equal(read.payload.permission_request_id, undefined);
+  assert.equal(read.payload.message_summary, undefined);
+  assert.equal(read.payload.author_subject, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox summary'), false);
+  assert.equal(text.includes('Sandbox title'), false);
+  assert.equal(text.includes('Sandbox use'), false);
+  assert.equal(text.includes('rgt-prm-'), false);
+  assert.equal(text.includes('rgt-wrk-'), false);
+  assert.equal(text.includes('rgt-subject-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/archive-rights/messages/command?request_id=rgt-msg-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'ADD_REQUEST_MESSAGE');
+  assert.equal(commandStill.payload.status, 'RECORDED');
+  assert.equal(commandStill.payload.legal_ownership_claimed, false);
+  const stored = await env.DB.prepare(
+    `SELECT status, message_summary, faith_scope FROM archive_rights_request_messages WHERE request_id_ref=?`
+  ).bind('rgt-prm-000001').first();
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(stored.message_summary, 'Sandbox summary');
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  const storedRequest = await env.DB.prepare(
+    `SELECT status FROM archive_rights_permission_requests WHERE id=?`
+  ).bind('rgt-prm-000001').first();
+  assert.equal(storedRequest.status, 'NEGOTIATION');
+});
+
 test('recorded clergy time offer is read after the offer POST', async () => {
   const {env} = await fixture();
   const offerTotal = async () => Number((await env.DB.prepare(

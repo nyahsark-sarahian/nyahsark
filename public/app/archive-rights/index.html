@@ -191,6 +191,14 @@
       </label>
       <button class="button" type="submit">Record message</button>
     </form>
+    <form id="message-recorded-read-form" class="panel">
+      <h2>Read a stored archive rights message</h2>
+      <p>Owner only. Reads the stored Catholic archive rights message for a sandbox request. The message, the permission, the author, and the summary stay hidden. Legal ownership is not claimed. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored message</button>
+    </form>
     <form id="message-command-read-form" class="panel">
       <label>Message request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

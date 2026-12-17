@@ -364,6 +364,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/evangelization/resources/command',
   '/api/app/facilities-management/meter',
   '/api/app/facilities-management/meters/command',
+  '/api/app/facilities-management/meters/recorded',
   '/api/app/facilities-management/reading',
   '/api/app/facilities-management/readings/command',
   '/api/app/facilities-management/report',

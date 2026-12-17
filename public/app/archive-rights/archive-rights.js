@@ -398,6 +398,27 @@ document.getElementById('decide-form')?.addEventListener('submit', async (event)
   }, 'permission-result', 'Recording decision…', 'The request could not be decided.', loadArchiveRights, showPermission, 'permission_request_id');
 });
 
+document.getElementById('license-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const licenseRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/licenses/command?request_id=${encodeURIComponent(licenseRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('license-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'License command read. The title and the party stay hidden. The granted decision command stays granted.'
+        : (payload?.error || 'The license command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('license-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

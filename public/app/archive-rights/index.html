@@ -233,6 +233,13 @@
       </label>
       <button class="button" type="submit">Register license</button>
     </form>
+    <form id="license-command-read-form" class="panel">
+      <label>License request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read license command</button>
+      <p class="form-note">The title and the party stay hidden. This active license is not the granted decision. The granted decision command stays granted.</p>
+    </form>
     <section id="license-list" class="panel" data-state="empty">
       <h2>Licenses</h2>
       <p id="license-list-copy" data-surface-copy>No licenses are listed. Use checks never provide a legal guarantee.</p>

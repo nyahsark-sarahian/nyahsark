@@ -3569,6 +3569,143 @@ test('Parish assistance completion refuses a status that is not completed', asyn
   assert.equal(reads, 0);
 });
 
+test('Parish assistance appointment list refuses a different state', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: 1900000000,
+          ends_at: 1900003600,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'OPEN',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          appointments: [{
+            appointment_id: 'apt-aaaaaaaa',
+            assignment_id: 'asg-aaaaaaaa',
+            starts_at: 1900000000,
+            ends_at: 1900003600,
+            timezone: 'America/New_York',
+            contact_mode: 'IN_PERSON',
+            state: 'CONFIRMED'
+          }]
+        };
+      },
+      async getAppointment() {
+        reads += 1;
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: 1900000000,
+          ends_at: 1900003600,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      }
+    }
+  });
+  const proposed = shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await proposed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance appointment list keeps the proposal when the state is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async proposeAppointment() {
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: 1900000000,
+          ends_at: 1900003600,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'OPEN',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: [],
+          appointments: [{
+            appointment_id: 'apt-aaaaaaaa',
+            assignment_id: 'asg-aaaaaaaa',
+            starts_at: 1900000000,
+            ends_at: 1900003600,
+            timezone: 'America/New_York',
+            contact_mode: 'IN_PERSON'
+          }]
+        };
+      },
+      async getAppointment() {
+        reads += 1;
+        return {
+          appointment_id: 'apt-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          assignment_id: 'asg-aaaaaaaa',
+          state: 'PROPOSED',
+          faith_scope: 'CATHOLIC',
+          timezone: 'America/New_York',
+          contact_mode: 'IN_PERSON',
+          starts_at: 1900000000,
+          ends_at: 1900003600,
+          live_email: false,
+          aid_promised: false,
+          emergency: false
+        };
+      }
+    }
+  });
+  const done = await shell.proposeAppointment('req-aaaaaaaa', 'asg-aaaaaaaa', 'IN_PERSON');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Appointment proposed/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance appointment list refuses a different contact mode', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

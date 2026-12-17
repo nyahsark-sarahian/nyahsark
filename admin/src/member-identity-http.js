@@ -1152,6 +1152,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/controls/quote/command',
   '/api/app/cart/controls/event',
   '/api/app/cart/controls/event/command',
+  '/api/app/cart/controls/event/recorded',
   '/api/app/cart/controls/recovery',
   '/api/app/cart/controls/recovery/command',
   '/api/app/cart/controls/reconcile',
@@ -2362,6 +2363,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/controls/reserve/command',
   '/api/app/cart/controls/quote/command',
   '/api/app/cart/controls/event/command',
+  '/api/app/cart/controls/event/recorded',
   '/api/app/cart/controls/recovery/command',
   '/api/app/cart/controls/reconcile/command',
   '/api/app/cart/retention',
@@ -16169,6 +16171,60 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/event/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT e.kind, e.storefront_key, e.live_payment_executed, e.live_carrier_tracking, e.tracking_invented
+       FROM commerce_cart_control_events e
+       JOIN commerce_cart_control_commands c
+         ON c.action='PROVIDER_EVENT'
+        AND json_extract(c.result_json, '$.event_id')=e.id
+       WHERE c.request_id=?
+         AND e.storefront_key='CATHOLIC_CHRISTIAN'
+         AND e.live_payment_executed=0
+         AND e.live_carrier_tracking=0
+         AND e.tracking_invented=0`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    const row = rows[0];
+    if (rows.length !== 1 || row.kind !== 'TIMEOUT' || row.storefront_key !== 'CATHOLIC_CHRISTIAN') {
+      throw new HttpError(404, 'Event command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      kind: 'TIMEOUT',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      live_payment_executed: false,
+      live_carrier_tracking: false,
+      tracking_invented: false,
+      hebrew_goods_invented: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/event/command') {
     const requestId = url.searchParams.get('request_id');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
@@ -16235,6 +16291,9 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/event') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.photo != null || body?.file != null || body?.object_key != null) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
     const result = await recordMemberCartControlEvent(env.DB, principal, {
       requestId: body.request_id,
       reservationId: body.reservation_id,

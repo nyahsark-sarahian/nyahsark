@@ -165,6 +165,14 @@
       <label>Provider event key <input name="provider_event_key" maxlength="80" required></label>
       <button class="button light" type="submit">Record provider event</button>
     </form>
+    <form id="control-event-recorded-read-form" class="panel">
+      <h2>Read a stored provider event</h2>
+      <p>Owner only. Reads the stored Catholic cart-control timeout for a sandbox request. The reservation and the provider key stay hidden. This does not take a payment or call a carrier.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored event</button>
+    </form>
     <form id="control-event-command-read-form" class="panel">
       <h2>Read a provider event command</h2>
       <p>Owner only. Reads a sandbox provider event that was already recorded. The reservation and the provider key stay hidden. No carrier is called and no payment is taken.</p>

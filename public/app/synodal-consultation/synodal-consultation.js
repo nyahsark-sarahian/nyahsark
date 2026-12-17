@@ -173,6 +173,27 @@ document.getElementById('consultation-form')?.addEventListener('submit', async (
   }, 'consultation-result', 'Opening consultation…', 'The consultation could not be opened.', showConsultation, 'consultation_id');
 });
 
+document.getElementById('grant-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const grantRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/grants/command?request_id=${encodeURIComponent(grantRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('consultation-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Grant command read. The participant stays hidden. Faith is not inferred. The open consultation command stays open.'
+        : (payload?.error || 'The grant command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('grant-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

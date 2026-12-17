@@ -79,6 +79,13 @@
       </label>
       <button class="button" type="submit">Record grant</button>
     </form>
+    <form id="grant-command-read-form" class="panel">
+      <label>Grant request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read grant command</button>
+      <p class="form-note">The grant, the consultation, and the participant stay hidden. This active grant is not the open consultation. Faith is not inferred. The open consultation command stays open.</p>
+    </form>
     <form id="response-form" class="panel" hidden>
       <h2>Submit a response</h2>
       <p>Owner-only sandbox. Duplicate retry is safe. Faith is never inferred.</p>

@@ -432,6 +432,7 @@
 | Appointment stage command read | Appointment stage command read | LOCAL_TESTED |
 | Appointment transition command read | Appointment transition command read | LOCAL_TESTED |
 | Synodal consultation command read | Synodal consultation command read | LOCAL_TESTED |
+| Synodal grant command read | Synodal grant command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

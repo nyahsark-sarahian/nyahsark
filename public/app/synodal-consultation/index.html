@@ -122,6 +122,13 @@
       </label>
       <button class="button" type="submit">Withdraw response</button>
     </form>
+    <form id="withdraw-command-read-form" class="panel">
+      <label>Withdrawal request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read withdrawal command</button>
+      <p class="form-note">The response stays hidden. This withdrawal is not the submitted response. Faith is not inferred. The submitted response command stays submitted.</p>
+    </form>
     <section id="response-result" class="panel" data-state="empty">
       <h2>Response</h2>
       <p id="response-result-copy" data-surface-copy>No response is open.</p>

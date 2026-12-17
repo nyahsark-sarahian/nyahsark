@@ -1627,6 +1627,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /consultation-command-read-form/);
   assert.match(synodPages, /grant-command-read-form/);
   assert.match(synodPages, /response-command-read-form/);
+  assert.match(synodPages, /withdraw-command-read-form/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultation/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/responses/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/materials/);
@@ -6979,6 +6980,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(synodResponseRow.status, 200);
   assert.equal(new URL(observed.url).search, '?response_id=syn-rsp-response-000001');
+  const synodWithdrawCommand = await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw/command?request_id=http-syn-wdr-000000001'), env);
+  assert.equal(synodWithdrawCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/withdraw/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-syn-wdr-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw/command?request_id=http-syn-wdr-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw?request_id=http-syn-wdr-000000001'), env)).status, 404);
   const synodMaterialRow = await proxyPublicRequest(
     request('/api/app/synodal-consultation/material?material_id=syn-mat-material-000001'),
     env

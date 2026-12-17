@@ -237,6 +237,27 @@ document.getElementById('response-form')?.addEventListener('submit', async (even
   }, 'response-result', 'Submitting response…', 'The response could not be submitted.', showResponse, 'response_id');
 });
 
+document.getElementById('withdraw-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const withdrawalRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/withdraw/command?request_id=${encodeURIComponent(withdrawalRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('response-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Withdrawal command read. The response stays hidden. Faith is not inferred. The submitted response command stays submitted.'
+        : (payload?.error || 'The withdrawal command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('withdraw-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

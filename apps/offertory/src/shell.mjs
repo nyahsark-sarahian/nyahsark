@@ -2898,6 +2898,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.created_at != null && matched?.created_at != null && Number(matched.created_at) !== Number(created.created_at)) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (created.updated_at != null && matched?.updated_at != null && Number(matched.updated_at) !== Number(created.updated_at)) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         selectedPastoral = rejectPastoralClosed(await client.getPastoralRequest(created.request_id), {forSelf: false, category});
         if (created.request_id && selectedPastoral?.request_id && selectedPastoral.request_id !== created.request_id) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
@@ -2921,6 +2924,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (created.created_at != null && selectedPastoral?.created_at != null && Number(selectedPastoral.created_at) !== Number(created.created_at)) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (created.updated_at != null && selectedPastoral?.updated_at != null && Number(selectedPastoral.updated_at) !== Number(created.updated_at)) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         route = 'pastoral-request';

@@ -40102,6 +40102,49 @@ test('Offertory post unsubscribe keeps an announcement when the title is omitted
   assert.match(done.status, /Unsubscribed in-app/i);
 });
 
+test('Offertory post unsubscribe reload refuses a different date', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-20', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', subscribed: false, post_type: 'EVENT', title: 'Parish supper', event_date: '2026-12-21', live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory post unsubscribe keeps an event when the date is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, post_type: 'EVENT', title: 'Parish supper', live_email: false, charged: false};
+      },
+      async getPost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: false, post_type: 'EVENT', title: 'Parish supper', live_email: false, charged: false};
+      }
+    }
+  });
+  const done = await shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+});
+
 test('Offertory post unsubscribe refuses a subscription that stayed on', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

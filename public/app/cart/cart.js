@@ -768,6 +768,27 @@ document.getElementById('control-reconcile-command-read-form')?.addEventListener
   }
 });
 
+document.getElementById('cart-quantity-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cart/lines/quantity/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('line-detail'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Cart quantity command read. The line and the title stay hidden. No payment was taken.'
+        : (payload?.error || 'The quantity change could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 controlReconcileForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = controlReconcileForm.querySelector('button[type="submit"]');

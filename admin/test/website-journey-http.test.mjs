@@ -255,6 +255,21 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   const catalogItem = await call(env, `/api/app/catalog/item?membership_id=${membershipId}`, {token: buyer.token});
   assert.equal(catalogItem.response.status, 200);
   assert.equal(catalogItem.payload.hebrew_inventory, false);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-cart-qty-maker-01', line_id: added.payload.line_id, quantity: 2}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-cart-qty-hebr-001',
+      line_id: added.payload.line_id,
+      quantity: 2,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  })).response.status, 403);
   const quantity = await call(env, '/api/app/cart/lines/quantity', {
     method: 'POST',
     token: buyer.token,
@@ -262,6 +277,67 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(quantity.response.status, 200);
   assert.equal(quantity.payload.quantity, 2);
+  const quantityReplay = await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-qty-line-0001', line_id: added.payload.line_id, quantity: 2}
+  });
+  assert.equal(quantityReplay.response.status, 200);
+  assert.equal(quantityReplay.payload.idempotent, true);
+  const quantityChanged = await call(env, '/api/app/cart/lines/quantity', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cart-qty-line-0001', line_id: added.payload.line_id, quantity: 3}
+  });
+  assert.equal(quantityChanged.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_sandbox_cart_quantity_commands WHERE request_id='http-cart-qty-line-0001'`
+  ).first()).n, 1);
+  for (const refusedQuantity of ['http-cart-qty-maker-01', 'http-cart-qty-hebr-001']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM member_sandbox_cart_quantity_commands WHERE request_id=?'
+    ).bind(refusedQuantity).first()).n, 0);
+  }
+  const quantityCommandPath = '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001';
+  assert.equal((await call(env, quantityCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, quantityCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-add-line-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const quantityCommand = await call(env, quantityCommandPath, {token: ownerToken});
+  assert.equal(quantityCommand.response.status, 200);
+  assert.equal(quantityCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(quantityCommand.payload.found, true);
+  assert.equal(quantityCommand.payload.quantity, 2);
+  assert.equal(quantityCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(quantityCommand.payload.charged, false);
+  assert.equal(quantityCommand.payload.live_payment, false);
+  assert.equal(quantityCommand.payload.hebrew_inventory, false);
+  assert.equal(quantityCommand.payload.payment_executed, false);
+  assert.equal(quantityCommand.payload.mark_paid, false);
+  assert.equal(quantityCommand.payload.line_id, undefined);
+  assert.equal(quantityCommand.payload.title, undefined);
+  assert.equal(quantityCommand.payload.cart_id, undefined);
+  assert.equal(quantityCommand.payload.membership_id, undefined);
+  const quantityText = JSON.stringify(quantityCommand.payload);
+  const storedQuantity = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM member_sandbox_cart_quantity_commands WHERE request_id='http-cart-qty-line-0001'`
+  ).first()).result_json);
+  assert.equal(quantityText.includes(storedQuantity.line_id), false);
+  assert.equal(quantityText.includes(storedQuantity.title), false);
+  assert.equal(quantityText.includes(storedQuantity.cart_id), false);
+  assert.equal(quantityText.includes(storedQuantity.membership_id), false);
+  assert.equal(quantityText.includes('HTTP print'), false);
+  assert.equal(quantityText.includes('HEBREW_JEWISH'), false);
+  assert.equal(quantityText.includes('Yiddish'), false);
+  const quantityCommandAgain = await call(env, quantityCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(quantityCommandAgain.payload), quantityText);
   const lineDetail = await call(env, `/api/app/cart/lines?line_id=${added.payload.line_id}`, {
     token: buyer.token
   });
@@ -275,6 +351,12 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(decreased.response.status, 200);
   assert.equal(decreased.payload.quantity, 1);
+  const raisedQuantity = await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001', {token: ownerToken});
+  assert.equal(raisedQuantity.response.status, 200);
+  assert.equal(raisedQuantity.payload.quantity, 2);
+  const loweredQuantity = await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0002', {token: ownerToken});
+  assert.equal(loweredQuantity.response.status, 200);
+  assert.equal(loweredQuantity.payload.quantity, 1);
   const hebrewLine = await call(
     env,
     `/api/app/cart/lines?line_id=${added.payload.line_id}&storefront_key=HEBREW_JEWISH`,
@@ -320,6 +402,13 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(removed.response.status, 200);
   assert.equal(removed.payload.removed, true);
+  const quantityAfterRemoval = await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001', {token: ownerToken});
+  assert.equal(quantityAfterRemoval.response.status, 200);
+  assert.equal(quantityAfterRemoval.payload.quantity, 2);
+  const loweredAfterRemoval = await call(env, '/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0002', {token: ownerToken});
+  assert.equal(loweredAfterRemoval.response.status, 200);
+  assert.equal(loweredAfterRemoval.payload.quantity, 1);
+  assert.equal((await call(env, `/api/app/cart/lines?line_id=${added.payload.line_id}`, {token: buyer.token})).response.status, 404);
   const quote = await call(env, '/api/app/cart/quote', {
     method: 'POST',
     token: buyer.token,

@@ -683,6 +683,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /cart-quantity-command-read-form/);
+  assert.match(cart, /\/api\/app\/cart\/lines\/quantity\/command\?request_id=/);
+  assert.match(cart, /The line, the title, and the cart stay hidden/);
   assert.match(cart, /control-reconcile-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/reconcile\/command\?request_id=/);
   assert.match(cart, /Carts stay separate, no goods are created/);
@@ -2256,6 +2259,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(interest.status, 200);
   assert.equal(new URL(observed.url).search, '?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH');
+  const quantityCommand = await proxyPublicRequest(
+    request('/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001'),
+    env
+  );
+  assert.equal(quantityCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/lines/quantity/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cart-qty-line-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/lines/quantity/command?request_id=http-cart-qty-line-0001&foo=1'), env)).status, 404);
   const cartLine = await proxyPublicRequest(
     request('/api/app/cart/lines?line_id=sbx-line-cart-line-00000001&storefront_key=HEBREW_JEWISH'),
     env

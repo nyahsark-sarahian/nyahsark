@@ -113,6 +113,27 @@ async function loadEcumenical() {
   await loadReviews();
 }
 
+document.getElementById('ecumenical-project-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ecumenical-research/projects/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('project-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ecumenical project read. The project, topic, and traditions stay hidden. Traditions are not ranked or merged.'
+        : (payload?.error || 'The stored ecumenical project could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('project-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

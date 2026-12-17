@@ -44,6 +44,14 @@
       </label>
       <button class="button" type="submit">Open project</button>
     </form>
+    <form id="ecumenical-project-recorded-read-form" class="panel">
+      <h2>Read a stored ecumenical project</h2>
+      <p>Owner only. Reads the stored open project. The project, topic, and traditions stay hidden. Traditions are not ranked or merged.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored project</button>
+    </form>
     <form id="project-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

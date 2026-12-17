@@ -1744,6 +1744,81 @@ test('Offertory confirmation reload refuses a different net amount', async () =>
   assert.equal(reads, 1);
 });
 
+test('Offertory confirmation reload refuses a different hosted checkout flag', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: giveParishClient({
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'offertory-fund-aaaaaaaa',
+          amount_cents: 1000,
+          notice: 'In-app Offertory record only.',
+          policy_version: 'offertory-sandbox-v1',
+          idempotent: false,
+          fee_cents: 0,
+          fee_covered: false,
+          gross_cents: 1000,
+          net_cents: 1000,
+          hosted_checkout_pending: true,
+          status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'offertory-fund-aaaaaaaa',
+          amount_cents: 1000,
+          notice: 'In-app Offertory record only.',
+          policy_version: 'offertory-sandbox-v1',
+          idempotent: false,
+          fee_cents: 0,
+          fee_covered: false,
+          gross_cents: 1000,
+          net_cents: 1000,
+          hosted_checkout_pending: false,
+          status: 'RECORDED',
+          intent_status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      }
+    })
+  });
+  await shell.openParish('local-sandbox');
+  shell.setAmountText('10.00');
+  const saved = shell.submitGiveIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory confirmation reload refuses a different gift', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

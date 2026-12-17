@@ -12157,6 +12157,50 @@ test('MyWorks confirmed signup reload refuses a different accommodation note', a
   assert.equal(reads, 1);
 });
 
+test('MyWorks confirmed signup reload refuses a different content hash', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', content_hash: 'hash-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', content_hash: 'hash-bbbbbbbb', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      }
+    }
+  });
+  const done = await shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks confirmed signup reload allows an omitted content hash', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', content_hash: 'hash-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      }
+    }
+  });
+  const done = await shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Volunteer signup confirmed/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks confirmed signup reload allows an omitted accommodation note', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

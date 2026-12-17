@@ -544,6 +544,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/synodal-consultation/response',
   '/api/app/synodal-consultation/responses/command',
   '/api/app/synodal-consultation/synthesis-run',
+  '/api/app/synodal-consultation/synthesis/command',
   '/api/app/synodal-consultation/withdraw',
   '/api/app/synodal-consultation/withdraw/command',
   '/api/app/translation/issue',

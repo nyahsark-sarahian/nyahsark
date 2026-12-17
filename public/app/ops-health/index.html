@@ -83,6 +83,13 @@
       <label>Summary <input name="summary" maxlength="240" required value="Unauthorized cross-store access is refused."></label>
       <button class="button light" type="submit">Record alert</button>
     </form>
+    <form id="alert-command-read-form" class="panel">
+      <label>Alert request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read alert command</button>
+      <p class="form-note">The alert summary stays hidden. The snapshot command stays rollback-ready.</p>
+    </form>
     <form id="calibration-form" class="panel">
       <h2>Check calibration mode</h2>
       <p>Owner only. Reads whether isolated calibration is on. This does not publish a listing, take payment, or change the mode.</p>

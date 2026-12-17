@@ -112,6 +112,29 @@ if (snapshotForm) {
   });
 }
 
+const alertCommandForm = document.getElementById('alert-command-read-form');
+if (alertCommandForm) {
+  alertCommandForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = alertCommandForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const alertRequestId = alertCommandForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/alerts/command?request_id=${encodeURIComponent(alertRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('alert-detail'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Alert command read. The alert summary stays hidden. The snapshot command stays rollback-ready.'
+          : (payload?.error || 'The alert command could not be opened.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const alertForm = document.getElementById('alert-form');
 if (alertForm) {
   alertForm.addEventListener('submit', async (event) => {

@@ -50156,8 +50156,31 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
     }
   });
   assert.equal(alert.response.status, 201);
+  assert.equal(alert.payload.summary, 'Unauthorized cross-store access is refused.');
+  const alertReplay = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-alert-0000001',
+      kind: 'ISOLATION',
+      summary: 'Unauthorized cross-store access is refused.'
+    }
+  });
+  assert.equal(alertReplay.response.status, 200);
+  assert.equal(alertReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-ops-alert-buyer-01', kind: 'ISOLATION', summary: 'Buyer cannot record alerts.'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ops-alert-hebrew-1', storefront_key: 'HEBREW_JEWISH', kind: 'ISOLATION', summary: 'Hebrew alert is refused.'}
+  })).response.status, 403);
   const opened = await call(env, `/api/app/ops-health/alert?alert_id=${alert.payload.alert_id}`, {token: ownerToken});
   assert.equal(opened.response.status, 200);
+  assert.equal(opened.payload.summary, 'Unauthorized cross-store access is refused.');
   assert.equal((await call(env, '/api/app/ops-health/alert?alert_id=chalert-missing-00000001', {token: ownerToken})).response.status, 404);
 
   const smoke = await call(env, '/api/app/ops-health/rollback-smoke', {
@@ -50251,6 +50274,74 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(revokeAfterSnapshot.payload.account_subject, undefined);
   assert.equal(JSON.stringify(revokeAfterSnapshot.payload).includes('RECORD_SNAPSHOT'), false);
   assert.equal(JSON.stringify(revokeAfterSnapshot.payload).includes('account_subject'), false);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-alert-0000001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-alert-buyer-01'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-alert-hebrew-1'`
+  ).first()).n, 0);
+  const alertCommandPath = '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001';
+  assert.equal((await call(env, alertCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, alertCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-snap-00000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-smoke-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/alerts?request_id=http-ops-alert-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, `/api/app/ops-health/alert?alert_id=${alert.payload.alert_id}&request_id=http-ops-alert-0000001`, {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/alerts/command?request_id=http-ops-alert-0000001&photo=1', {token: ownerToken})).response.status, 400);
+  const alertCommand = await call(env, alertCommandPath, {token: ownerToken});
+  assert.equal(alertCommand.response.status, 200);
+  assert.equal(alertCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(alertCommand.payload.found, true);
+  assert.equal(alertCommand.payload.action, 'RECORD_ALERT');
+  assert.equal(alertCommand.payload.state, 'ready');
+  assert.equal(alertCommand.payload.kind, 'ISOLATION');
+  assert.equal(alertCommand.payload.religious_profiling, false);
+  assert.equal(alertCommand.payload.live_deploy_executed, false);
+  assert.equal(alertCommand.payload.faith_inferred, false);
+  assert.equal(alertCommand.payload.live_email_sent, false);
+  assert.equal(alertCommand.payload.payment_executed, false);
+  assert.equal(alertCommand.payload.emergency_dispatch, false);
+  assert.equal(alertCommand.payload.mark_paid, false);
+  assert.equal(alertCommand.payload.summary, undefined);
+  const alertText = JSON.stringify(alertCommand.payload);
+  const storedAlert = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id='http-ops-alert-0000001'`
+  ).first()).result_json);
+  assert.equal(storedAlert.account_subject ?? null, null);
+  assert.equal(alertText.includes(storedAlert.alert_id), false);
+  assert.equal(alertText.includes(storedAlert.summary), false);
+  assert.equal(alertText.includes('account_subject'), false);
+  assert.equal(alertText.includes('Unauthorized cross-store'), false);
+  assert.equal(alertText.includes('Buyer cannot record'), false);
+  assert.equal(alertText.includes('HEBREW'), false);
+  assert.equal(alertText.includes('Yiddish'), false);
+  assert.equal(alertText.includes('RECORD_SNAPSHOT'), false);
+  assert.equal(alertText.includes('ROLLBACK_READY'), false);
+  assert.equal(alertText.includes('APPROVE'), false);
+  const alertList = await call(env, '/api/app/ops-health/alerts', {token: ownerToken});
+  assert.equal(alertList.payload.items.some((item) => item.summary === 'Unauthorized cross-store access is refused.'), true);
+  const alertCommandAgain = await call(env, alertCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(alertCommandAgain.payload), alertText);
+  const snapshotAfterAlert = await call(env, snapshotCommandPath, {token: ownerToken});
+  assert.equal(snapshotAfterAlert.payload.action, 'RECORD_SNAPSHOT');
+  assert.equal(snapshotAfterAlert.payload.state, 'ready');
+  assert.equal(snapshotAfterAlert.payload.status, 'ROLLBACK_READY');
+  assert.equal(snapshotAfterAlert.payload.recorded, true);
+  assert.equal(snapshotAfterAlert.payload.dual_entry_retained, true);
+  assert.equal(snapshotAfterAlert.payload.catholic_only_root, false);
+  assert.equal(snapshotAfterAlert.payload.summary, undefined);
+  assert.equal(JSON.stringify(snapshotAfterAlert.payload).includes('without religious profiling'), false);
+  assert.equal(JSON.stringify(snapshotAfterAlert.payload).includes('RECORD_ALERT'), false);
   assert.equal((await call(env, '/api/app/privacy/preferences?foo=1', {
     method: 'POST',
     token: buyer.token,

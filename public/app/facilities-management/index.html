@@ -41,6 +41,14 @@
       <label>Urgency <input name="urgency_label" type="text" required minlength="1" maxlength="80" value="High"></label>
       <button class="button" type="submit">Submit report</button>
     </form>
+    <form id="facilities-report-recorded-read-form" class="panel">
+      <h2>Read a stored maintenance report</h2>
+      <p>Owner only. Reads the stored submitted report. Human triage stays required. The report, site, and description stay hidden. No responder is dispatched.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored report</button>
+    </form>
     <form id="report-command-read-form" class="panel">
       <label>Report request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

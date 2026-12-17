@@ -762,6 +762,256 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded maintenance report is read after the report POST', async () => {
+  const {env} = await fixture();
+  const reportTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM facilities_maintenance_reports`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'frep-boot-0001', handle: 'frep-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'frep-login-001', handle: 'frep-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-heb-00001',
+      public_slug: 'sandbox-facility',
+      site_label: 'Sandbox site',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: 'Sandbox description',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reportTotal(), 0);
+  const yiddish = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-yid-00001',
+      public_slug: 'sandbox-facility',
+      site_label: 'Sandbox site',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: 'Sandbox description',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reportTotal(), 0);
+  const photo = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-photo-001',
+      public_slug: 'sandbox-facility',
+      site_label: 'Sandbox site',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: 'Sandbox description',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const autonomous = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-aut-00001',
+      public_slug: 'sandbox-facility',
+      site_label: 'Sandbox site',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: 'Sandbox description',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice',
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const slug = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-slg-00001',
+      public_slug: 'Bad-Slug',
+      site_label: 'Sandbox site',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: 'Sandbox description',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice'
+    }
+  });
+  assert.equal(slug.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const blankSite = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-sit-00001',
+      public_slug: 'sandbox-facility',
+      site_label: '',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: 'Sandbox description',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice'
+    }
+  });
+  assert.equal(blankSite.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const blankDescription = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'frep-dsc-00001',
+      public_slug: 'sandbox-facility',
+      site_label: 'Sandbox site',
+      asset_label: 'Sandbox asset',
+      category_label: 'Sandbox category',
+      description_text: '',
+      urgency_label: 'Sandbox urgency',
+      safety_notice: 'Sandbox notice'
+    }
+  });
+  assert.equal(blankDescription.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const body = {
+    request_id: 'frep-art-http1',
+    public_slug: 'sandbox-facility',
+    site_label: 'Sandbox site',
+    asset_label: 'Sandbox asset',
+    category_label: 'Sandbox category',
+    description_text: 'Sandbox description',
+    urgency_label: 'Sandbox urgency',
+    safety_notice: 'Sandbox notice'
+  };
+  const created = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await reportTotal(), 1);
+  const replay = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reportTotal(), 1);
+  const changedDescription = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, description_text: 'Changed description'}
+  });
+  assert.equal(changedDescription.response.status, 409);
+  assert.equal(await reportTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'frep-buyer-001', handle: 'frep-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'frep-blogin-001', handle: 'frep-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'frep-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/facilities-management/reports', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      ...body,
+      request_id: 'frep-buyer-002',
+      public_slug: 'buyer-facility',
+      description_text: 'Buyer description stays hidden'
+    }
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await reportTotal(), 2);
+  const buyerRead = await call(env, '/api/app/facilities-management/reports/recorded?request_id=frep-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/facilities-management/reports/recorded?request_id=frep-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/facilities-management/reports/recorded?request_id=frep-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/facilities-management/reports/recorded?request_id=frep-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.human_triage_required, true);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('fac-rpt-'), false);
+  assert.equal(hidden.includes('sandbox-facility'), false);
+  assert.equal(hidden.includes('Sandbox site'), false);
+  assert.equal(hidden.includes('Sandbox asset'), false);
+  assert.equal(hidden.includes('Sandbox category'), false);
+  assert.equal(hidden.includes('Sandbox description'), false);
+  assert.equal(hidden.includes('Sandbox urgency'), false);
+  assert.equal(hidden.includes('Sandbox notice'), false);
+  const command = await call(env, '/api/app/facilities-management/reports/command?request_id=frep-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.human_triage_required, true);
+  assert.equal(command.payload.emergency_dispatch, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox notice'), false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox site'), false);
+});
+
 test('recorded manuscript work is read after the work POST', async () => {
   const {env} = await fixture();
   const workTotal = async () => Number((await env.DB.prepare(

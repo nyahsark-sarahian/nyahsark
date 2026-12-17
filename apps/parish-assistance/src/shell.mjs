@@ -1555,6 +1555,10 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (selected?.request_id && selected.request_id !== assistanceRequestId) {
           throw new Error('Parish assistance app refused live email.');
         }
+        const listedConfirmation = [...(selected.appointments || [])].find((item) => item?.appointment_id === confirmed.appointment_id);
+        if (confirmed.assignment_id && listedConfirmation?.assignment_id && listedConfirmation.assignment_id !== confirmed.assignment_id) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CONFIRMED');
         if (appointment?.appointment_id && appointment.appointment_id !== appointmentId) {
           throw new Error('Parish assistance app refused live email.');

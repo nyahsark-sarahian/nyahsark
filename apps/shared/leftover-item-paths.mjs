@@ -137,6 +137,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/artisan/time',
   '/api/app/assistance-triage/decision',
   '/api/app/assistance-triage/decisions/command',
+  '/api/app/assistance-triage/decisions/recorded',
   '/api/app/assistance-triage/ministry',
   '/api/app/assistance-triage/ministries/command',
   '/api/app/assistance-triage/referral',

@@ -37,6 +37,15 @@
       </label>
       <button type="submit" class="button">Search directory</button>
     </form>
+    <form id="home-clear-command-read-form" class="catalog-filters" dir="ltr">
+      <h2>Read a cleared home parish</h2>
+      <p>Owner only. Reads a Catholic home parish clear that was already recorded. The member stays hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button type="submit" class="button">Read clear</button>
+      <p id="home-clear-command-status" role="status"></p>
+    </form>
     <form id="home-parish-command-read-form" class="catalog-filters" dir="ltr">
       <h2>Read a home parish</h2>
       <p>Owner only. Reads a Catholic home parish that was already recorded. The parish and the member stay hidden. The record stays private.</p>

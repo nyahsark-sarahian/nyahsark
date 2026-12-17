@@ -1592,6 +1592,62 @@ test('authenticated Offertory members own the complete private saved and home pa
   assert.equal(homeText.includes('HEBREW_JEWISH'), false);
   const liveHome = await call(env, '/api/app/offertory/home-parish', {token: buyer.token});
   assert.equal(liveHome.payload.home_parish_id, null);
+  const replayedClear = await call(env, '/api/app/offertory/home-parish/clear', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-member-home-clear-001'}
+  });
+  assert.equal(replayedClear.response.status, 200);
+  assert.equal(replayedClear.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-member-clear-hebr01', storefront: 'HEBREW_JEWISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-member-clear-yidd01', storefront_key: 'YIDDISH'}
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {request_id: 'offertory-member-clear-photo1', photo: 'parish.jpg'}
+  })).response.status, 400);
+  for (const requestId of ['offertory-member-clear-hebr01', 'offertory-member-clear-yidd01', 'offertory-member-clear-photo1']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM offertory_preference_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_preference_commands
+     WHERE request_id=? AND action='CLEAR_HOME'`
+  ).bind('offertory-member-home-clear-001').first()).n, 1);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-clear-001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-set-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-clear-001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear?request_id=offertory-member-home-clear-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-clear-001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-clear-001&photo=1', {token: ownerToken})).response.status, 400);
+  const readClear = await call(env, '/api/app/offertory/home-parish/clear/command?request_id=offertory-member-home-clear-001', {token: ownerToken});
+  assert.equal(readClear.response.status, 200);
+  assert.equal(readClear.payload.action, 'CLEAR_HOME');
+  assert.equal(readClear.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(readClear.payload.home_cleared, true);
+  assert.equal(readClear.payload.grants_staff_access, false);
+  assert.equal(readClear.payload.mark_paid, false);
+  const clearText = JSON.stringify(readClear.payload);
+  assert.equal(clearText.includes(buyer.subject), false);
+  assert.equal(clearText.includes(parish.parish_id), false);
+  assert.equal(clearText.includes('content_hash'), false);
+  assert.equal(clearText.includes('HEBREW_JEWISH'), false);
+  const homeStill = await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001', {token: ownerToken});
+  assert.equal(homeStill.payload.action, 'SET_HOME');
+  assert.equal(homeStill.payload.privacy_visibility, 'PRIVATE');
 });
 
 test('authenticated Offertory privacy preferences are principal-owned, private, and email-free', async () => {

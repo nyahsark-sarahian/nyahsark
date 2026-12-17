@@ -1605,6 +1605,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(rights), false);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossiers/);
+  assert.match(dossiers, /dossier-command-read-form/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossier/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/documents/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/findings/);
@@ -6815,6 +6816,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?work_id=rgt-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const dossierCommand = await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001'), env);
+  assert.equal(dossierCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/dossiers/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-dos-doss-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers?request_id=http-dos-doss-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossier?request_id=http-dos-doss-000000001'), env)).status, 404);
   const dossierListProxy = await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers'), env);
   assert.equal(dossierListProxy.status, 200);
   const dossierRow = await proxyPublicRequest(

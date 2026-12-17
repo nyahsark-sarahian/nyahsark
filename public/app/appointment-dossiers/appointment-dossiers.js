@@ -123,6 +123,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('dossier-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const dossierRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/dossiers/command?request_id=${encodeURIComponent(dossierRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('dossier-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Dossier command read. The opaque reference and the purpose stay hidden. The draft command stays draft. Suitability is not scored.'
+        : (payload?.error || 'The dossier command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('dossier-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -36475,6 +36475,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       competent_authority_label: 'Demo diocese'
     }
   })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-doss-000000002').first(), null);
   assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers', {
     method: 'POST',
     token: ownerToken,
@@ -36488,6 +36491,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       suitability_scored: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-doss-000000003').first(), null);
   const dossierHttp = await call(env, '/api/app/appointment-dossiers/dossiers', {
     method: 'POST',
     token: ownerToken,
@@ -36516,6 +36522,112 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(dossierReplay.response.status, 200);
   assert.equal(dossierReplay.payload.idempotent, true);
+  const dossierStored = await env.DB.prepare(
+    'SELECT action, result_json FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-doss-000000001').first();
+  const dossierPrior = JSON.parse(dossierStored.result_json);
+  assert.equal(dossierStored.action, 'OPEN_DOSSIER');
+  assert.equal(dossierPrior.status, 'DRAFT');
+  assert.equal(dossierPrior.suitability_scored, false);
+  assert.equal(dossierPrior.faith_scope, 'CATHOLIC');
+  assert.equal(dossierPrior.dossier_id, dossierHttp.payload.dossier_id);
+  assert.equal(dossierPrior.opaque_reference, 'opaque-http-0001');
+  assert.equal(dossierPrior.purpose_summary, 'Canonical appointment file');
+  assert.equal(dossierPrior.process_type_label, 'Diocesan appointment');
+  assert.equal(dossierPrior.classification_label, 'Restricted');
+  assert.equal(dossierPrior.competent_authority_label, 'Demo diocese');
+  assert.equal(typeof dossierPrior.content_hash, 'string');
+  assert.equal(dossierPrior.suitability_inferred, undefined);
+  assert.equal(dossierPrior.conclusion_exposed, undefined);
+  assert.equal(dossierPrior.legal_ownership_claimed, undefined);
+  assert.equal(dossierPrior.legal_guarantee, undefined);
+  assert.equal(dossierPrior.file_uploaded, undefined);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-rgt-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-rights/checks/command?request_id=http-dos-doss-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers?request_id=http-dos-doss-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossier?request_id=http-dos-doss-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readDossierCommand = await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001', {token: ownerToken});
+  assert.equal(readDossierCommand.response.status, 200);
+  assert.equal(readDossierCommand.payload.found, true);
+  assert.equal(readDossierCommand.payload.action, 'OPEN_DOSSIER');
+  assert.equal(readDossierCommand.payload.status, 'DRAFT');
+  assert.equal(readDossierCommand.payload.suitability_scored, false);
+  assert.equal(readDossierCommand.payload.suitability_inferred, false);
+  assert.equal(readDossierCommand.payload.conclusion_exposed, false);
+  assert.equal(readDossierCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readDossierCommand.payload.legal_guarantee, false);
+  assert.equal(readDossierCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readDossierCommand.payload.eligibility_implied, false);
+  assert.equal(readDossierCommand.payload.confession_content, false);
+  assert.equal(readDossierCommand.payload.autonomous, false);
+  assert.equal(readDossierCommand.payload.autonomous_theology, false);
+  assert.equal(readDossierCommand.payload.teaching_authority, false);
+  assert.equal(readDossierCommand.payload.canonical_outcome, false);
+  assert.equal(readDossierCommand.payload.live_email, false);
+  assert.equal(readDossierCommand.payload.live_email_sent, false);
+  assert.equal(readDossierCommand.payload.email_sent, false);
+  assert.equal(readDossierCommand.payload.internal_notes_exposed, false);
+  assert.equal(readDossierCommand.payload.public, false);
+  assert.equal(readDossierCommand.payload.faith_inferred, false);
+  assert.equal(readDossierCommand.payload.photo_attached, false);
+  assert.equal(readDossierCommand.payload.payment_executed, false);
+  assert.equal(readDossierCommand.payload.live_payment, false);
+  assert.equal(readDossierCommand.payload.catalog_published, false);
+  assert.equal(readDossierCommand.payload.theology_decided, false);
+  assert.equal(readDossierCommand.payload.mark_paid, false);
+  assert.equal(readDossierCommand.payload.emergency_dispatch, false);
+  assert.equal(readDossierCommand.payload.identity_verified, false);
+  assert.equal(readDossierCommand.payload.kyc_live, false);
+  assert.equal(readDossierCommand.payload.payments_enabled, false);
+  assert.equal(readDossierCommand.payload.file_uploaded, false);
+  assert.equal(readDossierCommand.payload.live_storage, false);
+  assert.equal(readDossierCommand.payload.money_moved, false);
+  assert.equal(readDossierCommand.payload.can_publish, false);
+  assert.equal(readDossierCommand.payload.binding_determination, false);
+  assert.equal(readDossierCommand.payload.dossier_id, undefined);
+  assert.equal(readDossierCommand.payload.opaque_reference, undefined);
+  assert.equal(readDossierCommand.payload.purpose_summary, undefined);
+  assert.equal(readDossierCommand.payload.process_type_label, undefined);
+  assert.equal(readDossierCommand.payload.classification_label, undefined);
+  assert.equal(readDossierCommand.payload.competent_authority_label, undefined);
+  assert.equal(readDossierCommand.payload.content_hash, undefined);
+  assert.equal(readDossierCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenDossier = JSON.stringify(readDossierCommand.payload);
+  assert.equal(typeof dossierPrior.dossier_id, 'string');
+  assert.equal(hiddenDossier.includes(dossierPrior.dossier_id), false);
+  assert.equal(hiddenDossier.includes(dossierPrior.content_hash), false);
+  assert.equal(hiddenDossier.includes('opaque-http-0001'), false);
+  assert.equal(hiddenDossier.includes('Canonical appointment file'), false);
+  assert.equal(hiddenDossier.includes('Diocesan appointment'), false);
+  assert.equal(hiddenDossier.includes('Restricted'), false);
+  assert.equal(hiddenDossier.includes('Demo diocese'), false);
+  assert.equal(hiddenDossier.includes('INTAKE'), false);
+  assert.equal(hiddenDossier.includes('ADD_DOCUMENT'), false);
+  assert.equal(hiddenDossier.includes('RUN_USE_CHECK'), false);
+  assert.equal(hiddenDossier.includes('RECORDED'), false);
+  assert.equal(hiddenDossier.includes('ALLOWED'), false);
+  assert.equal(hiddenDossier.includes('CATALOG_APPROVED'), false);
+  assert.equal(readDossierCommand.payload.status === 'INTAKE', false);
+  assert.equal(readDossierCommand.payload.status === 'CATALOG_APPROVED', false);
+  const checkCommandAfterDossier = await call(env, '/api/app/archive-rights/checks/command?request_id=http-rgt-chk-000000001', {token: ownerToken});
+  assert.equal(checkCommandAfterDossier.response.status, 200);
+  assert.equal(checkCommandAfterDossier.payload.action, 'RUN_USE_CHECK');
+  assert.equal(checkCommandAfterDossier.payload.status, 'RECORDED');
+  assert.equal(checkCommandAfterDossier.payload.result_status, 'ALLOWED');
+  assert.equal(checkCommandAfterDossier.payload.legal_guarantee, false);
+  assert.equal(JSON.stringify(checkCommandAfterDossier.payload).includes('OPEN_DOSSIER'), false);
   const dossierGet = await call(
     env,
     `/api/app/appointment-dossiers/dossier?dossier_id=${dossierHttp.payload.dossier_id}`,
@@ -36546,6 +36658,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(documentHttp.response.status, 201);
   assert.equal(documentHttp.payload.file_uploaded, false);
+  const dossierRowAfterDocument = await call(
+    env,
+    `/api/app/appointment-dossiers/dossier?dossier_id=${dossierHttp.payload.dossier_id}`,
+    {token: buyer.token}
+  );
+  assert.equal(dossierRowAfterDocument.payload.status, 'INTAKE');
+  const dossierCommandAfterDocument = await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001', {token: ownerToken});
+  assert.equal(dossierCommandAfterDocument.response.status, 200);
+  assert.equal(dossierCommandAfterDocument.payload.action, 'OPEN_DOSSIER');
+  assert.equal(dossierCommandAfterDocument.payload.status, 'DRAFT');
+  assert.equal(dossierCommandAfterDocument.payload.suitability_scored, false);
+  assert.equal(JSON.stringify(dossierCommandAfterDocument.payload).includes('INTAKE'), false);
+  assert.equal(JSON.stringify(dossierCommandAfterDocument.payload).includes('ADD_DOCUMENT'), false);
+  assert.equal(JSON.stringify(dossierCommandAfterDocument.payload).includes('curriculum-vitae'), false);
+  assert.equal(JSON.stringify(dossierCommandAfterDocument.payload).includes('Coordinator catalog note.'), false);
   const documentGet = await call(
     env,
     `/api/app/appointment-dossiers/document?document_id=${documentHttp.payload.document_id}`,

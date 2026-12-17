@@ -50,6 +50,13 @@
       </label>
       <button class="button" type="submit">Open dossier</button>
     </form>
+    <form id="dossier-command-read-form" class="panel">
+      <label>Dossier request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read dossier command</button>
+      <p class="form-note">The opaque reference, purpose, process, classification, and authority stay hidden. This draft is not the later intake row. The draft command stays draft. Suitability is not scored.</p>
+    </form>
     <section id="dossier-list" class="panel" data-state="empty">
       <h2>Dossiers</h2>
       <p id="dossier-list-copy" data-surface-copy>No appointment dossiers are listed. Completeness is never suitability.</p>

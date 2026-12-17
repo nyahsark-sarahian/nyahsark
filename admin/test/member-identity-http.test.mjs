@@ -762,6 +762,179 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family archive record is read after the archive POST', async () => {
+  const {env} = await fixture();
+  const recordTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_archive_records`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'arc-boot-00001', handle: 'arc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'arc-login-0001', handle: 'arc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'arc-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'arc-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const body = {
+    request_id: 'arc-fam-http01',
+    family_id: familyId,
+    record_type: 'CERTIFICATE',
+    title: 'Sandbox certificate',
+    note: 'Sandbox note'
+  };
+  const hebrew = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arc-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await recordTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arc-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await recordTotal(), 0);
+  const photo = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arc-photo-0001', object_key: 'archive/file.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await recordTotal(), 0);
+  const missing = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'arc-miss-00001', family_id: 'arc-fam-miss01'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await recordTotal(), 0);
+  const created = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await recordTotal(), 1);
+  const replay = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await recordTotal(), 1);
+  const changedTitle = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed certificate'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await recordTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'arc-buyer-0001', handle: 'arc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'arc-blogin-001', handle: 'arc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'arc-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/archive', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'arc-buyer-0002',
+      family_id: familyId,
+      record_type: 'CERTIFICATE',
+      title: 'Sandbox certificate',
+      note: 'Sandbox note'
+    }
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await recordTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/archive/recorded?request_id=arc-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/archive/recorded?request_id=arc-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/archive/recorded?request_id=arc-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/archive/recorded?request_id=arc-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/archive/recorded?request_id=arc-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.record_type, 'CERTIFICATE');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'arc-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT record_type, status, title, note, object_key, uploaded_by_subject FROM family_archive_records`
+  ).first();
+  assert.equal(stored.record_type, 'CERTIFICATE');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.object_key, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes(stored.note), false);
+  assert.equal(text.includes(stored.uploaded_by_subject), false);
+  assert.equal(text.includes('fam-arch-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/archive?request_id=arc-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.record_type, 'CERTIFICATE');
+  assert.equal(commandStill.payload.status, 'ACTIVE');
+  assert.equal(commandStill.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.note), false);
+});
+
 test('recorded family occasion notice is read after the notice POST', async () => {
   const {env} = await fixture();
   const noticeTotal = async () => Number((await env.DB.prepare(

@@ -850,6 +850,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-ballot-command-read-form/);
   assert.match(family, /family-ballot-vote-recorded-read-form/);
   assert.match(family, /family-ballot-vote-command-read-form/);
+  assert.match(family, /family-archive-recorded-read-form/);
   assert.match(family, /family-archive-command-read-form/);
   assert.match(family, /family-media-command-read-form/);
   assert.match(family, /family-occasion-recorded-read-form/);
@@ -9108,6 +9109,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(archiveList.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const archiveStoredRecord = await proxyPublicRequest(
+    request('/api/app/family/archive/recorded?request_id=arc-fam-http01'),
+    env
+  );
+  assert.equal(archiveStoredRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/archive/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=arc-fam-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/archive/recorded?request_id=arc-fam-http01&foo=1'), env)).status, 404);
   const archiveCommand = await proxyPublicRequest(
     request('/api/app/family/archive?request_id=http-family-archive-0001'),
     env

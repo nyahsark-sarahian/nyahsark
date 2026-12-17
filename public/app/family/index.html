@@ -918,6 +918,14 @@
       </label>
       <button class="button" type="submit">Save ballot vote</button>
     </form>
+    <form id="family-archive-recorded-read-form" class="panel">
+      <h2>Read a stored family record</h2>
+      <p>Owner only. Reads the stored certificate. No file is uploaded. The title, note, and family stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored record</button>
+    </form>
     <form id="family-archive-command-read-form" class="panel">
       <h2>Read a family archive command</h2>
       <p>Owner only. Reads a sandbox archive note that was already saved. The record, family, and title stay hidden. No file is uploaded. Faith is not inferred and no payment runs. The archive list stays in place.</p>

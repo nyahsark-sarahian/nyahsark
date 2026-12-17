@@ -1268,6 +1268,7 @@ function publicRoute(pathname, method) {
       '/api/app/institute-knowledge/event': ['GET'],
       '/api/app/crisis-coordination/reports': ['GET', 'POST'],
       '/api/app/crisis-coordination/reports/command': ['GET'],
+      '/api/app/crisis-coordination/reports/recorded': ['GET'],
       '/api/app/crisis-coordination/report': ['GET'],
       '/api/app/crisis-coordination/incidents': ['GET', 'POST'],
       '/api/app/crisis-coordination/incidents/command': ['GET'],
@@ -3952,6 +3953,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/crisis-coordination/incidents/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/crisis-coordination/reports/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

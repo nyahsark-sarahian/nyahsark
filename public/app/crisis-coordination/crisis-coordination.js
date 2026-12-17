@@ -148,6 +148,27 @@ async function loadCrisisCoordination() {
   await loadTasks();
 }
 
+document.getElementById('crisis-report-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/crisis-coordination/reports/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('report-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored crisis report read. Imminent danger stays recorded. The report, organization, and factual summary stay hidden. No responder is dispatched.'
+        : (payload?.error || 'The stored crisis report could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('report-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

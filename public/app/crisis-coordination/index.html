@@ -48,6 +48,14 @@
       </label>
       <button class="button" type="submit">Submit report</button>
     </form>
+    <form id="crisis-report-recorded-read-form" class="panel">
+      <h2>Read a stored crisis report</h2>
+      <p>Owner only. Reads the stored received report. Imminent danger stays recorded. The report, organization, and factual summary stay hidden. No responder is dispatched.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored report</button>
+    </form>
     <form id="report-command-read-form" class="panel">
       <label>Received request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -762,6 +762,256 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded crisis report is read after the report POST', async () => {
+  const {env} = await fixture();
+  const reportTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM crisis_reports`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'crpt-boot-0001', handle: 'crpt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'crpt-login-001', handle: 'crpt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-heb-00001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reportTotal(), 0);
+  const yiddish = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-yid-00001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reportTotal(), 0);
+  const photo = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-photo-001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true,
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const autonomous = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-aut-00001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true,
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const dispatch = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-dsp-00001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true,
+      emergency_dispatch: true
+    }
+  });
+  assert.equal(dispatch.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const email = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-eml-00001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true,
+      email: 'person@example.test'
+    }
+  });
+  assert.equal(email.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const blankOrganization = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-org-00001',
+      organization_label: '',
+      category: 'Sandbox category',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true
+    }
+  });
+  assert.equal(blankOrganization.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const blankCategory = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-cat-00001',
+      organization_label: 'Sandbox parish',
+      category: '',
+      factual_summary: 'Sandbox summary',
+      imminent_danger: true
+    }
+  });
+  assert.equal(blankCategory.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const blankSummary = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crpt-sum-00001',
+      organization_label: 'Sandbox parish',
+      category: 'Sandbox category',
+      factual_summary: '',
+      imminent_danger: true
+    }
+  });
+  assert.equal(blankSummary.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const body = {
+    request_id: 'crpt-art-http1',
+    organization_label: 'Sandbox parish',
+    category: 'Sandbox category',
+    factual_summary: 'Sandbox summary',
+    imminent_danger: true
+  };
+  const created = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await reportTotal(), 1);
+  const replay = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reportTotal(), 1);
+  const changedSummary = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, factual_summary: 'Changed summary'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await reportTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'crpt-buyer-001', handle: 'crpt-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'crpt-blogin-001', handle: 'crpt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'crpt-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/crisis-coordination/reports', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      ...body,
+      request_id: 'crpt-buyer-002',
+      organization_label: 'Buyer parish stays hidden',
+      factual_summary: 'Buyer summary stays hidden'
+    }
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await reportTotal(), 2);
+  const buyerRead = await call(env, '/api/app/crisis-coordination/reports/recorded?request_id=crpt-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/crisis-coordination/reports/recorded?request_id=crpt-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/crisis-coordination/reports/recorded?request_id=crpt-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/crisis-coordination/reports/recorded?request_id=crpt-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECEIVED');
+  assert.equal(read.payload.imminent_danger, true);
+  assert.equal(read.payload.declares_incident, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('crs-rpt-'), false);
+  assert.equal(hidden.includes('Sandbox parish'), false);
+  assert.equal(hidden.includes('Sandbox category'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  const command = await call(env, '/api/app/crisis-coordination/reports/command?request_id=crpt-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RECEIVED');
+  assert.equal(command.payload.imminent_danger, true);
+  assert.equal(command.payload.declares_incident, false);
+  assert.equal(command.payload.emergency_dispatch, false);
+});
+
 test('recorded knowledge contribution is read after the contribution POST', async () => {
   const {env} = await fixture();
   const contributionTotal = async () => Number((await env.DB.prepare(

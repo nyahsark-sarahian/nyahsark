@@ -1801,6 +1801,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(institute), false);
   assert.match(crisis, /\/api\/app\/crisis-coordination\/reports/);
+  assert.match(crisis, /crisis-report-recorded-read-form/);
   assert.match(crisis, /report-command-read-form/);
   assert.match(crisis, /incident-command-read-form/);
   assert.match(crisis, /alert-command-read-form/);
@@ -7655,6 +7656,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(reports.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/reports');
   assert.equal(new URL(observed.url).search, '');
+  const crisisReportRecord = await proxyPublicRequest(
+    request('/api/app/crisis-coordination/reports/recorded?request_id=crpt-art-http1'),
+    env
+  );
+  assert.equal(crisisReportRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/reports/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=crpt-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/reports/recorded?request_id=crpt-art-http1&foo=1'), env)).status, 404);
   const reportCommand = await proxyPublicRequest(request('/api/app/crisis-coordination/reports/command?request_id=http-crs-rpt-000000001'), env);
   assert.equal(reportCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/reports/command');

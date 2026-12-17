@@ -109,6 +109,14 @@
       </label>
       <button class="button" type="submit">Record plan</button>
     </form>
+    <form id="plan-recorded-read-form" class="panel">
+      <h2>Read a stored accommodation plan</h2>
+      <p>Owner only. Reads the stored Catholic accommodation plan for a sandbox request. The reason, the timeline, the plan, and the request stay hidden. Software does not approve or deny. Diagnosis is not captured. Faith is not inferred and no email is sent.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored plan</button>
+    </form>
     <form id="plan-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

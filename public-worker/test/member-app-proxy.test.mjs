@@ -1607,6 +1607,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/profile/);
   assert.match(accommodate, /\/api\/app\/disability-accommodation\/requests/);
   assert.match(accommodate, /request-command-read-form/);
+  assert.match(accommodate, /plan-recorded-read-form/);
   assert.match(accommodate, /plan-command-read-form/);
   assert.match(accommodate, /appeal-command-read-form/);
   assert.match(accommodate, /resource-command-read-form/);
@@ -6261,6 +6262,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const accommodatePlans = await proxyPublicRequest(request('/api/app/disability-accommodation/plans'), env);
   assert.equal(accommodatePlans.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/plans?request_id=http-acc-pln-000000001'), env)).status, 404);
+  const accommodatePlanRecord = await proxyPublicRequest(request('/api/app/disability-accommodation/plans/recorded?request_id=acc-pln-http-0001'), env);
+  assert.equal(accommodatePlanRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/plans/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=acc-pln-http-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/disability-accommodation/plans/recorded?request_id=acc-pln-http-0001&foo=1'), env)).status, 404);
   const accommodatePlanCommand = await proxyPublicRequest(request('/api/app/disability-accommodation/plans/command?request_id=http-acc-pln-000000001'), env);
   assert.equal(accommodatePlanCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/disability-accommodation/plans/command');

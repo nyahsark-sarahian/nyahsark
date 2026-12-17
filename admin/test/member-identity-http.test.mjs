@@ -762,6 +762,212 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family reunion share is read after the distribute POST', async () => {
+  const {env} = await fixture();
+  const shareTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_reunion_expense_shares`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rshr-boot-0001', handle: 'rshr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rshr-login-001', handle: 'rshr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rshr-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-space-001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const reunion = await call(env, '/api/app/family/reunions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-reun-0001', family_id: space.payload.family_id, title: 'Sandbox reunion'}
+  });
+  assert.equal(reunion.response.status, 201);
+  const reunionId = reunion.payload.reunion_id;
+  const hebrew = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-heb-00001', expense_id: 'rshr-exp-absent', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await shareTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-yid-00001', expense_id: 'rshr-exp-absent', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await shareTotal(), 0);
+  const photo = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-photo-001', expense_id: 'rshr-exp-absent', photo: 'receipt.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await shareTotal(), 0);
+  const missing = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-miss-0001', expense_id: 'rshr-exp-absent'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await shareTotal(), 0);
+  const recorded = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rshr-exp-00001',
+      reunion_id: reunionId,
+      label: 'Sandbox meal',
+      amount_cents: 100,
+      currency_code: 'USD'
+    }
+  });
+  assert.equal(recorded.response.status, 201);
+  const expenseId = recorded.payload.expense_id;
+  const noYes = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-noyes-001', expense_id: expenseId}
+  });
+  assert.equal(noYes.response.status, 400);
+  assert.equal(await shareTotal(), 0);
+  const rsvp = await call(env, '/api/app/family/reunions/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-rsvp-0001', reunion_id: reunionId, response: 'YES', guest_count: 1}
+  });
+  assert.equal(rsvp.response.status, 201);
+  const created = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'shr-reu-http01', expense_id: expenseId}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await shareTotal(), 1);
+  const replay = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'shr-reu-http01', expense_id: expenseId}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await shareTotal(), 1);
+  const second = await call(env, '/api/app/family/reunions/expenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rshr-exp-00002',
+      reunion_id: reunionId,
+      label: 'Sandbox meal',
+      amount_cents: 100,
+      currency_code: 'USD'
+    }
+  });
+  assert.equal(second.response.status, 201);
+  const changedExpense = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'shr-reu-http01', expense_id: second.payload.expense_id}
+  });
+  assert.equal(changedExpense.response.status, 409);
+  assert.equal(await shareTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rshr-buyer-001', handle: 'rshr-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rshr-blogin-01', handle: 'rshr-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rshr-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/reunions/expenses/distribute', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'rshr-buyer-002', expense_id: second.payload.expense_id}
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await shareTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/reunions/expenses/shares/recorded?request_id=shr-reu-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/reunions/expenses/shares/recorded?request_id=rshr-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/reunions/expenses/shares/recorded?request_id=shr-reu-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/reunions/expenses/shares/recorded?request_id=shr-reu-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/reunions/expenses/shares/recorded?request_id=shr-reu-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DISTRIBUTED');
+  assert.equal(read.payload.share_count, 1);
+  assert.equal(read.payload.share_cents, 100);
+  assert.equal(read.payload.charged, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.payment_moved, false);
+  assert.equal(read.payload.request_id, 'shr-reu-http01');
+  const stored = await env.DB.prepare(
+    `SELECT share_cents, account_subject FROM family_reunion_expense_shares`
+  ).first();
+  assert.equal(stored.share_cents, 100);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.account_subject), false);
+  assert.equal(text.includes('fam-shr-'), false);
+  assert.equal(text.includes('fam-exp-'), false);
+  assert.equal(text.includes('fam-reu-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('Sandbox meal'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/reunions/expenses/distribute?request_id=shr-reu-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'DISTRIBUTED');
+  assert.equal(commandStill.payload.share_count, 1);
+  assert.equal(commandStill.payload.amount_cents, 100);
+  assert.equal(commandStill.payload.charged, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.account_subject), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes('Sandbox meal'), false);
+});
+
 test('recorded family reunion expense is read after the expense POST', async () => {
   const {env} = await fixture();
   const expenseTotal = async () => Number((await env.DB.prepare(

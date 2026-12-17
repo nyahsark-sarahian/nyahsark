@@ -766,6 +766,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/reunions/expenses/ledger': ['GET'],
       '/api/app/family/reunions/expense': ['GET'],
       '/api/app/family/reunions/expenses/distribute': ['GET', 'POST'],
+      '/api/app/family/reunions/expenses/shares/recorded': ['GET'],
       '/api/app/family/proposals': ['GET', 'POST'],
       '/api/app/family/proposal': ['GET'],
       '/api/app/family/archive': ['GET', 'POST'],
@@ -8986,6 +8987,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!rsvpId || params.getAll('rsvp_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(rsvpId)) return null;
     return `?rsvp_id=${encodeURIComponent(rsvpId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/expenses/shares/recorded') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/reunions/expenses/distribute') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

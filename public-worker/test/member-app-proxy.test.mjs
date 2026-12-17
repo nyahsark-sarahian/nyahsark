@@ -841,6 +841,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-reunion-rsvp-read-form/);
   assert.match(family, /family-reunion-expense-recorded-read-form/);
   assert.match(family, /family-reunion-expense-read-form/);
+  assert.match(family, /family-reunion-share-recorded-read-form/);
   assert.match(family, /family-reunion-distribution-read-form/);
   assert.match(family, /family-proposal-command-read-form/);
   assert.match(family, /family-ballot-command-read-form/);
@@ -9010,6 +9011,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/reunions/expenses');
   assert.equal(new URL(observed.url).search, '?request_id=http-family-reu-exp-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/expenses?request_id=http-family-reu-exp-0001&foo=1'), env)).status, 404);
+  const reunionShareRecord = await proxyPublicRequest(
+    request('/api/app/family/reunions/expenses/shares/recorded?request_id=shr-reu-http01'),
+    env
+  );
+  assert.equal(reunionShareRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/reunions/expenses/shares/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=shr-reu-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/expenses/shares/recorded?request_id=shr-reu-http01&foo=1'), env)).status, 404);
   const distributionCommand = await proxyPublicRequest(
     request('/api/app/family/reunions/expenses/distribute?request_id=http-family-reu-exp-dist-0001'),
     env

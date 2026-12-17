@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family reunion share read | Family reunion share read | LOCAL_TESTED |
 | Family reunion expense read | Family reunion expense read | LOCAL_TESTED |
 | Family reunion RSVP read | Family reunion RSVP read | LOCAL_TESTED |
 | Family reunion vote read | Family reunion vote read | LOCAL_TESTED |

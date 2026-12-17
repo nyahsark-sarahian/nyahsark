@@ -1559,6 +1559,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (confirmed.assignment_id && listedConfirmation?.assignment_id && listedConfirmation.assignment_id !== confirmed.assignment_id) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (confirmed.state && listedConfirmation?.state && listedConfirmation.state !== confirmed.state) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         appointment = rejectAppointmentState(assertAppointmentClosed(await client.getAppointment(appointmentId)), 'CONFIRMED');
         if (appointment?.appointment_id && appointment.appointment_id !== appointmentId) {
           throw new Error('Parish assistance app refused live email.');

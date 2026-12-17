@@ -762,6 +762,193 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded cart-control recovery is read after the recovery POST', async () => {
+  const {env} = await fixture();
+  const eventTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_events`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cctrl-rcv-boot-01', handle: 'cctrl-rcv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cctrl-rcv-login-1', handle: 'cctrl-rcv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cctrl-rcv-pw-0001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'cctrl-rcv-http-01',
+    reservation_id: 'cctrl-rcv-res01',
+    kind: 'FAILED_SHIPMENT',
+    provider_event_key: 'cctrl-rcv-key01'
+  };
+  const hebrew = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cctrl-rcv-hebrew1', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const yiddish = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cctrl-rcv-yid-01', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const photo = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cctrl-rcv-photo-1', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO commerce_shared_stock_skus(
+      id, sku_code, on_hand_units, reserved_units, storefront_key,
+      hebrew_goods_invented, live_payment_executed, created_by_subject, content_hash
+    ) VALUES('cctrl-rcv-sku01', 'rsku-01', 10, 1, 'CATHOLIC_CHRISTIAN', 0, 0, ?, ?)`
+  ).bind(ownerSubject, 'e'.repeat(64)).run();
+  await env.DB.prepare(
+    `INSERT INTO commerce_cart_reservations(
+      id, sku_id, account_subject, storefront_key, quantity, status, live_payment_executed
+    ) VALUES('cctrl-rcv-res01', 'cctrl-rcv-sku01', ?, 'CATHOLIC_CHRISTIAN', 1, 'ACTIVE', 0)`
+  ).bind(ownerSubject).run();
+  const missing = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cctrl-rcv-absent', reservation_id: 'cctrl-rcv-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await eventTotal(), 0);
+  const paid = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cctrl-rcv-paid-01', live_payment_executed: true}
+  });
+  assert.equal(paid.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const created = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await eventTotal(), 1);
+  const replay = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventTotal(), 1);
+  const changedKind = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, kind: 'CANCELLATION'}
+  });
+  assert.equal(changedKind.response.status, 409);
+  assert.equal(await eventTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cctrl-rcv-buyer1',
+      handle: 'cctrl-rcv-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cctrl-rcv-blogin', handle: 'cctrl-rcv-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cctrl-rcv-bpw-01',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/cart/controls/recovery', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'cctrl-rcv-bpost1', provider_event_key: 'cctrl-rcv-keyb1'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await eventTotal(), 1);
+  const buyerRead = await call(env, '/api/app/cart/controls/recovery/recorded?request_id=cctrl-rcv-http-01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/cart/controls/recovery/recorded?request_id=cctrl-rcv-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/cart/controls/recovery/recorded?request_id=cctrl-rcv-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/cart/controls/recovery/recorded?request_id=cctrl-rcv-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/cart/controls/recovery/recorded?request_id=cctrl-rcv-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.kind, 'FAILED_SHIPMENT');
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.live_payment_executed, false);
+  assert.equal(read.payload.live_carrier_tracking, false);
+  assert.equal(read.payload.request_id, 'cctrl-rcv-http-01');
+  assert.equal(read.payload.reservation_id, undefined);
+  assert.equal(read.payload.provider_event_key, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('cctrl-rcv-res'), false);
+  assert.equal(text.includes('cctrl-rcv-sku'), false);
+  assert.equal(text.includes('cctrl-rcv-key'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/cart/controls/recovery/command?request_id=cctrl-rcv-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'RECOVERY');
+  assert.equal(commandStill.payload.kind, 'FAILED_SHIPMENT');
+  assert.equal(commandStill.payload.reservation_status, 'ACTIVE');
+  const stored = await env.DB.prepare(
+    `SELECT kind, storefront_key, live_payment_executed FROM commerce_cart_control_events`
+  ).first();
+  assert.equal(stored.kind, 'FAILED_SHIPMENT');
+  assert.equal(stored.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(stored.live_payment_executed, 0);
+  const reservation = await env.DB.prepare(
+    `SELECT status FROM commerce_cart_reservations WHERE id='cctrl-rcv-res01'`
+  ).first();
+  assert.equal(reservation.status, 'ACTIVE');
+});
+
 test('recorded cart-control event is read after the event POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

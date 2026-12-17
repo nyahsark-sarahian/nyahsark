@@ -194,6 +194,14 @@
       <label>Provider event key <input name="provider_event_key" maxlength="80" required></label>
       <button class="button light" type="submit">Record recovery</button>
     </form>
+    <form id="control-recovery-recorded-read-form" class="panel">
+      <h2>Read a stored recovery event</h2>
+      <p>Owner only. Reads the stored Catholic failed-shipment recovery for a sandbox request. The reservation and the provider key stay hidden. This does not take a payment or call a carrier.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored recovery</button>
+    </form>
     <form id="control-recovery-command-read-form" class="panel">
       <h2>Read a recovery command</h2>
       <p>Owner only. Reads a sandbox recovery that was already recorded. The reservation and the provider key stay hidden. No tracking is invented and no payment is taken.</p>

@@ -1160,6 +1160,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/controls/recovery/recorded',
   '/api/app/cart/controls/reconcile',
   '/api/app/cart/controls/reconcile/command',
+  '/api/app/cart/controls/reconcile/recorded',
   '/api/app/cart/retention',
   '/api/app/cart/retention/run',
   '/api/app/privacy/preferences',
@@ -2372,6 +2373,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/controls/recovery/command',
   '/api/app/cart/controls/recovery/recorded',
   '/api/app/cart/controls/reconcile/command',
+  '/api/app/cart/controls/reconcile/recorded',
   '/api/app/cart/retention',
   '/api/app/cart/retention/run',
   '/api/app/cart/switch/checks',
@@ -16584,6 +16586,74 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/reconcile/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.storefront_key, r.reserved_units, r.sku_count, r.status,
+              r.hebrew_goods_invented, r.live_payment_executed, r.live_refund_executed
+       FROM commerce_storefront_reconciliation_runs r
+       JOIN commerce_cart_control_commands c
+         ON c.action='RECONCILE'
+        AND json_extract(c.result_json, '$.run_id')=r.id
+       WHERE c.request_id=?
+         AND r.storefront_key='CATHOLIC_CHRISTIAN'
+         AND r.status='BALANCED'
+         AND r.hebrew_goods_invented=0
+         AND r.live_payment_executed=0
+         AND r.live_refund_executed=0`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    const row = rows[0];
+    const reserved = Number(row?.reserved_units);
+    const skuCount = Number(row?.sku_count);
+    if (
+      rows.length !== 1
+      || row.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || row.status !== 'BALANCED'
+      || !Number.isInteger(reserved)
+      || reserved !== 0
+      || !Number.isInteger(skuCount)
+      || skuCount !== 0
+    ) {
+      throw new HttpError(404, 'Reconcile command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'BALANCED',
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      reserved_units: 0,
+      sku_count: 0,
+      hebrew_goods_invented: false,
+      live_payment_executed: false,
+      live_refund_executed: false,
+      merge_performed: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/reconcile/command') {
     const requestId = url.searchParams.get('request_id');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
@@ -16659,6 +16729,9 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/reconcile') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body?.photo != null || body?.file != null || body?.object_key != null) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
     const result = await runMemberStorefrontReconciliation(env.DB, principal, {
       requestId: body.request_id,
       storefrontKey: body.storefront_key || body.storefront,

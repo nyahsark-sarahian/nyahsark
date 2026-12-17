@@ -739,6 +739,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /cart-quantity-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/lines\/quantity\/command\?request_id=/);
   assert.match(cart, /The line, the title, and the cart stay hidden/);
+  assert.match(cart, /control-reconcile-recorded-read-form/);
   assert.match(cart, /control-reconcile-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/reconcile\/command\?request_id=/);
   assert.match(cart, /Carts stay separate, no goods are created/);
@@ -4173,6 +4174,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartRecoveryPost.status, 200);
+  const cartReconcileRecord = await proxyPublicRequest(
+    request('/api/app/cart/controls/reconcile/recorded?request_id=recon-run-http-01'),
+    env
+  );
+  assert.equal(cartReconcileRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/reconcile/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=recon-run-http-01');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/reconcile/recorded?request_id=recon-run-http-01&foo=1'), env)).status, 404);
   const cartReconcileCommand = await proxyPublicRequest(
     request('/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath'),
     env

@@ -762,6 +762,167 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded storefront reconciliation is read after the reconcile POST', async () => {
+  const {env} = await fixture();
+  const runTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_storefront_reconciliation_runs`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'recon-run-boot-01', handle: 'recon-run-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'recon-run-login1', handle: 'recon-run-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'recon-run-pw-0001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {request_id: 'recon-run-http-01'};
+  const yiddish = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'recon-run-yid-01', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await runTotal(), 0);
+  const photo = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'recon-run-photo1', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const paid = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'recon-run-paid-1', live_payment_executed: true}
+  });
+  assert.equal(paid.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const refund = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'recon-run-refund', live_refund_executed: true}
+  });
+  assert.equal(refund.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const created = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await runTotal(), 1);
+  const replay = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await runTotal(), 1);
+  const changedStorefront = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(changedStorefront.response.status, 409);
+  assert.equal(await runTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'recon-run-buyer1',
+      handle: 'recon-run-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'recon-run-blogin', handle: 'recon-run-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'recon-run-bpw-01',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/cart/controls/reconcile/recorded?request_id=recon-run-http-01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/cart/controls/reconcile/recorded?request_id=recon-run-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/cart/controls/reconcile/recorded?request_id=recon-run-http-01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/cart/controls/reconcile/recorded?request_id=recon-run-http-01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/cart/controls/reconcile/recorded?request_id=recon-run-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'BALANCED');
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.reserved_units, 0);
+  assert.equal(read.payload.sku_count, 0);
+  assert.equal(read.payload.hebrew_goods_invented, false);
+  assert.equal(read.payload.live_payment_executed, false);
+  assert.equal(read.payload.live_refund_executed, false);
+  assert.equal(read.payload.request_id, 'recon-run-http-01');
+  assert.equal(read.payload.run_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('crecon-'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/cart/controls/reconcile/command?request_id=recon-run-http-01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'RECONCILE');
+  assert.equal(commandStill.payload.status, 'BALANCED');
+  assert.equal(commandStill.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(commandStill.payload.reserved_units, 0);
+  assert.equal(commandStill.payload.sku_count, 0);
+  const stored = await env.DB.prepare(
+    `SELECT storefront_key, status, reserved_units, sku_count, hebrew_goods_invented,
+            live_payment_executed, live_refund_executed
+     FROM commerce_storefront_reconciliation_runs`
+  ).first();
+  assert.equal(stored.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(stored.status, 'BALANCED');
+  assert.equal(stored.reserved_units, 0);
+  assert.equal(stored.sku_count, 0);
+  assert.equal(stored.hebrew_goods_invented, 0);
+  assert.equal(stored.live_payment_executed, 0);
+  assert.equal(stored.live_refund_executed, 0);
+});
+
 test('recorded shared stock reservation is read after the reserve POST', async () => {
   const {env} = await fixture();
   const reservationTotal = async () => Number((await env.DB.prepare(

@@ -237,6 +237,14 @@
       </label>
       <button class="button light" type="submit">Run reconciliation</button>
     </form>
+    <form id="control-reconcile-recorded-read-form" class="panel">
+      <h2>Read a stored reconciliation</h2>
+      <p>Owner only. Reads the stored Catholic balanced reconciliation for a sandbox request. The run stays hidden. This does not take a payment or create Hebrew goods.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored reconciliation</button>
+    </form>
     <form id="control-reconcile-command-read-form" class="panel">
       <h2>Read a reconciliation command</h2>
       <p>Owner only. Reads a sandbox reconciliation that was already recorded. The run stays hidden. Carts stay separate, no goods are created, and no payment is taken.</p>

@@ -13913,6 +13913,115 @@ test('MyWorks request cancel reload keeps the request when the receipt created t
   assert.equal(reads, 1);
 });
 
+test('MyWorks request cancel list refuses a receipt content hash', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'a'.repeat(64),
+          status: 'CANCELLED',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            content_hash: 'b'.repeat(64),
+            status: 'CANCELLED',
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            immediate_availability_promised: false
+          }],
+          dispatch: false,
+          live_email: false,
+          routing: 'HUMAN'
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'a'.repeat(64),
+          status: 'CANCELLED',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks request cancel list keeps the request when the receipt content hash is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          status: 'CANCELLED',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      },
+      async listRequests() {
+        return {
+          items: [{
+            request_id: 'req-aaaaaaaa',
+            content_hash: 'a'.repeat(64),
+            status: 'CANCELLED',
+            routing: 'HUMAN',
+            dispatch: false,
+            live_email: false,
+            immediate_availability_promised: false
+          }],
+          dispatch: false,
+          live_email: false,
+          routing: 'HUMAN'
+        };
+      },
+      async getRequest() {
+        reads += 1;
+        return {
+          request_id: 'req-aaaaaaaa',
+          content_hash: 'a'.repeat(64),
+          status: 'CANCELLED',
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false
+        };
+      }
+    }
+  });
+  const done = await shell.cancelRequest('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks request cancel list refuses a receipt content version', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

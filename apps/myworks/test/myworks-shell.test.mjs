@@ -13551,6 +13551,52 @@ test('MyWorks confirmed signup refuses a different opportunity', async () => {
   assert.equal(signupReads, before);
 });
 
+test('MyWorks confirmed signup reload refuses a receipt opportunity', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-bbbbbbbb', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      }
+    }
+  });
+  const saved = shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks confirmed signup reload keeps the signup when the receipt opportunity is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() {
+        return {signup_id: 'signup-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', status: 'CONFIRMED', faith_scope: 'CATHOLIC', dispatch: false, live_email: false, served: false, human_confirmed: true};
+      }
+    }
+  });
+  const done = await shell.confirmSignup('signup-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Volunteer signup confirmed/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks confirmed signup reload refuses a different opportunity', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

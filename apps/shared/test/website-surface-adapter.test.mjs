@@ -2125,6 +2125,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/facilities-management/work-orders/command',
     '/api/app/facilities-management/transitions/command',
     '/api/app/facilities-management/meters/command',
+    '/api/app/facilities-management/readings/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

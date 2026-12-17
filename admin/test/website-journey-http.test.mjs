@@ -3323,6 +3323,41 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
       sku_descriptor: 'painting-large'
     }
   })).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: maker.token,
+    body: {
+      request_id: 'http-var-maker',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-maker',
+      label: 'Maker cord',
+      sku_descriptor: 'rosary-cord-maker'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-yidd',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Yiddish cord',
+      sku_descriptor: 'rosary-cord-yidd',
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-photo',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Photo cord',
+      sku_descriptor: 'rosary-cord-photo',
+      photo: 'cord.jpg'
+    }
+  })).response.status, 400);
   const savedVariant = await call(env, '/api/app/orders/variants', {
     method: 'POST',
     token: ownerToken,
@@ -3345,6 +3380,92 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(kindAfterVariant.payload.supports_variants, true);
   assert.equal(savedVariant.payload.photo_uploaded, false);
   assert.equal(savedVariant.payload.order_placed, false);
+  const variantReplay = await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-0001',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Brown cord',
+      size_label: 'Standard',
+      material_label: 'Wood',
+      sku_descriptor: 'rosary-cord-brown'
+    }
+  });
+  assert.equal(variantReplay.response.status, 200);
+  assert.equal(variantReplay.payload.idempotent, true);
+  const variantChanged = await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-0001',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Dark cord',
+      size_label: 'Standard',
+      material_label: 'Wood',
+      sku_descriptor: 'rosary-cord-brown'
+    }
+  });
+  assert.equal(variantChanged.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM catalog_product_kind_variant_commands WHERE request_id='http-var-0001'`
+  ).first()).n, 1);
+  for (const refusedVariant of ['http-var-buyer', 'http-var-price', 'http-var-hebr', 'http-var-paint', 'http-var-maker', 'http-var-yidd', 'http-var-photo']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM catalog_product_kind_variant_commands WHERE request_id=?'
+    ).bind(refusedVariant).first()).n, 0);
+  }
+  const variantCommandPath = '/api/app/orders/variants/command?request_id=http-var-0001';
+  assert.equal((await call(env, variantCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, variantCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-hebr', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/product-kinds/command?request_id=http-var-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/variants/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/variants/command?request_id=http-var-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const variantCommand = await call(env, variantCommandPath, {token: ownerToken});
+  assert.equal(variantCommand.response.status, 200);
+  assert.equal(variantCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(variantCommand.payload.found, true);
+  assert.equal(variantCommand.payload.action, 'UPSERT_KIND_VARIANT');
+  assert.equal(variantCommand.payload.kind_code, 'ROSARY');
+  assert.equal(variantCommand.payload.variant_code, 'cord-brown');
+  assert.equal(variantCommand.payload.enabled, true);
+  assert.equal(variantCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(variantCommand.payload.payment_executed, false);
+  assert.equal(variantCommand.payload.photo_uploaded, false);
+  assert.equal(variantCommand.payload.price_selected, false);
+  assert.equal(variantCommand.payload.order_placed, false);
+  assert.equal(variantCommand.payload.mark_paid, false);
+  assert.equal(variantCommand.payload.variant_id, undefined);
+  assert.equal(variantCommand.payload.label, undefined);
+  assert.equal(variantCommand.payload.size_label, undefined);
+  assert.equal(variantCommand.payload.material_label, undefined);
+  assert.equal(variantCommand.payload.sku_descriptor, undefined);
+  assert.equal(variantCommand.payload.content_hash, undefined);
+  const variantCommandText = JSON.stringify(variantCommand.payload);
+  const storedVariant = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM catalog_product_kind_variant_commands WHERE request_id='http-var-0001'`
+  ).first()).result_json);
+  assert.equal(storedVariant.label, 'Brown cord');
+  assert.equal(variantCommandText.includes(storedVariant.variant_id), false);
+  assert.equal(variantCommandText.includes(storedVariant.label), false);
+  assert.equal(variantCommandText.includes(storedVariant.size_label), false);
+  assert.equal(variantCommandText.includes(storedVariant.material_label), false);
+  assert.equal(variantCommandText.includes(storedVariant.sku_descriptor), false);
+  assert.equal(variantCommandText.includes(storedVariant.content_hash), false);
+  assert.equal(variantCommandText.includes('Brown cord'), false);
+  assert.equal(variantCommandText.includes('HEBREW_JEWISH'), false);
+  assert.equal(variantCommandText.includes('Yiddish'), false);
+  const variantCommandAgain = await call(env, variantCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(variantCommandAgain.payload), variantCommandText);
   const listedVariants = await call(env, '/api/app/orders/variants?kind_code=ROSARY', {token: buyer.token});
   assert.equal(listedVariants.payload.items[0].variant_code, 'cord-brown');
   const variantDetail = await call(
@@ -3355,6 +3476,35 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(variantDetail.response.status, 200);
   assert.equal(variantDetail.payload.size_label, 'Standard');
   assert.equal(variantDetail.payload.material_label, 'Wood');
+  const relabeledVariant = await call(env, '/api/app/orders/variants', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-var-0002',
+      kind_code: 'ROSARY',
+      variant_code: 'cord-brown',
+      label: 'Dark cord',
+      size_label: 'Standard',
+      material_label: 'Wood',
+      sku_descriptor: 'rosary-cord-brown'
+    }
+  });
+  assert.equal(relabeledVariant.response.status, 201);
+  const variantAfterRelabel = await call(env, variantCommandPath, {token: ownerToken});
+  assert.equal(variantAfterRelabel.response.status, 200);
+  assert.equal(variantAfterRelabel.payload.action, 'UPSERT_KIND_VARIANT');
+  assert.equal(variantAfterRelabel.payload.variant_code, 'cord-brown');
+  assert.equal(variantAfterRelabel.payload.enabled, true);
+  const storedVariantAfterRelabel = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM catalog_product_kind_variant_commands WHERE request_id='http-var-0001'`
+  ).first()).result_json);
+  assert.equal(storedVariantAfterRelabel.label, 'Brown cord');
+  assert.equal(JSON.stringify(variantAfterRelabel.payload).includes('Dark cord'), false);
+  assert.equal(JSON.stringify(variantAfterRelabel.payload).includes('Brown cord'), false);
+  const laterVariantCommand = await call(env, '/api/app/orders/variants/command?request_id=http-var-0002', {token: ownerToken});
+  assert.equal(laterVariantCommand.response.status, 200);
+  assert.equal(laterVariantCommand.payload.variant_code, 'cord-brown');
+  assert.equal(JSON.stringify(laterVariantCommand.payload).includes('Dark cord'), false);
   const boundaries = await call(env, '/api/app/orders/boundaries', {token: buyer.token});
   assert.equal(boundaries.response.status, 200);
   assert.equal(boundaries.payload.items.length, 3);

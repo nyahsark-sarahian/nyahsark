@@ -1209,6 +1209,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/product-kinds/command',
   '/api/app/orders/product-kind',
   '/api/app/orders/variants',
+  '/api/app/orders/variants/command',
   '/api/app/orders/variant',
   '/api/app/orders/boundaries',
   '/api/app/orders/boundary',
@@ -2184,6 +2185,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/product-kind',
   '/api/app/orders/product-kinds/command',
   '/api/app/orders/variants',
+  '/api/app/orders/variants/command',
   '/api/app/orders/variant',
   '/api/app/orders/boundary',
   '/api/app/orders/boundaries/marketplace',
@@ -7101,6 +7103,69 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('variant_id'),
       {}
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/variants/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM catalog_product_kind_variant_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const kindCodes = new Set(['REPRODUCTION_PRINT', 'STATUE_DEVOTIONAL', 'ROSARY', 'JEWELRY']);
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'UPSERT_KIND_VARIANT'
+      || !kindCodes.has(saved.kind_code)
+      || typeof saved.variant_code !== 'string'
+      || saved.faith_scope !== 'CATHOLIC'
+      || typeof saved.enabled !== 'boolean'
+      || saved.payment_executed !== false
+      || typeof saved.variant_id !== 'string'
+      || typeof saved.label !== 'string'
+      || typeof saved.sku_descriptor !== 'string'
+      || typeof saved.content_hash !== 'string'
+    ) {
+      throw new HttpError(404, 'Variant command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'UPSERT_KIND_VARIANT',
+      kind_code: saved.kind_code,
+      variant_code: saved.variant_code,
+      enabled: saved.enabled,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      photo_uploaded: false,
+      price_selected: false,
+      order_placed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      live_email_sent: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/orders/variants') {
     if (url.search) throw new HttpError(404, 'Not found');

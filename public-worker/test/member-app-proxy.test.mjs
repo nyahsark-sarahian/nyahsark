@@ -518,6 +518,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /The membership and the kind label stay hidden/);
   assert.match(orders, /product-kind-list/);
   assert.match(orders, /\/api\/app\/orders\/product-kinds/);
+  assert.match(orders, /variant-command-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/variants\/command\?request_id=/);
+  assert.match(orders, /The label, the size, the material, and the SKU stay hidden/);
   assert.match(orders, /variant-list/);
   assert.match(orders, /\/api\/app\/orders\/variants/);
   assert.match(orders, /No price is selected/);
@@ -9271,6 +9274,14 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/product-kinds/command');
   assert.equal(new URL(observed.url).search, '?request_id=http-kind-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/product-kinds/command?request_id=http-kind-0001&foo=1', {headers}), env)).status, 404);
+  const variantCommand = await proxyPublicRequest(
+    request('/api/app/orders/variants/command?request_id=http-var-0001', {headers}),
+    env
+  );
+  assert.equal(variantCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/variants/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-var-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/variants/command?request_id=http-var-0001&foo=1', {headers}), env)).status, 404);
   const kindList = await proxyPublicRequest(request('/api/app/orders/product-kinds', {headers}), env);
   assert.equal(kindList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/product-kinds?foo=1', {headers}), env)).status, 404);

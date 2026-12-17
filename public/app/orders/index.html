@@ -688,6 +688,14 @@
       <h2>Label detail</h2>
       <p id="variant-history-copy" data-surface-copy>No size or material label is open. Payment stays off.</p>
     </section>
+    <form id="variant-command-read-form" class="panel">
+      <h2>Read a variant command</h2>
+      <p>Owner only. Reads a Catholic size or material label that was already recorded. The label, the size, the material, and the SKU stay hidden. No payment is taken and no Hebrew goods are created.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read variant command</button>
+    </form>
     <form id="variant-form" class="panel">
       <h2>Look up a label</h2>
       <label>Kind

@@ -836,11 +836,13 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/vocation-resources/paths/command',
   '/api/app/volunteer/application',
   '/api/app/volunteer/applications/command',
+  '/api/app/volunteer/applications/recorded',
   '/api/app/volunteer/completion',
   '/api/app/volunteer/completions/command',
   '/api/app/volunteer/module',
   '/api/app/volunteer/notification',
   '/api/app/volunteer/notifications/command',
   '/api/app/volunteer/training',
-  '/api/app/volunteer/training/command'
+  '/api/app/volunteer/training/command',
+  '/api/app/volunteer/training/recorded'
 ]);

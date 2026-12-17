@@ -491,6 +491,7 @@
 | Facilities report command read | Facilities report command read | LOCAL_TESTED |
 | Facilities work order command read | Facilities work order command read | LOCAL_TESTED |
 | Facilities transition command read | Facilities transition command read | LOCAL_TESTED |
+| Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

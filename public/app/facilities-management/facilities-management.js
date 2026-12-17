@@ -219,6 +219,27 @@ document.getElementById('transition-form')?.addEventListener('submit', async (ev
   'transition_id');
 });
 
+document.getElementById('meter-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const meterRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/meters/command?request_id=${encodeURIComponent(meterRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('meter-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Meter command read. The baseline stays hidden. Surveillance and control stay off.'
+        : (payload?.error || 'The meter command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('meter-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

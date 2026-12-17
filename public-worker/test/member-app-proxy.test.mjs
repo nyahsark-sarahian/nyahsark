@@ -1796,6 +1796,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(facilitiesPages, /report-command-read-form/);
   assert.match(facilitiesPages, /work-order-command-read-form/);
   assert.match(facilitiesPages, /transition-command-read-form/);
+  assert.match(facilitiesPages, /meter-command-read-form/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/reports/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/report/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/work-orders/);
@@ -7826,6 +7827,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?schedule_id=ado-sch-schedule-00000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedule?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/schedules?foo=1', {method: 'POST'}), env)).status, 404);
+  const facilitiesMeterCommand = await proxyPublicRequest(request('/api/app/facilities-management/meters/command?request_id=http-fac-mtr-000000001'), env);
+  assert.equal(facilitiesMeterCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/meters/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-fac-mtr-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters/command?request_id=http-fac-mtr-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters?request_id=http-fac-mtr-000000001'), env)).status, 404);
   const facilitiesTransitionCommand = await proxyPublicRequest(request('/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001'), env);
   assert.equal(facilitiesTransitionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/transitions/command');

@@ -112,6 +112,13 @@
       <label>Baseline <input name="baseline_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Register meter</button>
     </form>
+    <form id="meter-command-read-form" class="panel">
+      <label>Meter request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read meter command</button>
+      <p class="form-note">The baseline stays hidden. Surveillance and control stay off.</p>
+    </form>
     <form id="reading-form" class="panel" hidden>
       <h2>Ingest a meter reading</h2>
       <p>Owner-only. Anomalies require human review. This is not live email.</p>

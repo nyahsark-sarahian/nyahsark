@@ -382,6 +382,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/family/timeline',
   '/api/app/family/tv/media/audio-route',
   '/api/app/family/tv/media/grants',
+  '/api/app/family/tv/media/grants/recorded',
   '/api/app/family/tv/media/revoke',
   '/api/app/family/tv/pairing',
   '/api/app/family/tv/pairing/approve',

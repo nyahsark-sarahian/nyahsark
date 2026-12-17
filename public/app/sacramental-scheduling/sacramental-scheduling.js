@@ -194,6 +194,27 @@ async function loadScheduling() {
   if (query.get('offer_id')) await showOffer(query.get('offer_id'));
 }
 
+document.getElementById('scheduling-offering-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/offerings/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('offering-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored offering read. The offering, parish, slug, title, and preparation summary stay hidden. Eligibility is not implied. No file is uploaded.'
+        : (payload?.error || 'The stored offering could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offering-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

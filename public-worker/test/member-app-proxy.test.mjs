@@ -1592,6 +1592,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /request-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/request/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offerings/);
+  assert.match(scheduling, /scheduling-offering-recorded-read-form/);
   assert.match(scheduling, /offering-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offering/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/preparation/);
@@ -6257,6 +6258,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?q=baptism');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?request_id=http-sac-off-0000001'), env)).status, 404);
+  const schedulingOfferingRecord = await proxyPublicRequest(
+    request('/api/app/sacramental-scheduling/offerings/recorded?request_id=soff-art-http1'),
+    env
+  );
+  assert.equal(schedulingOfferingRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offerings/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=soff-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings/recorded?request_id=soff-art-http1&foo=1'), env)).status, 404);
   const schedulingOfferingCommand = await proxyPublicRequest(
     request('/api/app/sacramental-scheduling/offerings/command?request_id=http-sac-off-0000001'),
     env

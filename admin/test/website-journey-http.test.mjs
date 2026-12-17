@@ -47434,6 +47434,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       public_identity_exposed: true
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-sub-000000002').first()).n, 0);
   const adorationSubstituteHttp = await call(env, '/api/app/adoration-scheduler/substitutes', {
     method: 'POST',
     token: buyer.token,
@@ -47456,6 +47459,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(adorationSubstituteReplay.response.status, 200);
   assert.equal(adorationSubstituteReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-sub-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/adoration-scheduler/substitute?substitute_request_id=${adorationSubstituteHttp.payload.substitute_request_id}`,
@@ -47489,6 +47495,88 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: contributor.token}
   )).payload.substitute_request_id, adorationSubstituteHttp.payload.substitute_request_id);
   assert.equal('volunteer_subject' in (await call(env, '/api/app/adoration-scheduler/offers', {token: contributor.token})).payload.items[0], false);
+  const adorationSubstituteStored = await env.DB.prepare(
+    'SELECT action, result_json FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-sub-000000001').first();
+  const adorationSubstitutePrior = JSON.parse(adorationSubstituteStored.result_json);
+  assert.equal(adorationSubstituteStored.action, 'REQUEST_SUBSTITUTE');
+  assert.equal(adorationSubstitutePrior.status, 'OPEN');
+  assert.equal(adorationSubstitutePrior.public_identity_exposed, false);
+  assert.equal(adorationSubstitutePrior.substitute_request_id, adorationSubstituteHttp.payload.substitute_request_id);
+  assert.equal(adorationSubstitutePrior.commitment_id, adorationCommitmentHttp.payload.commitment_id);
+  assert.equal(typeof adorationSubstitutePrior.content_hash, 'string');
+  assert.equal(adorationSubstitutePrior.requester_subject, undefined);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-rmd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sch-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-sub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=http-ado-sub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-ado-sub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes?request_id=http-ado-sub-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitute?request_id=http-ado-sub-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAdorationSubstituteCommand = await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001', {token: ownerToken});
+  assert.equal(readAdorationSubstituteCommand.response.status, 200);
+  assert.equal(readAdorationSubstituteCommand.payload.found, true);
+  assert.equal(readAdorationSubstituteCommand.payload.action, 'REQUEST_SUBSTITUTE');
+  assert.equal(readAdorationSubstituteCommand.payload.status, 'OPEN');
+  assert.equal(readAdorationSubstituteCommand.payload.public_identity_exposed, false);
+  assert.equal(readAdorationSubstituteCommand.payload.public_roster, false);
+  assert.equal(readAdorationSubstituteCommand.payload.emergency_dispatch, false);
+  assert.equal(readAdorationSubstituteCommand.payload.commitment_id, undefined);
+  assert.equal(readAdorationSubstituteCommand.payload.substitute_request_id, undefined);
+  assert.equal(readAdorationSubstituteCommand.payload.requester_subject, undefined);
+  assert.equal(readAdorationSubstituteCommand.payload.content_hash, undefined);
+  assert.equal(readAdorationSubstituteCommand.payload.capacity, undefined);
+  assert.equal(readAdorationSubstituteCommand.payload.legal_copy, undefined);
+  assert.equal(readAdorationSubstituteCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenAdorationSubstitute = JSON.stringify(readAdorationSubstituteCommand.payload);
+  assert.equal(hiddenAdorationSubstitute.includes(adorationSubstitutePrior.substitute_request_id), false);
+  assert.equal(hiddenAdorationSubstitute.includes(adorationSubstitutePrior.commitment_id), false);
+  assert.equal(hiddenAdorationSubstitute.includes(adorationSubstitutePrior.content_hash), false);
+  assert.equal(hiddenAdorationSubstitute.includes('OPEN_SCHEDULE'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('12:00'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('friday-noon'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('QUEUE_REMINDER'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('QUEUED'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('Upcoming'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('COVERED'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('ACCEPTED'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('ACCEPT_SUBSTITUTE'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('ACTIVE'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('legal advice'), false);
+  assert.equal(hiddenAdorationSubstitute.includes('emergency dispatch'), false);
+  assert.equal(readAdorationSubstituteCommand.payload.action === 'OPEN_SCHEDULE', false);
+  assert.equal(readAdorationSubstituteCommand.payload.public_identity_exposed === true, false);
+  assert.equal(readAdorationSubstituteCommand.payload.status === 'COVERED', false);
+  const adorationSubstituteAgain = await call(env, '/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(adorationSubstituteAgain.payload), JSON.stringify(readAdorationSubstituteCommand.payload));
+  const adorationReminderAfterSubstitute = await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001', {token: ownerToken});
+  assert.equal(adorationReminderAfterSubstitute.payload.action, 'QUEUE_REMINDER');
+  assert.equal(adorationReminderAfterSubstitute.payload.status, 'QUEUED');
+  assert.equal(adorationReminderAfterSubstitute.payload.generic_message, undefined);
+  assert.equal(JSON.stringify(adorationReminderAfterSubstitute.payload).includes('Upcoming'), false);
+  const adorationScheduleAfterSubstitute = await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=http-ado-sch-000000001', {token: ownerToken});
+  assert.equal(adorationScheduleAfterSubstitute.payload.action, 'OPEN_SCHEDULE');
+  assert.equal(adorationScheduleAfterSubstitute.payload.status, 'OPEN');
+  assert.equal(adorationScheduleAfterSubstitute.payload.capacity, 1);
+  assert.equal(JSON.stringify(adorationScheduleAfterSubstitute.payload).includes('12:00'), false);
+  assert.equal(JSON.stringify(adorationScheduleAfterSubstitute.payload).includes('REQUEST_SUBSTITUTE'), false);
+  const journalReadingAfterSubstitute = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterSubstitute.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterSubstitute.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterSubstitute.payload.public_metadata_leaked, false);
   assert.equal((await call(env, '/api/app/adoration-scheduler/schedules', {
     method: 'POST',
     token: ownerToken,

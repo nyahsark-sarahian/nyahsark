@@ -257,6 +257,27 @@ document.getElementById('reminder-form')?.addEventListener('submit', async (even
   'reminder_id');
 });
 
+document.getElementById('substitute-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const substituteRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/substitutes/command?request_id=${encodeURIComponent(substituteRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('substitute-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Substitute command read. The commitment id stays hidden. This open request is not the open schedule.'
+        : (payload?.error || 'The substitute command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('substitute-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

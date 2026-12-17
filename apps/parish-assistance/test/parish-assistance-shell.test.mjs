@@ -10618,6 +10618,129 @@ test('Parish assistance assignment decline reload refuses a different assignment
   assert.equal(assignmentReads, 1);
 });
 
+test('Parish assistance assignment accept queue refuses a different request', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async decide() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        return {
+          live_email: false,
+          emergency: false,
+          open_requests: [],
+          proposed_assignments: [],
+          accepted_assignments: [{
+            assignment_id: 'asg-aaaaaaaa',
+            request_id: 'req-other',
+            state: 'ACCEPTED'
+          }]
+        };
+      },
+      async getAssignment() {
+        reads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      }
+    }
+  });
+  const accepted = shell.acceptAssignment('asg-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await accepted;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
+});
+
+test('Parish assistance assignment accept queue keeps the assignment when the request is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async decide() {
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      },
+      async ministerQueue() {
+        return {
+          live_email: false,
+          emergency: false,
+          open_requests: [],
+          proposed_assignments: [],
+          accepted_assignments: [{
+            assignment_id: 'asg-aaaaaaaa',
+            state: 'ACCEPTED'
+          }]
+        };
+      },
+      async getAssignment() {
+        reads += 1;
+        return {
+          assignment_id: 'asg-aaaaaaaa',
+          request_id: 'req-aaaaaaaa',
+          state: 'ACCEPTED',
+          assignment_phase: 'ACTIVE',
+          scheduler_active: true,
+          faith_scope: 'CATHOLIC',
+          live_email: false,
+          emergency: false,
+          in_service: false,
+          full_notes: false,
+          restricted_notes: true,
+          notes_redacted: true
+        };
+      }
+    }
+  });
+  const done = await shell.acceptAssignment('asg-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Minister accepted/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance assignment accept refuses a different reason', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

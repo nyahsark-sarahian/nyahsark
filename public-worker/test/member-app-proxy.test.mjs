@@ -1232,6 +1232,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/skills\/modules/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/module/);
   assert.match(artisan, /skills-progress-form/);
+  assert.match(artisan, /skills-progress-recorded-read-form/);
   assert.match(artisan, /skills-progress-command-read-form/);
   assert.match(artisan, /Record skills progress/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/progress/);
@@ -3769,6 +3770,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/module?foo=1'), env)).status, 404);
   const skillsProgressList = await proxyPublicRequest(request('/api/app/artisan/skills/progress'), env);
   assert.equal(skillsProgressList.status, 200);
+  const artisanSkillsProgressRecord = await proxyPublicRequest(
+    request('/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01'),
+    env
+  );
+  assert.equal(artisanSkillsProgressRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/skills/progress/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=skg-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01&foo=1'), env)).status, 404);
   const skillsProgressCommand = await proxyPublicRequest(
     request('/api/app/artisan/skills/progress?request_id=http-artisan-skg-00001'),
     env

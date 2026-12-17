@@ -893,6 +893,14 @@
       <h2>Skills progress list</h2>
       <p id="skills-progress-list-copy" data-surface-copy>No skills progress is listed yet.</p>
     </section>
+    <form id="skills-progress-recorded-read-form" class="panel">
+      <h2>Read stored skills progress</h2>
+      <p>Owner only. Reads the stored started progress. The progress, enrollment, module, and any grade stay hidden. Punitive grading stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored progress</button>
+    </form>
     <form id="skills-progress-command-read-form" class="panel">
       <h2>Read a skills progress command</h2>
       <p>Owner only. Reads a sandbox skills progress record that was already recorded. A program, an enrollment, and a module stay off this read. The progress, enrollment, module, and any grade stay hidden. Punitive grading stays off. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The progress list stays in place.</p>

@@ -762,6 +762,243 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan skills progress is read after the progress POST', async () => {
+  const {env} = await fixture();
+  const progressTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_skills_module_progress`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'skg-boot-00001', handle: 'skg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'skg-login-0001', handle: 'skg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skg-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missingParticipant = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'skg-miss-00001', enrollment_id: 'skg-enr-miss1', module_id: 'skg-mod-miss1', status: 'STARTED'}
+  });
+  assert.equal(missingParticipant.response.status, 404);
+  assert.equal(await progressTotal(), 0);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skg-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const body = {
+    request_id: 'skg-art-http01',
+    enrollment_id: 'skg-enr-miss1',
+    module_id: 'skg-mod-miss1',
+    status: 'STARTED'
+  };
+  const hebrew = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skg-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skg-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skg-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const missingEnrollment = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missingEnrollment.response.status, 404);
+  assert.equal(await progressTotal(), 0);
+  const published = await call(env, '/api/app/artisan/skills/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skg-prg-000001',
+      title: 'Sandbox program',
+      summary: 'Sandbox summary',
+      accessibility_notes: 'Sandbox notes'
+    }
+  });
+  assert.equal(published.response.status, 201);
+  const enrolled = await call(env, '/api/app/artisan/skills/enrollments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'skg-enr-000001', program_id: published.payload.program_id}
+  });
+  assert.equal(enrolled.response.status, 201);
+  body.enrollment_id = enrolled.payload.enrollment_id;
+  const missingModule = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missingModule.response.status, 404);
+  assert.equal(await progressTotal(), 0);
+  const moduleRow = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skg-mod-000001',
+      program_id: published.payload.program_id,
+      step_order: 1,
+      title: 'Sandbox module',
+      body_summary: 'Sandbox body'
+    }
+  });
+  assert.equal(moduleRow.response.status, 201);
+  body.module_id = moduleRow.payload.module_id;
+  const graded = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skg-grade-0001', grade_score: 1}
+  });
+  assert.equal(graded.response.status, 400);
+  assert.equal(await progressTotal(), 0);
+  const created = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await progressTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await progressTotal(), 1);
+  const changedStatus = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, status: 'COMPLETED'}
+  });
+  assert.equal(changedStatus.response.status, 409);
+  assert.equal(await progressTotal(), 1);
+  const second = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skg-art-http02'}
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await progressTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'skg-buyer-0001', handle: 'skg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'skg-blogin-001', handle: 'skg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'skg-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/skills/progress', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'skg-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await progressTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/skills/progress/recorded?request_id=skg-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'STARTED');
+  assert.equal(read.payload.reviewed_by_staff, false);
+  assert.equal(read.payload.grade_recorded, false);
+  assert.equal(read.payload.punitive_grading, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'skg-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, enrollment_id, module_id, status, reviewed_by_staff, review_note, grade_score
+     FROM artisan_skills_module_progress`
+  ).first();
+  assert.equal(stored.status, 'STARTED');
+  assert.equal(Number(stored.reviewed_by_staff), 0);
+  assert.equal(stored.review_note, null);
+  assert.equal(stored.grade_score, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.enrollment_id), false);
+  assert.equal(text.includes(stored.module_id), false);
+  assert.equal(text.includes('artisan-skg-'), false);
+  assert.equal(text.includes('artisan-ske-'), false);
+  assert.equal(text.includes('artisan-skm-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('Sandbox program'), false);
+  assert.equal(text.includes('Sandbox module'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/skills/progress?request_id=skg-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'STARTED');
+  assert.equal(commandStill.payload.punitive_grading, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.enrollment_id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.module_id), false);
+});
+
 test('recorded artisan skills enrollment is read after the enrollment POST', async () => {
   const {env} = await fixture();
   const enrollmentTotal = async () => Number((await env.DB.prepare(

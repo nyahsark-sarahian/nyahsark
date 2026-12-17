@@ -36800,6 +36800,19 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(documentGet.payload.provenance_summary.includes('catalog'), true);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-dos-grn-000000002',
+      dossier_id: dossierHttp.payload.dossier_id,
+      grantee_subject: 'reviewer-subject-0001',
+      grant_scope: 'REVIEWER'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-grn-000000002').first(), null);
   const grantHttp = await call(env, '/api/app/appointment-dossiers/grants', {
     method: 'POST',
     token: ownerToken,
@@ -36826,6 +36839,100 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(dossierCommandAfterGrant.payload.action, 'OPEN_DOSSIER');
   assert.equal(dossierCommandAfterGrant.payload.status, 'DRAFT');
   assert.equal(dossierCommandAfterGrant.payload.suitability_scored, false);
+  const dossierGrantStored = await env.DB.prepare(
+    'SELECT action, result_json FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-grn-000000001').first();
+  const dossierGrantPrior = JSON.parse(dossierGrantStored.result_json);
+  assert.equal(dossierGrantStored.action, 'GRANT_ACCESS');
+  assert.equal(dossierGrantPrior.status, 'ACTIVE');
+  assert.equal(dossierGrantPrior.grant_scope, 'REVIEWER');
+  assert.equal(dossierGrantPrior.faith_scope, 'CATHOLIC');
+  assert.equal(dossierGrantPrior.grant_id, grantHttp.payload.grant_id);
+  assert.equal(dossierGrantPrior.dossier_id, dossierHttp.payload.dossier_id);
+  assert.equal(dossierGrantPrior.grantee_subject, 'reviewer-subject-0001');
+  assert.equal(typeof dossierGrantPrior.content_hash, 'string');
+  assert.equal(dossierGrantPrior.file_uploaded, undefined);
+  assert.equal(dossierGrantPrior.suitability_scored, undefined);
+  assert.equal(dossierGrantPrior.legal_ownership_claimed, undefined);
+  assert.equal(dossierGrantPrior.legal_guarantee, undefined);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-doc-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/command?request_id=http-dos-grn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants?request_id=http-dos-grn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grant?request_id=http-dos-grn-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readDossierGrantCommand = await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001', {token: ownerToken});
+  assert.equal(readDossierGrantCommand.response.status, 200);
+  assert.equal(readDossierGrantCommand.payload.found, true);
+  assert.equal(readDossierGrantCommand.payload.action, 'GRANT_ACCESS');
+  assert.equal(readDossierGrantCommand.payload.status, 'ACTIVE');
+  assert.equal(readDossierGrantCommand.payload.grant_scope, 'REVIEWER');
+  assert.equal(readDossierGrantCommand.payload.file_uploaded, false);
+  assert.equal(readDossierGrantCommand.payload.suitability_scored, false);
+  assert.equal(readDossierGrantCommand.payload.suitability_inferred, false);
+  assert.equal(readDossierGrantCommand.payload.conclusion_exposed, false);
+  assert.equal(readDossierGrantCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readDossierGrantCommand.payload.legal_guarantee, false);
+  assert.equal(readDossierGrantCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readDossierGrantCommand.payload.eligibility_implied, false);
+  assert.equal(readDossierGrantCommand.payload.confession_content, false);
+  assert.equal(readDossierGrantCommand.payload.autonomous, false);
+  assert.equal(readDossierGrantCommand.payload.autonomous_theology, false);
+  assert.equal(readDossierGrantCommand.payload.teaching_authority, false);
+  assert.equal(readDossierGrantCommand.payload.canonical_outcome, false);
+  assert.equal(readDossierGrantCommand.payload.live_email, false);
+  assert.equal(readDossierGrantCommand.payload.live_email_sent, false);
+  assert.equal(readDossierGrantCommand.payload.email_sent, false);
+  assert.equal(readDossierGrantCommand.payload.internal_notes_exposed, false);
+  assert.equal(readDossierGrantCommand.payload.public, false);
+  assert.equal(readDossierGrantCommand.payload.faith_inferred, false);
+  assert.equal(readDossierGrantCommand.payload.photo_attached, false);
+  assert.equal(readDossierGrantCommand.payload.payment_executed, false);
+  assert.equal(readDossierGrantCommand.payload.live_payment, false);
+  assert.equal(readDossierGrantCommand.payload.catalog_published, false);
+  assert.equal(readDossierGrantCommand.payload.theology_decided, false);
+  assert.equal(readDossierGrantCommand.payload.mark_paid, false);
+  assert.equal(readDossierGrantCommand.payload.emergency_dispatch, false);
+  assert.equal(readDossierGrantCommand.payload.identity_verified, false);
+  assert.equal(readDossierGrantCommand.payload.kyc_live, false);
+  assert.equal(readDossierGrantCommand.payload.payments_enabled, false);
+  assert.equal(readDossierGrantCommand.payload.live_storage, false);
+  assert.equal(readDossierGrantCommand.payload.money_moved, false);
+  assert.equal(readDossierGrantCommand.payload.can_publish, false);
+  assert.equal(readDossierGrantCommand.payload.binding_determination, false);
+  assert.equal(readDossierGrantCommand.payload.grant_id, undefined);
+  assert.equal(readDossierGrantCommand.payload.dossier_id, undefined);
+  assert.equal(readDossierGrantCommand.payload.grantee_subject, undefined);
+  assert.equal(readDossierGrantCommand.payload.content_hash, undefined);
+  assert.equal(readDossierGrantCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenDossierGrant = JSON.stringify(readDossierGrantCommand.payload);
+  assert.equal(typeof dossierGrantPrior.grant_id, 'string');
+  assert.equal(typeof dossierGrantPrior.dossier_id, 'string');
+  assert.equal(hiddenDossierGrant.includes(dossierGrantPrior.grant_id), false);
+  assert.equal(hiddenDossierGrant.includes(dossierGrantPrior.dossier_id), false);
+  assert.equal(hiddenDossierGrant.includes(dossierGrantPrior.content_hash), false);
+  assert.equal(hiddenDossierGrant.includes('reviewer-subject-0001'), false);
+  assert.equal(hiddenDossierGrant.includes('ADD_DOCUMENT'), false);
+  assert.equal(hiddenDossierGrant.includes('RECEIVED'), false);
+  assert.equal(hiddenDossierGrant.includes('curriculum-vitae'), false);
+  assert.equal(hiddenDossierGrant.includes('OPEN_DOSSIER'), false);
+  assert.equal(hiddenDossierGrant.includes('DRAFT'), false);
+  assert.equal(hiddenDossierGrant.includes('APPROVE_REQUIREMENT_SET'), false);
+  assert.equal(hiddenDossierGrant.includes('APPROVED'), false);
+  assert.equal(hiddenDossierGrant.includes('CATALOG_APPROVED'), false);
+  assert.equal(readDossierGrantCommand.payload.status === 'RECEIVED', false);
+  assert.equal(readDossierGrantCommand.payload.status === 'DRAFT', false);
+  assert.equal(readDossierGrantCommand.payload.status === 'APPROVED', false);
+  assert.equal(readDossierGrantCommand.payload.status === 'CATALOG_APPROVED', false);
   const grantGet = await call(
     env,
     `/api/app/appointment-dossiers/grant?grant_id=${grantHttp.payload.grant_id}`,
@@ -36844,6 +36951,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(setHttp.response.status, 201);
+  const grantCommandAfterSet = await call(env, '/api/app/appointment-dossiers/grants/command?request_id=http-dos-grn-000000001', {token: ownerToken});
+  assert.equal(grantCommandAfterSet.response.status, 200);
+  assert.equal(grantCommandAfterSet.payload.action, 'GRANT_ACCESS');
+  assert.equal(grantCommandAfterSet.payload.status, 'ACTIVE');
+  assert.equal(grantCommandAfterSet.payload.grant_scope, 'REVIEWER');
+  assert.equal(grantCommandAfterSet.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(grantCommandAfterSet.payload).includes('APPROVE_REQUIREMENT_SET'), false);
+  assert.equal(JSON.stringify(grantCommandAfterSet.payload).includes('APPROVED'), false);
+  assert.equal(JSON.stringify(grantCommandAfterSet.payload).includes('HTTP requirement set'), false);
+  assert.equal(JSON.stringify(grantCommandAfterSet.payload).includes('demo-set-http'), false);
+  const documentCommandAfterSet = await call(env, '/api/app/appointment-dossiers/documents/command?request_id=http-dos-doc-000000001', {token: ownerToken});
+  assert.equal(documentCommandAfterSet.response.status, 200);
+  assert.equal(documentCommandAfterSet.payload.action, 'ADD_DOCUMENT');
+  assert.equal(documentCommandAfterSet.payload.status, 'RECEIVED');
+  assert.equal(documentCommandAfterSet.payload.file_uploaded, false);
   const setGet = await call(
     env,
     `/api/app/appointment-dossiers/requirement-set?requirement_set_id=${setHttp.payload.requirement_set_id}`,

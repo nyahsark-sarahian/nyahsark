@@ -104,6 +104,13 @@
       </label>
       <button class="button" type="submit">Record grant</button>
     </form>
+    <form id="grant-command-read-form" class="panel">
+      <label>Grant request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read grant command</button>
+      <p class="form-note">The grant id, the dossier, and the grantee stay hidden. This active reviewer grant is not the received document and it is not the draft dossier. The received document command stays received. The draft dossier command stays draft.</p>
+    </form>
     <form id="set-form" class="panel" hidden>
       <h2>Approve a requirement set</h2>
       <p>Owner-only. Human approval is required.</p>

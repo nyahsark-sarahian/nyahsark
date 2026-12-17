@@ -426,6 +426,7 @@
 | Archive rights use-check command read | Archive rights use-check command read | LOCAL_TESTED |
 | Appointment dossier command read | Appointment dossier command read | LOCAL_TESTED |
 | Appointment document command read | Appointment document command read | LOCAL_TESTED |
+| Appointment grant command read | Appointment grant command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

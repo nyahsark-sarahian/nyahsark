@@ -11600,6 +11600,121 @@ test('MyWorks charity list refuses a different amount', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks charity reload refuses a different donor reference', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createCharityIntent() {
+        return {
+          charity_id: 'charity-aaaaaaaa',
+          intent_id: 'charity-aaaaaaaa',
+          donor_reference: 'NA-DON-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charity_handoff: true,
+          charged: false,
+          payment_attempted: false,
+          commerce_checkout: false,
+          live_email: false,
+          dispatch: false
+        };
+      },
+      async listCharityIntents() {
+        return {items: [], charity_handoff: true, charged: false, live_email: false, dispatch: false};
+      },
+      async getCharityIntent() {
+        reads += 1;
+        return {
+          charity_id: 'charity-aaaaaaaa',
+          intent_id: 'charity-aaaaaaaa',
+          donor_reference: 'NA-DON-bbbbbbbb',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charity_handoff: true,
+          charged: false,
+          payment_attempted: false,
+          commerce_checkout: false,
+          live_email: false,
+          dispatch: false
+        };
+      }
+    }
+  });
+  const saved = shell.submitCharityIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks charity reload allows an omitted donor reference', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createCharityIntent() {
+        return {
+          charity_id: 'charity-aaaaaaaa',
+          intent_id: 'charity-aaaaaaaa',
+          donor_reference: 'NA-DON-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charity_handoff: true,
+          charged: false,
+          payment_attempted: false,
+          commerce_checkout: false,
+          live_email: false,
+          dispatch: false
+        };
+      },
+      async listCharityIntents() {
+        return {items: [], charity_handoff: true, charged: false, live_email: false, dispatch: false};
+      },
+      async getCharityIntent() {
+        reads += 1;
+        return {
+          charity_id: 'charity-aaaaaaaa',
+          intent_id: 'charity-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charity_handoff: true,
+          charged: false,
+          payment_attempted: false,
+          commerce_checkout: false,
+          live_email: false,
+          dispatch: false
+        };
+      }
+    }
+  });
+  const done = await shell.submitCharityIntent();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /charity handoff recorded/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks charity reload refuses a different fund', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

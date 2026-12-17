@@ -592,6 +592,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-fulfillment-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/fulfillment/);
   assert.match(orders, /Fulfillment recorded/);
+  assert.match(orders, /staff-export-command-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/staff\/export\/command\?request_id=/);
+  assert.match(orders, /The order list stays off this read/);
   assert.match(orders, /staff-export-form/);
   assert.match(orders, /order-snapshot-form/);
   assert.match(orders, /order-snapshot-read-form/);
@@ -9687,6 +9690,14 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const exportCommand = await proxyPublicRequest(
+    request('/api/app/orders/staff/export/command?request_id=http-export-0001', {headers}),
+    env
+  );
+  assert.equal(exportCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/staff/export/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-export-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/staff/export/command?request_id=http-export-0001&foo=1', {headers}), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/staff/export', {
     method: 'POST',
     headers: {...headers, 'Content-Type': 'application/json'},

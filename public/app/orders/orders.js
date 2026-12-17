@@ -3317,6 +3317,27 @@ document.getElementById('order-snapshot-read-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('staff-export-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/orders/staff/export/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Staff export command read. The order list stays hidden. No email was sent and no price is shown.'
+        : (payload?.error || 'The staff export could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('staff-export-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

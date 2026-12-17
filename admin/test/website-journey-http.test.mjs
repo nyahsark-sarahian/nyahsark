@@ -4670,6 +4670,58 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(exportReplay.response.status, 200);
   assert.equal(exportReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_staff_order_commands WHERE request_id='http-export-0001'`
+  ).first()).n, 1);
+  for (const refusedExport of ['http-export-buyer', 'http-export-mail', 'http-export-hebr']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_staff_order_commands WHERE request_id=?'
+    ).bind(refusedExport).first()).n, 0);
+  }
+  const exportCommandPath = '/api/app/orders/staff/export/command?request_id=http-export-0001';
+  assert.equal((await call(env, exportCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, exportCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, exportCommandPath, {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-staff-ship-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-export-0001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-export-0001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-export-0001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-export-0001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-export-0001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/export/command?request_id=http-export-0001&photo=1', {token: ownerToken})).response.status, 400);
+  const exportCommand = await call(env, exportCommandPath, {token: ownerToken});
+  assert.equal(exportCommand.response.status, 200);
+  assert.equal(exportCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(exportCommand.payload.found, true);
+  assert.equal(exportCommand.payload.action, 'EXPORT_STAFF_ORDERS');
+  assert.equal(exportCommand.payload.item_count, exported.payload.item_count);
+  assert.equal(exportCommand.payload.hebrew_orders_invented, false);
+  assert.equal(exportCommand.payload.live_email_sent, false);
+  assert.equal(exportCommand.payload.live_refund_executed, false);
+  assert.equal(exportCommand.payload.payment_executed, false);
+  assert.equal(exportCommand.payload.mark_paid, false);
+  assert.equal(exportCommand.payload.items, undefined);
+  const exportText = JSON.stringify(exportCommand.payload);
+  const storedExport = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_staff_order_commands WHERE request_id='http-export-0001'`
+  ).first()).result_json);
+  assert.equal(storedExport.items ?? null, null);
+  assert.equal(exportText.includes('HTTP-ORDER-0001'), false);
+  assert.equal(exportText.includes('SHIPPED'), false);
+  assert.equal(exportText.includes('total_cents'), false);
+  assert.equal(exportText.includes('USD'), false);
+  assert.equal(exportText.includes('HEBREW_JEWISH'), false);
+  assert.equal(exportText.includes('Yiddish'), false);
+  const exportCommandAgain = await call(env, exportCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(exportCommandAgain.payload), exportText);
+  const fulfillmentAfterExport = await call(env, '/api/app/orders/staff/fulfillment/command?request_id=http-staff-ship-0001', {token: ownerToken});
+  assert.equal(fulfillmentAfterExport.response.status, 200);
+  assert.equal(fulfillmentAfterExport.payload.action, 'UPDATE_FULFILLMENT');
+  assert.equal(fulfillmentAfterExport.payload.fulfillment_state, 'SHIPPED');
+  assert.equal(fulfillmentAfterExport.payload.previous_fulfillment_state, 'PROCESSING');
+  assert.equal(fulfillmentAfterExport.payload.version, 2);
   const trackingNumber = 'USPS1A2B3C4D';
   assert.equal((await call(env, '/api/app/orders/shipments', {
     method: 'POST',

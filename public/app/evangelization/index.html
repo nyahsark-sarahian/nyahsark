@@ -79,6 +79,13 @@
       <label>Contextual qualification <textarea name="contextual_qualification" required minlength="1" maxlength="800"></textarea></label>
       <button class="button" type="submit">Create packet</button>
     </form>
+    <form id="packet-command-read-form" class="panel">
+      <label>Packet request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read packet command</button>
+      <p class="form-note">The competing qualification stays hidden. A later publish does not change this command.</p>
+    </form>
     <form id="publish-form" class="panel" hidden>
       <h2>Publish a reviewed packet</h2>
       <label>Packet id <input name="packet_id" type="text" required minlength="8" maxlength="80"></label>

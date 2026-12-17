@@ -184,6 +184,27 @@ document.getElementById('question-form')?.addEventListener('submit', async (even
   'question_id');
 });
 
+document.getElementById('packet-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const packetRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/packets/command?request_id=${encodeURIComponent(packetRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('packet-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Packet command read. The competing qualification stays hidden. A later publish does not change this command.'
+        : (payload?.error || 'The packet command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('packet-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

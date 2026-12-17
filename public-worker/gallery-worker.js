@@ -907,6 +907,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/benefits/referrals/recorded': ['GET'],
       '/api/app/artisan/benefits/referral': ['GET'],
       '/api/app/artisan/support-grants': ['GET', 'POST'],
+      '/api/app/artisan/support-grants/recorded': ['GET'],
       '/api/app/artisan/support-grants/revoke': ['POST'],
       '/api/app/artisan/support-grants/revoke/command': ['GET'],
       '/api/app/artisan/support-grant': ['GET'],
@@ -6445,6 +6446,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?referral_id=${encodeURIComponent(referralId)}`;
   }
   if (url.pathname === '/api/app/artisan/support-grants/revoke/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/support-grants/recorded') {
     if (method !== 'GET') return null;
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;

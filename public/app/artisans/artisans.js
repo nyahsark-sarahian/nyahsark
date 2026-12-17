@@ -1030,6 +1030,27 @@ document.getElementById('referral-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('support-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/support-grants/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('support-grant-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored support grant read. The grant, participant, and support subject stay hidden.'
+        : (payload?.error || 'The stored support grant could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('support-grant-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

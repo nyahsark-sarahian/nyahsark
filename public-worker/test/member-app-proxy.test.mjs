@@ -1313,6 +1313,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-revoke-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-grants\/revoke\/command\?request_id=/);
   assert.match(artisan, /The subject stays hidden/);
+  assert.match(artisan, /support-grant-recorded-read-form/);
   assert.match(artisan, /support-grant-command-read-form/);
   assert.match(artisan, /support-grants\/revoke/);
   assert.match(artisan, /\/api\/app\/artisan\/support-grants/);
@@ -4038,6 +4039,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   }), env)).status, 200);
   const grantsList = await proxyPublicRequest(request('/api/app/artisan/support-grants'), env);
   assert.equal(grantsList.status, 200);
+  const artisanSupportGrantRecord = await proxyPublicRequest(
+    request('/api/app/artisan/support-grants/recorded?request_id=sgr-art-http01'),
+    env
+  );
+  assert.equal(artisanSupportGrantRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/support-grants/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=sgr-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-grants/recorded?request_id=sgr-art-http01&foo=1'), env)).status, 404);
   const grantCommand = await proxyPublicRequest(
     request('/api/app/artisan/support-grants?request_id=http-artisan-sgr-0001'),
     env

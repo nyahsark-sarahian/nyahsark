@@ -6535,6 +6535,56 @@ test('Rosary group leave refuses a different group', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group leave reload refuses a different name', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', public_slug: 'local-circle', display_name: 'Local circle', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, live_email: false, faith_scope: 'CATHOLIC'};
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', public_slug: 'local-circle', display_name: 'Other circle', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group leave reload allows an omitted name', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {group_id: 'rosary-grp-aaaaaaaa', public_slug: 'local-circle', display_name: 'Local circle', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, live_email: false, faith_scope: 'CATHOLIC'};
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', public_slug: 'local-circle', status: 'ACTIVE', membership_status: 'LEFT', hardware: false, faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Left this prayer group/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group leave reload refuses a different slug', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

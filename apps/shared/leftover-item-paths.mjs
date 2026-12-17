@@ -365,6 +365,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/fact-checker/reviews/command',
   '/api/app/fact-checker/source',
   '/api/app/fact-checker/sources/command',
+  '/api/app/fact-checker/sources/recorded',
   '/api/app/family',
   '/api/app/family/archive/by-type',
   '/api/app/family/archive/record',

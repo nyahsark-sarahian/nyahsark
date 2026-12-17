@@ -17728,6 +17728,52 @@ test('Parish assistance contact reload allows an omitted authority note', async 
   assert.equal(reads, 1);
 });
 
+test('Parish assistance contact reload refuses a different for self', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async correctContact() {
+        return {request_id: 'req-aaaaaaaa', preferred_contact: 'IN_APP', contact_corrected: true, for_self: false, faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', preferred_contact: 'IN_APP', contact_corrected: true, for_self: true, faith_scope: 'CATHOLIC', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      }
+    }
+  });
+  const corrected = shell.correctContact('req-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await corrected;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance contact reload allows an omitted for self', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async correctContact() {
+        return {request_id: 'req-aaaaaaaa', preferred_contact: 'IN_APP', contact_corrected: true, for_self: false, faith_scope: 'CATHOLIC', live_email: false, aid_promised: false, emergency: false};
+      },
+      async getRequest() {
+        reads += 1;
+        return {request_id: 'req-aaaaaaaa', status: 'OPEN', preferred_contact: 'IN_APP', contact_corrected: true, faith_scope: 'CATHOLIC', live_email: false, emergency: false, aid_promised: false, public_directory: false, notices: []};
+      }
+    }
+  });
+  const done = await shell.correctContact('req-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Contact corrected/i);
+  assert.equal(reads, 1);
+});
+
 test('Parish assistance on-behalf save refuses a different authority note', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Pat'});

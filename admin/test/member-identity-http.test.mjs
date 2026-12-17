@@ -762,6 +762,192 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded adoration reservation is read after the reservation POST', async () => {
+  const {env} = await fixture();
+  const commitmentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM adoration_commitments`
+  ).first())?.n || 0);
+  const scheduleTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM adoration_schedules`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'acmt-boot-0001', handle: 'acmt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'acmt-login-001', handle: 'acmt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'acmt-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-mis-00001', schedule_id: 'acmt-missing1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await commitmentTotal(), 0);
+  const openSchedule = async (requestId, slug, title) => call(env, '/api/app/adoration-scheduler/schedules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: requestId,
+      public_slug: slug,
+      title,
+      hour_label: 'Friday hour',
+      timezone_label: 'Sandbox zone'
+    }
+  });
+  const ownerHour = await openSchedule('acmt-sch-00001', 'sandbox-adoration', 'Sandbox title');
+  assert.equal(ownerHour.response.status, 201);
+  const buyerHour = await openSchedule('acmt-sch-00002', 'buyer-adoration', 'Buyer title stays hidden');
+  assert.equal(buyerHour.response.status, 201);
+  assert.equal(await scheduleTotal(), 2);
+  const hebrew = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-heb-00001', schedule_id: ownerHour.payload.schedule_id, storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await commitmentTotal(), 0);
+  const yiddish = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-yid-00001', schedule_id: ownerHour.payload.schedule_id, storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await commitmentTotal(), 0);
+  const photo = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-photo-001', schedule_id: ownerHour.payload.schedule_id, photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await commitmentTotal(), 0);
+  const autonomous = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-aut-00001', schedule_id: ownerHour.payload.schedule_id, autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await commitmentTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-buyer-001', handle: 'acmt-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'acmt-blogin-001', handle: 'acmt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'acmt-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'acmt-buyer-002', schedule_id: buyerHour.payload.schedule_id}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await commitmentTotal(), 1);
+  const buyerAgain = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'acmt-buyer-003', schedule_id: buyerHour.payload.schedule_id}
+  });
+  assert.equal(buyerAgain.response.status, 400);
+  assert.equal(await commitmentTotal(), 1);
+  const body = {request_id: 'acmt-art-http1', schedule_id: ownerHour.payload.schedule_id};
+  const created = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await commitmentTotal(), 2);
+  assert.equal(await scheduleTotal(), 2);
+  const scheduleStatus = await env.DB.prepare(
+    `SELECT status FROM adoration_schedules WHERE id=?`
+  ).bind(ownerHour.payload.schedule_id).first();
+  assert.equal(scheduleStatus?.status, 'OPEN');
+  const sameRequest = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(sameRequest.response.status, 400);
+  assert.equal(await commitmentTotal(), 2);
+  const second = await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'acmt-second01', schedule_id: ownerHour.payload.schedule_id}
+  });
+  assert.equal(second.response.status, 400);
+  assert.equal(await commitmentTotal(), 2);
+  const holder = await env.DB.prepare(
+    `SELECT holder_subject FROM adoration_commitments WHERE schedule_id=?`
+  ).bind(ownerHour.payload.schedule_id).first();
+  const buyerRead = await call(env, '/api/app/adoration-scheduler/commitments/recorded?request_id=acmt-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/adoration-scheduler/commitments/recorded?request_id=acmt-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/adoration-scheduler/commitments/recorded?request_id=acmt-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/adoration-scheduler/commitments/recorded?request_id=acmt-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RESERVED');
+  assert.equal(read.payload.confirmation, true);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('ado-cmt-'), false);
+  assert.equal(hidden.includes('ado-sch-'), false);
+  assert.equal(hidden.includes(holder.holder_subject), false);
+  assert.equal(hidden.includes('Sandbox title'), false);
+  assert.equal(hidden.includes('Friday hour'), false);
+  assert.equal(hidden.includes('sandbox-adoration'), false);
+  const command = await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=acmt-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RESERVED');
+  assert.equal(command.payload.confirmation, true);
+  assert.equal(JSON.stringify(command.payload).includes(holder.holder_subject), false);
+  assert.equal(JSON.stringify(command.payload).includes('Friday hour'), false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox title'), false);
+});
+
 test('recorded adoration schedule is read after the schedule POST', async () => {
   const {env} = await fixture();
   const scheduleTotal = async () => Number((await env.DB.prepare(

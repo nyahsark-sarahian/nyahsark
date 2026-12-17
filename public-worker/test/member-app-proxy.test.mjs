@@ -2113,6 +2113,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedules/);
   assert.match(adorationPages, /adoration-schedule-recorded-read-form/);
   assert.match(adorationPages, /schedule-command-read-form/);
+  assert.match(adorationPages, /adoration-commitment-recorded-read-form/);
   assert.match(adorationPages, /commitment-command-read-form/);
   assert.match(adorationPages, /preference-command-read-form/);
   assert.match(adorationPages, /reminder-command-read-form/);
@@ -9447,6 +9448,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/preferences/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/preferences?request_id=http-ado-prf-000000001'), env)).status, 404);
+  const adorationCommitmentRecord = await proxyPublicRequest(
+    request('/api/app/adoration-scheduler/commitments/recorded?request_id=acmt-art-http1'),
+    env
+  );
+  assert.equal(adorationCommitmentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/commitments/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=acmt-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/commitments/recorded?request_id=acmt-art-http1&foo=1'), env)).status, 404);
   const adorationCommitmentCommand = await proxyPublicRequest(request('/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001'), env);
   assert.equal(adorationCommitmentCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/commitments/command');

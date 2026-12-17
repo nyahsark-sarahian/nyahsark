@@ -177,6 +177,27 @@ document.getElementById('schedule-form')?.addEventListener('submit', async (even
   'schedule_id');
 });
 
+document.getElementById('adoration-commitment-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/commitments/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('commitment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored reservation read. Confirmation stays recorded. The holder, the hour, and the schedule stay hidden.'
+        : (payload?.error || 'The stored reservation could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('commitment-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

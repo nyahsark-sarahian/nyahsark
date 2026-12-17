@@ -1576,6 +1576,7 @@ function publicRoute(pathname, method) {
       '/api/app/adoration-scheduler/schedule': ['GET'],
       '/api/app/adoration-scheduler/commitments': ['GET', 'POST'],
       '/api/app/adoration-scheduler/commitments/command': ['GET'],
+      '/api/app/adoration-scheduler/commitments/recorded': ['GET'],
       '/api/app/adoration-scheduler/commitment': ['GET'],
       '/api/app/adoration-scheduler/preferences': ['GET', 'POST'],
       '/api/app/adoration-scheduler/preferences/command': ['GET'],
@@ -3352,6 +3353,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/adoration-scheduler/preferences/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/adoration-scheduler/commitments/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

@@ -664,6 +664,9 @@ export function createRosaryShell({session, client} = {}) {
         if (started.faith_scope != null && prayer?.faith_scope != null && prayer.faith_scope !== started.faith_scope) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (started.hardware_control != null && prayer?.hardware_control != null && prayer.hardware_control !== started.hardware_control) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'pray';
         phase = 'success';
         const startedGuide = describeBead(prayer.bead_index, mystery);

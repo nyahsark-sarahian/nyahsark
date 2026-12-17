@@ -697,6 +697,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.authority_note && listed?.authority_note && listed.authority_note !== recorded.authority_note) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.privacy_level != null && listed?.privacy_level != null && listed.privacy_level !== recorded.privacy_level) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selected = await client.getRequest(assistanceRequestId);
         assertRequestClosed(selected);
         if (selected?.request_id && selected.request_id !== assistanceRequestId) {

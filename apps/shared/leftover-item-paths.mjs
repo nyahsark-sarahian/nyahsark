@@ -571,6 +571,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/myworks/volunteer-signups/command',
   '/api/app/ocia/inquiry',
   '/api/app/ocia/inquiries/command',
+  '/api/app/ocia/inquiries/recorded',
   '/api/app/ocia/plan',
   '/api/app/ocia/plans/clear',
   '/api/app/ocia/plans/clear/command',

@@ -2079,6 +2079,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/canon-law/matters/command',
     '/api/app/canon-law/flags/command',
     '/api/app/canon-law/dispose/command',
+    '/api/app/homily-research/editions/command',
     '/api/app/verified/reviews/command',
     '/api/app/artisan/progress',
     '/api/app/artisan/progress/item',

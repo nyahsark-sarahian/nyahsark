@@ -126,6 +126,13 @@
       <label><input name="human_approved" type="checkbox" value="true" required> Human approved</label>
       <button class="button" type="submit">Approve set</button>
     </form>
+    <form id="set-command-read-form" class="panel">
+      <label>Requirement set request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read requirement set command</button>
+      <p class="form-note">The set, the slug, the title, and the process stay hidden. This approved set keeps the stored human approval. It is not the active grant and it is not a catalog approval. The active grant command stays active.</p>
+    </form>
     <form id="finding-form" class="panel" hidden>
       <h2>Record a missing-item finding</h2>
       <p>Owner-only. Completeness is never suitability.</p>

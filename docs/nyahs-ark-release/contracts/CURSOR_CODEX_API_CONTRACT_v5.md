@@ -396,6 +396,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Appointment dossier command read | `GET /api/app/appointment-dossiers/dossiers/command?request_id=` | LOCAL_TESTED |
 | Appointment document command read | `GET /api/app/appointment-dossiers/documents/command?request_id=` | LOCAL_TESTED |
 | Appointment grant command read | `GET /api/app/appointment-dossiers/grants/command?request_id=` | LOCAL_TESTED |
+| Appointment requirement set command read | `GET /api/app/appointment-dossiers/requirement-sets/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

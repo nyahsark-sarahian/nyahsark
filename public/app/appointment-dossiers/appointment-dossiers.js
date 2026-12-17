@@ -221,6 +221,27 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }, 'dossier-result', 'Recording grant…', 'The grant could not be recorded.', showDossier, 'dossier_id');
 });
 
+document.getElementById('set-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const setRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/requirement-sets/command?request_id=${encodeURIComponent(setRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('finding-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Requirement set command read. The title and the process stay hidden. The stored human approval stays true. The active grant command stays active.'
+        : (payload?.error || 'The requirement set command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('set-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -454,6 +454,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Appointment dossier command read | Appointment dossier command read | FamilyTies HTTP 1/1 |
 | Appointment document command read | Appointment document command read | FamilyTies HTTP 1/1 |
 | Appointment grant command read | Appointment grant command read | FamilyTies HTTP 1/1 |
+| Appointment requirement set command read | Appointment requirement set command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

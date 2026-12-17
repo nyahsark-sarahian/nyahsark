@@ -762,6 +762,27 @@ async function loadSkillsEnrollmentList() {
   );
 }
 
+document.getElementById('skills-module-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/skills/modules/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('skills-module-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored skills module read. The module, title, body, and milestone stay hidden.'
+        : (payload?.error || 'The stored skills module could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('skills-module-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

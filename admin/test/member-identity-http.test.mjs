@@ -762,6 +762,209 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan skills module is read after the module POST', async () => {
+  const {env} = await fixture();
+  const moduleTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_skills_modules`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'skm-boot-00001', handle: 'skm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'skm-login-0001', handle: 'skm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skm-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skm-prof-00001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const body = {
+    request_id: 'skm-art-http01',
+    program_id: 'skm-prg-miss1',
+    step_order: 1,
+    title: 'Sandbox module',
+    body_summary: 'Sandbox body'
+  };
+  const hebrew = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skm-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await moduleTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skm-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await moduleTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skm-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await moduleTotal(), 0);
+  const missing = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await moduleTotal(), 0);
+  const published = await call(env, '/api/app/artisan/skills/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'skm-prg-000001',
+      title: 'Sandbox program',
+      summary: 'Sandbox summary',
+      accessibility_notes: 'Sandbox notes'
+    }
+  });
+  assert.equal(published.response.status, 201);
+  body.program_id = published.payload.program_id;
+  const badStep = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skm-step-00001', step_order: 0}
+  });
+  assert.equal(badStep.response.status, 400);
+  assert.equal(await moduleTotal(), 0);
+  const created = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await moduleTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await moduleTotal(), 1);
+  const changedTitle = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed module'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await moduleTotal(), 1);
+  const second = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'skm-art-http02'}
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await moduleTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'skm-buyer-0001', handle: 'skm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'skm-blogin-001', handle: 'skm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'skm-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/skills/modules', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'skm-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await moduleTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/skills/modules/recorded?request_id=skm-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/skills/modules/recorded?request_id=skm-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/skills/modules/recorded?request_id=skm-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/skills/modules/recorded?request_id=skm-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/skills/modules/recorded?request_id=skm-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.step_order, 1);
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.milestone_present, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'skm-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, program_id, title, body_summary, step_order, optional_milestone_label, status
+     FROM artisan_skills_modules`
+  ).first();
+  assert.equal(stored.step_order, 1);
+  assert.equal(stored.status, 'PUBLISHED');
+  assert.equal(stored.title, 'Sandbox module');
+  assert.equal(stored.body_summary, 'Sandbox body');
+  assert.equal(stored.optional_milestone_label, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.program_id), false);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes(stored.body_summary), false);
+  assert.equal(text.includes('artisan-skm-'), false);
+  assert.equal(text.includes('artisan-skp-'), false);
+  assert.equal(text.includes('Sandbox artisan'), false);
+  assert.equal(text.includes('Sandbox program'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/skills/modules?request_id=skm-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'PUBLISHED');
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.body_summary), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+});
+
 test('recorded artisan skills program is read after the program POST', async () => {
   const {env} = await fixture();
   const programTotal = async () => Number((await env.DB.prepare(

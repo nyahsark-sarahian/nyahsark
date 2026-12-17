@@ -917,6 +917,96 @@ test('authenticated MyWorks prayer intentions remain private, principal-owned, a
   ]) {
     assert.equal((await call(env, path, {token: buyer.token})).response.status, 404, path);
   }
+
+  const intentionCommandCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM myworks_prayer_intention_commands WHERE request_id=? AND action='CREATE'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['myworks-intention-hebrew-0001', {storefront: 'HEBREW_JEWISH'}],
+    ['myworks-intention-yiddish-001', {storefront_key: 'ייִדיש'}],
+    ['myworks-intention-photo-00001', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/myworks/intentions', {
+      method: 'POST',
+      token: buyer.token,
+      origin: false,
+      body: {request_id: requestId, intention_text: 'Please pray for a private family need.', ...extra}
+    });
+    assert.equal(refused.response.status, 400, requestId);
+    assert.equal(await intentionCommandCount(requestId), 0, requestId);
+  }
+  const reworded = await call(env, '/api/app/myworks/intentions', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'myworks-member-intention-create-01',
+      intention_text: 'Please pray for a different private need.'
+    }
+  });
+  assert.equal(reworded.response.status, 409);
+  assert.equal(await intentionCommandCount('myworks-member-intention-create-01'), 1);
+  assert.equal(await intentionCommandCount('myworks-member-intention-inject-01'), 0);
+  assert.equal(await intentionCommandCount('myworks-member-intention-cookie-01'), 0);
+  assert.equal((await call(env, '/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01', {
+    token: buyer.token
+  })).response.status, 403);
+  const ownerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {
+      request_id: 'myworks-intention-owner-read1',
+      handle: 'myworks-http-owner',
+      password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(ownerLogin.response.status, 201);
+  const ownerToken = ownerLogin.payload.token;
+  assert.equal((await call(env, '/api/app/myworks/intentions/command?request_id=myworks-moderated-intention-create-01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/intentions?request_id=myworks-member-intention-create-01', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const command = await call(env, '/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01', {
+    token: ownerToken
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(command.payload, {
+    found: true,
+    request_id: 'myworks-member-intention-create-01',
+    action: 'CREATE',
+    privacy_scope: 'PRIVATE',
+    moderation_state: 'PRIVATE_ONLY',
+    consent_recorded: true,
+    faith_scope: 'CATHOLIC',
+    dispatch: false,
+    published: false,
+    shared: false,
+    live_email_sent: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    faith_inferred: false,
+    photo_attached: false,
+    identity_verified: false
+  });
+  const commandText = JSON.stringify(command.payload);
+  assert.equal(commandText.includes(created.payload.intention_id), false);
+  assert.equal(commandText.includes(buyer.subject), false);
+  assert.equal(commandText.includes('Please pray for a private family need.'), false);
+  assert.equal(commandText.includes('content_hash'), false);
+  assert.equal(commandText.includes('HEBREW_JEWISH'), false);
 });
 
 test('authenticated MyWorks volunteer interests are principal-owned, safely projected, replayable, and terminally cancellable', async () => {

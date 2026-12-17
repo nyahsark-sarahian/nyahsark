@@ -218,6 +218,13 @@
       </label>
       <button class="button" type="submit">Record transition</button>
     </form>
+    <form id="transition-command-read-form" class="panel">
+      <label>Transition request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read transition command</button>
+      <p class="form-note">The transition, the stage, the dossier, the actor, and the reason stay hidden. This recorded transition keeps the stored closed conclusion. The command status stays recorded. The assigned stage command stays assigned.</p>
+    </form>
     <section id="queue-list" class="panel" data-state="empty">
       <h2>Review queue</h2>
       <p id="queue-list-copy" data-surface-copy>No assigned review stages are listed. Substantive conclusions stay unexposed.</p>

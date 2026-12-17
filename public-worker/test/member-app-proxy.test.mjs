@@ -1611,6 +1611,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(dossiers, /set-command-read-form/);
   assert.match(dossiers, /finding-command-read-form/);
   assert.match(dossiers, /stage-command-read-form/);
+  assert.match(dossiers, /transition-command-read-form/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossier/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/documents/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/findings/);
@@ -6907,6 +6908,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(stageRow.status, 200);
   assert.equal(new URL(observed.url).search, '?stage_id=dos-stg-stage-0000000001');
+  const dossierTransitionCommand = await proxyPublicRequest(request('/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001'), env);
+  assert.equal(dossierTransitionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/transitions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-dos-trn-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/transitions/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/transitions?request_id=http-dos-trn-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/transition?request_id=http-dos-trn-000000001'), env)).status, 404);
   const transitionRow = await proxyPublicRequest(
     request('/api/app/appointment-dossiers/transition?transition_id=dos-trn-transition-000001'),
     env

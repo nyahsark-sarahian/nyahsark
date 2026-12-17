@@ -37413,6 +37413,20 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(stageGet.payload.due_at_label, '2026-12-20');
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-dos-trn-000000002',
+      stage_id: stageHttp.payload.stage_id,
+      to_status: 'IN_REVIEW',
+      actor_subject: 'reviewer-subject-0001',
+      reason_summary: 'Reviewer opened the assigned packet.'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-trn-000000002').first(), null);
   const transitionHttp = await call(env, '/api/app/appointment-dossiers/transitions', {
     method: 'POST',
     token: ownerToken,
@@ -37439,6 +37453,115 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(findingCommandAfterTransition.payload.status, 'RECORDED');
   assert.equal(findingCommandAfterTransition.payload.finding_status, 'MISSING');
   assert.equal(findingCommandAfterTransition.payload.suitability_inferred, false);
+  const dossierTransitionStored = await env.DB.prepare(
+    'SELECT action, result_json FROM appt_dossier_commands WHERE request_id=?'
+  ).bind('http-dos-trn-000000001').first();
+  const dossierTransitionPrior = JSON.parse(dossierTransitionStored.result_json);
+  assert.equal(dossierTransitionStored.action, 'TRANSITION_REVIEW');
+  assert.equal(dossierTransitionPrior.status, 'RECORDED');
+  assert.equal(dossierTransitionPrior.from_status, 'ASSIGNED');
+  assert.equal(dossierTransitionPrior.to_status, 'IN_REVIEW');
+  assert.equal(dossierTransitionPrior.conclusion_exposed, false);
+  assert.equal(dossierTransitionPrior.faith_scope, 'CATHOLIC');
+  assert.equal(dossierTransitionPrior.transition_id, transitionHttp.payload.transition_id);
+  assert.equal(dossierTransitionPrior.stage_id, stageHttp.payload.stage_id);
+  assert.equal(dossierTransitionPrior.dossier_id, dossierHttp.payload.dossier_id);
+  assert.equal(dossierTransitionPrior.actor_subject, 'reviewer-subject-0001');
+  assert.equal(dossierTransitionPrior.reason_summary, 'Reviewer opened the assigned packet.');
+  assert.equal(typeof dossierTransitionPrior.content_hash, 'string');
+  assert.equal(dossierTransitionPrior.file_uploaded, undefined);
+  assert.equal(dossierTransitionPrior.suitability_scored, undefined);
+  assert.equal(dossierTransitionPrior.legal_ownership_claimed, undefined);
+  assert.equal(dossierTransitionPrior.legal_guarantee, undefined);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-stg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/stages/command?request_id=http-dos-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions?request_id=http-dos-trn-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transition?request_id=http-dos-trn-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readDossierTransitionCommand = await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001', {token: ownerToken});
+  assert.equal(readDossierTransitionCommand.response.status, 200);
+  assert.equal(readDossierTransitionCommand.payload.found, true);
+  assert.equal(readDossierTransitionCommand.payload.action, 'TRANSITION_REVIEW');
+  assert.equal(readDossierTransitionCommand.payload.status, 'RECORDED');
+  assert.equal(readDossierTransitionCommand.payload.from_status, 'ASSIGNED');
+  assert.equal(readDossierTransitionCommand.payload.to_status, 'IN_REVIEW');
+  assert.equal(readDossierTransitionCommand.payload.conclusion_exposed, false);
+  assert.equal(readDossierTransitionCommand.payload.file_uploaded, false);
+  assert.equal(readDossierTransitionCommand.payload.suitability_scored, false);
+  assert.equal(readDossierTransitionCommand.payload.suitability_inferred, false);
+  assert.equal(readDossierTransitionCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readDossierTransitionCommand.payload.legal_guarantee, false);
+  assert.equal(readDossierTransitionCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readDossierTransitionCommand.payload.eligibility_implied, false);
+  assert.equal(readDossierTransitionCommand.payload.confession_content, false);
+  assert.equal(readDossierTransitionCommand.payload.autonomous, false);
+  assert.equal(readDossierTransitionCommand.payload.autonomous_theology, false);
+  assert.equal(readDossierTransitionCommand.payload.teaching_authority, false);
+  assert.equal(readDossierTransitionCommand.payload.canonical_outcome, false);
+  assert.equal(readDossierTransitionCommand.payload.live_email, false);
+  assert.equal(readDossierTransitionCommand.payload.live_email_sent, false);
+  assert.equal(readDossierTransitionCommand.payload.email_sent, false);
+  assert.equal(readDossierTransitionCommand.payload.internal_notes_exposed, false);
+  assert.equal(readDossierTransitionCommand.payload.public, false);
+  assert.equal(readDossierTransitionCommand.payload.faith_inferred, false);
+  assert.equal(readDossierTransitionCommand.payload.photo_attached, false);
+  assert.equal(readDossierTransitionCommand.payload.payment_executed, false);
+  assert.equal(readDossierTransitionCommand.payload.live_payment, false);
+  assert.equal(readDossierTransitionCommand.payload.catalog_published, false);
+  assert.equal(readDossierTransitionCommand.payload.theology_decided, false);
+  assert.equal(readDossierTransitionCommand.payload.mark_paid, false);
+  assert.equal(readDossierTransitionCommand.payload.emergency_dispatch, false);
+  assert.equal(readDossierTransitionCommand.payload.identity_verified, false);
+  assert.equal(readDossierTransitionCommand.payload.kyc_live, false);
+  assert.equal(readDossierTransitionCommand.payload.payments_enabled, false);
+  assert.equal(readDossierTransitionCommand.payload.live_storage, false);
+  assert.equal(readDossierTransitionCommand.payload.money_moved, false);
+  assert.equal(readDossierTransitionCommand.payload.can_publish, false);
+  assert.equal(readDossierTransitionCommand.payload.binding_determination, false);
+  assert.equal(readDossierTransitionCommand.payload.transition_id, undefined);
+  assert.equal(readDossierTransitionCommand.payload.stage_id, undefined);
+  assert.equal(readDossierTransitionCommand.payload.dossier_id, undefined);
+  assert.equal(readDossierTransitionCommand.payload.actor_subject, undefined);
+  assert.equal(readDossierTransitionCommand.payload.reason_summary, undefined);
+  assert.equal(readDossierTransitionCommand.payload.content_hash, undefined);
+  assert.equal(readDossierTransitionCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenDossierTransition = JSON.stringify(readDossierTransitionCommand.payload);
+  assert.equal(typeof dossierTransitionPrior.transition_id, 'string');
+  assert.equal(typeof dossierTransitionPrior.stage_id, 'string');
+  assert.equal(typeof dossierTransitionPrior.dossier_id, 'string');
+  assert.equal(hiddenDossierTransition.includes(dossierTransitionPrior.transition_id), false);
+  assert.equal(hiddenDossierTransition.includes(dossierTransitionPrior.stage_id), false);
+  assert.equal(hiddenDossierTransition.includes(dossierTransitionPrior.dossier_id), false);
+  assert.equal(hiddenDossierTransition.includes(dossierTransitionPrior.content_hash), false);
+  assert.equal(hiddenDossierTransition.includes('reviewer-subject-0001'), false);
+  assert.equal(hiddenDossierTransition.includes('Reviewer opened the assigned packet.'), false);
+  assert.equal(hiddenDossierTransition.includes('OPEN_REVIEW_STAGE'), false);
+  assert.equal(hiddenDossierTransition.includes('UNDER_REVIEW'), false);
+  assert.equal(hiddenDossierTransition.includes('Canonical review'), false);
+  assert.equal(hiddenDossierTransition.includes('2026-12-20'), false);
+  assert.equal(hiddenDossierTransition.includes('CATALOG_APPROVED'), false);
+  assert.equal(readDossierTransitionCommand.payload.status === 'IN_REVIEW', false);
+  assert.equal(readDossierTransitionCommand.payload.status === 'ASSIGNED', false);
+  assert.equal(readDossierTransitionCommand.payload.status === 'UNDER_REVIEW', false);
+  assert.equal(readDossierTransitionCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readDossierTransitionCommand.payload.conclusion_exposed === true, false);
+  const stageCommandAfterTransitionRead = await call(env, '/api/app/appointment-dossiers/stages/command?request_id=http-dos-stg-000000001', {token: ownerToken});
+  assert.equal(stageCommandAfterTransitionRead.response.status, 200);
+  assert.equal(stageCommandAfterTransitionRead.payload.action, 'OPEN_REVIEW_STAGE');
+  assert.equal(stageCommandAfterTransitionRead.payload.status, 'ASSIGNED');
+  assert.equal(stageCommandAfterTransitionRead.payload.conclusion_exposed, false);
+  assert.equal(JSON.stringify(stageCommandAfterTransitionRead.payload).includes('TRANSITION_REVIEW'), false);
+  assert.equal(JSON.stringify(stageCommandAfterTransitionRead.payload).includes('IN_REVIEW'), false);
   const transitionGet = await call(
     env,
     `/api/app/appointment-dossiers/transition?transition_id=${transitionHttp.payload.transition_id}`,
@@ -37448,6 +37571,18 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const queueHttp = await call(env, '/api/app/appointment-dossiers/queue', {token: ownerToken});
   assert.equal(queueHttp.response.status, 200);
   assert.equal(queueHttp.payload.items.some((row) => row.stage_id === stageHttp.payload.stage_id), true);
+  const transitionCommandAfterQueue = await call(env, '/api/app/appointment-dossiers/transitions/command?request_id=http-dos-trn-000000001', {token: ownerToken});
+  assert.equal(transitionCommandAfterQueue.response.status, 200);
+  assert.equal(transitionCommandAfterQueue.payload.action, 'TRANSITION_REVIEW');
+  assert.equal(transitionCommandAfterQueue.payload.status, 'RECORDED');
+  assert.equal(transitionCommandAfterQueue.payload.from_status, 'ASSIGNED');
+  assert.equal(transitionCommandAfterQueue.payload.to_status, 'IN_REVIEW');
+  assert.equal(transitionCommandAfterQueue.payload.conclusion_exposed, false);
+  const stageCommandAfterQueue = await call(env, '/api/app/appointment-dossiers/stages/command?request_id=http-dos-stg-000000001', {token: ownerToken});
+  assert.equal(stageCommandAfterQueue.response.status, 200);
+  assert.equal(stageCommandAfterQueue.payload.action, 'OPEN_REVIEW_STAGE');
+  assert.equal(stageCommandAfterQueue.payload.status, 'ASSIGNED');
+  assert.equal(stageCommandAfterQueue.payload.conclusion_exposed, false);
   assert.equal((await call(
     env,
     `/api/app/appointment-dossiers/dossier?dossier_id=${dossierHttp.payload.dossier_id}&storefront_key=HEBREW_JEWISH`,

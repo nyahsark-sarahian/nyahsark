@@ -321,6 +321,27 @@ document.getElementById('stage-form')?.addEventListener('submit', async (event) 
   }, 'stage-result', 'Opening stage…', 'The review stage could not be opened.', showStage, 'stage_id');
 });
 
+document.getElementById('transition-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const transitionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/transitions/command?request_id=${encodeURIComponent(transitionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('stage-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Transition command read. The actor and the reason stay hidden. The stored conclusion stays closed. The assigned stage command stays assigned.'
+        : (payload?.error || 'The transition command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('transition-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

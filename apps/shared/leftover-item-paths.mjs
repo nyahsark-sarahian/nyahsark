@@ -456,6 +456,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/marketplace/interest',
   '/api/app/marketplace/interest/command',
   '/api/app/marketplace/listing',
+  '/api/app/members/audit',
   '/api/app/members/command',
   '/api/app/myworks/church',
   '/api/app/myworks/intention',

@@ -53,6 +53,13 @@
       </label>
       <button class="button" type="submit">Open consultation</button>
     </form>
+    <form id="consultation-command-read-form" class="panel">
+      <label>Consultation request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read consultation command</button>
+      <p class="form-note">The consultation, the slug, the title, and the purpose stay hidden. This open invited consultation is not a catalog approval. Faith is not inferred. A replay does not change this command.</p>
+    </form>
     <section id="consultation-list" class="panel" data-state="empty">
       <h2>Consultations</h2>
       <p id="consultation-list-copy" data-surface-copy>No synodal consultations are listed. Faith is never inferred.</p>

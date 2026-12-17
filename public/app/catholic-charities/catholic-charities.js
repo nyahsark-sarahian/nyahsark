@@ -421,6 +421,27 @@ document.getElementById('compare-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('charity-inquiry-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/catholic-charities/inquiries/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inquiry-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored charity inquiry read. The inquiry, the need, and the requester stay hidden. Aid is not promised. Eligibility is not guaranteed. No donation is processed. No file is uploaded.'
+        : (payload?.error || 'The stored charity inquiry could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('inquiry-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

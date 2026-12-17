@@ -27,7 +27,17 @@
     <h1>Request assistance</h1>
     <p>Signed-in requesters can submit a customized parish assistance request under an active Catholic service category. Requests for another person require a recorded authority note.</p>
     <p><a class="button" href="/parish-assistance/">Back to categories</a></p>
+    <form id="assistance-request-command-read-form" class="panel">
+      <h2>Read a recorded assistance request</h2>
+      <p>Owner only. Reads a Catholic parish assistance request that was already recorded. The request, the category, the requester, and the summary stay hidden. This is not an assignment. Live email stays off. Payments stay off. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read request</button>
+      <p id="assistance-request-command-status" role="status"></p>
+    </form>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/parish-assistance/">Categories</a><a href="/">Choose another storefront</a></div></div></footer>
+  <script type="module" src="/parish-assistance/request/request.js"></script>
 </body>
 </html>

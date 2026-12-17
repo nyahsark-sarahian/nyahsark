@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Parish assistance request command read | Parish assistance request command read | LOCAL_TESTED |
 | Prayer start command read | Prayer start command read | LOCAL_TESTED |
 | Volunteer withdrawal command read | Volunteer withdrawal command read | LOCAL_TESTED |
 | Volunteer signup command read | Volunteer signup command read | LOCAL_TESTED |

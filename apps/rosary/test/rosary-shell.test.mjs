@@ -8590,6 +8590,95 @@ test('Rosary weekly reminder reload refuses a different cadence', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary reminder reload refuses a different account', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-bbbbbbbb',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveRemindersOff();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary reminder reload keeps the preference when the account is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const done = await shell.saveRemindersOff();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Preferences saved with delivery off/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary reminder reload refuses a different preference', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

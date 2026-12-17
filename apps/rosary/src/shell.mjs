@@ -823,6 +823,9 @@ export function createRosaryShell({session, client} = {}) {
         if (saved?.preference_id && reminders?.preference_id && reminders.preference_id !== saved.preference_id) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (saved?.account_id && reminders?.account_id && reminders.account_id !== saved.account_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         route = 'reminder';
         phase = reminders?.preference_id ? 'success' : 'empty';
         status = 'Preferences saved with delivery off.';

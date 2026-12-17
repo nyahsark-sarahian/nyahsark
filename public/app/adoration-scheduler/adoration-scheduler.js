@@ -156,6 +156,27 @@ document.getElementById('schedule-form')?.addEventListener('submit', async (even
   'schedule_id');
 });
 
+document.getElementById('commitment-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const reservationRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/commitments/command?request_id=${encodeURIComponent(reservationRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('commitment-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Reservation command read. The schedule id stays hidden. The open schedule command stays capacity one.'
+        : (payload?.error || 'The reservation command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('reserve-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

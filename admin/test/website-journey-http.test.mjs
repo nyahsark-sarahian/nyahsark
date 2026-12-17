@@ -46991,6 +46991,17 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(adorationCommitmentHttp.payload.status, 'RESERVED');
   assert.equal(adorationCommitmentHttp.payload.confirmation, true);
   assert.match(adorationCommitmentHttp.payload.commitment_id, /^ado-cmt-/);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-ado-cmt-000000001',
+      schedule_id: adorationScheduleHttp.payload.schedule_id
+    }
+  })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-cmt-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/adoration-scheduler/commitment?commitment_id=${adorationCommitmentHttp.payload.commitment_id}`,
@@ -47005,6 +47016,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       schedule_id: adorationScheduleHttp.payload.schedule_id
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-cmt-000000003').first()).n, 0);
   assert.equal((await call(
     env,
     `/api/app/adoration-scheduler/commitment?commitment_id=${adorationCommitmentHttp.payload.commitment_id}`,
@@ -47086,6 +47100,74 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(journalReadingAfterSchedule.payload.action, 'ADD_READING_ITEM');
   assert.equal(journalReadingAfterSchedule.payload.status, 'QUEUED');
   assert.equal(journalReadingAfterSchedule.payload.public_metadata_leaked, false);
+  const adorationCommitmentStored = await env.DB.prepare(
+    'SELECT action, result_json FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-cmt-000000001').first();
+  const adorationCommitmentPrior = JSON.parse(adorationCommitmentStored.result_json);
+  assert.equal(adorationCommitmentStored.action, 'RESERVE_HOUR');
+  assert.equal(adorationCommitmentPrior.status, 'RESERVED');
+  assert.equal(adorationCommitmentPrior.confirmation, true);
+  assert.equal(adorationCommitmentPrior.commitment_id, adorationCommitmentHttp.payload.commitment_id);
+  assert.equal(adorationCommitmentPrior.schedule_id, adorationScheduleHttp.payload.schedule_id);
+  assert.equal(typeof adorationCommitmentPrior.holder_subject, 'string');
+  assert.equal(typeof adorationCommitmentPrior.content_hash, 'string');
+  assert.equal(adorationCommitmentPrior.hour_label, undefined);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-sch-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=http-ado-cmt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/acknowledge/command?request_id=http-ado-cmt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-ado-cmt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments?request_id=http-ado-cmt-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitment?request_id=http-ado-cmt-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAdorationCommitmentCommand = await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001', {token: ownerToken});
+  assert.equal(readAdorationCommitmentCommand.response.status, 200);
+  assert.equal(readAdorationCommitmentCommand.payload.found, true);
+  assert.equal(readAdorationCommitmentCommand.payload.action, 'RESERVE_HOUR');
+  assert.equal(readAdorationCommitmentCommand.payload.status, 'RESERVED');
+  assert.equal(readAdorationCommitmentCommand.payload.confirmation, true);
+  assert.equal(readAdorationCommitmentCommand.payload.public_roster, false);
+  assert.equal(readAdorationCommitmentCommand.payload.emergency_dispatch, false);
+  assert.equal(readAdorationCommitmentCommand.payload.schedule_id, undefined);
+  assert.equal(readAdorationCommitmentCommand.payload.commitment_id, undefined);
+  assert.equal(readAdorationCommitmentCommand.payload.holder_subject, undefined);
+  assert.equal(readAdorationCommitmentCommand.payload.content_hash, undefined);
+  assert.equal(readAdorationCommitmentCommand.payload.hour_label, undefined);
+  assert.equal(readAdorationCommitmentCommand.payload.legal_copy, undefined);
+  assert.equal(readAdorationCommitmentCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenAdorationCommitment = JSON.stringify(readAdorationCommitmentCommand.payload);
+  assert.equal(hiddenAdorationCommitment.includes(adorationCommitmentPrior.schedule_id), false);
+  assert.equal(hiddenAdorationCommitment.includes(adorationCommitmentPrior.commitment_id), false);
+  assert.equal(hiddenAdorationCommitment.includes(adorationCommitmentPrior.holder_subject), false);
+  assert.equal(hiddenAdorationCommitment.includes(adorationCommitmentPrior.content_hash), false);
+  assert.equal(hiddenAdorationCommitment.includes('12:00'), false);
+  assert.equal(hiddenAdorationCommitment.includes('OPEN_SCHEDULE'), false);
+  assert.equal(hiddenAdorationCommitment.includes('Friday noon'), false);
+  assert.equal(hiddenAdorationCommitment.includes('QUEUED'), false);
+  assert.equal(hiddenAdorationCommitment.includes('ACKNOWLEDGED'), false);
+  assert.equal(hiddenAdorationCommitment.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenAdorationCommitment.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenAdorationCommitment.includes('legal advice'), false);
+  assert.equal(readAdorationCommitmentCommand.payload.confirmation === false, false);
+  assert.equal(readAdorationCommitmentCommand.payload.public_roster === true, false);
+  const adorationCommitmentAgain = await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(adorationCommitmentAgain.payload), JSON.stringify(readAdorationCommitmentCommand.payload));
+  const adorationScheduleAfterCommitment = await call(env, '/api/app/adoration-scheduler/schedules/command?request_id=http-ado-sch-000000001', {token: ownerToken});
+  assert.equal(adorationScheduleAfterCommitment.payload.action, 'OPEN_SCHEDULE');
+  assert.equal(adorationScheduleAfterCommitment.payload.status, 'OPEN');
+  assert.equal(adorationScheduleAfterCommitment.payload.capacity, 1);
+  assert.equal(adorationScheduleAfterCommitment.payload.hour_label, undefined);
+  assert.equal(JSON.stringify(adorationScheduleAfterCommitment.payload).includes('12:00'), false);
+  assert.equal(JSON.stringify(adorationScheduleAfterCommitment.payload).includes('RESERVE_HOUR'), false);
   const adorationPreferenceHttp = await call(env, '/api/app/adoration-scheduler/preferences', {
     method: 'POST',
     token: buyer.token,

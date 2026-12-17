@@ -483,6 +483,7 @@
 | Vocation inquiry command read | Vocation inquiry command read | LOCAL_TESTED |
 | Vocation acknowledgment command read | Vocation acknowledgment command read | LOCAL_TESTED |
 | Adoration schedule command read | Adoration schedule command read | LOCAL_TESTED |
+| Adoration reservation command read | Adoration reservation command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

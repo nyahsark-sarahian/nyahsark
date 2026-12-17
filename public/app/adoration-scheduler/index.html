@@ -51,6 +51,13 @@
       <label>Schedule id <input name="schedule_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Reserve hour</button>
     </form>
+    <form id="commitment-command-read-form" class="panel">
+      <label>Reservation request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read reservation command</button>
+      <p class="form-note">The schedule id stays hidden. The open schedule command stays capacity one.</p>
+    </form>
     <section id="schedule-list" class="panel" data-state="empty">
       <h2>Schedules</h2>
       <p id="schedule-list-copy" data-surface-copy>No open adoration hours are listed. Capacity is one.</p>

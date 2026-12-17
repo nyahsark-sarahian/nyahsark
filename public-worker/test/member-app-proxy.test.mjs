@@ -1582,6 +1582,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(curia, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(curia), false);
   assert.match(rights, /work-command-read-form/);
+  assert.match(rights, /assertion-command-read-form/);
   assert.match(rights, /\/api\/app\/archive-rights\/works/);
   assert.match(rights, /\/api\/app\/archive-rights\/work/);
   assert.match(rights, /\/api\/app\/archive-rights\/assertions/);
@@ -6680,6 +6681,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works?request_id=http-rgt-wrk-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/work?request_id=http-rgt-wrk-000000001'), env)).status, 404);
+  const rightsAssertionCommand = await proxyPublicRequest(request('/api/app/archive-rights/assertions/command?request_id=http-rgt-own-000000001'), env);
+  assert.equal(rightsAssertionCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/assertions/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-rgt-own-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/assertions/command?request_id=http-rgt-own-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/assertions/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/assertions?request_id=http-rgt-own-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/assertion?request_id=http-rgt-own-000000001'), env)).status, 404);
   const rightsWorksProxy = await proxyPublicRequest(request('/api/app/archive-rights/works'), env);
   assert.equal(rightsWorksProxy.status, 200);
   const rightsWorkRow = await proxyPublicRequest(

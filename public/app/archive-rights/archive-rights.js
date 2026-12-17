@@ -204,6 +204,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   }, 'work-result', 'Registering work…', 'The work could not be registered.', loadArchiveRights, showWork, 'work_id');
 });
 
+document.getElementById('assertion-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const assertionRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/assertions/command?request_id=${encodeURIComponent(assertionRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assertion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Assertion command read. The assertion, work, candidate owner, and basis stay hidden. Legal ownership is not claimed. The registered work command stays registered.'
+        : (payload?.error || 'The assertion command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assertion-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

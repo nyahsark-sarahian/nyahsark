@@ -79,6 +79,13 @@
       </label>
       <button class="button" type="submit">Record assertion</button>
     </form>
+    <form id="assertion-command-read-form" class="panel">
+      <label>Assertion request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read assertion command</button>
+      <p class="form-note">The assertion, work, candidate owner, and basis stay hidden. This asserted ownership is not the researching work row and it is not a legal ownership claim. The registered work command stays registered.</p>
+    </form>
     <section id="assertion-list" class="panel" data-state="empty">
       <h2>Assertions</h2>
       <p id="assertion-list-copy" data-surface-copy>No ownership assertions are listed.</p>

@@ -1234,6 +1234,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
+  '/api/app/orders/archive/recorded',
   '/api/app/orders/archive/restore',
   '/api/app/orders/archive/preview',
   '/api/app/orders/archive/list',
@@ -2272,6 +2273,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/assessments/review',
   '/api/app/orders/disclosures',
   '/api/app/orders/archive',
+  '/api/app/orders/archive/recorded',
   '/api/app/orders/archive/preview',
   '/api/app/orders/archive/list',
   '/api/app/orders/archive/restore',
@@ -8718,6 +8720,53 @@ async function dispatchMember(request, env, url) {
       payment_executed: false,
       live_email_sent: false,
       faith_inferred: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/archive/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT c.expected_head_version
+       FROM catalog_audit_events e
+       JOIN catalog_archive_commands c
+         ON c.actor = e.actor
+        AND c.artwork_id = json_extract(e.details_json, '$.projection.artwork_id')
+       WHERE e.action='member_artwork_archive_command'
+         AND json_extract(e.details_json, '$.request_id')=?
+         AND json_extract(e.details_json, '$.projection.state')='archived'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || !Number.isInteger(rows[0].expected_head_version)) {
+      throw new HttpError(404, 'Archive command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      state: 'archived',
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      photo_attached: false,
+      mark_paid: false,
       theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

@@ -350,6 +350,14 @@
       </label>
       <button class="button" type="submit">Archive draft</button>
     </form>
+    <form id="archive-recorded-read-form" class="panel">
+      <h2>Read a stored archive command</h2>
+      <p>Owner only. Reads the stored Catholic archive command for a sandbox request. The artwork stays hidden. This does not publish a listing, take payment, or upload a photo.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored archive</button>
+    </form>
     <form id="archive-read-form" class="panel">
       <h2>Read an archived draft</h2>
       <p>Owner only. Reads a sandbox archive that was already recorded. This does not show the artwork id, publish the listing, or take payment.</p>

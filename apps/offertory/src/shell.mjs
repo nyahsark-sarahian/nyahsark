@@ -2706,6 +2706,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (failed.created_at != null && selectedIntent?.created_at != null && Number(selectedIntent.created_at) !== Number(failed.created_at)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (failed.policy_version && selectedIntent?.policy_version && selectedIntent.policy_version !== failed.policy_version) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         const listedIntent = intents.find((item) => item?.intent_id === value);

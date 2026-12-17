@@ -1666,6 +1666,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/volunteer/completion',
   '/api/app/volunteer/notifications',
   '/api/app/volunteer/notifications/command',
+  '/api/app/volunteer/notifications/recorded',
   '/api/app/volunteer/notification',
   '/api/app/fact-checker/claims',
   '/api/app/fact-checker/claims/command',
@@ -2713,6 +2714,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/volunteer/completions/command',
   '/api/app/volunteer/completion',
   '/api/app/volunteer/notifications/command',
+  '/api/app/volunteer/notifications/recorded',
   '/api/app/volunteer/notification',
   '/api/app/fact-checker/claims/command',
   '/api/app/fact-checker/claim',
@@ -29698,6 +29700,61 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/volunteer/notifications/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT n.status, n.channel, n.faith_scope
+       FROM volunteer_renewal_notifications n
+       JOIN volunteer_compliance_commands c
+         ON c.action='QUEUE_RENEWAL'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.notification_id')=n.id
+       WHERE n.status='QUEUED'
+         AND n.channel='IN_APP'
+         AND n.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'QUEUED'
+      || rows[0].channel !== 'IN_APP'
+      || rows[0].faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Volunteer renewal notice not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'QUEUED',
+      channel: 'IN_APP',
+      email_sent: false,
+      faith_scope: 'CATHOLIC',
+      safeguarding_guaranteed: false,
+      employment_decision: false,
+      background_check_adjudicated: false,
+      file_uploaded: false,
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/volunteer/notifications/command') {
     if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

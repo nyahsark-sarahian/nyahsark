@@ -1532,6 +1532,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteer, /volunteer-training-recorded-read-form/);
   assert.match(volunteer, /training-command-read-form/);
   assert.match(volunteer, /completion-command-read-form/);
+  assert.match(volunteer, /volunteer-notice-recorded-read-form/);
   assert.match(volunteer, /notification-command-read-form/);
   assert.match(volunteer, /\/api\/app\/volunteer\/application/);
   assert.match(volunteer, /\/api\/app\/volunteer\/training/);
@@ -5929,6 +5930,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   const volunteerNotifications = await proxyPublicRequest(request('/api/app/volunteer/notifications'), env);
   assert.equal(volunteerNotifications.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications?request_id=http-vol-ntf-0000001'), env)).status, 404);
+  const volunteerNoticeRecord = await proxyPublicRequest(
+    request('/api/app/volunteer/notifications/recorded?request_id=vntf-art-http1'),
+    env
+  );
+  assert.equal(volunteerNoticeRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/notifications/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=vntf-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/notifications/recorded?request_id=vntf-art-http1&foo=1'), env)).status, 404);
   const volunteerNotificationCommand = await proxyPublicRequest(
     request('/api/app/volunteer/notifications/command?request_id=http-vol-ntf-0000001'),
     env

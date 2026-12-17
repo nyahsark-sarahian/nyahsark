@@ -382,6 +382,27 @@ document.getElementById('complete-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('volunteer-notice-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/volunteer/notifications/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('notification-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored renewal notice read. The notice, applicant, and training module stay hidden. No email is sent. Safeguarding is not guaranteed. No file is uploaded.'
+        : (payload?.error || 'The stored renewal notice could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('notification-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

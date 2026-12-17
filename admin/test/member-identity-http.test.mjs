@@ -762,6 +762,175 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded volunteer renewal notice is read after the notice POST', async () => {
+  const {env} = await fixture();
+  const noticeTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM volunteer_renewal_notifications`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vntf-boot-0001', handle: 'vntf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vntf-login-001', handle: 'vntf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vntf-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const training = {
+    public_slug: 'sandbox-notice',
+    title: 'Sandbox notice',
+    required: false,
+    renew_every_days: 365
+  };
+  const published = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vntf-trn-00001', ...training}
+  });
+  assert.equal(published.response.status, 201);
+  const moduleId = published.payload.training_module_id;
+  const second = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vntf-trn-00002', ...training, public_slug: 'sandbox-notice-b', title: 'Second notice'}
+  });
+  assert.equal(second.response.status, 201);
+  const body = {
+    request_id: 'vntf-art-http1',
+    training_module_id: moduleId,
+    channel: 'IN_APP'
+  };
+  const hebrew = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vntf-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await noticeTotal(), 0);
+  const yiddish = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vntf-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await noticeTotal(), 0);
+  const photo = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vntf-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await noticeTotal(), 0);
+  const email = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vntf-mail-0001', channel: 'EMAIL'}
+  });
+  assert.equal(email.response.status, 400);
+  assert.equal(await noticeTotal(), 0);
+  const missing = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vntf-mod-miss1', training_module_id: 'vntf-mod-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await noticeTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vntf-buyer-001', handle: 'vntf-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vntf-blogin-01', handle: 'vntf-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vntf-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'vntf-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await noticeTotal(), 1);
+  const created = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await noticeTotal(), 2);
+  const replay = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await noticeTotal(), 2);
+  const changedModule = await call(env, '/api/app/volunteer/notifications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, training_module_id: second.payload.training_module_id}
+  });
+  assert.equal(changedModule.response.status, 409);
+  assert.equal(await noticeTotal(), 2);
+  const buyerRead = await call(env, '/api/app/volunteer/notifications/recorded?request_id=vntf-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/volunteer/notifications/recorded?request_id=vntf-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/volunteer/notifications/recorded?request_id=vntf-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/volunteer/notifications/recorded?request_id=vntf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'QUEUED');
+  assert.equal(read.payload.channel, 'IN_APP');
+  assert.equal(read.payload.email_sent, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.safeguarding_guaranteed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vol-ntf-'), false);
+  assert.equal(hidden.includes('vol-trn-'), false);
+  assert.equal(hidden.includes('sandbox-notice'), false);
+  const command = await call(env, '/api/app/volunteer/notifications/command?request_id=vntf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'QUEUED');
+  assert.equal(command.payload.email_sent, false);
+  assert.equal(JSON.stringify(command.payload).includes('vol-trn-'), false);
+});
+
 test('recorded volunteer application is read after the application POST', async () => {
   const {env} = await fixture();
   const applicationTotal = async () => Number((await env.DB.prepare(

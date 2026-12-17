@@ -146,6 +146,14 @@
       </label>
       <button class="button" type="submit">Queue notice</button>
     </form>
+    <form id="volunteer-notice-recorded-read-form" class="panel">
+      <h2>Read a stored renewal notice</h2>
+      <p>Owner only. Reads the stored queued notice. The notice, applicant, and training module stay hidden. No email is sent. Safeguarding is not guaranteed. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored notice</button>
+    </form>
     <form id="notification-command-read-form" class="panel">
       <h2>Read a renewal notice command</h2>
       <p>Owner only. Reads a sandbox renewal notice that was already recorded. A completion stays off this read. The notice list stays a list. The notice, applicant, and training module stay hidden. This queued notice is not published and it is not a completion. Channel stays in app. Email is not sent. Safeguarding is not guaranteed. This is not an employment decision. A background check is not adjudicated. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

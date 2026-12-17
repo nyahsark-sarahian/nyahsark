@@ -760,6 +760,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/support-toolkit/guides/recorded',
   '/api/app/support-toolkit/request',
   '/api/app/support-toolkit/requests/command',
+  '/api/app/support-toolkit/requests/recorded',
   '/api/app/support-toolkit/resource',
   '/api/app/support-toolkit/resources/command',
   '/api/app/support-toolkit/resources/recorded',

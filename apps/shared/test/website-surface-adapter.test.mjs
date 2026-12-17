@@ -2442,7 +2442,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/cyber-coach/modules/recorded',
     '/api/app/cyber-coach/guidance/recorded',
     '/api/app/support-toolkit/resources/recorded',
-    '/api/app/support-toolkit/guides/recorded'
+    '/api/app/support-toolkit/guides/recorded',
+    '/api/app/support-toolkit/requests/recorded'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

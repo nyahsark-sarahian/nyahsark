@@ -6435,6 +6435,258 @@ test('MyWorks testimony archive reload keeps the archive when the receipt subjec
   assert.equal(archiveReads, 1);
 });
 
+test('MyWorks testimony archive list refuses a receipt subject tag list', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let archiveReads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async archiveTestimony() {
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          public_slug: 'ada-story',
+          title: 'Ada story',
+          speaker_role: 'lay-witness',
+          media_ref: 'media-aaaaaaaa',
+          subject_tags: ['faith'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async getTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async listArchives() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true,
+          items: [{
+            archive_id: 'archive-aaaaaaaa',
+            testimony_id: 'testimony-aaaaaaaa',
+            public_slug: 'ada-story',
+            title: 'Ada story',
+            speaker_role: 'lay-witness',
+            media_ref: 'media-aaaaaaaa',
+            subject_tags: ['hope'],
+            consented_archive: true,
+            preserve_for_future: true,
+            published: false,
+            dispatch: false,
+            live_email: false
+          }]
+        };
+      },
+      async getArchive() {
+        archiveReads += 1;
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          public_slug: 'ada-story',
+          title: 'Ada story',
+          speaker_role: 'lay-witness',
+          media_ref: 'media-aaaaaaaa',
+          subject_tags: ['faith'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true
+        };
+      }
+    }
+  });
+  const archived = shell.archiveTestimony('testimony-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await archived;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+  assert.equal(archiveReads, 0);
+});
+
+test('MyWorks testimony archive list refuses a receipt subject tag list marked empty', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let archiveReads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async archiveTestimony() {
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          public_slug: 'ada-story',
+          title: 'Ada story',
+          speaker_role: 'lay-witness',
+          media_ref: 'media-aaaaaaaa',
+          subject_tags: [],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async getTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async listArchives() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true,
+          items: [{
+            archive_id: 'archive-aaaaaaaa',
+            testimony_id: 'testimony-aaaaaaaa',
+            public_slug: 'ada-story',
+            title: 'Ada story',
+            speaker_role: 'lay-witness',
+            media_ref: 'media-aaaaaaaa',
+            subject_tags: ['faith'],
+            consented_archive: true,
+            preserve_for_future: true,
+            published: false,
+            dispatch: false,
+            live_email: false
+          }]
+        };
+      },
+      async getArchive() {
+        archiveReads += 1;
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          public_slug: 'ada-story',
+          title: 'Ada story',
+          speaker_role: 'lay-witness',
+          media_ref: 'media-aaaaaaaa',
+          subject_tags: [],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true
+        };
+      }
+    }
+  });
+  const archived = shell.archiveTestimony('testimony-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await archived;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+  assert.equal(archiveReads, 0);
+});
+
+test('MyWorks testimony archive list keeps the archive when the receipt subject tags are omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let archiveReads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async archiveTestimony() {
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          public_slug: 'ada-story',
+          title: 'Ada story',
+          speaker_role: 'lay-witness',
+          media_ref: 'media-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async getTestimony() {
+        return {
+          testimony_id: 'testimony-aaaaaaaa',
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          archived: true,
+          preserve_for_future: true
+        };
+      },
+      async listArchives() {
+        return {
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true,
+          items: [{
+            archive_id: 'archive-aaaaaaaa',
+            testimony_id: 'testimony-aaaaaaaa',
+            public_slug: 'ada-story',
+            title: 'Ada story',
+            speaker_role: 'lay-witness',
+            media_ref: 'media-aaaaaaaa',
+            subject_tags: ['faith'],
+            consented_archive: true,
+            preserve_for_future: true,
+            published: false,
+            dispatch: false,
+            live_email: false
+          }]
+        };
+      },
+      async getArchive() {
+        archiveReads += 1;
+        return {
+          archive_id: 'archive-aaaaaaaa',
+          testimony_id: 'testimony-aaaaaaaa',
+          public_slug: 'ada-story',
+          title: 'Ada story',
+          speaker_role: 'lay-witness',
+          media_ref: 'media-aaaaaaaa',
+          subject_tags: ['faith'],
+          dispatch: false,
+          live_email: false,
+          published: false,
+          consented_archive: true,
+          preserve_for_future: true
+        };
+      }
+    }
+  });
+  const done = await shell.archiveTestimony('testimony-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Consented archive copy/i);
+  assert.equal(archiveReads, 1);
+});
+
 test('MyWorks testimony archive list refuses a different media ref', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

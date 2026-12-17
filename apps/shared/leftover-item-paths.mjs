@@ -147,6 +147,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/artisan/submission',
   '/api/app/artisan/submissions/queue',
   '/api/app/artisan/support-grant',
+  '/api/app/artisan/support-grants/recorded',
   '/api/app/artisan/support-grants/revoke',
   '/api/app/artisan/support-grants/revoke/command',
   '/api/app/artisan/support-message',

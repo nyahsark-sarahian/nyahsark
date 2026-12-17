@@ -624,6 +624,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.monthEndAdjusted != null && listedPlan?.month_end_adjusted != null && listedPlan.month_end_adjusted !== expected.monthEndAdjusted) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.idempotent != null && listedPlan?.idempotent != null && listedPlan.idempotent !== expected.idempotent) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -678,6 +681,9 @@ export function createOffertoryShell({client, session} = {}) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       if (expected.monthEndAdjusted != null && selectedPlan?.month_end_adjusted != null && selectedPlan.month_end_adjusted !== expected.monthEndAdjusted) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
+      if (expected.idempotent != null && selectedPlan?.idempotent != null && selectedPlan.idempotent !== expected.idempotent) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
       route = 'plan';
@@ -2154,7 +2160,8 @@ export function createOffertoryShell({client, session} = {}) {
           timezone: paused.timezone,
           policyVersion: paused.policy_version,
           dstObserved: paused.dst_observed,
-          monthEndAdjusted: paused.month_end_adjusted
+          monthEndAdjusted: paused.month_end_adjusted,
+          idempotent: paused.idempotent
         });
       });
     },

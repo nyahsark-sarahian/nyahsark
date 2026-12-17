@@ -152,6 +152,13 @@
       </label>
       <button class="button" type="submit">Record check-in</button>
     </form>
+    <form id="checkin-command-read-form" class="panel">
+      <label>Check-in request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read check-in command</button>
+      <p class="form-note">The check-in summary stays hidden. A later status update does not change this command.</p>
+    </form>
     <form id="status-form" class="panel" hidden>
       <h2>Pause or complete a goal</h2>
       <label>Goal id

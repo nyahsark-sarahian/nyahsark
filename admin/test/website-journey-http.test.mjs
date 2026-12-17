@@ -44289,6 +44289,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(journalGoalGet.payload.goal_summary, 'Practice nightly examen');
+  const vacantJournalCheckins = await call(env, '/api/app/formation-journal/checkins', {token: buyer.token});
+  assert.equal(vacantJournalCheckins.response.status, 200);
+  assert.equal(vacantJournalCheckins.payload.state, 'empty');
+  assert.equal(vacantJournalCheckins.payload.punitive_streak, false);
+  assert.equal(vacantJournalCheckins.payload.spiritual_state_inferred, false);
   const journalCheckinHttp = await call(env, '/api/app/formation-journal/checkins', {
     method: 'POST',
     token: buyer.token,
@@ -44299,6 +44304,161 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(journalCheckinHttp.response.status, 201);
+  const journalCheckinReplay = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-frm-chk-000000001',
+      goal_id: journalGoalHttp.payload.goal_id,
+      checkin_summary: 'Completed examen on Monday'
+    }
+  });
+  assert.equal(journalCheckinReplay.response.status, 200);
+  assert.equal(journalCheckinReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM formation_journal_commands WHERE request_id=?'
+  ).bind('http-frm-chk-000000001').first()).n, 1);
+  const journalCheckinStored = await env.DB.prepare(
+    'SELECT action, result_json FROM formation_journal_commands WHERE request_id=?'
+  ).bind('http-frm-chk-000000001').first();
+  const journalCheckinPrior = JSON.parse(journalCheckinStored.result_json);
+  assert.equal(journalCheckinStored.action, 'CHECKIN_GOAL');
+  assert.equal(journalCheckinPrior.status, 'RECORDED');
+  assert.equal(journalCheckinPrior.faith_scope, 'CATHOLIC');
+  assert.equal(journalCheckinPrior.checkin_id, journalCheckinHttp.payload.checkin_id);
+  assert.equal(journalCheckinPrior.goal_id, journalGoalHttp.payload.goal_id);
+  assert.equal(typeof journalCheckinPrior.content_hash, 'string');
+  assert.equal(journalCheckinPrior.checkin_summary, undefined);
+  assert.equal(journalCheckinPrior.title, undefined);
+  assert.equal(journalCheckinPrior.goal_summary, undefined);
+  assert.equal(journalCheckinPrior.punitive_streak, undefined);
+  assert.equal(journalCheckinPrior.spiritual_state_inferred, undefined);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-gol-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-prg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-rdg-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-sel-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-ent-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/goals/command?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/progress/command?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/seal/command?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/entries/command?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkin?request_id=http-frm-chk-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readJournalCheckinCommand = await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001', {token: ownerToken});
+  assert.equal(readJournalCheckinCommand.response.status, 200);
+  assert.equal(readJournalCheckinCommand.payload.found, true);
+  assert.equal(readJournalCheckinCommand.payload.action, 'CHECKIN_GOAL');
+  assert.equal(readJournalCheckinCommand.payload.status, 'RECORDED');
+  assert.equal(readJournalCheckinCommand.payload.punitive_streak, false);
+  assert.equal(readJournalCheckinCommand.payload.spiritual_state_inferred, false);
+  assert.equal(readJournalCheckinCommand.payload.public_metadata_leaked, false);
+  assert.equal(readJournalCheckinCommand.payload.plaintext_retained, false);
+  assert.equal(readJournalCheckinCommand.payload.server_can_read_plaintext, false);
+  assert.equal(readJournalCheckinCommand.payload.is_finding, false);
+  assert.equal(readJournalCheckinCommand.payload.legal_advice, false);
+  assert.equal(readJournalCheckinCommand.payload.outcome_predicted, false);
+  assert.equal(readJournalCheckinCommand.payload.faith_inferred, false);
+  assert.equal(readJournalCheckinCommand.payload.ai_final_conclusion, false);
+  assert.equal(readJournalCheckinCommand.payload.file_uploaded, false);
+  assert.equal(readJournalCheckinCommand.payload.suitability_scored, false);
+  assert.equal(readJournalCheckinCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readJournalCheckinCommand.payload.legal_guarantee, false);
+  assert.equal(readJournalCheckinCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readJournalCheckinCommand.payload.eligibility_implied, false);
+  assert.equal(readJournalCheckinCommand.payload.confession_content, false);
+  assert.equal(readJournalCheckinCommand.payload.autonomous, false);
+  assert.equal(readJournalCheckinCommand.payload.autonomous_theology, false);
+  assert.equal(readJournalCheckinCommand.payload.teaching_authority, false);
+  assert.equal(readJournalCheckinCommand.payload.canonical_outcome, false);
+  assert.equal(readJournalCheckinCommand.payload.live_email, false);
+  assert.equal(readJournalCheckinCommand.payload.live_email_sent, false);
+  assert.equal(readJournalCheckinCommand.payload.email_sent, false);
+  assert.equal(readJournalCheckinCommand.payload.internal_notes_exposed, false);
+  assert.equal(readJournalCheckinCommand.payload.public, false);
+  assert.equal(readJournalCheckinCommand.payload.photo_attached, false);
+  assert.equal(readJournalCheckinCommand.payload.payment_executed, false);
+  assert.equal(readJournalCheckinCommand.payload.live_payment, false);
+  assert.equal(readJournalCheckinCommand.payload.catalog_published, false);
+  assert.equal(readJournalCheckinCommand.payload.theology_decided, false);
+  assert.equal(readJournalCheckinCommand.payload.mark_paid, false);
+  assert.equal(readJournalCheckinCommand.payload.emergency_dispatch, false);
+  assert.equal(readJournalCheckinCommand.payload.identity_verified, false);
+  assert.equal(readJournalCheckinCommand.payload.kyc_live, false);
+  assert.equal(readJournalCheckinCommand.payload.payments_enabled, false);
+  assert.equal(readJournalCheckinCommand.payload.live_storage, false);
+  assert.equal(readJournalCheckinCommand.payload.money_moved, false);
+  assert.equal(readJournalCheckinCommand.payload.can_publish, false);
+  assert.equal(readJournalCheckinCommand.payload.binding_determination, false);
+  assert.equal(readJournalCheckinCommand.payload.checkin_id, undefined);
+  assert.equal(readJournalCheckinCommand.payload.goal_id, undefined);
+  assert.equal(readJournalCheckinCommand.payload.checkin_summary, undefined);
+  assert.equal(readJournalCheckinCommand.payload.title, undefined);
+  assert.equal(readJournalCheckinCommand.payload.goal_summary, undefined);
+  assert.equal(readJournalCheckinCommand.payload.content_hash, undefined);
+  assert.equal(readJournalCheckinCommand.payload.legal_copy, undefined);
+  assert.equal(readJournalCheckinCommand.payload.progress_percent, undefined);
+  assert.equal(readJournalCheckinCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenJournalCheckin = JSON.stringify(readJournalCheckinCommand.payload);
+  assert.equal(hiddenJournalCheckin.includes(journalCheckinPrior.checkin_id), false);
+  assert.equal(hiddenJournalCheckin.includes(journalCheckinPrior.goal_id), false);
+  assert.equal(hiddenJournalCheckin.includes(journalCheckinPrior.content_hash), false);
+  assert.equal(hiddenJournalCheckin.includes('Monday'), false);
+  assert.equal(hiddenJournalCheckin.includes('Completed examen'), false);
+  assert.equal(hiddenJournalCheckin.includes('Daily examen'), false);
+  assert.equal(hiddenJournalCheckin.includes('Practice nightly'), false);
+  assert.equal(hiddenJournalCheckin.includes('CREATE_GOAL'), false);
+  assert.equal(hiddenJournalCheckin.includes('ACTIVE'), false);
+  assert.equal(hiddenJournalCheckin.includes('UPDATE_READING_PROGRESS'), false);
+  assert.equal(hiddenJournalCheckin.includes('IN_PROGRESS'), false);
+  assert.equal(hiddenJournalCheckin.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenJournalCheckin.includes('QUEUED'), false);
+  assert.equal(hiddenJournalCheckin.includes('SEAL_ENTRY'), false);
+  assert.equal(hiddenJournalCheckin.includes('SEALED'), false);
+  assert.equal(hiddenJournalCheckin.includes('CREATE_ENCRYPTED_ENTRY'), false);
+  assert.equal(hiddenJournalCheckin.includes('COMPLETED'), false);
+  assert.equal(hiddenJournalCheckin.includes('PAUSE_OR_COMPLETE_GOAL'), false);
+  assert.equal(hiddenJournalCheckin.includes('CATALOG_APPROVED'), false);
+  assert.equal(readJournalCheckinCommand.payload.status === 'ACTIVE', false);
+  assert.equal(readJournalCheckinCommand.payload.status === 'COMPLETED', false);
+  assert.equal(readJournalCheckinCommand.payload.status === 'QUEUED', false);
+  assert.equal(readJournalCheckinCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readJournalCheckinCommand.payload.punitive_streak === true, false);
+  assert.equal(readJournalCheckinCommand.payload.spiritual_state_inferred === true, false);
+  const journalCheckinAfterReplay = await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(journalCheckinAfterReplay.payload), JSON.stringify(readJournalCheckinCommand.payload));
+  const journalGoalAfterCheckin = await call(env, '/api/app/formation-journal/goals/command?request_id=http-frm-gol-000000001', {token: ownerToken});
+  assert.equal(journalGoalAfterCheckin.payload.action, 'CREATE_GOAL');
+  assert.equal(journalGoalAfterCheckin.payload.status, 'ACTIVE');
+  assert.equal(journalGoalAfterCheckin.payload.punitive_streak, false);
+  assert.equal(journalGoalAfterCheckin.payload.spiritual_state_inferred, false);
+  const journalProgressAfterCheckin = await call(env, '/api/app/formation-journal/progress/command?request_id=http-frm-prg-000000001', {token: ownerToken});
+  assert.equal(journalProgressAfterCheckin.payload.action, 'UPDATE_READING_PROGRESS');
+  assert.equal(journalProgressAfterCheckin.payload.status, 'RECORDED');
+  assert.equal(journalProgressAfterCheckin.payload.reading_status, 'IN_PROGRESS');
+  assert.equal(journalProgressAfterCheckin.payload.progress_percent, 40);
+  const journalReadingAfterCheckin = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterCheckin.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterCheckin.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterCheckin.payload.public_metadata_leaked, false);
+  const journalSealAfterCheckin = await call(env, '/api/app/formation-journal/seal/command?request_id=http-frm-sel-000000001', {token: ownerToken});
+  assert.equal(journalSealAfterCheckin.payload.action, 'SEAL_ENTRY');
+  assert.equal(journalSealAfterCheckin.payload.status, 'SEALED');
+  assert.equal(journalSealAfterCheckin.payload.sealed, true);
+  const journalEntryAfterCheckin = await call(env, '/api/app/formation-journal/entries/command?request_id=http-frm-ent-000000001', {token: ownerToken});
+  assert.equal(journalEntryAfterCheckin.payload.action, 'CREATE_ENCRYPTED_ENTRY');
+  assert.equal(journalEntryAfterCheckin.payload.status, 'ACTIVE');
+  assert.equal(journalEntryAfterCheckin.payload.sealed, false);
   const journalCheckinGet = await call(
     env,
     `/api/app/formation-journal/checkin?checkin_id=${journalCheckinHttp.payload.checkin_id}`,
@@ -44325,6 +44485,30 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(JSON.stringify(journalGoalAfterStatus.payload).includes('COMPLETED'), false);
   assert.equal(JSON.stringify(journalGoalAfterStatus.payload).includes('Monday'), false);
   assert.equal(JSON.stringify(journalGoalAfterStatus.payload).includes('CATALOG_APPROVED'), false);
+  const journalCheckinAfterStatus = await call(env, '/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001', {token: ownerToken});
+  assert.equal(journalCheckinAfterStatus.payload.action, 'CHECKIN_GOAL');
+  assert.equal(journalCheckinAfterStatus.payload.status, 'RECORDED');
+  assert.equal(JSON.stringify(journalCheckinAfterStatus.payload).includes('Monday'), false);
+  assert.equal(JSON.stringify(journalCheckinAfterStatus.payload).includes('COMPLETED'), false);
+  assert.equal(JSON.stringify(journalCheckinAfterStatus.payload).includes('ACTIVE'), false);
+  assert.equal(JSON.stringify(journalCheckinAfterStatus.payload).includes('CATALOG_APPROVED'), false);
+  const journalProgressAfterStatus = await call(env, '/api/app/formation-journal/progress/command?request_id=http-frm-prg-000000001', {token: ownerToken});
+  assert.equal(journalProgressAfterStatus.payload.action, 'UPDATE_READING_PROGRESS');
+  assert.equal(journalProgressAfterStatus.payload.status, 'RECORDED');
+  assert.equal(journalProgressAfterStatus.payload.reading_status, 'IN_PROGRESS');
+  assert.equal(journalProgressAfterStatus.payload.progress_percent, 40);
+  const journalReadingAfterStatus = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterStatus.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterStatus.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterStatus.payload.public_metadata_leaked, false);
+  const journalSealAfterStatus = await call(env, '/api/app/formation-journal/seal/command?request_id=http-frm-sel-000000001', {token: ownerToken});
+  assert.equal(journalSealAfterStatus.payload.action, 'SEAL_ENTRY');
+  assert.equal(journalSealAfterStatus.payload.status, 'SEALED');
+  assert.equal(journalSealAfterStatus.payload.sealed, true);
+  const journalEntryAfterStatus = await call(env, '/api/app/formation-journal/entries/command?request_id=http-frm-ent-000000001', {token: ownerToken});
+  assert.equal(journalEntryAfterStatus.payload.action, 'CREATE_ENCRYPTED_ENTRY');
+  assert.equal(journalEntryAfterStatus.payload.status, 'ACTIVE');
+  assert.equal(journalEntryAfterStatus.payload.sealed, false);
   assert.equal((await call(
     env,
     `/api/app/formation-journal/entry?entry_id=${journalEntryHttp.payload.entry_id}&storefront_key=HEBREW_JEWISH`,

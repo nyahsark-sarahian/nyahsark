@@ -1722,6 +1722,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(journalPages, /reading-command-read-form/);
   assert.match(journalPages, /progress-command-read-form/);
   assert.match(journalPages, /goal-command-read-form/);
+  assert.match(journalPages, /checkin-command-read-form/);
   assert.match(journalPages, /\/api\/app\/formation-journal\/entry/);
   assert.match(journalPages, /\/api\/app\/formation-journal\/reading/);
   assert.match(journalPages, /\/api\/app\/formation-journal\/goals/);
@@ -7467,6 +7468,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?work_id=mus-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const journalCheckinCommand = await proxyPublicRequest(request('/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001'), env);
+  assert.equal(journalCheckinCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/checkins/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-frm-chk-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/checkins/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/checkins?request_id=http-frm-chk-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/checkin?request_id=http-frm-chk-000000001'), env)).status, 404);
   const journalGoalCommand = await proxyPublicRequest(request('/api/app/formation-journal/goals/command?request_id=http-frm-gol-000000001'), env);
   assert.equal(journalGoalCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/goals/command');

@@ -322,6 +322,27 @@ document.getElementById('goal-form')?.addEventListener('submit', async (event) =
   }, 'goal-result', 'Creating goal…', 'The goal could not be created.', showGoal, 'goal_id');
 });
 
+document.getElementById('checkin-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const checkinRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/checkins/command?request_id=${encodeURIComponent(checkinRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('checkin-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Check-in command read. The summary stays hidden. A later status update does not change this command.'
+        : (payload?.error || 'The check-in command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('checkin-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -496,6 +496,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Formation journal reading command read | Formation journal reading command read | FamilyTies HTTP 1/1 |
 | Formation journal progress command read | Formation journal progress command read | FamilyTies HTTP 1/1 |
 | Formation journal goal command read | Formation journal goal command read | FamilyTies HTTP 1/1 |
+| Formation journal check-in command read | Formation journal check-in command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

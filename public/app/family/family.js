@@ -2053,6 +2053,27 @@ document.getElementById('family-household-calendar-command-read-form')?.addEvent
   }
 });
 
+document.getElementById('family-rsvp-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/rsvp/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('event-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored family RSVP read. The event, family, and account stay hidden. No email was sent and no payment was taken.'
+        : (payload?.error || 'The stored family RSVP could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-rsvp-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

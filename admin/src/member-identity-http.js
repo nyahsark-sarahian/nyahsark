@@ -1333,6 +1333,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/forum',
   '/api/app/family/comments',
   '/api/app/family/rsvp',
+  '/api/app/family/rsvp/recorded',
   '/api/app/family/reunions',
   '/api/app/family/reunion',
   '/api/app/family/reunions/locations',
@@ -2213,6 +2214,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/comment',
   '/api/app/family/comments',
   '/api/app/family/rsvp',
+  '/api/app/family/rsvp/recorded',
   '/api/app/family/reunions',
   '/api/app/family/reunion',
   '/api/app/family/reunions/locations',
@@ -12452,6 +12454,51 @@ async function dispatchMember(request, env, url) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listMemberFamilyInvitations(env.DB, principal));
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/rsvp/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.response
+       FROM family_event_rsvps r
+       JOIN family_calendar_commands c
+         ON c.rsvp_id=r.id
+        AND c.action='CREATE_RSVP'
+        AND c.event_id=r.event_id
+       WHERE c.request_id=?
+         AND r.response IN ('YES','NO','MAYBE')`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    const row = rows[0];
+    if (rows.length !== 1 || !['YES', 'NO', 'MAYBE'].includes(row.response)) {
+      throw new HttpError(404, 'Family RSVP not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      response: row.response,
+      faith_inferred: false,
+      photo_attached: false,
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'GET' && url.pathname === '/api/app/family/rsvp') {
     if (url.searchParams.has('request_id')) {
       const requestId = url.searchParams.get('request_id');
@@ -14783,6 +14830,10 @@ async function dispatchMember(request, env, url) {
     if (url.search) throw new HttpError(404, 'Not found');
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (
+      body?.storefront != null || body?.storefront_key != null
+      || body?.photo != null || body?.file != null || body?.object_key != null
+    ) throw new HttpError(400, 'Storefront and photos stay off');
     const result = await createMemberFamilyRsvp(env.DB, principal, {
       requestId: body.request_id,
       familyId: body.family_id,

@@ -590,6 +590,14 @@
       </label>
       <button class="button" type="submit">Read household event</button>
     </form>
+    <form id="family-rsvp-recorded-read-form" class="panel">
+      <h2>Read a stored family RSVP</h2>
+      <p>Owner only. Reads the stored family RSVP for a sandbox request. The event, family, and account stay hidden. This does not send email or take a payment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored RSVP</button>
+    </form>
     <form id="family-rsvp-command-read-form" class="panel">
       <h2>Read a family RSVP command</h2>
       <p>Owner only. Reads a sandbox RSVP that was already saved. The RSVP, event, family, and account stay hidden. A calendar event stays off this read. Faith is not inferred and no payment runs. The RSVP detail stays in place.</p>

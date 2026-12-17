@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family RSVP read | Family RSVP read | LOCAL_TESTED |
 | Family calendar event read | Family calendar event read | LOCAL_TESTED |
 | Preservation event read | Preservation event read | LOCAL_TESTED |
 | Tribunal status event read | Tribunal status event read | LOCAL_TESTED |

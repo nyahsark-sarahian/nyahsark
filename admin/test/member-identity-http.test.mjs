@@ -762,6 +762,192 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family RSVP is read after the RSVP POST', async () => {
+  const {env} = await fixture();
+  const rsvpTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_event_rsvps`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fam-rsvp-boot-001', handle: 'fam-rsvp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fam-rsvp-login-01', handle: 'fam-rsvp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const ownerSubject = login.payload.account_subject;
+  assert.equal(typeof ownerSubject, 'string');
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fam-rsvp-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hash = 'e'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO family_spaces(id, display_name, creator_subject, status, content_hash)
+     VALUES('fam-rsvp-000001', 'Sandbox family', ?, 'ACTIVE', ?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO family_memberships(
+      id, family_id, account_subject, role, status, content_hash
+    ) VALUES('fam-mem-rsvp-01', 'fam-rsvp-000001', ?, 'ADMIN', 'ACTIVE', ?)`
+  ).bind(ownerSubject, 'f'.repeat(64)).run();
+  await env.DB.prepare(
+    `INSERT INTO family_calendar_events(
+      id, family_id, title, starts_at, timezone, visibility, status, content_hash
+    ) VALUES(
+      'fam-evt-000001', 'fam-rsvp-000001', 'Sandbox supper', 1700000000,
+      'America/New_York', 'FAMILY_ONLY', 'SCHEDULED', ?
+    )`
+  ).bind('a'.repeat(64)).run();
+  const body = {
+    request_id: 'fam-rsvp-http-001',
+    family_id: 'fam-rsvp-000001',
+    event_id: 'fam-evt-000001',
+    response: 'YES'
+  };
+  const hebrew = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-rsvp-hebrew-1', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await rsvpTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-rsvp-yid-0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await rsvpTotal(), 0);
+  const photo = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-rsvp-photo-01', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await rsvpTotal(), 0);
+  const missing = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-rsvp-absent-1', event_id: 'fam-evt-absent1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await rsvpTotal(), 0);
+  const created = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await rsvpTotal(), 1);
+  const replay = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await rsvpTotal(), 1);
+  const changedResponse = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, response: 'NO'}
+  });
+  assert.equal(changedResponse.response.status, 409);
+  assert.equal(await rsvpTotal(), 1);
+  const later = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fam-rsvp-later-01'}
+  });
+  assert.equal(later.response.status, 409);
+  assert.equal(await rsvpTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fam-rsvp-buyer-01',
+      handle: 'fam-rsvp-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fam-rsvp-blogin-1', handle: 'fam-rsvp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fam-rsvp-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fam-rsvp-bpost-01'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await rsvpTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/rsvp/recorded?request_id=fam-rsvp-http-001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/rsvp/recorded?request_id=fam-rsvp-absent-1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/rsvp/recorded?request_id=fam-rsvp-http-001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/family/rsvp/recorded?request_id=fam-rsvp-http-001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/family/rsvp/recorded?request_id=fam-rsvp-http-001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.response, 'YES');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.request_id, 'fam-rsvp-http-001');
+  assert.equal(read.payload.event_id, undefined);
+  assert.equal(read.payload.family_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox supper'), false);
+  assert.equal(text.includes('Sandbox family'), false);
+  assert.equal(text.includes('fam-evt-'), false);
+  assert.equal(text.includes('fam-mem-'), false);
+  assert.equal(text.includes('family-rsvp-'), false);
+  assert.equal(text.includes(ownerSubject), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/rsvp?request_id=fam-rsvp-http-001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.response, 'YES');
+  const stored = await env.DB.prepare(
+    `SELECT response FROM family_event_rsvps`
+  ).first();
+  assert.equal(stored.response, 'YES');
+});
+
 test('recorded family calendar event is read after the calendar POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

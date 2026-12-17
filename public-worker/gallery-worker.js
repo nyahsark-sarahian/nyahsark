@@ -739,6 +739,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/forum': ['GET', 'POST'],
       '/api/app/family/comments': ['GET', 'POST'],
       '/api/app/family/rsvp': ['GET', 'POST'],
+      '/api/app/family/rsvp/recorded': ['GET'],
       '/api/app/family/reunions': ['GET', 'POST'],
       '/api/app/family/reunion': ['GET'],
       '/api/app/family/reunions/locations': ['GET', 'POST'],
@@ -8833,6 +8834,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?record_id=${encodeURIComponent(recordId)}`;
   }
   if (url.pathname === '/api/app/family/reunions/rsvp' && method === 'GET' && params.has('request_id')) {
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/rsvp/recorded' && method === 'GET') {
     const requestId = params.get('request_id');
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

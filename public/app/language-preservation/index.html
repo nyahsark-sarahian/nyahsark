@@ -103,6 +103,13 @@
       <label>Note <textarea name="note_text" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="review-command-read-form" class="panel">
+      <label>Review request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read review command</button>
+      <p class="form-note">The review note stays hidden. The submitted contribution command stays submitted.</p>
+    </form>
     <section id="resource-list" class="panel" data-state="empty">
       <h2>Resources</h2>
       <p id="resource-list-copy" data-surface-copy>No resources are listed. Resources are not public by default.</p>

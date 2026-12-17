@@ -1832,6 +1832,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(languagePreservePages, /resource-command-read-form/);
   assert.match(languagePreservePages, /publication-command-read-form/);
   assert.match(languagePreservePages, /contribution-command-read-form/);
+  assert.match(languagePreservePages, /review-command-read-form/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resources/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resource/);
   assert.match(languagePreservePages, /\/api\/app\/language-preservation\/publications/);
@@ -7979,6 +7980,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?manuscript_id=mss-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const languageReviewCommand = await proxyPublicRequest(request('/api/app/language-preservation/reviews/command?request_id=http-lan-rev-000000001'), env);
+  assert.equal(languageReviewCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/reviews/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-lan-rev-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/reviews/command?request_id=http-lan-rev-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/reviews/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/reviews?request_id=http-lan-rev-000000001'), env)).status, 404);
   const languageContributionCommand = await proxyPublicRequest(request('/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001'), env);
   assert.equal(languageContributionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/contributions/command');

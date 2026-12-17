@@ -216,6 +216,27 @@ document.getElementById('contribution-form')?.addEventListener('submit', async (
   'contribution_id');
 });
 
+document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const reviewRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/language-preservation/reviews/command?request_id=${encodeURIComponent(reviewRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Review command read. The review note stays hidden. The submitted contribution command stays submitted.'
+        : (payload?.error || 'The review command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

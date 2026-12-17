@@ -478,6 +478,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Homily work command read | Homily work command read | FamilyTies HTTP 1/1 |
 | Homily patristic command read | Homily patristic command read | FamilyTies HTTP 1/1 |
 | Homily context command read | Homily context command read | FamilyTies HTTP 1/1 |
+| Homily packet command read | Homily packet command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

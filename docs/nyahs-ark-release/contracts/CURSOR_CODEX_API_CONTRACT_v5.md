@@ -420,6 +420,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Homily work command read | `GET /api/app/homily-research/works/command?request_id=` | LOCAL_TESTED |
 | Homily patristic command read | `GET /api/app/homily-research/patristic-passages/command?request_id=` | LOCAL_TESTED |
 | Homily context command read | `GET /api/app/homily-research/context/command?request_id=` | LOCAL_TESTED |
+| Homily packet command read | `GET /api/app/homily-research/packets/command?request_id=` | LOCAL_TESTED |
 | Catholic publication targets | `GET /api/app/orders/boundaries/publication-targets`, `GET /api/app/orders/boundaries/publication-target`, `POST /api/app/orders/boundaries/publication-target` | LOCAL_TESTED (0115 map) |
 | Catholic return decisions | `GET /api/app/orders/return-reviews`, `POST /api/app/orders/return-reviews/decision` | LOCAL_TESTED |
 | Catholic support resolution | `GET /api/app/orders/support-cases`, `GET /api/app/orders/support-cases/item`, `POST /api/app/orders/support-cases/resolve` | LOCAL_TESTED |

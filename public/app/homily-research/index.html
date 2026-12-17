@@ -233,6 +233,13 @@
       </label>
       <button class="button" type="submit">Create packet</button>
     </form>
+    <form id="packet-command-read-form" class="panel">
+      <label>Packet request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read packet command</button>
+      <p class="form-note">The packet, the slug, the title, and the cited entries stay hidden. This reviewed packet is not doctrine. A later photo refusal does not change this command.</p>
+    </form>
     <section id="packet-list" class="panel" data-state="empty">
       <h2>Packets</h2>
       <p id="packet-list-copy" data-surface-copy>No research packets are listed. Assistance is never doctrine.</p>

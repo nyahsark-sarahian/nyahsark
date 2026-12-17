@@ -762,6 +762,191 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family TV privacy is read after the privacy POST', async () => {
+  const {env} = await fixture();
+  const privacyTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_tv_room_privacy_settings`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'prv-boot-00001', handle: 'prv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'prv-login-0001', handle: 'prv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'prv-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'prv-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const room = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'prv-room-00001', family_id: space.payload.family_id, title: 'Sandbox room'}
+  });
+  assert.equal(room.response.status, 201);
+  const body = {request_id: 'prv-fam-http01', room_id: room.payload.room_id};
+  const hebrew = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await privacyTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await privacyTotal(), 0);
+  const photo = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await privacyTotal(), 0);
+  const email = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-mail-00001', live_email_sent: true}
+  });
+  assert.equal(email.response.status, 400);
+  assert.equal(await privacyTotal(), 0);
+  const recording = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'prv-rec-000001', live_recording: true}
+  });
+  assert.equal(recording.response.status, 400);
+  assert.equal(await privacyTotal(), 0);
+  const missing = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'prv-miss-00001', room_id: 'prv-rom-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await privacyTotal(), 0);
+  const created = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await privacyTotal(), 1);
+  const replay = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await privacyTotal(), 1);
+  const changedCaptions = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, captions_enabled: false}
+  });
+  assert.equal(changedCaptions.response.status, 409);
+  assert.equal(await privacyTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'prv-buyer-0001', handle: 'prv-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'prv-blogin-001', handle: 'prv-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'prv-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/tv/rooms/privacy', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'prv-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await privacyTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/tv/rooms/privacy/recorded?request_id=prv-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/tv/rooms/privacy/recorded?request_id=prv-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/tv/rooms/privacy/recorded?request_id=prv-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/tv/rooms/privacy/recorded?request_id=prv-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/tv/rooms/privacy/recorded?request_id=prv-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.captions_enabled, true);
+  assert.equal(read.payload.recording_consent_required, true);
+  assert.equal(read.payload.recording_default_off, true);
+  assert.equal(read.payload.recording_active, false);
+  assert.equal(read.payload.live_recording_executed, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'prv-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT room_id, captions_enabled, recording_consent_required, recording_default_off,
+            recording_active, live_recording_executed
+     FROM family_tv_room_privacy_settings`
+  ).first();
+  assert.equal(Number(stored.captions_enabled), 1);
+  assert.equal(Number(stored.recording_consent_required), 1);
+  assert.equal(Number(stored.recording_default_off), 1);
+  assert.equal(Number(stored.recording_active), 0);
+  assert.equal(Number(stored.live_recording_executed), 0);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.room_id), false);
+  assert.equal(text.includes('fttvroom-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/tv/rooms/privacy?request_id=prv-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.captions_enabled, true);
+  assert.equal(commandStill.payload.recording_consent_required, true);
+  assert.equal(commandStill.payload.recording_default_off, true);
+  assert.equal(commandStill.payload.recording_active, false);
+  assert.equal(commandStill.payload.live_recording_executed, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.room_id), false);
+});
+
 test('recorded family TV room membership is read after the room POST', async () => {
   const {env} = await fixture();
   const seatTotal = async () => Number((await env.DB.prepare(

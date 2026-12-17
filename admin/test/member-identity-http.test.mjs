@@ -761,6 +761,173 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded bootstrap audit is read after the bootstrap POST', async () => {
+  const {env} = await fixture();
+  const bootstrapAuditCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_audit_events WHERE request_id=? AND action='BOOTSTRAP'`
+  ).bind(requestId).first())?.n || 0);
+  const hebrew = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {
+      request_id: 'audit-boot-hebrew-01',
+      handle: 'audit-boot-owner',
+      password: 'CorrectHorseBattery-1',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await bootstrapAuditCount('audit-boot-hebrew-01'), 0);
+  const yiddish = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {
+      request_id: 'audit-boot-yiddish-1',
+      handle: 'audit-boot-owner',
+      password: 'CorrectHorseBattery-1',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await bootstrapAuditCount('audit-boot-yiddish-1'), 0);
+  const photo = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {
+      request_id: 'audit-boot-photo-001',
+      handle: 'audit-boot-owner',
+      password: 'CorrectHorseBattery-1',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await bootstrapAuditCount('audit-boot-photo-001'), 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'audit-boot-http-0001', handle: 'audit-boot-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  assert.equal(await bootstrapAuditCount('audit-boot-http-0001'), 1);
+  const replay = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'audit-boot-http-0001', handle: 'audit-boot-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await bootstrapAuditCount('audit-boot-http-0001'), 1);
+  const conflict = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'audit-boot-http-0001', handle: 'audit-boot-other', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(conflict.response.status, 409);
+  assert.equal(await bootstrapAuditCount('audit-boot-http-0001'), 1);
+  const later = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'audit-boot-later-001', handle: 'audit-boot-later', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(later.response.status, 409);
+  assert.equal(await bootstrapAuditCount('audit-boot-later-001'), 0);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-boot-login-001', handle: 'audit-boot-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-boot-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-boot-buyer-001',
+      handle: 'audit-boot-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-boot-blogin-01', handle: 'audit-boot-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'audit-boot-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/bootstrap/audit?request_id=audit-boot-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missing = await call(env, '/api/app/bootstrap/audit?request_id=audit-boot-absent-1', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const extra = await call(env, '/api/app/bootstrap/audit?request_id=audit-boot-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/bootstrap/audit?request_id=audit-boot-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/bootstrap/audit?request_id=audit-boot-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.action, 'BOOTSTRAP');
+  assert.equal(read.payload.role, 'OWNER_SUPERADMIN');
+  assert.equal(read.payload.provider, 'LOCAL_ARGON2ID');
+  assert.equal(read.payload.managed_identity_linked, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('audit-boot-owner'), false);
+  assert.equal(text.includes('CorrectHorseBattery-1'), false);
+  assert.equal(text.includes('member-acct-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const memberOnBootstrap = await call(env, '/api/app/members/audit?request_id=audit-boot-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(memberOnBootstrap.response.status, 404);
+  const bootstrapStill = await call(env, '/api/app/bootstrap/command?request_id=audit-boot-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(bootstrapStill.response.status, 200);
+  assert.equal(bootstrapStill.payload.action, 'BOOTSTRAP');
+  assert.equal(bootstrapStill.payload.must_change_password, true);
+  const signInAudit = await call(env, '/api/app/session/sign-in/audit?request_id=audit-boot-login-001', {
+    token: login.payload.token
+  });
+  assert.equal(signInAudit.response.status, 200);
+  assert.equal(signInAudit.payload.action, 'SIGN_IN');
+  const still = await call(env, '/api/app/bootstrap/audit?request_id=audit-boot-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.action, 'BOOTSTRAP');
+  assert.equal(still.payload.role, 'OWNER_SUPERADMIN');
+  assert.equal(still.payload.managed_identity_linked, false);
+});
+
 test('recorded member creation audit is read after the member POST', async () => {
   const {env} = await fixture();
   const memberAuditCount = async (requestId) => Number((await env.DB.prepare(

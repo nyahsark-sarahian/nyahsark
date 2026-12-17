@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Bootstrap audit command read | Bootstrap audit command read | LOCAL_TESTED |
 | Member creation audit command read | Member creation audit command read | LOCAL_TESTED |
 | Sign-out audit command read | Sign-out audit command read | LOCAL_TESTED |
 | Password change audit command read | Password change audit command read | LOCAL_TESTED |

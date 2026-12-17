@@ -493,6 +493,7 @@ function publicRoute(pathname, method) {
       '/api/app/home': ['GET'],
       '/api/app/bootstrap': ['POST'],
       '/api/app/bootstrap/command': ['GET'],
+      '/api/app/bootstrap/audit': ['GET'],
       '/api/app/members': ['POST'],
       '/api/app/members/command': ['GET'],
       '/api/app/members/audit': ['GET'],
@@ -2419,6 +2420,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/bootstrap/command') {
+    if (method !== 'GET') return null;
+    if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
+    const requestId = params.get('request_id');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/bootstrap/audit') {
     if (method !== 'GET') return null;
     if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
     const requestId = params.get('request_id');

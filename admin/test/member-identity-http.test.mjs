@@ -762,6 +762,214 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded tribunal document is read after the document POST', async () => {
+  const {env} = await fixture();
+  const documentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM tribunal_documents`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'tdoc-boot-0001', handle: 'tdoc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tdoc-login-001', handle: 'tdoc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tdoc-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const opened = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tdoc-case-0001',
+      tribunal_id: 'tdoc-tri-00001',
+      public_ref: 'Sandbox ref',
+      case_type: 'NULLITY',
+      disclosure_label: 'Sandbox intake'
+    }
+  });
+  assert.equal(opened.response.status, 201);
+  const checksum = 'ab'.repeat(32);
+  const body = {
+    request_id: 'tdoc-art-http1',
+    case_id: opened.payload.case_id,
+    document_type: 'PETITION',
+    file_name: 'Sandbox petition',
+    content_checksum: checksum,
+    version_label: 'v1'
+  };
+  const missing = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-cas-miss1', case_id: 'tdoc-cas-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await documentTotal(), 0);
+  const hebrew = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await documentTotal(), 0);
+  const yiddish = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await documentTotal(), 0);
+  const photo = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await documentTotal(), 0);
+  const kind = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-typ-00001', document_type: 'LEGAL'}
+  });
+  assert.equal(kind.response.status, 400);
+  assert.equal(await documentTotal(), 0);
+  const blankName = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-nam-00001', file_name: ''}
+  });
+  assert.equal(blankName.response.status, 400);
+  assert.equal(await documentTotal(), 0);
+  const badChecksum = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tdoc-sum-00001', content_checksum: 'abcd'}
+  });
+  assert.equal(badChecksum.response.status, 400);
+  assert.equal(await documentTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'tdoc-buyer-001', handle: 'tdoc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tdoc-blogin-001', handle: 'tdoc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'tdoc-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const ungranted = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tdoc-buyer-002', file_name: 'Buyer petition'}
+  });
+  assert.equal(ungranted.response.status, 404);
+  assert.equal(await documentTotal(), 0);
+  const grant = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tdoc-grn-00001',
+      case_id: opened.payload.case_id,
+      grantee_subject: buyer.payload.account_subject,
+      role: 'PARTY'
+    }
+  });
+  assert.equal(grant.response.status, 201);
+  const buyerPost = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tdoc-buyer-003', file_name: 'Buyer petition'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await documentTotal(), 1);
+  const created = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await documentTotal(), 2);
+  const replay = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await documentTotal(), 2);
+  const changedName = await call(env, '/api/app/tribunal/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, file_name: 'Changed petition'}
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await documentTotal(), 2);
+  const buyerRead = await call(env, '/api/app/tribunal/documents/recorded?request_id=tdoc-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/tribunal/documents/recorded?request_id=tdoc-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/tribunal/documents/recorded?request_id=tdoc-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/tribunal/documents/recorded?request_id=tdoc-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECEIVED');
+  assert.equal(read.payload.scan_status, 'QUEUED');
+  assert.equal(read.payload.document_type, 'PETITION');
+  assert.equal(read.payload.disclosure_state, 'PRIVATE');
+  assert.equal(read.payload.version_label, 'v1');
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.receipt_issued, true);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.canonical_outcome, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('tri-doc-'), false);
+  assert.equal(hidden.includes('tri-case-'), false);
+  assert.equal(hidden.includes('Sandbox petition'), false);
+  assert.equal(hidden.includes('Buyer petition'), false);
+  assert.equal(hidden.includes(checksum), false);
+  assert.equal(hidden.includes(buyer.payload.account_subject), false);
+  const command = await call(env, '/api/app/tribunal/documents/command?request_id=tdoc-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RECEIVED');
+  assert.equal(command.payload.document_type, 'PETITION');
+  assert.equal(command.payload.version_label, 'v1');
+  assert.equal(command.payload.file_uploaded, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox petition'), false);
+});
+
 test('recorded tribunal grant is read after the grant POST', async () => {
   const {env} = await fixture();
   const grantTotal = async () => Number((await env.DB.prepare(

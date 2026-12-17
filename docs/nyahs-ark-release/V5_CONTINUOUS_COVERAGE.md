@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Tribunal document read | Tribunal document read | LOCAL_TESTED |
 | Tribunal grant read | Tribunal grant read | LOCAL_TESTED |
 | Tribunal case read | Tribunal case read | LOCAL_TESTED |
 | Sacrament offering read | Sacrament offering read | LOCAL_TESTED |

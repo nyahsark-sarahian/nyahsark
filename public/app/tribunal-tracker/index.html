@@ -142,6 +142,14 @@
       </label>
       <button class="button" type="submit">Submit filing</button>
     </form>
+    <form id="tribunal-document-recorded-read-form" class="panel">
+      <h2>Read a stored tribunal filing</h2>
+      <p>Owner only. Reads the stored received petition. The filing, case, file name, and checksum stay hidden. No file was uploaded. A canonical outcome is not implied.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored filing</button>
+    </form>
     <form id="document-command-read-form" class="panel">
       <h2>Read a filing command</h2>
       <p>Owner only. Reads a sandbox tribunal filing that was already recorded. A grant stays off this read. The filing list stays a list. The filing, case, file name, and checksum stay hidden. This received filing is not a grant and it is not an uploaded file. The scan stays queued. The filing stays private. Canonical outcome stays off. Live email stays off. Software has no teaching authority. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

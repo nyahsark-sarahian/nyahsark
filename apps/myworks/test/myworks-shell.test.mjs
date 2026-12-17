@@ -18971,3 +18971,87 @@ test('MyWorks signup reload keeps the signup when the opportunity title is omitt
   assert.match(done.status, /Volunteer signup requested/i);
   assert.equal(reads, 1);
 });
+
+test('MyWorks signup reload refuses a different work category', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', public_slug: 'mercy-visit', title: 'Parish meal', work_category: 'MEAL', created_at: 1700000000, dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', public_slug: 'mercy-visit', title: 'Parish meal', work_category: 'VISIT', created_at: 1700000000, dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks signup reload refuses an empty work category', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', public_slug: 'mercy-visit', title: 'Parish meal', work_category: '', created_at: 1700000000, dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', public_slug: 'mercy-visit', title: 'Parish meal', work_category: 'MEAL', created_at: 1700000000, dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 1);
+});
+
+test('MyWorks signup reload keeps the signup when the work category is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async signupOpportunity() {
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', public_slug: 'mercy-visit', title: 'Parish meal', created_at: 1700000000, dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      },
+      async listOpportunities() {
+        return {dispatch: false, live_email: false, served: false, human_confirmed: false, items: []};
+      },
+      async getOpportunity() {
+        return {opportunity_id: 'opp-aaaaaaaa', dispatch: false, live_email: false};
+      },
+      async getSignup() {
+        reads += 1;
+        return {signup_id: 'signup-aaaaaaaa', opportunity_id: 'opp-aaaaaaaa', public_slug: 'mercy-visit', title: 'Parish meal', work_category: 'MEAL', created_at: 1700000000, dispatch: false, live_email: false, served: false, human_confirmed: false, status: 'REQUESTED', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  const done = await shell.signupOpportunity('opp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Volunteer signup requested/i);
+  assert.equal(reads, 1);
+});

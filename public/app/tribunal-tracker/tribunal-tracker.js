@@ -225,6 +225,27 @@ document.getElementById('open-case-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('tribunal-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/tribunal/grants/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('grant-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored tribunal grant read. The grant, case, and grantee stay hidden. A canonical outcome is not implied. No file is uploaded.'
+        : (payload?.error || 'The stored tribunal grant could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('grant-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

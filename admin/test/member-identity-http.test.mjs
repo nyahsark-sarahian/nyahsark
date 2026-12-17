@@ -762,6 +762,185 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded tribunal grant is read after the grant POST', async () => {
+  const {env} = await fixture();
+  const grantTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM tribunal_case_grants`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'tgrn-boot-0001', handle: 'tgrn-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tgrn-login-001', handle: 'tgrn-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tgrn-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const opened = await call(env, '/api/app/tribunal/cases', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tgrn-case-0001',
+      tribunal_id: 'tgrn-tri-00001',
+      public_ref: 'Sandbox ref',
+      case_type: 'NULLITY',
+      disclosure_label: 'Sandbox intake'
+    }
+  });
+  assert.equal(opened.response.status, 201);
+  const body = {
+    request_id: 'tgrn-art-http1',
+    case_id: opened.payload.case_id,
+    grantee_subject: 'tgrn-sub-00001',
+    role: 'PARTY'
+  };
+  const missing = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-cas-miss1', case_id: 'tgrn-cas-miss1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await grantTotal(), 0);
+  const hebrew = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await grantTotal(), 0);
+  const yiddish = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await grantTotal(), 0);
+  const photo = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const role = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-rol-00001', role: 'LEGAL'}
+  });
+  assert.equal(role.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const shortSubject = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-sub-00002', grantee_subject: 'short'}
+  });
+  assert.equal(shortSubject.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'tgrn-buyer-001', handle: 'tgrn-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tgrn-blogin-001', handle: 'tgrn-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'tgrn-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tgrn-buyer-002', grantee_subject: 'tgrn-buy-00001'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await grantTotal(), 0);
+  const created = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await grantTotal(), 1);
+  const replay = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await grantTotal(), 1);
+  const changedRole = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, role: 'OBSERVER'}
+  });
+  assert.equal(changedRole.response.status, 409);
+  assert.equal(await grantTotal(), 1);
+  const sameGrant = await call(env, '/api/app/tribunal/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tgrn-dup-00001'}
+  });
+  assert.equal(sameGrant.response.status, 409);
+  assert.equal(await grantTotal(), 1);
+  const buyerRead = await call(env, '/api/app/tribunal/grants/recorded?request_id=tgrn-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/tribunal/grants/recorded?request_id=tgrn-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/tribunal/grants/recorded?request_id=tgrn-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/tribunal/grants/recorded?request_id=tgrn-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.role, 'PARTY');
+  assert.equal(read.payload.canonical_outcome, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.live_email_sent, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('tri-grn-'), false);
+  assert.equal(hidden.includes('tri-case-'), false);
+  assert.equal(hidden.includes('tgrn-sub-'), false);
+  assert.equal(hidden.includes('Sandbox'), false);
+  const command = await call(env, '/api/app/tribunal/grants/command?request_id=tgrn-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.role, 'PARTY');
+  assert.equal(command.payload.canonical_outcome, false);
+  assert.equal(JSON.stringify(command.payload).includes('tgrn-sub-'), false);
+});
+
 test('recorded tribunal case is read after the case POST', async () => {
   const {env} = await fixture();
   const caseTotal = async () => Number((await env.DB.prepare(

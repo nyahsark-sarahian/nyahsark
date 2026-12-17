@@ -95,6 +95,14 @@
       </label>
       <button class="button" type="submit">Grant access</button>
     </form>
+    <form id="tribunal-grant-recorded-read-form" class="panel">
+      <h2>Read a stored tribunal grant</h2>
+      <p>Owner only. Reads the stored active party grant. The grant, case, and grantee stay hidden. A canonical outcome is not implied. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored grant</button>
+    </form>
     <form id="grant-command-read-form" class="panel">
       <h2>Read a grant command</h2>
       <p>Owner only. Reads a sandbox tribunal grant that was already recorded. A case stays off this read. The grant list stays a list. The grant, case, and grantee stay hidden. This active grant is not the open case and it is not a canonical outcome. Live email stays off. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

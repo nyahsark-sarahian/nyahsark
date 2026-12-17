@@ -1049,6 +1049,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.request_id && listedAssignment?.request_id && listedAssignment.request_id !== created.request_id) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.state && listedAssignment?.state && listedAssignment.state !== created.state) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         selectedAssignment = await client.getAssignment(created.assignment_id);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');

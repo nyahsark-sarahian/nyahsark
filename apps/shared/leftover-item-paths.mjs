@@ -420,6 +420,8 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/liturgical-rubrics/run',
   '/api/app/liturgical-rubrics/search',
   '/api/app/manuscript-transcription/pages/command',
+  '/api/app/manuscript-transcription/transcriptions/command',
+  '/api/app/manuscript-transcription/verify/command',
   '/api/app/manuscript-transcription/works/command',
   '/api/app/marketplace',
   '/api/app/marketplace/interest',

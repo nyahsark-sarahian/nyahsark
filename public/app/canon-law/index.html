@@ -47,6 +47,13 @@
       </label>
       <button class="button" type="submit">Publish source</button>
     </form>
+    <form id="source-command-read-form" class="panel">
+      <label>Source request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read source command</button>
+      <p class="form-note">The source, the slug, and the title stay hidden. This verified source is not a finding and is not legal advice. A later provision does not change this command.</p>
+    </form>
     <section id="source-list" class="panel" data-state="empty">
       <h2>Sources</h2>
       <p id="source-list-copy" data-surface-copy>No verified canon sources are listed. This is not legal advice.</p>

@@ -137,6 +137,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('source-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const sourceRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/sources/command?request_id=${encodeURIComponent(sourceRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Source command read. The title stays hidden. This is not a finding and is not legal advice. A later provision does not change this command.'
+        : (payload?.error || 'The source command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('source-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

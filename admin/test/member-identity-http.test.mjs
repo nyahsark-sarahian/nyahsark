@@ -762,6 +762,191 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan assignment template is read after the template POST', async () => {
+  const {env} = await fixture();
+  const templateTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_assignment_templates`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'tpl-boot-00001', handle: 'tpl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tpl-login-0001', handle: 'tpl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'tpl-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'tpl-art-http01',
+    title: 'Sandbox template',
+    content_classification: 'NEUTRAL',
+    steps_summary: 'Sandbox steps',
+    kit_items_summary: 'Sandbox kit',
+    accommodations_summary: 'Sandbox access'
+  };
+  const hebrew = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tpl-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await templateTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tpl-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await templateTotal(), 0);
+  const jewish = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tpl-cls-000001', content_classification: 'JEWISH'}
+  });
+  assert.equal(jewish.response.status, 403);
+  assert.equal(await templateTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tpl-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await templateTotal(), 0);
+  const emailed = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tpl-mail-00001', live_email_sent: true}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await templateTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'tpl-title-0001', title: ''}
+  });
+  assert.equal(empty.response.status, 400);
+  assert.equal(await templateTotal(), 0);
+  const created = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await templateTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await templateTotal(), 1);
+  const changedTitle = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed template'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await templateTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'tpl-buyer-0001', handle: 'tpl-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'tpl-blogin-001', handle: 'tpl-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'tpl-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/templates', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'tpl-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await templateTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/templates/recorded?request_id=tpl-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/templates/recorded?request_id=tpl-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/templates/recorded?request_id=tpl-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/artisan/templates/recorded?request_id=tpl-art-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/artisan/templates/recorded?request_id=tpl-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'APPROVED');
+  assert.equal(read.payload.content_classification, 'NEUTRAL');
+  assert.equal(read.payload.template_version, 1);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'tpl-art-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, title, content_classification, steps_summary, kit_items_summary, accommodations_summary, status, template_version, faith_scope
+     FROM artisan_assignment_templates`
+  ).first();
+  assert.equal(stored.status, 'APPROVED');
+  assert.equal(stored.content_classification, 'NEUTRAL');
+  assert.equal(Number(stored.template_version), 1);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  assert.equal(stored.title, 'Sandbox template');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes(stored.steps_summary), false);
+  assert.equal(text.includes(stored.kit_items_summary), false);
+  assert.equal(text.includes(stored.accommodations_summary), false);
+  assert.equal(text.includes('artisan-tpl-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  assert.equal(text.includes('JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/templates?request_id=tpl-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'APPROVED');
+  assert.equal(commandStill.payload.content_classification, 'NEUTRAL');
+  assert.equal(commandStill.payload.template_version, 1);
+  assert.equal(commandStill.payload.faith_scope, 'CATHOLIC');
+  const commandText = JSON.stringify(commandStill.payload);
+  assert.equal(commandText.includes(stored.title), false);
+  assert.equal(commandText.includes(stored.steps_summary), false);
+  assert.equal(commandText.includes(stored.id), false);
+});
+
 test('recorded artisan earnings entry is read after the earnings POST', async () => {
   const {env} = await fixture();
   const earningsTotal = async () => Number((await env.DB.prepare(

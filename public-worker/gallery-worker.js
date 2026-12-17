@@ -922,6 +922,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/earnings/item': ['GET'],
       '/api/app/artisan/earnings/ledger': ['GET'],
       '/api/app/artisan/templates': ['GET', 'POST'],
+      '/api/app/artisan/templates/recorded': ['GET'],
       '/api/app/artisan/template': ['GET'],
       '/api/app/artisan/materials': ['GET', 'POST'],
       '/api/app/artisan/material': ['GET'],
@@ -6569,6 +6570,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const query = new URLSearchParams({status});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/artisan/templates/recorded') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/templates') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;

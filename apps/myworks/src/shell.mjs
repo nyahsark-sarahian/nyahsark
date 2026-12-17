@@ -1250,6 +1250,9 @@ export function createMyWorksShell({
         if (cancelled.category != null && selectedRequest?.category != null && selectedRequest.category !== cancelled.category) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (cancelled.urgency != null && selectedRequest?.urgency != null && selectedRequest.urgency !== cancelled.urgency) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedRequest = {
           ...selectedRequest,
           dispatch: false,

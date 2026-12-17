@@ -683,6 +683,9 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /data-state="empty"/);
   assert.match(cart, /checkout_id/);
   assert.match(cart, /line_id/);
+  assert.match(cart, /control-reconcile-command-read-form/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/reconcile\/command\?request_id=/);
+  assert.match(cart, /Carts stay separate, no goods are created/);
   assert.match(cart, /control-recovery-command-read-form/);
   assert.match(cart, /\/api\/app\/cart\/controls\/recovery\/command\?request_id=/);
   assert.match(cart, /No tracking is invented and no payment is taken/);
@@ -3647,6 +3650,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartRecoveryPost.status, 200);
+  const cartReconcileCommand = await proxyPublicRequest(
+    request('/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath'),
+    env
+  );
+  assert.equal(cartReconcileCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/reconcile/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-cctrl-recon-cath');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&foo=1'), env)).status, 404);
   const cartReconcilePost = await proxyPublicRequest(request('/api/app/cart/controls/reconcile', {
     method: 'POST',
     headers: {'content-type': 'application/json'},

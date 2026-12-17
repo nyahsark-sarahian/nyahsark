@@ -1110,6 +1110,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/controls/recovery',
   '/api/app/cart/controls/recovery/command',
   '/api/app/cart/controls/reconcile',
+  '/api/app/cart/controls/reconcile/command',
   '/api/app/cart/retention',
   '/api/app/cart/retention/run',
   '/api/app/privacy/preferences',
@@ -2223,6 +2224,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/controls/quote/command',
   '/api/app/cart/controls/event/command',
   '/api/app/cart/controls/recovery/command',
+  '/api/app/cart/controls/reconcile/command',
   '/api/app/cart/retention',
   '/api/app/cart/retention/run',
   '/api/app/cart/switch/checks',
@@ -12946,6 +12948,78 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/controls/reconcile/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM commerce_cart_control_commands WHERE request_id=?`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const storefronts = new Set(['CATHOLIC_CHRISTIAN', 'HEBREW_JEWISH']);
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'RECONCILE'
+      || !storefronts.has(saved.storefront_key)
+      || saved.status !== 'BALANCED'
+      || !Number.isInteger(saved.reserved_units)
+      || saved.reserved_units < 0
+      || saved.reserved_units > 1000000
+      || !Number.isInteger(saved.sku_count)
+      || saved.sku_count < 0
+      || saved.sku_count > 1000000
+      || saved.hebrew_goods_invented !== false
+      || saved.live_payment_executed !== false
+      || saved.live_refund_executed !== false
+      || saved.catholic_cart_preserved !== true
+      || saved.hebrew_cart_preserved !== true
+      || saved.merge_performed !== false
+      || typeof saved.run_id !== 'string'
+    ) {
+      throw new HttpError(404, 'Reconcile command not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      action: 'RECONCILE',
+      storefront_key: saved.storefront_key,
+      status: 'BALANCED',
+      reserved_units: saved.reserved_units,
+      sku_count: saved.sku_count,
+      hebrew_goods_invented: false,
+      live_payment_executed: false,
+      live_refund_executed: false,
+      catholic_cart_preserved: true,
+      hebrew_cart_preserved: true,
+      merge_performed: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      emergency_dispatch: false,
+      faith_inferred: false,
+      photo_attached: false,
+      identity_verified: false,
+      live_email_sent: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/cart/controls/reconcile') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

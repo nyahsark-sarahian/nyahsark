@@ -949,6 +949,21 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(cancellationAfterFailure.response.status, 200);
   assert.equal(cancellationAfterFailure.payload.kind, 'CANCELLATION');
   assert.equal(cancellationAfterFailure.payload.reservation_status, 'RELEASED');
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: maker.token,
+    body: {request_id: 'http-cctrl-recon-maker', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-recon-yidd', storefront_key: 'YIDDISH'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-recon-pay', storefront_key: 'CATHOLIC_CHRISTIAN', live_payment_executed: true}
+  })).response.status, 400);
   const catholicRecon = await call(env, '/api/app/cart/controls/reconcile', {
     method: 'POST',
     token: buyer.token,
@@ -964,6 +979,83 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(hebrewRecon.response.status, 201);
   assert.equal(hebrewRecon.payload.sku_count, 0);
   assert.equal(hebrewRecon.payload.hebrew_goods_invented, false);
+  const reconReplay = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-recon-cath', storefront_key: 'CATHOLIC_CHRISTIAN'}
+  });
+  assert.equal(reconReplay.response.status, 200);
+  assert.equal(reconReplay.payload.idempotent, true);
+  const reconChanged = await call(env, '/api/app/cart/controls/reconcile', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'http-cctrl-recon-cath', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(reconChanged.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-recon-cath'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id='http-cctrl-recon-hebr'`
+  ).first()).n, 1);
+  for (const refusedRecon of ['http-cctrl-recon-maker', 'http-cctrl-recon-yidd', 'http-cctrl-recon-pay']) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM commerce_cart_control_commands WHERE request_id=?'
+    ).bind(refusedRecon).first()).n, 0);
+  }
+  const reconcileCommandPath = '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath';
+  assert.equal((await call(env, reconcileCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, reconcileCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-cancel-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-cath&photo=1', {token: ownerToken})).response.status, 400);
+  const reconcileCommand = await call(env, reconcileCommandPath, {token: ownerToken});
+  assert.equal(reconcileCommand.response.status, 200);
+  assert.equal(reconcileCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(reconcileCommand.payload.found, true);
+  assert.equal(reconcileCommand.payload.action, 'RECONCILE');
+  assert.equal(reconcileCommand.payload.status, 'BALANCED');
+  assert.equal(reconcileCommand.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(reconcileCommand.payload.reserved_units, catholicRecon.payload.reserved_units);
+  assert.equal(reconcileCommand.payload.sku_count, catholicRecon.payload.sku_count);
+  assert.equal(reconcileCommand.payload.hebrew_goods_invented, false);
+  assert.equal(reconcileCommand.payload.merge_performed, false);
+  assert.equal(reconcileCommand.payload.catholic_cart_preserved, true);
+  assert.equal(reconcileCommand.payload.hebrew_cart_preserved, true);
+  assert.equal(reconcileCommand.payload.live_payment_executed, false);
+  assert.equal(reconcileCommand.payload.live_refund_executed, false);
+  assert.equal(reconcileCommand.payload.payment_executed, false);
+  assert.equal(reconcileCommand.payload.mark_paid, false);
+  assert.equal(reconcileCommand.payload.run_id, undefined);
+  const reconcileText = JSON.stringify(reconcileCommand.payload);
+  const storedReconcile = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_cart_control_commands WHERE request_id='http-cctrl-recon-cath'`
+  ).first()).result_json);
+  assert.equal(reconcileText.includes(storedReconcile.run_id), false);
+  assert.equal(reconcileText.includes('HEBREW_JEWISH'), false);
+  assert.equal(reconcileText.includes('Yiddish'), false);
+  assert.equal(reconcileText.includes('YIDDISH'), false);
+  const reconcileCommandAgain = await call(env, reconcileCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(reconcileCommandAgain.payload), reconcileText);
+  const hebrewReconcileCommand = await call(env, '/api/app/cart/controls/reconcile/command?request_id=http-cctrl-recon-hebr', {token: ownerToken});
+  assert.equal(hebrewReconcileCommand.response.status, 200);
+  assert.equal(hebrewReconcileCommand.payload.action, 'RECONCILE');
+  assert.equal(hebrewReconcileCommand.payload.storefront_key, 'HEBREW_JEWISH');
+  assert.equal(hebrewReconcileCommand.payload.sku_count, 0);
+  assert.equal(hebrewReconcileCommand.payload.reserved_units, 0);
+  assert.equal(hebrewReconcileCommand.payload.hebrew_goods_invented, false);
+  assert.equal(hebrewReconcileCommand.payload.merge_performed, false);
+  const recoveryAfterReconcile = await call(env, '/api/app/cart/controls/recovery/command?request_id=http-cctrl-cancel-0001', {token: ownerToken});
+  assert.equal(recoveryAfterReconcile.response.status, 200);
+  assert.equal(recoveryAfterReconcile.payload.action, 'RECOVERY');
+  assert.equal(recoveryAfterReconcile.payload.kind, 'CANCELLATION');
+  assert.equal(recoveryAfterReconcile.payload.reservation_status, 'RELEASED');
   const controlItem = await call(
     env,
     `/api/app/cart/controls/item?control_id=${seeded.payload.sku_id}`,

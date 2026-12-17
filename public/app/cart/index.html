@@ -197,6 +197,14 @@
       </label>
       <button class="button light" type="submit">Run reconciliation</button>
     </form>
+    <form id="control-reconcile-command-read-form" class="panel">
+      <h2>Read a reconciliation command</h2>
+      <p>Owner only. Reads a sandbox reconciliation that was already recorded. The run stays hidden. Carts stay separate, no goods are created, and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read reconciliation command</button>
+    </form>
     <section id="control-detail" class="panel" data-state="empty">
       <h2>Stock control</h2>
       <p id="control-detail-copy" data-surface-copy>No shared-stock control is open. Hebrew/Jewish goods are not invented here.</p>

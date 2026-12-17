@@ -1195,6 +1195,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /\/api\/app\/contractor\/storefront/);
   assert.match(contractor, /storefront-result/);
   assert.match(contractor, /storefront-command-read-form/);
+  assert.match(contractor, /storefront-recorded-read-form/);
+  assert.match(contractor, /\/api\/app\/contractor\/storefronts\/recorded\?request_id=/);
   assert.match(contractor, /Save sandbox storefront/);
   assert.match(contractor, /\/api\/app\/contractor\/listings/);
   assert.match(contractor, /\/api\/app\/contractor\/listing/);
@@ -4264,6 +4266,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-contractor-sft-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/storefronts/command?request_id=http-contractor-sft-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/storefronts/command'), env)).status, 404);
+  const contractorStorefrontRecord = await proxyPublicRequest(
+    request('/api/app/contractor/storefronts/recorded?request_id=ctr-sft-http-000001'),
+    env
+  );
+  assert.equal(contractorStorefrontRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/contractor/storefronts/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ctr-sft-http-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/storefronts/recorded?request_id=ctr-sft-http-000001&foo=1'), env)).status, 404);
   const contractorStorefrontsStill = await proxyPublicRequest(request('/api/app/contractor/storefronts'), env);
   assert.equal(contractorStorefrontsStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/contractor/storefronts');

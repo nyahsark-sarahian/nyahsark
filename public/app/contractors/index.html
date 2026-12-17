@@ -98,6 +98,14 @@
       </label>
       <button class="button" type="submit">Read storefront command</button>
     </form>
+    <form id="storefront-recorded-read-form" class="panel">
+      <h2>Read a storefront record</h2>
+      <p>Owner only. Reads a recorded Catholic contractor storefront. The display name, the slug, and the storefront stay hidden. It stays unpublished. Live KYC stays off. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read storefront record</button>
+    </form>
     <section id="storefront-result" class="panel" data-state="empty">
       <h2>Storefront</h2>
       <p id="storefront-result-copy" data-surface-copy>No contractor storefront is open. Live KYC is off. Live payment is off.</p>

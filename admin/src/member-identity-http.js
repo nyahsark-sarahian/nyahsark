@@ -1481,6 +1481,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/application',
   '/api/app/contractor/storefronts',
   '/api/app/contractor/storefronts/command',
+  '/api/app/contractor/storefronts/recorded',
   '/api/app/contractor/storefront',
   '/api/app/contractor/listings',
   '/api/app/contractor/listings/command',
@@ -2445,6 +2446,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/applications/recorded',
   '/api/app/contractor/storefront',
   '/api/app/contractor/storefronts/command',
+  '/api/app/contractor/storefronts/recorded',
   '/api/app/contractor/listing',
   '/api/app/contractor/listings/command',
   '/api/app/contractor/customization',
@@ -21843,9 +21845,77 @@ async function dispatchMember(request, env, url) {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/contractor/storefronts/recorded') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT status, published, storefront_key, kyc_live, payments_enabled, live,
+              hebrew_invented, faith_inferred, display_name, slug, id
+       FROM contractor_qualification_storefronts WHERE request_id=?`
+    ).bind(requestId).first();
+    if (
+      !prior
+      || prior.status !== 'DRAFT'
+      || Number(prior.published) !== 0
+      || prior.storefront_key !== 'CATHOLIC_CHRISTIAN'
+      || Number(prior.kyc_live) !== 0
+      || Number(prior.payments_enabled) !== 0
+      || Number(prior.live) !== 0
+      || Number(prior.hebrew_invented) !== 0
+      || Number(prior.faith_inferred) !== 0
+      || typeof prior.display_name !== 'string'
+      || prior.display_name.length < 1
+      || typeof prior.slug !== 'string'
+      || prior.slug.length < 3
+      || typeof prior.id !== 'string'
+    ) {
+      throw new HttpError(404, 'Contractor storefront not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'DRAFT',
+      published: false,
+      storefront_key: 'CATHOLIC_CHRISTIAN',
+      kyc_live: false,
+      payments_enabled: false,
+      live: false,
+      hebrew_invented: false,
+      faith_inferred: false,
+      file_uploaded: false,
+      live_storage: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/contractor/storefronts') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (body && typeof body === 'object' && !Array.isArray(body) && ['photo', 'file', 'object_key'].some((key) => Object.hasOwn(body, key))) {
+      throw new HttpError(400, 'Photos and files stay off');
+    }
     const result = await createMemberContractorStorefront(env.DB, principal, {
       requestId: body.request_id,
       applicationId: body.application_id,

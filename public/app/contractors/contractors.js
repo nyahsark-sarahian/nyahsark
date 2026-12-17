@@ -414,6 +414,27 @@ document.getElementById('storefront-command-read-form')?.addEventListener('submi
   }
 });
 
+document.getElementById('storefront-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/storefronts/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('storefront-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor storefront record read. The display name, the slug, and the storefront stay hidden. It stays unpublished. Live KYC stays off. Payments stay off.'
+        : (payload?.error || 'The contractor storefront record could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 storefrontForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(storefrontForm);

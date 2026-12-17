@@ -5000,6 +5000,116 @@ test('Parish assistance referral reload keeps the referral when the ministry is 
   assert.match(done.status, /Human referral pending consent/i);
 });
 
+test('Parish assistance referral reload refuses a different content hash', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideTriage() {
+        return {decision_id: 'dec-aaaaaaaa', status: 'RECORDED', faith_scope: 'CATHOLIC', autonomous: false, aid_promised: false, emergency: false, live_email: false};
+      },
+      async createReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          triage_request_id: 'triage-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          status: 'PENDING_CONSENT',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async getReferral() {
+        reads += 1;
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          triage_request_id: 'triage-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          content_hash: 'hash-other',
+          status: 'PENDING_CONSENT',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  await shell.decideTriage();
+  const created = shell.createReferral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+  assert.equal(reads, 1);
+});
+
+test('Parish assistance referral reload keeps the referral when the content hash is omitted', async () => {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createParishAssistanceShell({
+    session,
+    client: {
+      async submitTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      },
+      async getTriage() {
+        return {triage_request_id: 'triage-aaaaaaaa', status: 'SUBMITTED', safe_contact_preference: 'in-app', risk_screen: 'CLEAR', faith_scope: 'CATHOLIC', aid_promised: false, emergency: false, live_email: false};
+      },
+      async decideTriage() {
+        return {decision_id: 'dec-aaaaaaaa', status: 'RECORDED', faith_scope: 'CATHOLIC', autonomous: false, aid_promised: false, emergency: false, live_email: false};
+      },
+      async createReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          triage_request_id: 'triage-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          content_hash: 'hash-aaaaaaaa',
+          status: 'PENDING_CONSENT',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      },
+      async getReferral() {
+        return {
+          referral_id: 'ref-aaaaaaaa',
+          triage_request_id: 'triage-aaaaaaaa',
+          ministry_id: 'ministry-aaaaaaaa',
+          status: 'PENDING_CONSENT',
+          faith_scope: 'CATHOLIC',
+          consent_version: 'local-v1',
+          aid_promised: false,
+          emergency: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setNotes('Need a human coordinator review when a minister is available.');
+  await shell.submitTriage();
+  await shell.decideTriage();
+  const done = await shell.createReferral();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human referral pending consent/i);
+});
+
 test('Parish assistance referral reload refuses a different referral', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

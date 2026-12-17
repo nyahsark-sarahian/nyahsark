@@ -349,6 +349,27 @@ document.getElementById('publish-media-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('accommodation-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/accessibility/requests/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('request-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored accommodation request read. The request, parish, need, consent, and account stay hidden. Contact stays in the app. Availability is not promised. No file is uploaded.'
+        : (payload?.error || 'The stored accommodation request could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('request-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

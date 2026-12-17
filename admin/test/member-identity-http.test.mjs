@@ -427,6 +427,101 @@ test('bootstrap, password change, and authorized home use real member APIs', asy
   assert.equal(bootText.includes('CorrectHorse'), false);
   assert.equal(bootText.includes('phc'), false);
   assert.equal(bootText.includes('HEBREW_JEWISH'), false);
+  const passwordAgain = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-pw-0000001',
+      current_password: 'CorrectHorseBattery-9',
+      next_password: 'AlternatePassphrase-9'
+    }
+  });
+  assert.equal(passwordAgain.response.status, 200);
+  assert.equal(passwordAgain.payload.idempotent, true);
+  const alternateLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-http-pw-alt-login', handle: 'sandbox-owner', password: 'AlternatePassphrase-9'}
+  });
+  assert.equal(alternateLogin.response.status, 401);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+  ).bind('member-http-pw-alt-login').first()).n, 0);
+  const buyerPassword = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'member-http-pw-0000001',
+      current_password: 'BuyerPassphrase-12',
+      next_password: 'BuyerOtherPass-12'
+    }
+  });
+  assert.equal(buyerPassword.response.status, 409);
+  for (const [requestId, extra] of [
+    ['member-http-pw-hebr0001', {storefront: 'HEBREW_JEWISH'}],
+    ['member-http-pw-yidd0001', {storefront_key: 'YIDDISH'}],
+    ['member-http-pw-photo001', {photo: 'password-photo'}]
+  ]) {
+    const refused = await call(env, '/api/app/password-change', {
+      method: 'POST',
+      token: login.payload.token,
+      body: {
+        request_id: requestId,
+        current_password: 'CorrectHorseBattery-9',
+        next_password: 'AlternatePassphrase-9',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, 400);
+    assert.equal((await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=? AND action='PASSWORD_CHANGE'`
+  ).bind('member-http-pw-0000001').first()).n, 1);
+  const buyerPasswordRead = await call(env, '/api/app/password-change/command?request_id=member-http-pw-0000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerPasswordRead.response.status, 403);
+  const bootOnPassword = await call(env, '/api/app/password-change/command?request_id=member-http-boot-0001', {
+    token: login.payload.token
+  });
+  assert.equal(bootOnPassword.response.status, 404);
+  const passwordFoo = await call(env, '/api/app/password-change/command?request_id=member-http-pw-0000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(passwordFoo.response.status, 404);
+  const passwordQuery = await call(env, '/api/app/password-change?request_id=member-http-pw-0000001', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'member-http-pw-0000001',
+      current_password: 'CorrectHorseBattery-9',
+      next_password: 'AlternatePassphrase-9'
+    }
+  });
+  assert.equal(passwordQuery.response.status, 404);
+  const passwordPaid = await call(env, '/api/app/password-change/command?request_id=member-http-pw-0000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(passwordPaid.response.status, 400);
+  const passwordRead = await call(env, '/api/app/password-change/command?request_id=member-http-pw-0000001', {
+    token: login.payload.token
+  });
+  assert.equal(passwordRead.response.status, 200);
+  assert.equal(passwordRead.payload.action, 'PASSWORD_CHANGE');
+  assert.equal(passwordRead.payload.must_change_password, false);
+  assert.equal(passwordRead.payload.mark_paid, false);
+  const passwordBoot = await call(env, '/api/app/bootstrap/command?request_id=member-http-boot-0001', {
+    token: login.payload.token
+  });
+  assert.equal(passwordBoot.payload.must_change_password, true);
+  const passwordText = JSON.stringify(passwordRead.payload);
+  assert.equal(passwordText.includes('account_id'), false);
+  assert.equal(passwordText.includes('sandbox-owner'), false);
+  assert.equal(passwordText.includes('CorrectHorse'), false);
+  assert.equal(passwordText.includes('AlternatePassphrase'), false);
+  assert.equal(passwordText.includes('HEBREW_JEWISH'), false);
   const forbidden = await call(env, '/api/app/members', {
     method: 'POST',
     token: buyerLogin.payload.token,

@@ -492,6 +492,7 @@ function publicRoute(pathname, method) {
       '/api/app/members': ['POST'],
       '/api/app/members/command': ['GET'],
       '/api/app/password-change': ['POST'],
+      '/api/app/password-change/command': ['GET'],
       '/api/app/cart': ['GET'],
       '/api/app/cart/lines': ['GET', 'POST'],
       '/api/app/cart/lines/quantity': ['POST'],
@@ -2325,6 +2326,13 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(pastoralRequestId)
       ? `?pastoral_request_id=${encodeURIComponent(pastoralRequestId)}`
       : null;
+  }
+  if (url.pathname === '/api/app/password-change/command') {
+    if (method !== 'GET') return null;
+    if ([...params].length !== 1 || !params.has('request_id') || params.getAll('request_id').length !== 1) return null;
+    const requestId = params.get('request_id');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/bootstrap/command') {
     if (method !== 'GET') return null;

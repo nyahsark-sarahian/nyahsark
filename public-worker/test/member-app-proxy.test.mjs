@@ -419,6 +419,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(memberCommand, /\/api\/app\/session\/sign-out\/command\?request_id=/);
   assert.match(html, /id="password-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/password-change\/command\?request_id=/);
+  assert.match(html, /id="password-audit-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/password-change\/audit\?request_id=/);
   assert.match(html, /id="bootstrap-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/bootstrap\/command\?request_id=/);
   assert.match(html, /id="sign-in-command-read-form"/);
@@ -2756,6 +2758,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/password-change/command');
   assert.equal(new URL(observed.url).search, '?request_id=member-http-pw-0000001');
   assert.equal((await proxyPublicRequest(request('/api/app/password-change/command?request_id=member-http-pw-0000001&foo=1'), env)).status, 404);
+  const passwordAuditCommand = await proxyPublicRequest(request('/api/app/password-change/audit?request_id=audit-pw-http-00001'), env);
+  assert.equal(passwordAuditCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/password-change/audit');
+  assert.equal(new URL(observed.url).search, '?request_id=audit-pw-http-00001');
+  assert.equal((await proxyPublicRequest(request('/api/app/password-change/audit?request_id=audit-pw-http-00001&foo=1'), env)).status, 404);
   const bootstrapCommand = await proxyPublicRequest(request('/api/app/bootstrap/command?request_id=member-http-boot-0001'), env);
   assert.equal(bootstrapCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/bootstrap/command');

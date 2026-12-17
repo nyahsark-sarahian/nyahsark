@@ -761,6 +761,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded password change audit is read after the password POST', async () => {
+  const {env} = await fixture();
+  const passwordAuditCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_audit_events WHERE request_id=? AND action='PASSWORD_CHANGE'`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'audit-pw-boot-000001', handle: 'audit-pw-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-pw-login-0001', handle: 'audit-pw-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const hebrew = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-hebrew-001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await passwordAuditCount('audit-pw-hebrew-001'), 0);
+  const yiddish = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-yiddish-01',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await passwordAuditCount('audit-pw-yiddish-01'), 0);
+  const photo = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-photo-0001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await passwordAuditCount('audit-pw-photo-0001'), 0);
+  const wrong = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-wrong-0001',
+      current_password: 'WrongPassword-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(wrong.response.status, 401);
+  assert.equal(await passwordAuditCount('audit-pw-wrong-0001'), 0);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-http-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  assert.equal(await passwordAuditCount('audit-pw-http-00001'), 1);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-buyer-0001',
+      handle: 'audit-pw-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'audit-pw-blogin-001', handle: 'audit-pw-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'audit-pw-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/password-change/audit?request_id=audit-pw-http-00001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const missing = await call(env, '/api/app/password-change/audit?request_id=audit-pw-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(missing.response.status, 404);
+  const extra = await call(env, '/api/app/password-change/audit?request_id=audit-pw-http-00001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/password-change/audit?request_id=audit-pw-http-00001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/password-change/audit?request_id=audit-pw-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.action, 'PASSWORD_CHANGE');
+  assert.equal(read.payload.password_rotated, true);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('audit-pw-owner'), false);
+  assert.equal(text.includes('CorrectHorseBattery-1'), false);
+  assert.equal(text.includes('CorrectHorseBattery-9'), false);
+  assert.equal(text.includes('member-acct-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const signInAudit = await call(env, '/api/app/session/sign-in/audit?request_id=audit-pw-login-0001', {
+    token: login.payload.token
+  });
+  assert.equal(signInAudit.response.status, 200);
+  assert.equal(signInAudit.payload.action, 'SIGN_IN');
+  assert.equal(signInAudit.payload.rotation_required, true);
+  const signInOnPassword = await call(env, '/api/app/session/sign-in/audit?request_id=audit-pw-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(signInOnPassword.response.status, 404);
+  const passwordStill = await call(env, '/api/app/password-change/command?request_id=audit-pw-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(passwordStill.response.status, 200);
+  assert.equal(passwordStill.payload.action, 'PASSWORD_CHANGE');
+  assert.equal(JSON.stringify(passwordStill.payload).includes('member-acct-'), false);
+  const replay = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-http-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await passwordAuditCount('audit-pw-http-00001'), 1);
+  const later = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'audit-pw-later-0001',
+      current_password: 'CorrectHorseBattery-9',
+      next_password: 'CorrectHorseBattery-3'
+    }
+  });
+  assert.equal(later.response.status, 200);
+  assert.equal(await passwordAuditCount('audit-pw-later-0001'), 1);
+  const still = await call(env, '/api/app/password-change/audit?request_id=audit-pw-http-00001', {
+    token: login.payload.token
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.action, 'PASSWORD_CHANGE');
+  assert.equal(still.payload.password_rotated, true);
+});
+
 test('recorded sign-in audit is read after the session POST', async () => {
   const {env} = await fixture();
   const signInAuditCount = async (requestId) => Number((await env.DB.prepare(

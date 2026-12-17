@@ -311,6 +311,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/cyber-coach/guide',
   '/api/app/cyber-coach/module',
   '/api/app/cyber-coach/modules/command',
+  '/api/app/cyber-coach/modules/recorded',
   '/api/app/disability-accommodation/appeals/command',
   '/api/app/disability-accommodation/plan',
   '/api/app/disability-accommodation/plans/command',

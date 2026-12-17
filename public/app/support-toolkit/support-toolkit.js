@@ -232,6 +232,27 @@ document.getElementById('publish-resource-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('toolkit-guide-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/support-toolkit/guides/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('guide-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored communication guide read. The guide, slug, title, summary, and body stay hidden. Law evasion stays off. Safety is not guaranteed. No file is uploaded.'
+        : (payload?.error || 'The stored communication guide could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('guide-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

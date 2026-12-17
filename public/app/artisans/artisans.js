@@ -1771,6 +1771,27 @@ document.getElementById('assignment-accept-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('assignment-owner-decline-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/assignments/owner-decline/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assignment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Owner assignment decline read. The assignment, participant, and title stay hidden. Identity verification stays disabled. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The owner assignment decline could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assignment-decision-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

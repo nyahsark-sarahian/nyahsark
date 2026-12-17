@@ -16212,6 +16212,113 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(ownerDecisionDetail.response.status, 200);
   assert.equal(ownerDecisionDetail.payload.status, 'ACCEPTED');
   assert.equal(ownerDecisionDetail.payload.title, 'HTTP offered task');
+  const ownerDeclineOffer = await createArtisanAssignment(env.DB, {
+    requestId: 'http-asg-owner-dec-offer',
+    participantId: profiled.payload.participant.participant_id,
+    title: 'HTTP owner declined task'
+  }, {subject: ownerSubject, ownerSubject});
+  const ownerDeclineCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM artisan_assignment_commands WHERE request_id=? AND action='DECLINE'`
+  ).bind(requestId).first()).total);
+  for (const [requestId, extra] of [
+    ['http-asg-owner-dec-hebr', {storefront_key: 'HEBREW_JEWISH'}],
+    ['http-asg-owner-dec-yid1', {storefront_key: 'ייִדיש'}],
+    ['http-asg-owner-dec-photo', {photo: 'portrait'}]
+  ]) {
+    const refused = await call(env, '/api/app/artisan/assignments/owner-decision', {
+      method: 'POST',
+      token: ownerToken,
+      body: {
+        request_id: requestId,
+        assignment_id: ownerDeclineOffer.assignment_id,
+        action: 'DECLINE',
+        ...extra
+      }
+    });
+    assert.equal(refused.response.status, requestId.endsWith('photo') ? 400 : 403, requestId);
+    assert.equal(await ownerDeclineCount(requestId), 0, requestId);
+  }
+  const ownerDeclined = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-asg-owner-dec-0001',
+      assignment_id: ownerDeclineOffer.assignment_id,
+      action: 'DECLINE'
+    }
+  });
+  assert.equal(ownerDeclined.response.status, 201);
+  assert.equal(ownerDeclined.payload.status, 'DECLINED');
+  const ownerDeclineChanged = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-asg-owner-dec-0001',
+      assignment_id: ownerDeclineOffer.assignment_id,
+      action: 'ACCEPT'
+    }
+  });
+  assert.equal(ownerDeclineChanged.response.status, 409);
+  const ownerDeclineLater = await call(env, '/api/app/artisan/assignments/owner-decision', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-asg-owner-dec-0002',
+      assignment_id: ownerDeclineOffer.assignment_id,
+      action: 'DECLINE'
+    }
+  });
+  assert.equal(ownerDeclineLater.response.status, 409);
+  assert.equal(await ownerDeclineCount('http-asg-owner-dec-0001'), 1);
+  assert.equal(await ownerDeclineCount('http-asg-owner-dec-0002'), 0);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-owner-dec-0001', {
+    token: maker.token
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-decide-0001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-artisan-dec-00001', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-owner-dec-0001&foo=1', {
+    token: ownerToken
+  })).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-owner-dec-0001&photo=1', {
+    token: ownerToken
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-owner-dec-0001&payment_executed=true', {
+    token: ownerToken
+  })).response.status, 400);
+  const readOwnerDecline = await call(env, '/api/app/artisan/assignments/owner-decline/command?request_id=http-asg-owner-dec-0001', {
+    token: ownerToken
+  });
+  assert.equal(readOwnerDecline.response.status, 200);
+  assert.equal(readOwnerDecline.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.deepEqual(readOwnerDecline.payload, {
+    found: true,
+    request_id: 'http-asg-owner-dec-0001',
+    action: 'DECLINE',
+    status: 'DECLINED',
+    support_needed: false,
+    identity_verified: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    photo_attached: false,
+    payment_executed: false,
+    catalog_published: false,
+    mark_paid: false,
+    emergency_dispatch: false,
+    theology_decided: false
+  });
+  const ownerDeclineText = JSON.stringify(readOwnerDecline.payload);
+  assert.equal(ownerDeclineText.includes(ownerDeclineOffer.assignment_id), false);
+  assert.equal(ownerDeclineText.includes(profiled.payload.participant.participant_id), false);
+  assert.equal(ownerDeclineText.includes('HTTP owner declined task'), false);
+  assert.equal(ownerDeclineText.includes('content_hash'), false);
+  assert.equal(ownerDeclineText.includes('HEBREW_JEWISH'), false);
+  const ownerAcceptStill = await call(env, '/api/app/artisan/assignments/owner-decision?request_id=http-asg-decide-0001', {token: ownerToken});
+  assert.equal(ownerAcceptStill.response.status, 200);
+  assert.equal(ownerAcceptStill.payload.status, 'ACCEPTED');
   const submitted = await call(env, '/api/app/artisan/submissions', {
     method: 'POST',
     token: maker.token,

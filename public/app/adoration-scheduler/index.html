@@ -97,6 +97,13 @@
       <label>Generic message <textarea name="generic_message" required minlength="1" maxlength="400">Upcoming adoration hour reminder</textarea></label>
       <button class="button" type="submit">Queue reminder</button>
     </form>
+    <form id="reminder-command-read-form" class="panel">
+      <label>Reminder request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read reminder command</button>
+      <p class="form-note">The generic message stays hidden. The active preference command stays active.</p>
+    </form>
     <section id="preference-list" class="panel" data-state="empty">
       <h2>Preferences</h2>
       <p id="preference-list-copy" data-surface-copy>No reminder preferences are listed. This is not live email.</p>

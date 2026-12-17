@@ -47310,6 +47310,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       generic_message: 'Upcoming adoration hour reminder'
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-rmd-000000003').first()).n, 0);
   const adorationReminderHttp = await call(env, '/api/app/adoration-scheduler/reminders', {
     method: 'POST',
     token: ownerToken,
@@ -47336,12 +47339,92 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(adorationReminderReplay.response.status, 200);
   assert.equal(adorationReminderReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-rmd-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/adoration-scheduler/reminder?reminder_id=${adorationReminderHttp.payload.reminder_id}`,
     {token: buyer.token}
   )).payload.generic_message, 'Upcoming adoration hour reminder');
   assert.equal('generic_message' in (await call(env, '/api/app/adoration-scheduler/reminders', {token: buyer.token})).payload.items[0], false);
+  const adorationReminderStored = await env.DB.prepare(
+    'SELECT action, result_json FROM adoration_commands WHERE request_id=?'
+  ).bind('http-ado-rmd-000000001').first();
+  const adorationReminderPrior = JSON.parse(adorationReminderStored.result_json);
+  assert.equal(adorationReminderStored.action, 'QUEUE_REMINDER');
+  assert.equal(adorationReminderPrior.status, 'QUEUED');
+  assert.equal(adorationReminderPrior.reminder_id, adorationReminderHttp.payload.reminder_id);
+  assert.equal(adorationReminderPrior.commitment_id, adorationCommitmentHttp.payload.commitment_id);
+  assert.equal(adorationReminderPrior.preference_id, adorationPreferenceHttp.payload.preference_id);
+  assert.equal(typeof adorationReminderPrior.content_hash, 'string');
+  assert.equal(adorationReminderPrior.generic_message, undefined);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-prf-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-rmd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-rmd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/reading/command?request_id=http-ado-rmd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders?request_id=http-ado-rmd-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminder?request_id=http-ado-rmd-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readAdorationReminderCommand = await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001', {token: ownerToken});
+  assert.equal(readAdorationReminderCommand.response.status, 200);
+  assert.equal(readAdorationReminderCommand.payload.found, true);
+  assert.equal(readAdorationReminderCommand.payload.action, 'QUEUE_REMINDER');
+  assert.equal(readAdorationReminderCommand.payload.status, 'QUEUED');
+  assert.equal(readAdorationReminderCommand.payload.live_email, false);
+  assert.equal(readAdorationReminderCommand.payload.public_roster, false);
+  assert.equal(readAdorationReminderCommand.payload.emergency_dispatch, false);
+  assert.equal(readAdorationReminderCommand.payload.generic_message, undefined);
+  assert.equal(readAdorationReminderCommand.payload.reminder_id, undefined);
+  assert.equal(readAdorationReminderCommand.payload.commitment_id, undefined);
+  assert.equal(readAdorationReminderCommand.payload.preference_id, undefined);
+  assert.equal(readAdorationReminderCommand.payload.content_hash, undefined);
+  assert.equal(readAdorationReminderCommand.payload.legal_copy, undefined);
+  assert.equal(readAdorationReminderCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenAdorationReminder = JSON.stringify(readAdorationReminderCommand.payload);
+  assert.equal(hiddenAdorationReminder.includes(adorationReminderPrior.reminder_id), false);
+  assert.equal(hiddenAdorationReminder.includes(adorationReminderPrior.commitment_id), false);
+  assert.equal(hiddenAdorationReminder.includes(adorationReminderPrior.preference_id), false);
+  assert.equal(hiddenAdorationReminder.includes(adorationReminderPrior.content_hash), false);
+  assert.equal(hiddenAdorationReminder.includes('Upcoming'), false);
+  assert.equal(hiddenAdorationReminder.includes('24h-before'), false);
+  assert.equal(hiddenAdorationReminder.includes('SET_REMINDER_PREFERENCE'), false);
+  assert.equal(hiddenAdorationReminder.includes('IN_APP'), false);
+  assert.equal(hiddenAdorationReminder.includes('ACTIVE'), false);
+  assert.equal(hiddenAdorationReminder.includes('RESERVE_HOUR'), false);
+  assert.equal(hiddenAdorationReminder.includes('RESERVED'), false);
+  assert.equal(hiddenAdorationReminder.includes('ADD_READING_ITEM'), false);
+  assert.equal(hiddenAdorationReminder.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenAdorationReminder.includes('legal advice'), false);
+  assert.equal(hiddenAdorationReminder.includes('emergency dispatch'), false);
+  assert.equal(readAdorationReminderCommand.payload.live_email === true, false);
+  assert.equal(readAdorationReminderCommand.payload.public_roster === true, false);
+  const adorationReminderAgain = await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(adorationReminderAgain.payload), JSON.stringify(readAdorationReminderCommand.payload));
+  const adorationPreferenceAfterReminder = await call(env, '/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001', {token: ownerToken});
+  assert.equal(adorationPreferenceAfterReminder.payload.action, 'SET_REMINDER_PREFERENCE');
+  assert.equal(adorationPreferenceAfterReminder.payload.status, 'ACTIVE');
+  assert.equal(adorationPreferenceAfterReminder.payload.consent_given, true);
+  assert.equal(adorationPreferenceAfterReminder.payload.timing_label, undefined);
+  assert.equal(JSON.stringify(adorationPreferenceAfterReminder.payload).includes('24h-before'), false);
+  const adorationCommitmentAfterReminder = await call(env, '/api/app/adoration-scheduler/commitments/command?request_id=http-ado-cmt-000000001', {token: ownerToken});
+  assert.equal(adorationCommitmentAfterReminder.payload.action, 'RESERVE_HOUR');
+  assert.equal(adorationCommitmentAfterReminder.payload.status, 'RESERVED');
+  assert.equal(adorationCommitmentAfterReminder.payload.confirmation, true);
+  const journalReadingAfterReminder = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterReminder.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterReminder.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterReminder.payload.public_metadata_leaked, false);
   assert.equal((await call(env, '/api/app/adoration-scheduler/substitutes', {
     method: 'POST',
     token: buyer.token,

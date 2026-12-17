@@ -223,6 +223,27 @@ document.getElementById('preference-form')?.addEventListener('submit', async (ev
   'preference_id');
 });
 
+document.getElementById('reminder-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const reminderRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/reminders/command?request_id=${encodeURIComponent(reminderRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reminder-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Reminder command read. The generic message stays hidden. The active preference command stays active.'
+        : (payload?.error || 'The reminder command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('reminder-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

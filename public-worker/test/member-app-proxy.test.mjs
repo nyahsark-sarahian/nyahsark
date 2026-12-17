@@ -1777,6 +1777,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /schedule-command-read-form/);
   assert.match(adorationPages, /commitment-command-read-form/);
   assert.match(adorationPages, /preference-command-read-form/);
+  assert.match(adorationPages, /reminder-command-read-form/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/schedule/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/commitments/);
   assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/preferences/);
@@ -7732,6 +7733,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?path_id=voc-pth-path-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/path?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/paths?foo=1', {method: 'POST'}), env)).status, 404);
+  const adorationReminderCommand = await proxyPublicRequest(request('/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001'), env);
+  assert.equal(adorationReminderCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/reminders/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-ado-rmd-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/reminders/command?request_id=http-ado-rmd-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/reminders/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/reminders?request_id=http-ado-rmd-000000001'), env)).status, 404);
   const adorationPreferenceCommand = await proxyPublicRequest(request('/api/app/adoration-scheduler/preferences/command?request_id=http-ado-prf-000000001'), env);
   assert.equal(adorationPreferenceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/preferences/command');

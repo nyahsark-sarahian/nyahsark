@@ -1441,6 +1441,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accessibility, /This is website remaining PRD, not a listing of the Parish assistance mobile app/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(accessibility), false);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/reports/);
+  assert.match(safeguarding, /safeguarding-recorded-read-form/);
   assert.match(safeguarding, /report-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/report/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resources/);
@@ -5251,6 +5252,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(safeguardingReportPost.status, 200);
+  const safeguardingReportRecord = await proxyPublicRequest(
+    request('/api/app/safeguarding/reports/recorded?request_id=sgr-art-http01'),
+    env
+  );
+  assert.equal(safeguardingReportRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/reports/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=sgr-art-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/reports/recorded?request_id=sgr-art-http01&foo=1'), env)).status, 404);
   const safeguardingReportCommand = await proxyPublicRequest(
     request('/api/app/safeguarding/reports/command?request_id=http-safe-rep-0000001'),
     env

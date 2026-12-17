@@ -762,6 +762,194 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded safeguarding report is read after the report POST', async () => {
+  const {env} = await fixture();
+  const reportTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM safeguarding_reports`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sgr-boot-00001', handle: 'sgr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sgr-login-0001', handle: 'sgr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sgr-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'sgr-art-http01',
+    jurisdiction_code: 'US',
+    concern_category: 'OTHER',
+    immediate_danger_indicated: false,
+    concern_summary: 'Sandbox concern',
+    safe_contact: 'IN_APP',
+    consent_version: 'sandbox-v1'
+  };
+  const hebrew = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reportTotal(), 0);
+  const yiddish = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reportTotal(), 0);
+  const photo = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const anonymous = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-anon-00001', anonymous: true}
+  });
+  assert.equal(anonymous.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const contact = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-ctc-000001', safe_contact: 'EMAIL'}
+  });
+  assert.equal(contact.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const jurisdiction = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-jur-000001', jurisdiction_code: 'bad'}
+  });
+  assert.equal(jurisdiction.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const category = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-cat-000001', concern_category: 'BAD'}
+  });
+  assert.equal(category.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const blank = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-sum-000001', concern_summary: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const danger = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'sgr-dng-000001', immediate_danger_indicated: 'yes'}
+  });
+  assert.equal(danger.response.status, 400);
+  assert.equal(await reportTotal(), 0);
+  const created = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await reportTotal(), 1);
+  const replay = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reportTotal(), 1);
+  const changedConcern = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, concern_summary: 'Changed concern'}
+  });
+  assert.equal(changedConcern.response.status, 409);
+  assert.equal(await reportTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sgr-buyer-0001', handle: 'sgr-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sgr-blogin-001', handle: 'sgr-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sgr-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/safeguarding/reports', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'sgr-buyer-0002', concern_summary: 'Buyer concern'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await reportTotal(), 2);
+  const buyerRead = await call(env, '/api/app/safeguarding/reports/recorded?request_id=sgr-art-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/safeguarding/reports/recorded?request_id=sgr-absent01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/safeguarding/reports/recorded?request_id=sgr-art-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/safeguarding/reports/recorded?request_id=sgr-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECEIVED');
+  assert.equal(read.payload.concern_category, 'OTHER');
+  assert.equal(read.payload.immediate_danger_indicated, false);
+  assert.equal(read.payload.jurisdiction_code, 'US');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.emergency_response, false);
+  assert.equal(read.payload.ai_triage, false);
+  assert.equal(read.payload.file_uploaded, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('safe-rep-'), false);
+  assert.equal(hidden.includes('safe-tok-'), false);
+  assert.equal(hidden.includes('Sandbox'), false);
+  assert.equal(hidden.includes('sandbox-v1'), false);
+  const command = await call(env, '/api/app/safeguarding/reports/command?request_id=sgr-art-http01', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RECEIVED');
+  assert.equal(command.payload.concern_category, 'OTHER');
+  assert.equal(command.payload.immediate_danger_indicated, false);
+  assert.equal(JSON.stringify(command.payload).includes('safe-tok-'), false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+});
+
 test('recorded accommodation request is read after the request POST', async () => {
   const {env} = await fixture();
   const requestTotal = async () => Number((await env.DB.prepare(

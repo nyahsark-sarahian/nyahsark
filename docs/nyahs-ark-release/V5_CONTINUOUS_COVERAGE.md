@@ -429,6 +429,7 @@
 | Appointment grant command read | Appointment grant command read | LOCAL_TESTED |
 | Appointment requirement set command read | Appointment requirement set command read | LOCAL_TESTED |
 | Appointment finding command read | Appointment finding command read | LOCAL_TESTED |
+| Appointment stage command read | Appointment stage command read | LOCAL_TESTED |
 | artisan rights clear | Artisan artifact rights clear | LOCAL_TESTED |
 | educational guide | Catholic educational article guide | LOCAL_TESTED |
 

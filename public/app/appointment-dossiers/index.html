@@ -192,6 +192,13 @@
       </label>
       <button class="button" type="submit">Open stage</button>
     </form>
+    <form id="stage-command-read-form" class="panel">
+      <label>Stage request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read stage command</button>
+      <p class="form-note">The stage, the dossier, the label, the due label, and the assignee stay hidden. This assigned stage keeps the stored closed conclusion. It is not the dossier review row and it is not a catalog approval. The recorded finding command stays recorded.</p>
+    </form>
     <form id="transition-form" class="panel" hidden>
       <h2>Transition a stage</h2>
       <p>Owner-only. A human must complete, return, or block.</p>

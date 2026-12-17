@@ -288,6 +288,27 @@ document.getElementById('finding-form')?.addEventListener('submit', async (event
   }, 'finding-result', 'Recording finding…', 'The finding could not be recorded.', showFinding, 'finding_id');
 });
 
+document.getElementById('stage-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const stageRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/stages/command?request_id=${encodeURIComponent(stageRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('stage-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stage command read. The label, the due label, and the assignee stay hidden. The stored conclusion stays closed. The recorded finding command stays recorded.'
+        : (payload?.error || 'The stage command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('stage-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

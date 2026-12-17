@@ -1205,6 +1205,7 @@ function publicRoute(pathname, method) {
       '/api/app/appointment-dossiers/findings/command': ['GET'],
       '/api/app/appointment-dossiers/finding': ['GET'],
       '/api/app/appointment-dossiers/stages': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/stages/command': ['GET'],
       '/api/app/appointment-dossiers/stage': ['GET'],
       '/api/app/appointment-dossiers/transitions': ['GET', 'POST'],
       '/api/app/appointment-dossiers/transition': ['GET'],
@@ -2534,6 +2535,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/appointment-dossiers/stages/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/appointment-dossiers/findings/command') {

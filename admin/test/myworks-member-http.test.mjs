@@ -1499,6 +1499,99 @@ test('authenticated Offertory members own the complete private saved and home pa
   assert.equal(saveText.includes('account_subject'), false);
   assert.equal(saveText.includes('HEBREW_JEWISH'), false);
   assert.equal((await call(env, '/api/app/offertory/saved-parishes', {token: buyer.token})).payload.items.length, 0);
+  const replayedHome = await call(env, '/api/app/offertory/home-parish', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-home-set-00001',
+      parish_id: parish.parish_id
+    }
+  });
+  assert.equal(replayedHome.response.status, 200);
+  assert.equal(replayedHome.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/offertory/home-parish', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-home-set-00001',
+      parish_id: otherParish.parish_id
+    }
+  })).response.status, 409);
+  assert.equal((await call(env, '/api/app/offertory/home-parish', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-home-hebr01',
+      parish_id: parish.parish_id,
+      storefront: 'HEBREW_JEWISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-home-yidd01',
+      parish_id: parish.parish_id,
+      storefront_key: 'YIDDISH'
+    }
+  })).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish', {
+    method: 'POST',
+    token: buyer.token,
+    origin: false,
+    body: {
+      request_id: 'offertory-member-home-photo1',
+      parish_id: parish.parish_id,
+      photo: 'parish.jpg'
+    }
+  })).response.status, 400);
+  for (const requestId of [
+    'offertory-member-home-inject-01',
+    'offertory-member-home-hebr01',
+    'offertory-member-home-yidd01',
+    'offertory-member-home-photo1'
+  ]) {
+    assert.equal((await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM offertory_preference_commands WHERE request_id=?'
+    ).bind(requestId).first()).n, 0);
+  }
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_preference_commands
+     WHERE request_id=? AND action='SET_HOME'`
+  ).bind('offertory-member-home-set-00001').first()).n, 1);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-parish-save-0001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-clear-001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish?request_id=offertory-member-home-set-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001&photo=1', {token: ownerToken})).response.status, 400);
+  const readHome = await call(env, '/api/app/offertory/home-parish/command?request_id=offertory-member-home-set-00001', {token: ownerToken});
+  assert.equal(readHome.response.status, 200);
+  assert.equal(readHome.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(readHome.payload.action, 'SET_HOME');
+  assert.equal(readHome.payload.privacy_visibility, 'PRIVATE');
+  assert.equal(readHome.payload.grants_staff_access, false);
+  assert.equal(readHome.payload.canonical_registration, false);
+  assert.equal(readHome.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHome.payload.mark_paid, false);
+  const homeText = JSON.stringify(readHome.payload);
+  assert.equal(homeText.includes(parish.parish_id), false);
+  assert.equal(homeText.includes(buyer.subject), false);
+  assert.equal(homeText.includes('St Member Parish'), false);
+  assert.equal(homeText.includes('home_parish_id'), false);
+  assert.equal(homeText.includes('content_hash'), false);
+  assert.equal(homeText.includes('evidence_hash'), false);
+  assert.equal(homeText.includes('HEBREW_JEWISH'), false);
+  const liveHome = await call(env, '/api/app/offertory/home-parish', {token: buyer.token});
+  assert.equal(liveHome.payload.home_parish_id, null);
 });
 
 test('authenticated Offertory privacy preferences are principal-owned, private, and email-free', async () => {

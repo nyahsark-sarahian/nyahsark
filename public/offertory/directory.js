@@ -54,6 +54,26 @@ try {
   status.textContent = 'The parish directory could not be loaded right now.';
 }
 
+document.getElementById('home-parish-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('home-parish-command-status');
+  button.disabled = true;
+  try {
+    const request = commandForm.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/offertory/home-parish/command?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Home parish command read. The parish stays hidden.'
+        : (payload?.error || 'The home parish command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('saved-parish-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const commandForm = event.currentTarget;

@@ -592,6 +592,27 @@ document.getElementById('customization-command-read-form')?.addEventListener('su
   }
 });
 
+document.getElementById('customization-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/customizations/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('customization-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor customization record read. The summary and the customization stay hidden. No photograph was uploaded. No price was set. It stays unpublished. Live KYC stays off. Payments stay off.'
+        : (payload?.error || 'The contractor customization record could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 customizationForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(customizationForm);

@@ -761,6 +761,261 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded contractor customization is read after the customization POST', async () => {
+  const {env} = await fixture();
+  const customizationCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM contractor_qualification_customizations WHERE request_id=?`
+  ).bind(requestId).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ctr-cst-boot-000001', handle: 'ctr-cst-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctr-cst-login-00001', handle: 'ctr-cst-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-hebrew-0001',
+      listing_id: 'ctr-cst-absent-0001',
+      summary: 'Sandbox customization',
+      lead_time_days: 14,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await customizationCount('ctr-cst-hebrew-0001'), 0);
+  const yiddish = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-yiddish-001',
+      listing_id: 'ctr-cst-absent-0001',
+      summary: 'Sandbox customization',
+      lead_time_days: 14,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await customizationCount('ctr-cst-yiddish-001'), 0);
+  const photo = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-photo-00001',
+      listing_id: 'ctr-cst-absent-0001',
+      summary: 'Sandbox customization',
+      lead_time_days: 14,
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await customizationCount('ctr-cst-photo-00001'), 0);
+  const priced = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-price-00001',
+      listing_id: 'ctr-cst-absent-0001',
+      summary: 'Sandbox customization',
+      lead_time_days: 14,
+      price: 12
+    }
+  });
+  assert.equal(priced.response.status, 400);
+  assert.equal(await customizationCount('ctr-cst-price-00001'), 0);
+  const applied = await call(env, '/api/app/contractor/applications', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-app-0000001',
+      display_name: 'Sandbox merchant',
+      seller_type: 'MERCHANT',
+      catholic_attestation: true
+    }
+  });
+  assert.equal(applied.response.status, 201);
+  const storefront = await call(env, '/api/app/contractor/storefronts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-sft-0000001',
+      application_id: applied.payload.application_id,
+      display_name: 'Draft stall',
+      slug: 'sandbox-custom'
+    }
+  });
+  assert.equal(storefront.response.status, 201);
+  const listing = await call(env, '/api/app/contractor/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-lst-0000001',
+      storefront_id: storefront.payload.storefront_id,
+      title: 'Draft listing',
+      body: 'Sandbox description'
+    }
+  });
+  assert.equal(listing.response.status, 201);
+  const missing = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-missing-001',
+      listing_id: 'ctr-cst-absent-0001',
+      summary: 'Sandbox customization',
+      lead_time_days: 14
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await customizationCount('ctr-cst-missing-001'), 0);
+  const created = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-http-000001',
+      listing_id: listing.payload.listing_id,
+      summary: 'Sandbox customization',
+      lead_time_days: 14
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await customizationCount('ctr-cst-http-000001'), 1);
+  const replay = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-http-000001',
+      listing_id: listing.payload.listing_id,
+      summary: 'Sandbox customization',
+      lead_time_days: 14
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await customizationCount('ctr-cst-http-000001'), 1);
+  const conflict = await call(env, '/api/app/contractor/customizations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-http-000001',
+      listing_id: listing.payload.listing_id,
+      summary: 'Sandbox customization',
+      lead_time_days: 21
+    }
+  });
+  assert.equal(conflict.response.status, 409);
+  assert.equal(await customizationCount('ctr-cst-http-000001'), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctr-cst-buyer-00001',
+      handle: 'ctr-cst-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctr-cst-blogin-0001', handle: 'ctr-cst-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ctr-cst-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/contractor/customizations/recorded?request_id=ctr-cst-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/contractor/customizations/recorded?request_id=ctr-cst-absent-001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/contractor/customizations/recorded?request_id=ctr-cst-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/contractor/customizations/recorded?request_id=ctr-cst-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/contractor/customizations/recorded?request_id=ctr-cst-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.published, false);
+  assert.equal(read.payload.lead_time_days, 14);
+  assert.equal(read.payload.photo_uploaded, false);
+  assert.equal(read.payload.price_set, false);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.kyc_live, false);
+  assert.equal(read.payload.payments_enabled, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.request_id, 'ctr-cst-http-000001');
+  assert.equal(read.payload.customization_id, undefined);
+  assert.equal(read.payload.listing_id, undefined);
+  assert.equal(read.payload.summary, undefined);
+  assert.equal(read.payload.account_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox customization'), false);
+  assert.equal(text.includes('Draft listing'), false);
+  assert.equal(text.includes('Sandbox description'), false);
+  assert.equal(text.includes('Draft stall'), false);
+  assert.equal(text.includes('Sandbox merchant'), false);
+  assert.equal(text.includes('sandbox-custom'), false);
+  assert.equal(text.includes('member-acct-'), false);
+  assert.equal(text.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(text.includes('does not constitute legal advice'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/contractor/customizations/command?request_id=ctr-cst-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'DRAFT');
+  assert.equal(commandStill.payload.lead_time_days, 14);
+  const listingStill = await call(env, '/api/app/contractor/listings/recorded?request_id=ctr-cst-lst-0000001', {
+    token: login.payload.token
+  });
+  assert.equal(listingStill.response.status, 200);
+  assert.equal(listingStill.payload.status, 'DRAFT');
+  assert.equal(listingStill.payload.published, false);
+  const stored = await env.DB.prepare(
+    `SELECT status, lead_time_days, summary, photo_uploaded, price_set
+     FROM contractor_qualification_customizations WHERE request_id=?`
+  ).bind('ctr-cst-http-000001').first();
+  assert.equal(stored.status, 'DRAFT');
+  assert.equal(Number(stored.lead_time_days), 14);
+  assert.equal(stored.summary, 'Sandbox customization');
+  assert.equal(Number(stored.photo_uploaded), 0);
+  assert.equal(Number(stored.price_set), 0);
+});
+
 test('recorded contractor listing is read after the listing POST', async () => {
   const {env} = await fixture();
   const listingCount = async (requestId) => Number((await env.DB.prepare(

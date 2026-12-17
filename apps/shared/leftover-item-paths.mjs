@@ -573,6 +573,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/manuscript-transcription/transcriptions/command',
   '/api/app/manuscript-transcription/translation',
   '/api/app/manuscript-transcription/translations/command',
+  '/api/app/manuscript-transcription/translations/recorded',
   '/api/app/manuscript-transcription/verify/command',
   '/api/app/manuscript-transcription/work',
   '/api/app/manuscript-transcription/works/command',

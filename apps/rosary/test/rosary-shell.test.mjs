@@ -6809,6 +6809,123 @@ test('Rosary organization group create list refuses a different role', async () 
   assert.equal(reads, 0);
 });
 
+test('Rosary organization group create list refuses an empty faith scope', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-org',
+          display_name: 'Evening circle org',
+          group_kind: 'ORGANIZATION',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-org',
+            display_name: 'Evening circle org',
+            group_kind: 'ORGANIZATION',
+            role: 'OWNER',
+            status: 'ACTIVE',
+            faith_scope: '',
+            hardware: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-org',
+          display_name: 'Evening circle org',
+          group_kind: 'ORGANIZATION',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createOrganizationGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary organization group create list keeps the group when the faith scope is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-org',
+          display_name: 'Evening circle org',
+          group_kind: 'ORGANIZATION',
+          status: 'ACTIVE',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-org',
+            display_name: 'Evening circle org',
+            group_kind: 'ORGANIZATION',
+            role: 'OWNER',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-org',
+          display_name: 'Evening circle org',
+          group_kind: 'ORGANIZATION',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createOrganizationGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Organization group created/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary organization group create refuses a different slug', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

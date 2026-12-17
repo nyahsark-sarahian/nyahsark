@@ -1894,7 +1894,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
   const {client, fetched} = adapter();
   assert.ok(LEFTOVER_ITEM_PATHS.length > 200);
   assert.equal(new Set(LEFTOVER_ITEM_PATHS).size, LEFTOVER_ITEM_PATHS.length);
-  const fileBytes = /manuscript-transcription\/(?!works\/command$|works\/recorded$|work$|pages\/command$|transcriptions\/command$|translation$|translations\/command$|verify\/command$)|vault\/(?:archives|archive|backups(?!\/command$|\/verify$)|backup(?!s\/command$|s\/verify$)|documents(?!\/command$)|document(?!s\/command$|\/submit$|\/archive$|\/restore$))|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
+  const fileBytes = /manuscript-transcription\/(?!works\/command$|works\/recorded$|work$|pages\/command$|transcriptions\/command$|translation$|translations\/command$|translations\/recorded$|verify\/command$)|vault\/(?:archives|archive|backups(?!\/command$|\/verify$)|backup(?!s\/command$|s\/verify$)|documents(?!\/command$)|document(?!s\/command$|\/submit$|\/archive$|\/restore$))|\/download|appointment-dossiers\/documents?$|archive-verification\/(archives|archive|documents|document)$/;
   for (const path of LEFTOVER_ITEM_PATHS) {
     assert.match(path, /^\/api\/app\//);
     assert.doesNotMatch(path, fileBytes);
@@ -2495,7 +2495,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/adoration-scheduler/commitments/recorded',
     '/api/app/adoration-scheduler/preferences/recorded',
     '/api/app/adoration-scheduler/reminders/recorded',
-    '/api/app/adoration-scheduler/substitutes/recorded'
+    '/api/app/adoration-scheduler/substitutes/recorded',
+    '/api/app/manuscript-transcription/translations/recorded'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

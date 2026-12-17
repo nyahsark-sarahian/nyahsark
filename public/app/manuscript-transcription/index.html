@@ -39,6 +39,14 @@
       <label>Provenance <textarea name="provenance_label" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Ingest manuscript</button>
     </form>
+    <form id="manuscript-work-recorded-read-form" class="panel">
+      <h2>Read a stored manuscript</h2>
+      <p>Owner only. Reads the stored ingesting manuscript. The source stays unaltered. The manuscript, title, rights, and provenance stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored manuscript</button>
+    </form>
     <form id="work-command-read-form" class="panel">
       <label>Manuscript request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

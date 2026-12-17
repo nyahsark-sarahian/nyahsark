@@ -1606,6 +1606,7 @@ function publicRoute(pathname, method) {
       '/api/app/facilities-management/reading': ['GET'],
       '/api/app/manuscript-transcription/works': ['GET', 'POST'],
       '/api/app/manuscript-transcription/works/command': ['GET'],
+      '/api/app/manuscript-transcription/works/recorded': ['GET'],
       '/api/app/manuscript-transcription/work': ['GET'],
       '/api/app/manuscript-transcription/pages': ['GET', 'POST'],
       '/api/app/manuscript-transcription/pages/command': ['GET'],
@@ -3256,6 +3257,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/manuscript-transcription/pages/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/manuscript-transcription/works/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

@@ -1339,6 +1339,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/relationship',
   '/api/app/family/comment',
   '/api/app/family/people',
+  '/api/app/family/people/recorded',
   '/api/app/family/relationships',
   '/api/app/family/forum',
   '/api/app/family/comments',
@@ -2211,6 +2212,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/invitations/accept',
   '/api/app/family/person',
   '/api/app/family/people',
+  '/api/app/family/people/recorded',
   '/api/app/family/event',
   '/api/app/family/post',
   '/api/app/family/space',
@@ -14797,9 +14799,55 @@ async function dispatchMember(request, env, url) {
       theology_decided: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/people/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.living_status, p.privacy_level
+       FROM family_people p
+       JOIN family_people_commands c
+         ON c.action='CREATE_PERSON'
+        AND c.request_id=?
+        AND c.person_id=p.id
+       WHERE p.living_status='UNKNOWN'
+         AND p.privacy_level='FAMILY_ONLY'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].living_status !== 'UNKNOWN' || rows[0].privacy_level !== 'FAMILY_ONLY') {
+      throw new HttpError(404, 'Family person not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      living_status: 'UNKNOWN',
+      privacy_level: 'FAMILY_ONLY',
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
   if (request.method === 'POST' && url.pathname === '/api/app/family/people') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     const body = await readJson(request, 8 * 1024);
+    if (
+      body?.storefront != null || body?.storefront_key != null
+      || body?.photo != null || body?.file != null || body?.object_key != null
+    ) throw new HttpError(400, 'Storefront and photos stay off');
     const result = await createMemberFamilyPerson(env.DB, principal, {
       requestId: body.request_id,
       familyId: body.family_id,

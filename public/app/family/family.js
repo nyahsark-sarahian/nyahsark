@@ -2043,6 +2043,27 @@ document.getElementById('family-relationship-command-read-form')?.addEventListen
   }
 });
 
+document.getElementById('family-person-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/people/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('person-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored person read. The name and family stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored person could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-person-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -568,6 +568,14 @@
       <h2>Life-event timeline</h2>
       <p id="timeline-result-copy" data-surface-copy>No life-event timeline is open. Metadata only. No file is uploaded.</p>
     </section>
+    <form id="family-person-recorded-read-form" class="panel">
+      <h2>Read a stored family person</h2>
+      <p>Owner only. Reads the stored person. The name and family stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored person</button>
+    </form>
     <form id="family-person-command-read-form" class="panel">
       <h2>Read a family person command</h2>
       <p>Owner only. Reads a sandbox person that was already saved. The person, family, and display name stay hidden. Faith is not inferred. The family tree stays in place.</p>

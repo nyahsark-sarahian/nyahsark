@@ -762,6 +762,193 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family ballot is read after the ballot POST', async () => {
+  const {env} = await fixture();
+  const ballotTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_ballots`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'bal-boot-00001', handle: 'bal-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'bal-login-0001', handle: 'bal-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'bal-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'bal-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const proposal = await call(env, '/api/app/family/proposals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'bal-prop-00001',
+      family_id: familyId,
+      title: 'Sandbox motion',
+      body_summary: 'Sandbox summary'
+    }
+  });
+  assert.equal(proposal.response.status, 201);
+  const proposalId = proposal.payload.proposal_id;
+  const body = {
+    request_id: 'bal-fam-http01',
+    family_id: familyId,
+    title: 'Sandbox ballot',
+    proposal_ids: [proposalId]
+  };
+  const hebrew = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'bal-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await ballotTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'bal-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await ballotTotal(), 0);
+  const photo = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'bal-photo-0001', photo: 'ballot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await ballotTotal(), 0);
+  const missingFamily = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'bal-miss-00001', family_id: 'bal-fam-miss01'}
+  });
+  assert.equal(missingFamily.response.status, 404);
+  assert.equal(await ballotTotal(), 0);
+  const missingProposal = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'bal-miss-00002', proposal_ids: ['bal-prop-miss1']}
+  });
+  assert.equal(missingProposal.response.status, 404);
+  assert.equal(await ballotTotal(), 0);
+  const created = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await ballotTotal(), 1);
+  const replay = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await ballotTotal(), 1);
+  const changedTitle = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed ballot'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await ballotTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'bal-buyer-0001', handle: 'bal-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'bal-blogin-001', handle: 'bal-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'bal-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/ballots', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'bal-buyer-0002',
+      family_id: familyId,
+      title: 'Sandbox ballot',
+      proposal_ids: [proposalId]
+    }
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await ballotTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/ballots/recorded?request_id=bal-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/ballots/recorded?request_id=bal-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/ballots/recorded?request_id=bal-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/ballots/recorded?request_id=bal-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/ballots/recorded?request_id=bal-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.six_month, true);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'bal-fam-http01');
+  assert.equal(read.payload.ballot_id, undefined);
+  const stored = await env.DB.prepare(
+    `SELECT status, title, opens_at, closes_at FROM family_ballots`
+  ).first();
+  assert.equal(stored.status, 'OPEN');
+  assert.equal(Number(stored.closes_at) - Number(stored.opens_at), 15552000);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.title), false);
+  assert.equal(text.includes('fam-bal-'), false);
+  assert.equal(text.includes('fam-prop-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/ballots?request_id=bal-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'OPEN');
+  assert.equal(commandStill.payload.six_month, true);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
+});
+
 test('recorded family proposal is read after the proposal POST', async () => {
   const {env} = await fixture();
   const proposalTotal = async () => Number((await env.DB.prepare(

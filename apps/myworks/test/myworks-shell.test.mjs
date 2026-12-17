@@ -9684,6 +9684,128 @@ test('MyWorks intention save refuses a different intention text', async () => {
   assert.equal(reads, 0);
 });
 
+test('MyWorks intention list refuses a different owner', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          owner_subject: 'member-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      },
+      async listIntentions() {
+        return {
+          dispatch: false,
+          live_email: false,
+          faith_scope: 'CATHOLIC',
+          items: [{
+            intention_id: 'intention-aaaaaaaa',
+            owner_subject: 'member-bbbbbbbb',
+            intention_text: 'For the parish.',
+            dispatch: false,
+            live_email: false,
+            privacy_scope: 'PRIVATE',
+            faith_scope: 'CATHOLIC',
+            moderation_state: 'PRIVATE_ONLY',
+            consent_recorded: true
+          }]
+        };
+      },
+      async getIntention() {
+        reads += 1;
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          owner_subject: 'member-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const saved = shell.submitIntention();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+  assert.equal(reads, 0);
+});
+
+test('MyWorks intention list keeps the intention when the owner is omitted', async () => {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  let reads = 0;
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() {
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          owner_subject: 'member-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      },
+      async listIntentions() {
+        return {
+          dispatch: false,
+          live_email: false,
+          faith_scope: 'CATHOLIC',
+          items: [{
+            intention_id: 'intention-aaaaaaaa',
+            intention_text: 'For the parish.',
+            dispatch: false,
+            live_email: false,
+            privacy_scope: 'PRIVATE',
+            faith_scope: 'CATHOLIC',
+            moderation_state: 'PRIVATE_ONLY',
+            consent_recorded: true
+          }]
+        };
+      },
+      async getIntention() {
+        reads += 1;
+        return {
+          intention_id: 'intention-aaaaaaaa',
+          intention_text: 'For the parish.',
+          dispatch: false,
+          live_email: false,
+          privacy_scope: 'PRIVATE',
+          faith_scope: 'CATHOLIC',
+          moderation_state: 'PRIVATE_ONLY',
+          consent_recorded: true
+        };
+      }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  const done = await shell.submitIntention();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private intention saved/i);
+  assert.equal(reads, 1);
+});
+
 test('MyWorks intention list refuses a different intention text', async () => {
   const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});

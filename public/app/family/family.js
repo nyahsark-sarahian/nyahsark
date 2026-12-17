@@ -2304,6 +2304,27 @@ forumForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reunion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored reunion read. The reunion, family, and title stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored reunion could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

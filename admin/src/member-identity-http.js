@@ -2232,6 +2232,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/manuscript-transcription/verify/command',
   '/api/app/manuscript-transcription/translations',
   '/api/app/manuscript-transcription/translations/command',
+  '/api/app/manuscript-transcription/translations/recorded',
   '/api/app/manuscript-transcription/translation',
   '/api/app/language-preservation/resources',
   '/api/app/language-preservation/resources/command',
@@ -3018,6 +3019,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/manuscript-transcription/transcriptions/command',
   '/api/app/manuscript-transcription/verify/command',
   '/api/app/manuscript-transcription/translations/command',
+  '/api/app/manuscript-transcription/translations/recorded',
   '/api/app/language-preservation/resources/command',
   '/api/app/language-preservation/resources/recorded',
   '/api/app/language-preservation/publications/command',
@@ -53261,6 +53263,74 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('translation_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/translations/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT t.status, t.illegible_claim, t.human_reviewed, t.faith_scope
+       FROM manuscript_translations t
+       JOIN manuscript_transcriptions s
+         ON s.id=t.transcription_id
+        AND s.status='VERIFIED'
+        AND s.human_verified=1
+       JOIN manuscript_commands k
+         ON k.action='CREATE_TRANSLATION'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.translation_id')=t.id
+        AND json_extract(k.result_json, '$.transcription_id')=s.id
+        AND json_extract(k.result_json, '$.language_label')=t.language_label
+        AND json_extract(k.result_json, '$.illegible_claim')=0
+        AND json_extract(k.result_json, '$.human_reviewed')=1
+        AND json_extract(k.result_json, '$.translation_text') IS NULL
+        AND json_extract(k.result_json, '$.uncertainty_note') IS NULL
+       WHERE t.status='REVIEWED'
+         AND t.illegible_claim=0
+         AND t.human_reviewed=1
+         AND t.faith_scope='CATHOLIC'
+         AND length(t.language_label) BETWEEN 1 AND 80`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'REVIEWED'
+      || Number(rows[0].illegible_claim) !== 0
+      || Number(rows[0].human_reviewed) !== 1
+      || rows[0].faith_scope !== 'CATHOLIC'
+    ) {
+      throw new HttpError(404, 'Manuscript translation not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'REVIEWED',
+      illegible_claim: false,
+      human_reviewed: true,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/manuscript-transcription/translations/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

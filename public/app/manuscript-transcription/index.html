@@ -124,6 +124,14 @@
       <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
       <button class="button" type="submit">Create translation</button>
     </form>
+    <form id="manuscript-translation-recorded-read-form" class="panel">
+      <h2>Read a stored translation</h2>
+      <p>Owner only. Reads the stored reviewed translation. The translation text stays hidden. An illegible source is not translated.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored translation</button>
+    </form>
     <form id="translation-command-read-form" class="panel">
       <label>Translation request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

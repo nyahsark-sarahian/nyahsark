@@ -762,6 +762,300 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded manuscript translation is read after the translation POST', async () => {
+  const {env} = await fixture();
+  const translationTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM manuscript_translations`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mstl-boot-0001', handle: 'mstl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mstl-login-001', handle: 'mstl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-mis-00001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: true
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await translationTotal(), 0);
+  const illegible = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-ill-00001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: true,
+      illegible_claim: true
+    }
+  });
+  assert.equal(illegible.response.status, 400);
+  assert.equal(await translationTotal(), 0);
+  const unreviewed = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-rev-00001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: false
+    }
+  });
+  assert.equal(unreviewed.response.status, 400);
+  assert.equal(await translationTotal(), 0);
+  const hebrew = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-heb-00001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: true,
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await translationTotal(), 0);
+  const yiddish = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-yid-00001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: true,
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await translationTotal(), 0);
+  const photo = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-photo-001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: true,
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await translationTotal(), 0);
+  const autonomous = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-aut-00001',
+      transcription_id: 'mstl-missing1',
+      language_label: 'Sandbox language',
+      translation_text: 'Sandbox translation',
+      uncertainty_note: 'Sandbox uncertainty',
+      human_reviewed: true,
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await translationTotal(), 0);
+  const work = await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-wrk-00001',
+      public_slug: 'sandbox-translation',
+      title: 'Sandbox title',
+      rights_label: 'Sandbox rights',
+      provenance_label: 'Sandbox provenance'
+    }
+  });
+  assert.equal(work.response.status, 201);
+  const page = await call(env, '/api/app/manuscript-transcription/pages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-pag-00001',
+      manuscript_id: work.payload.manuscript_id,
+      page_order: 1,
+      color_label: 'Sandbox color',
+      scale_label: 'Sandbox scale',
+      image_hash: 'a'.repeat(64)
+    }
+  });
+  assert.equal(page.response.status, 201);
+  const draft = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-tr-000001',
+      page_id: page.payload.page_id,
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox source note'
+    }
+  });
+  assert.equal(draft.response.status, 201);
+  const verified = await call(env, '/api/app/manuscript-transcription/verify', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstl-ver-00001',
+      transcription_id: draft.payload.transcription_id,
+      human_verified: true
+    }
+  });
+  assert.equal(verified.response.status, 201);
+  const body = {
+    request_id: 'mstl-art-http1',
+    transcription_id: draft.payload.transcription_id,
+    language_label: 'Sandbox language',
+    translation_text: 'Sandbox translation',
+    uncertainty_note: 'Sandbox uncertainty',
+    human_reviewed: true
+  };
+  const stillIllegible = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mstl-ill-00002', illegible_claim: true}
+  });
+  assert.equal(stillIllegible.response.status, 400);
+  assert.equal(await translationTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mstl-buyer-001', handle: 'mstl-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mstl-blogin-001', handle: 'mstl-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mstl-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'mstl-buyer-002', translation_text: 'Buyer translation stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await translationTotal(), 0);
+  const created = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await translationTotal(), 1);
+  const transcription = await env.DB.prepare(
+    `SELECT status, human_verified FROM manuscript_transcriptions WHERE id=?`
+  ).bind(draft.payload.transcription_id).first();
+  assert.equal(transcription?.status, 'VERIFIED');
+  assert.equal(Number(transcription?.human_verified), 1);
+  const replay = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await translationTotal(), 1);
+  const changedLanguage = await call(env, '/api/app/manuscript-transcription/translations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, language_label: 'Changed language'}
+  });
+  assert.equal(changedLanguage.response.status, 409);
+  assert.equal(await translationTotal(), 1);
+  const buyerRead = await call(env, '/api/app/manuscript-transcription/translations/recorded?request_id=mstl-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/manuscript-transcription/translations/recorded?request_id=mstl-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/manuscript-transcription/translations/recorded?request_id=mstl-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/manuscript-transcription/translations/recorded?request_id=mstl-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REVIEWED');
+  assert.equal(read.payload.illegible_claim, false);
+  assert.equal(read.payload.human_reviewed, true);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('mss-tl-'), false);
+  assert.equal(hidden.includes('mss-tr-'), false);
+  assert.equal(hidden.includes('Sandbox language'), false);
+  assert.equal(hidden.includes('Sandbox translation'), false);
+  assert.equal(hidden.includes('Sandbox uncertainty'), false);
+  const command = await call(env, '/api/app/manuscript-transcription/translations/command?request_id=mstl-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'REVIEWED');
+  assert.equal(command.payload.illegible_claim, false);
+  assert.equal(command.payload.human_reviewed, true);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM manuscript_commands WHERE request_id=? AND action='CREATE_TRANSLATION'`
+  ).bind('mstl-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.language_label, 'Sandbox language');
+  assert.equal(storedResult.translation_text, undefined);
+  assert.equal(storedResult.uncertainty_note, undefined);
+  const commandText = JSON.stringify(command.payload);
+  assert.equal(commandText.includes('Sandbox translation'), false);
+  assert.equal(commandText.includes('Sandbox uncertainty'), false);
+});
+
 test('recorded substitute request is read after the substitute POST', async () => {
   const {env} = await fixture();
   const substituteTotal = async () => Number((await env.DB.prepare(

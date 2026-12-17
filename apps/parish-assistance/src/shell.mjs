@@ -2251,6 +2251,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (failed.channel && selectedNotice?.channel && selectedNotice.channel !== failed.channel) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (failed.created_at != null && selectedNotice?.created_at != null && Number(selectedNotice.created_at) !== Number(failed.created_at)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
         route = 'notice';
         phase = 'success';
         status = 'Notice delivery failed. Safe copy only. No live email was sent.';

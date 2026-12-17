@@ -476,6 +476,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/offertory/pastoral-request/cancel',
   '/api/app/offertory/privacy-preferences/command',
   '/api/app/offertory/privacy-preferences/revoke',
+  '/api/app/offertory/privacy-preferences/revoke/command',
   '/api/app/offertory/saved-parish',
   '/api/app/offertory/saved-parishes/command',
   '/api/app/offertory/saved-parishes/remove',

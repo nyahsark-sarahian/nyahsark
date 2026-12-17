@@ -2364,7 +2364,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/orders/archive/restore/recorded',
     '/api/app/catalog/seo/recorded',
     '/api/app/orders/staff/fulfillment/recorded',
-    '/api/app/orders/staff/export/recorded'
+    '/api/app/orders/staff/export/recorded',
+    '/api/app/tribunal/events/recorded'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

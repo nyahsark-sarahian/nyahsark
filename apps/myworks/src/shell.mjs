@@ -2070,6 +2070,9 @@ export function createMyWorksShell({
         if (listedQuestion?.question_text && listedQuestion.question_text !== text) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.created_at != null && listedQuestion?.created_at != null && Number(listedQuestion.created_at) !== Number(created.created_at)) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         selectedQuestion = await client.getQuestion(createdId);
         if (selectedQuestion.autonomous_answer || selectedQuestion.dispatch || selectedQuestion.live_email || !selectedQuestion.human_review) {
           throw new Error('MyWorks app refused a dispatch promise.');

@@ -533,4 +533,82 @@ test('bootstrap, password change, and authorized home use real member APIs', asy
     }
   });
   assert.equal(forbidden.response.status, 403);
+  const secondLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'member-http-login-0002', handle: 'sandbox-owner', password: 'CorrectHorseBattery-9'}
+  });
+  assert.equal(secondLogin.response.status, 201);
+  for (const [requestId, extra] of [
+    ['member-http-out-hebr001', {storefront: 'HEBREW_JEWISH'}],
+    ['member-http-out-yidd001', {storefront_key: 'YIDDISH'}],
+    ['member-http-out-photo01', {photo: 'sign-out-photo'}]
+  ]) {
+    const refused = await call(env, '/api/app/session', {
+      method: 'DELETE',
+      token: login.payload.token,
+      body: {request_id: requestId, ...extra}
+    });
+    assert.equal(refused.response.status, 400);
+    assert.equal((await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=?`
+    ).bind(requestId).first()).n, 0);
+  }
+  const signedOut = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'member-http-signout-0001'}
+  });
+  assert.equal(signedOut.response.status, 200);
+  assert.equal(signedOut.payload.revoked, true);
+  const signedOutAgain = await call(env, '/api/app/session', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: {request_id: 'member-http-signout-0001'}
+  });
+  assert.equal(signedOutAgain.response.status, 409);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM member_commands WHERE request_id=? AND action='SIGN_OUT'`
+  ).bind('member-http-signout-0001').first()).n, 1);
+  const revokedRead = await call(env, '/api/app/session/sign-out/command?request_id=member-http-signout-0001', {
+    token: login.payload.token
+  });
+  assert.equal(revokedRead.response.status, 401);
+  const buyerSignOut = await call(env, '/api/app/session/sign-out/command?request_id=member-http-signout-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerSignOut.response.status, 403);
+  const passwordOnSignOut = await call(env, '/api/app/session/sign-out/command?request_id=member-http-pw-0000001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(passwordOnSignOut.response.status, 404);
+  const signOutFoo = await call(env, '/api/app/session/sign-out/command?request_id=member-http-signout-0001&foo=1', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signOutFoo.response.status, 404);
+  const signOutPaid = await call(env, '/api/app/session/sign-out/command?request_id=member-http-signout-0001&payment_executed=true', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signOutPaid.response.status, 400);
+  const signOutRead = await call(env, '/api/app/session/sign-out/command?request_id=member-http-signout-0001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signOutRead.response.status, 200);
+  assert.equal(signOutRead.payload.action, 'SIGN_OUT');
+  assert.equal(signOutRead.payload.revoked, true);
+  assert.equal(signOutRead.payload.mark_paid, false);
+  const signOutBoot = await call(env, '/api/app/bootstrap/command?request_id=member-http-boot-0001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signOutBoot.payload.action, 'BOOTSTRAP');
+  assert.equal(signOutBoot.payload.must_change_password, true);
+  const signOutSignIn = await call(env, '/api/app/session/command?request_id=member-http-login-0001', {
+    token: secondLogin.payload.token
+  });
+  assert.equal(signOutSignIn.payload.action, 'SIGN_IN');
+  assert.equal(signOutSignIn.payload.must_change_password, true);
+  const signOutText = JSON.stringify(signOutRead.payload);
+  assert.equal(signOutText.includes('session_id'), false);
+  assert.equal(signOutText.includes(login.payload.token), false);
+  assert.equal(signOutText.includes('sandbox-owner'), false);
+  assert.equal(signOutText.includes('HEBREW_JEWISH'), false);
 });

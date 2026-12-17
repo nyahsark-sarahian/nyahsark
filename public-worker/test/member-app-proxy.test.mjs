@@ -415,6 +415,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const memberCommand = readFileSync(new URL('../../public/app/member-command.js', import.meta.url), 'utf8');
   assert.match(html, /id="member-create-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/members\/command\?request_id=/);
+  assert.match(html, /id="sign-out-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/session\/sign-out\/command\?request_id=/);
   assert.match(html, /id="password-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/password-change\/command\?request_id=/);
   assert.match(html, /id="bootstrap-command-read-form"/);
@@ -2634,6 +2636,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources'), env)).status, 200);
+  const signOutCommand = await proxyPublicRequest(request('/api/app/session/sign-out/command?request_id=member-http-signout-0001'), env);
+  assert.equal(signOutCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/session/sign-out/command');
+  assert.equal(new URL(observed.url).search, '?request_id=member-http-signout-0001');
+  assert.equal((await proxyPublicRequest(request('/api/app/session/sign-out/command?request_id=member-http-signout-0001&foo=1'), env)).status, 404);
   const passwordCommand = await proxyPublicRequest(request('/api/app/password-change/command?request_id=member-http-pw-0000001'), env);
   assert.equal(passwordCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/password-change/command');

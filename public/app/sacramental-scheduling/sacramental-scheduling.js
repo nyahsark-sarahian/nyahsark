@@ -248,6 +248,27 @@ document.getElementById('publish-offering-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('preparation-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/requests/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('request-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Recorded preparation item read. The label, candidate, offering, and request stay hidden. Appointment is not implied. Faith was not inferred and no email was sent.'
+        : (payload?.error || 'The recorded preparation item could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('request-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

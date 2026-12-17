@@ -1555,6 +1555,9 @@ export function createMyWorksShell({
         if (created.eligibility_decision_exposed != null && selectedSignup?.eligibility_decision_exposed != null && selectedSignup.eligibility_decision_exposed !== created.eligibility_decision_exposed) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.ai_eligibility_determination != null && selectedSignup?.ai_eligibility_determination != null && selectedSignup.ai_eligibility_determination !== created.ai_eligibility_determination) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         route = 'signup';
         phase = 'success';
         status = 'Volunteer signup requested. A human still reviews it.';

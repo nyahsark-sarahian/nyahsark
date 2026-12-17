@@ -176,6 +176,13 @@
       </label>
       <button class="button" type="submit">Schedule rehearsal</button>
     </form>
+    <form id="rehearsal-command-read-form" class="panel">
+      <label>Rehearsal request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read rehearsal command</button>
+      <p class="form-note">The rehearsal, the ensemble, the plan, the schedule, and the part stay hidden. Preparation is never scored. A later journal entry does not change this command.</p>
+    </form>
     <section id="ensemble-list" class="panel" data-state="empty">
       <h2>Ensembles</h2>
       <p id="ensemble-list-copy" data-surface-copy>No ensembles are listed. Choir rosters are never public.</p>

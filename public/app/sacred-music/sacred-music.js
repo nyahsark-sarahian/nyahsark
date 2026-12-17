@@ -301,6 +301,27 @@ document.getElementById('ensemble-form')?.addEventListener('submit', async (even
   }, 'ensemble-result', 'Opening ensemble…', 'The ensemble could not be opened.', showEnsemble, 'ensemble_id');
 });
 
+document.getElementById('rehearsal-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const rehearsalRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/rehearsals/command?request_id=${encodeURIComponent(rehearsalRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('rehearsal-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Rehearsal command read. The schedule stays hidden. Preparation is never scored. A later journal entry does not change this command.'
+        : (payload?.error || 'The rehearsal command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rehearsal-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

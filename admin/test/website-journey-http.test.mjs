@@ -43197,6 +43197,11 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   );
   assert.equal(musicEnsembleGet.payload.title, 'Parish choir HTTP');
+  const vacantMusicRehearsals = await call(env, '/api/app/sacred-music/rehearsals', {token: buyer.token});
+  assert.equal(vacantMusicRehearsals.response.status, 200);
+  assert.equal(vacantMusicRehearsals.payload.state, 'empty');
+  assert.equal(vacantMusicRehearsals.payload.public_roster, false);
+  assert.equal(vacantMusicRehearsals.payload.performance_scored, false);
   assert.equal((await call(env, '/api/app/sacred-music/rehearsals', {
     method: 'POST',
     token: ownerToken,
@@ -43209,6 +43214,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       performance_scored: true
     }
   })).response.status, 400);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-reh-000000002').first(), null);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM sacred_music_rehearsals'
+  ).first()).n, 0);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-mus-reh-000000003',
+      ensemble_id: musicEnsembleHttp.payload.ensemble_id,
+      plan_id: musicPlanHttp.payload.plan_id,
+      schedule_label: 'Buyer rehearsal is refused',
+      assigned_part_label: 'Alto'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-reh-000000003').first(), null);
   const musicRehearsalHttp = await call(env, '/api/app/sacred-music/rehearsals', {
     method: 'POST',
     token: ownerToken,
@@ -43241,6 +43266,133 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(musicPlanAfterRehearsal.payload.action, 'CREATE_PLAN');
   assert.equal(musicPlanAfterRehearsal.payload.status, 'APPROVED');
   assert.equal(musicPlanAfterRehearsal.payload.public_roster, false);
+  const musicRehearsalReplay = await call(env, '/api/app/sacred-music/rehearsals', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-mus-reh-000000001',
+      ensemble_id: musicEnsembleHttp.payload.ensemble_id,
+      plan_id: musicPlanHttp.payload.plan_id,
+      schedule_label: 'Thursday 7pm',
+      assigned_part_label: 'Soprano'
+    }
+  });
+  assert.equal(musicRehearsalReplay.response.status, 200);
+  assert.equal(musicRehearsalReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-reh-000000001').first()).n, 1);
+  const musicRehearsalStored = await env.DB.prepare(
+    'SELECT action, result_json FROM sacred_music_commands WHERE request_id=?'
+  ).bind('http-mus-reh-000000001').first();
+  const musicRehearsalPrior = JSON.parse(musicRehearsalStored.result_json);
+  assert.equal(musicRehearsalStored.action, 'SCHEDULE_REHEARSAL');
+  assert.equal(musicRehearsalPrior.status, 'OPEN');
+  assert.equal(musicRehearsalPrior.readiness_status, 'SCHEDULED');
+  assert.equal(musicRehearsalPrior.performance_scored, false);
+  assert.equal(musicRehearsalPrior.public_roster, false);
+  assert.equal(musicRehearsalPrior.schedule_label, 'Thursday 7pm');
+  assert.equal(musicRehearsalPrior.assigned_part_label, 'Soprano');
+  assert.equal(musicRehearsalPrior.faith_scope, 'CATHOLIC');
+  assert.equal(musicRehearsalPrior.rehearsal_id, musicRehearsalHttp.payload.rehearsal_id);
+  assert.equal(musicRehearsalPrior.ensemble_id, musicEnsembleHttp.payload.ensemble_id);
+  assert.equal(musicRehearsalPrior.plan_id, musicPlanHttp.payload.plan_id);
+  assert.equal(typeof musicRehearsalPrior.content_hash, 'string');
+  assert.equal(musicRehearsalPrior.voice_biometrics, undefined);
+  assert.equal(musicRehearsalPrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-ens-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/ensembles/command?request_id=http-mus-reh-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/resources/command?request_id=http-mus-reh-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/plans/command?request_id=http-mus-reh-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals?request_id=http-mus-reh-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsal?request_id=http-mus-reh-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readMusicRehearsalCommand = await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001', {token: ownerToken});
+  assert.equal(readMusicRehearsalCommand.response.status, 200);
+  assert.equal(readMusicRehearsalCommand.payload.found, true);
+  assert.equal(readMusicRehearsalCommand.payload.action, 'SCHEDULE_REHEARSAL');
+  assert.equal(readMusicRehearsalCommand.payload.status, 'OPEN');
+  assert.equal(readMusicRehearsalCommand.payload.performance_scored, false);
+  assert.equal(readMusicRehearsalCommand.payload.public_roster, false);
+  assert.equal(readMusicRehearsalCommand.payload.voice_biometrics, false);
+  assert.equal(readMusicRehearsalCommand.payload.is_finding, false);
+  assert.equal(readMusicRehearsalCommand.payload.legal_advice, false);
+  assert.equal(readMusicRehearsalCommand.payload.outcome_predicted, false);
+  assert.equal(readMusicRehearsalCommand.payload.faith_inferred, false);
+  assert.equal(readMusicRehearsalCommand.payload.ai_final_conclusion, false);
+  assert.equal(readMusicRehearsalCommand.payload.file_uploaded, false);
+  assert.equal(readMusicRehearsalCommand.payload.suitability_scored, false);
+  assert.equal(readMusicRehearsalCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readMusicRehearsalCommand.payload.legal_guarantee, false);
+  assert.equal(readMusicRehearsalCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readMusicRehearsalCommand.payload.eligibility_implied, false);
+  assert.equal(readMusicRehearsalCommand.payload.confession_content, false);
+  assert.equal(readMusicRehearsalCommand.payload.autonomous, false);
+  assert.equal(readMusicRehearsalCommand.payload.autonomous_theology, false);
+  assert.equal(readMusicRehearsalCommand.payload.teaching_authority, false);
+  assert.equal(readMusicRehearsalCommand.payload.canonical_outcome, false);
+  assert.equal(readMusicRehearsalCommand.payload.live_email, false);
+  assert.equal(readMusicRehearsalCommand.payload.live_email_sent, false);
+  assert.equal(readMusicRehearsalCommand.payload.email_sent, false);
+  assert.equal(readMusicRehearsalCommand.payload.internal_notes_exposed, false);
+  assert.equal(readMusicRehearsalCommand.payload.public, false);
+  assert.equal(readMusicRehearsalCommand.payload.photo_attached, false);
+  assert.equal(readMusicRehearsalCommand.payload.payment_executed, false);
+  assert.equal(readMusicRehearsalCommand.payload.live_payment, false);
+  assert.equal(readMusicRehearsalCommand.payload.catalog_published, false);
+  assert.equal(readMusicRehearsalCommand.payload.theology_decided, false);
+  assert.equal(readMusicRehearsalCommand.payload.mark_paid, false);
+  assert.equal(readMusicRehearsalCommand.payload.emergency_dispatch, false);
+  assert.equal(readMusicRehearsalCommand.payload.identity_verified, false);
+  assert.equal(readMusicRehearsalCommand.payload.kyc_live, false);
+  assert.equal(readMusicRehearsalCommand.payload.payments_enabled, false);
+  assert.equal(readMusicRehearsalCommand.payload.live_storage, false);
+  assert.equal(readMusicRehearsalCommand.payload.money_moved, false);
+  assert.equal(readMusicRehearsalCommand.payload.can_publish, false);
+  assert.equal(readMusicRehearsalCommand.payload.binding_determination, false);
+  assert.equal(readMusicRehearsalCommand.payload.rehearsal_id, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.ensemble_id, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.plan_id, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.schedule_label, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.assigned_part_label, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.readiness_status, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.content_hash, undefined);
+  assert.equal(readMusicRehearsalCommand.payload.legal_copy, undefined);
+  assert.equal(readMusicRehearsalCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenMusicRehearsal = JSON.stringify(readMusicRehearsalCommand.payload);
+  assert.equal(hiddenMusicRehearsal.includes(musicRehearsalPrior.rehearsal_id), false);
+  assert.equal(hiddenMusicRehearsal.includes(musicRehearsalPrior.ensemble_id), false);
+  assert.equal(hiddenMusicRehearsal.includes(musicRehearsalPrior.plan_id), false);
+  assert.equal(hiddenMusicRehearsal.includes(musicRehearsalPrior.content_hash), false);
+  assert.equal(hiddenMusicRehearsal.includes('Thursday'), false);
+  assert.equal(hiddenMusicRehearsal.includes('Soprano'), false);
+  assert.equal(hiddenMusicRehearsal.includes('SCHEDULED'), false);
+  assert.equal(hiddenMusicRehearsal.includes('parish-choir'), false);
+  assert.equal(hiddenMusicRehearsal.includes('OPEN_ENSEMBLE'), false);
+  assert.equal(hiddenMusicRehearsal.includes('ACTIVE'), false);
+  assert.equal(hiddenMusicRehearsal.includes('CREATE_REHEARSAL_RESOURCE'), false);
+  assert.equal(hiddenMusicRehearsal.includes('READY'), false);
+  assert.equal(hiddenMusicRehearsal.includes('CREATE_PLAN'), false);
+  assert.equal(hiddenMusicRehearsal.includes('APPROVED'), false);
+  assert.equal(hiddenMusicRehearsal.includes('CATALOG_APPROVED'), false);
+  assert.equal(readMusicRehearsalCommand.payload.status === 'APPROVED', false);
+  assert.equal(readMusicRehearsalCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readMusicRehearsalCommand.payload.status === 'ACTIVE', false);
+  assert.equal(readMusicRehearsalCommand.payload.performance_scored === true, false);
+  assert.equal(readMusicRehearsalCommand.payload.public_roster === true, false);
+  const musicRehearsalAfterReplay = await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(musicRehearsalAfterReplay.payload), JSON.stringify(readMusicRehearsalCommand.payload));
   const musicRehearsalGet = await call(
     env,
     `/api/app/sacred-music/rehearsal?rehearsal_id=${musicRehearsalHttp.payload.rehearsal_id}`,
@@ -43319,6 +43471,14 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(journalEntryHttp.response.status, 201);
   assert.equal(journalEntryHttp.payload.server_can_read_plaintext, false);
+  const musicRehearsalAfterJournal = await call(env, '/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001', {token: ownerToken});
+  assert.equal(musicRehearsalAfterJournal.response.status, 200);
+  assert.equal(musicRehearsalAfterJournal.payload.action, 'SCHEDULE_REHEARSAL');
+  assert.equal(musicRehearsalAfterJournal.payload.status, 'OPEN');
+  assert.equal(musicRehearsalAfterJournal.payload.performance_scored, false);
+  assert.equal(musicRehearsalAfterJournal.payload.public_roster, false);
+  assert.equal(JSON.stringify(musicRehearsalAfterJournal.payload).includes('Y2lwaGVy'), false);
+  assert.equal(JSON.stringify(musicRehearsalAfterJournal.payload).includes('CATALOG_APPROVED'), false);
   const journalEntryReplay = await call(env, '/api/app/formation-journal/entries', {
     method: 'POST',
     token: buyer.token,

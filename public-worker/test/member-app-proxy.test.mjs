@@ -1704,6 +1704,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(musicPages, /plan-command-read-form/);
   assert.match(musicPages, /resource-command-read-form/);
   assert.match(musicPages, /ensemble-command-read-form/);
+  assert.match(musicPages, /rehearsal-command-read-form/);
   assert.match(musicPages, /\/api\/app\/sacred-music\/work/);
   assert.match(musicPages, /\/api\/app\/sacred-music\/plans/);
   assert.match(musicPages, /\/api\/app\/sacred-music\/resources/);
@@ -7381,6 +7382,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?norm_id=lit-nrm-norm-0000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norm?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms?foo=1', {method: 'POST'}), env)).status, 404);
+  const musicRehearsalCommand = await proxyPublicRequest(request('/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001'), env);
+  assert.equal(musicRehearsalCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/rehearsals/command');
+  assert.equal(new URL(observed.url).search, '?request_id=http-mus-reh-000000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/rehearsals/command?request_id=http-mus-reh-000000001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/rehearsals/command'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/rehearsals?request_id=http-mus-reh-000000001'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/rehearsal?request_id=http-mus-reh-000000001'), env)).status, 404);
   const musicEnsembleCommand = await proxyPublicRequest(request('/api/app/sacred-music/ensembles/command?request_id=http-mus-ens-000000001'), env);
   assert.equal(musicEnsembleCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/ensembles/command');

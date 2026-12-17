@@ -213,6 +213,14 @@
       </label>
       <button class="button" type="submit">Read availability command</button>
     </form>
+    <form id="availability-recorded-read-form" class="panel">
+      <h2>Read an availability record</h2>
+      <p>Owner only. Reads a recorded Catholic availability note. The note and the availability stay hidden. No photograph is uploaded. No price is set. No stock count is stored. It stays unpublished. Live KYC stays off. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read availability record</button>
+    </form>
     <section id="availability-result" class="panel" data-state="empty">
       <h2>Availability detail</h2>
       <p id="availability-result-copy" data-surface-copy>No availability note is open. Photos, prices, and stock counts stay off. Live KYC is off. Live payment is off.</p>

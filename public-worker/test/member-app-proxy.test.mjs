@@ -1217,6 +1217,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /\/api\/app\/contractor\/availability/);
   assert.match(contractor, /availability-result/);
   assert.match(contractor, /availability-command-read-form/);
+  assert.match(contractor, /availability-recorded-read-form/);
+  assert.match(contractor, /\/api\/app\/contractor\/availabilities\/recorded\?request_id=/);
   assert.match(contractor, /Save sandbox availability/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(artisan, /independent-form/);
@@ -4405,6 +4407,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-contractor-avl-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/availabilities/command?request_id=http-contractor-avl-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/availabilities/command'), env)).status, 404);
+  const contractorAvailabilityRecord = await proxyPublicRequest(
+    request('/api/app/contractor/availabilities/recorded?request_id=ctr-avl-http-000001'),
+    env
+  );
+  assert.equal(contractorAvailabilityRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/contractor/availabilities/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=ctr-avl-http-000001');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/availabilities/recorded?request_id=ctr-avl-http-000001&foo=1'), env)).status, 404);
   const contractorAvailabilitiesStill = await proxyPublicRequest(request('/api/app/contractor/availabilities'), env);
   assert.equal(contractorAvailabilitiesStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/contractor/availabilities');

@@ -681,6 +681,27 @@ document.getElementById('availability-command-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('availability-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/contractor/availabilities/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('availability-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Contractor availability record read. The note and the availability stay hidden. No photograph was uploaded. No price was set. No stock count was stored. It stays unpublished. Live KYC stays off. Payments stay off.'
+        : (payload?.error || 'The contractor availability record could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 availabilityForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(availabilityForm);

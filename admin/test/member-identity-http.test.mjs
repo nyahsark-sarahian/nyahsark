@@ -762,6 +762,177 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded translation term is read after the term POST', async () => {
+  const {env} = await fixture();
+  const termTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM translation_terminology_entries`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ttrm-boot-0001', handle: 'ttrm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ttrm-login-001', handle: 'ttrm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ttrm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'ttrm-art-http1',
+    source_term: 'Sandbox source',
+    target_term: 'Sandbox target',
+    termbase_version: 'sandbox-v1',
+    context_note: 'Sandbox note',
+    risk_level: 'LOW'
+  };
+  const blocked = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-high-0001', risk_level: 'HIGH'}
+  });
+  assert.equal(blocked.response.status, 409);
+  assert.equal(await termTotal(), 0);
+  const hebrew = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await termTotal(), 0);
+  const yiddish = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await termTotal(), 0);
+  const photo = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await termTotal(), 0);
+  const risk = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-rsk-00001', risk_level: 'LEGAL'}
+  });
+  assert.equal(risk.response.status, 400);
+  assert.equal(await termTotal(), 0);
+  const blankTerm = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-src-00001', source_term: ''}
+  });
+  assert.equal(blankTerm.response.status, 400);
+  assert.equal(await termTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ttrm-buyer-001', handle: 'ttrm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ttrm-blogin-001', handle: 'ttrm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ttrm-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'ttrm-buyer-002', source_term: 'Buyer source'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await termTotal(), 0);
+  const created = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await termTotal(), 1);
+  const replay = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await termTotal(), 1);
+  const changedNote = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, context_note: 'Changed note'}
+  });
+  assert.equal(changedNote.response.status, 409);
+  assert.equal(await termTotal(), 1);
+  const samePair = await call(env, '/api/app/translation/terms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'ttrm-dup-00001', context_note: 'Another note'}
+  });
+  assert.equal(samePair.response.status, 409);
+  assert.equal(await termTotal(), 1);
+  const buyerRead = await call(env, '/api/app/translation/terms/recorded?request_id=ttrm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/translation/terms/recorded?request_id=ttrm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/translation/terms/recorded?request_id=ttrm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/translation/terms/recorded?request_id=ttrm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'APPROVED');
+  assert.equal(read.payload.risk_level, 'LOW');
+  assert.equal(read.payload.approval_blocked, false);
+  assert.equal(read.payload.machine_approved, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('trn-trm-'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  assert.equal(hidden.includes('Sandbox target'), false);
+  assert.equal(hidden.includes('Sandbox note'), false);
+  assert.equal(hidden.includes('sandbox-v1'), false);
+  const command = await call(env, '/api/app/translation/terms/command?request_id=ttrm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'APPROVED');
+  assert.equal(command.payload.risk_level, 'LOW');
+  assert.equal(command.payload.approval_blocked, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox source'), false);
+});
+
 test('recorded translation source is read after the source POST', async () => {
   const {env} = await fixture();
   const sourceTotal = async () => Number((await env.DB.prepare(

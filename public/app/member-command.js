@@ -109,6 +109,35 @@ document.getElementById('cart-open-command-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('cart-line-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const commandForm = event.currentTarget;
+  const button = commandForm.querySelector('button[type="submit"]');
+  const commandStatus = document.getElementById('cart-line-command-status');
+  button.disabled = true;
+  try {
+    const key = commandForm.elements.idempotency_key.value.trim();
+    const capability = commandForm.elements.cart_capability.value.trim();
+    const response = await fetch(`/api/app/cart/lines/add/command?idempotency_key=${encodeURIComponent(key)}`, {
+      headers: {
+        Accept: 'application/json',
+        'X-Nyahsark-Cart-Capability': capability
+      },
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    const payload = await response.json().catch(() => null);
+    if (!requireSession(response, payload)) return;
+    if (commandStatus) {
+      commandStatus.textContent = response.ok
+        ? 'Guest cart line command read. The cart and the listing stay hidden.'
+        : (payload?.error || 'The guest cart line command could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('denied-sign-in-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const commandForm = event.currentTarget;

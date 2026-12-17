@@ -599,6 +599,55 @@ export async function deriveStorefrontGuestCartOperationIdentity(
   };
 }
 
+export async function readCatholicGuestCartLineCommand(database, guestCapability, idempotencyKeyValue, operation) {
+  if (operation !== 'ADD_LINE' && operation !== 'SET_QUANTITY' && operation !== 'REMOVE_LINE') {
+    throw new HttpError(404, 'Cart command not found');
+  }
+  const storefrontKey = 'CATHOLIC_CHRISTIAN';
+  const capabilityBytes = decodeCapability(guestCapability);
+  const key = idempotencyKey(idempotencyKeyValue);
+  const owner = await ownerHash(storefrontKey, capabilityBytes);
+  databaseReady(database);
+  const storefront = await loadStorefront(database, storefrontKey);
+  const keyHash = await operationKeyHash(storefrontKey, operation, owner, key);
+  const row = await one(database.prepare(
+    `SELECT operation, expected_version, target_version, quantity
+     FROM commerce_server_cart_commands
+     WHERE storefront_id=? AND operation=? AND owner_hash=? AND idempotency_key_hash=?`
+  ).bind(storefront.id, operation, owner, keyHash));
+  const expected = Number(row?.expected_version);
+  const target = Number(row?.target_version);
+  const quantity = row?.quantity == null ? null : Number(row.quantity);
+  if (
+    !row
+    || row.operation !== operation
+    || !Number.isSafeInteger(expected)
+    || expected < 1
+    || target !== expected + 1
+    || (operation === 'REMOVE_LINE'
+      ? quantity !== null
+      : !Number.isInteger(quantity) || quantity < 1 || quantity > 99)
+  ) {
+    throw new HttpError(404, 'Cart line command not found');
+  }
+  return {
+    found: true,
+    operation,
+    expected_version: expected,
+    target_version: target,
+    quantity,
+    storefront_key: 'CATHOLIC_CHRISTIAN',
+    payment_executed: false,
+    live_email_sent: false,
+    faith_inferred: false,
+    emergency_dispatch: false,
+    catalog_published: false,
+    mark_paid: false,
+    identity_verified: false,
+    theology_decided: false
+  };
+}
+
 export async function readCatholicGuestCartOpenCommand(database, guestCapability, idempotencyKeyValue) {
   const storefrontKey = 'CATHOLIC_CHRISTIAN';
   const capabilityBytes = decodeCapability(guestCapability);

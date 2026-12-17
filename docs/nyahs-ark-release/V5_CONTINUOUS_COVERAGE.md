@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Guest cart line command read | Guest cart line command read | LOCAL_TESTED |
 | Guest cart open command read | Guest cart open command read | LOCAL_TESTED |
 | Denied sign-in command read | Denied sign-in command read | LOCAL_TESTED |
 | Pastoral cancellation command read | Pastoral cancellation command read | LOCAL_TESTED |

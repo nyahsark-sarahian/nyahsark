@@ -904,3 +904,211 @@ test('recorded guest cart open command is read after the public cart POST', asyn
   assert.equal(text.includes('HEBREW_JEWISH'), false);
   assert.equal(await openCount(), 1);
 });
+
+function seedCatholicListing(sqlite) {
+  const artworkId = 'cart-artwork-line';
+  const revisionId = 'cart-revision-line';
+  const membershipId = 'cart-member-line';
+  const revisionHash = 'a'.repeat(64);
+  const membershipHash = 'b'.repeat(64);
+  const configurationId = 'cart-config-line';
+  sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run(artworkId, 'art-001');
+  sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
+    id,artwork_id,revision_number,title,base_price_cents,width_eighths,height_eighths,offered_for_sale,
+    snapshot_json,content_hash,actor
+  ) VALUES(?,?,1,'Cart listing',2500,80,120,1,?,?, 'cart-test')`).run(
+    revisionId, artworkId, JSON.stringify({offered_for_sale: true, base_price_cents: 2500, width_eighths: 80, height_eighths: 120}), revisionHash
+  );
+  sqlite.prepare(`INSERT INTO catalog_packing_profiles(
+    id,label,length_value,width_value,height_value,dimension_unit,weight_value,weight_unit,enabled
+  ) VALUES(?, 'Cart profile',10,8,4,'in',12,'oz',1)`).run('cart-packing-line');
+  sqlite.prepare('INSERT INTO catalog_configurations(id,artwork_id) VALUES(?,?)').run(configurationId, artworkId);
+  sqlite.prepare(`INSERT INTO catalog_revision_configurations(
+    revision_id,configuration_id,label,enabled,price_add_on_cents,packing_profile_id,position
+  ) VALUES(?,?,?,1,0,?,0)`).run(revisionId, configurationId, 'Config 0', 'cart-packing-line');
+  sqlite.prepare(`INSERT INTO catalog_artwork_heads(
+    artwork_id,working_revision_id,published_revision_id,last_published_revision_id,working_version
+  ) VALUES(?,?,?,?,1)`).run(artworkId, revisionId, revisionId, revisionId);
+  sqlite.prepare(`INSERT INTO catalog_compliance_assessments(
+    id,artwork_id,revision_id,policy_version,decision,source,reason_codes_json,messages_json,citations_json,actor,created_at
+  ) VALUES(?,?,?,'canonical-listing-v1','allow','deterministic','[]','[]','[]','cart-test',1900000000)`).run(
+    'cart-assessment-line', artworkId, revisionId
+  );
+  sqlite.prepare(`INSERT INTO catalog_memberships(
+    id,artwork_id,storefront_id,storefront_slug,public_title,public_description,publication_state,
+    offered_for_sale,locale,direction,approval_ref,content_version,content_hash,published_at
+  ) VALUES(?,?,?,?,?,'','PUBLISHED',1,'en','ltr','legacy-catholic-baseline-v1',1,?,1900000000)`).run(
+    membershipId, artworkId, '00000000-0000-5100-8000-000000000001', 'cart-line', 'Cart listing', membershipHash
+  );
+  sqlite.prepare(`INSERT INTO catalog_audit_events(artwork_id,actor,action,details_json)
+    VALUES(?,'system:storefront-backfill','storefront_backfill',?)`).run(
+    artworkId, JSON.stringify({storefront_key: 'CATHOLIC_CHRISTIAN', content_hash: membershipHash})
+  );
+  sqlite.prepare(`INSERT INTO catalog_membership_revision_bindings(
+    membership_id,storefront_id,artwork_revision_id,artwork_revision_hash,
+    membership_content_version,membership_content_hash,approval_command_id,approved_at
+  ) VALUES(?,?,?,?,1,?,NULL,1900000000)`).run(
+    membershipId, '00000000-0000-5100-8000-000000000001', revisionId, revisionHash, membershipHash
+  );
+  return {artworkId, revisionId, membershipId, revisionHash, membershipHash, configurationId};
+}
+
+test('recorded guest cart line command is read after the public line POST', async () => {
+  const {register} = await import('node:module');
+  try { register(new URL('./sql-text-loader.mjs', import.meta.url)); } catch {}
+  const entrypoint = await import('../src/entrypoint.js');
+  const {sqlite, env} = await fixture();
+  env.STAGING_ENABLED = 'yes';
+  entrypoint.resetEntrypointReadinessForTest();
+  const listing = seedCatholicListing(sqlite);
+  const capability = Buffer.alloc(32, 7).toString('base64url');
+  const lineCount = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_server_cart_commands WHERE operation='ADD_LINE'`
+  ).first())?.n || 0);
+  const opened = await entrypoint.default.fetch(new Request(ORIGIN + '/api/storefronts/catholic-christian/cart', {
+    method: 'POST',
+    headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+    body: JSON.stringify({idempotency_key: 'guest-line-open-0001'})
+  }), env);
+  assert.equal(opened.status, 201);
+  const openedBody = await opened.json();
+  const lineBody = (key, extra = {}) => ({
+    idempotency_key: key,
+    expected_version: 1,
+    line_id: 'cart-line-http-0001',
+    artwork_id: listing.artworkId,
+    membership_id: listing.membershipId,
+    membership_content_version: 1,
+    membership_content_hash: listing.membershipHash,
+    artwork_revision_id: listing.revisionId,
+    artwork_revision_hash: listing.revisionHash,
+    configuration_id: listing.configurationId,
+    quantity: 1,
+    ...extra
+  });
+  const addLine = (key, extra = {}) => entrypoint.default.fetch(new Request(
+    ORIGIN + `/api/storefronts/catholic-christian/cart/${encodeURIComponent(openedBody.cart_id)}/lines`,
+    {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+      body: JSON.stringify(lineBody(key, extra))
+    }
+  ), env);
+  assert.equal(await lineCount(), 0);
+  const hebrew = await addLine('guest-line-hebrew-01', {storefront_key: 'HEBREW_JEWISH'});
+  assert.equal(hebrew.status, 400);
+  assert.equal(await lineCount(), 0);
+  const yiddish = await addLine('guest-line-yiddish-1', {storefront_key: 'yiddish'});
+  assert.equal(yiddish.status, 400);
+  assert.equal(await lineCount(), 0);
+  const photo = await addLine('guest-line-photo-001', {photo: 'portrait.png'});
+  assert.equal(photo.status, 400);
+  assert.equal(await lineCount(), 0);
+  const added = await addLine('guest-line-http-0001');
+  assert.equal(added.status, 201);
+  const addedBody = await added.json();
+  assert.equal(addedBody.operation, 'ADD_LINE');
+  assert.equal(await lineCount(), 1);
+  const replay = await addLine('guest-line-http-0001');
+  assert.equal(replay.status, 200);
+  assert.equal(await lineCount(), 1);
+  const changed = await addLine('guest-line-http-0001', {quantity: 2});
+  assert.equal(changed.status, 409);
+  assert.equal(await lineCount(), 1);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cart-line-boot-00001', handle: 'cart-line-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cart-line-login-0001', handle: 'cart-line-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changedPassword = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cart-line-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changedPassword.response.status, 200);
+  const created = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cart-line-buyer-0001',
+      handle: 'cart-line-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cart-line-blogin-001', handle: 'cart-line-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cart-line-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/cart/lines/add/command?idempotency_key=guest-line-http-0001', {
+    token: buyerLogin.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const read = await call(env, '/api/app/cart/lines/add/command?idempotency_key=guest-line-http-0001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.payload.operation, 'ADD_LINE');
+  assert.equal(read.payload.quantity, 1);
+  assert.equal(read.payload.expected_version, 1);
+  assert.equal(read.payload.target_version, 2);
+  assert.equal(read.payload.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.mark_paid, false);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(openedBody.cart_id), false);
+  assert.equal(text.includes(addedBody.line_id), false);
+  assert.equal(text.includes(listing.artworkId), false);
+  assert.equal(text.includes(listing.membershipId), false);
+  assert.equal(text.includes('Cart listing'), false);
+  assert.equal(text.includes(capability), false);
+  assert.equal(text.includes('guest-line-http-0001'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const later = await entrypoint.default.fetch(new Request(
+    ORIGIN + `/api/storefronts/catholic-christian/cart/${encodeURIComponent(openedBody.cart_id)}/lines/${encodeURIComponent('cart-line-http-0001')}/quantity`,
+    {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'X-Nyahsark-Cart-Capability': capability},
+      body: JSON.stringify({idempotency_key: 'guest-line-later-0001', expected_version: 2, quantity: 3})
+    }
+  ), env);
+  assert.equal(later.status, 201);
+  const still = await call(env, '/api/app/cart/lines/add/command?idempotency_key=guest-line-http-0001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(still.response.status, 200);
+  assert.equal(still.payload.operation, 'ADD_LINE');
+  assert.equal(still.payload.quantity, 1);
+  const openStill = await call(env, '/api/app/cart/open/command?idempotency_key=guest-line-open-0001', {
+    token: login.payload.token,
+    headers: {'X-Nyahsark-Cart-Capability': capability}
+  });
+  assert.equal(openStill.response.status, 200);
+  assert.equal(openStill.payload.operation, 'OPEN_CART');
+  assert.equal(await lineCount(), 1);
+});

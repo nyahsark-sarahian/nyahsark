@@ -427,6 +427,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(memberCommand, /\/api\/app\/session\/denied\/command\?request_id=/);
   assert.match(html, /id="cart-open-command-read-form"/);
   assert.match(memberCommand, /\/api\/app\/cart\/open\/command\?idempotency_key=/);
+  assert.match(html, /id="cart-line-command-read-form"/);
+  assert.match(memberCommand, /\/api\/app\/cart\/lines\/add\/command\?idempotency_key=/);
   assert.match(html, /href="\/app\/orders"/);
   assert.match(html, /href="\/app\/privacy"/);
   assert.match(html, /href="\/app\/ops-health"/);
@@ -2403,6 +2405,18 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(observed.headers.get('x-nyahsark-cart-capability'), 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
   assert.equal((await proxyPublicRequest(request('/api/app/cart/open/command?idempotency_key=guest-open-http-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/cart/open/command?idempotency_key=guest-open-http-0001&storefront_key=HEBREW_JEWISH'), env)).status, 404);
+  const guestCartLineCommand = await proxyPublicRequest(
+    request('/api/app/cart/lines/add/command?idempotency_key=guest-line-http-0001', {
+      headers: {'X-Nyahsark-Cart-Capability': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'}
+    }),
+    env
+  );
+  assert.equal(guestCartLineCommand.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/lines/add/command');
+  assert.equal(new URL(observed.url).search, '?idempotency_key=guest-line-http-0001');
+  assert.equal(observed.headers.get('x-nyahsark-cart-capability'), 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/lines/add/command?idempotency_key=guest-line-http-0001&foo=1'), env)).status, 404);
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/lines/add/command?idempotency_key=guest-line-http-0001&storefront_key=HEBREW_JEWISH'), env)).status, 404);
   const cartLine = await proxyPublicRequest(
     request('/api/app/cart/lines?line_id=sbx-line-cart-line-00000001&storefront_key=HEBREW_JEWISH'),
     env

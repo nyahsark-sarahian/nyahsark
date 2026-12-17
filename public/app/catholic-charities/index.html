@@ -106,6 +106,14 @@
       </label>
       <button class="button" type="submit">Publish program</button>
     </form>
+    <form id="charity-program-recorded-read-form" class="panel">
+      <h2>Read a stored charity program</h2>
+      <p>Owner only. Reads the stored published program. The program, charity, slug, title, and summary stay hidden. Eligibility is not guaranteed. Aid is not promised. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored program</button>
+    </form>
     <form id="program-command-read-form" class="panel">
       <h2>Read a program command</h2>
       <p>Owner only. Reads a sandbox charity program that was already recorded. A charity, a comparison, and an inquiry stay off this read. The program list stays a list. The program, charity, slug, title, summary, and account stay hidden. This published program is not an artisan catalog approval. Eligibility is not guaranteed. Aid is not promised. Live payment is off. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

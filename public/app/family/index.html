@@ -356,6 +356,14 @@
       </label>
       <button class="button" type="submit">Issue grant</button>
     </form>
+    <form id="family-tv-media-grant-recorded-read-form" class="panel">
+      <h2>Read a stored TV media grant</h2>
+      <p>Owner only. Reads the stored grant. The room, seat, and grant stay hidden. No token is issued and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored grant</button>
+    </form>
     <form id="family-tv-media-grant-read-form" class="panel">
       <h2>Read a media grant command</h2>
       <p>Owner only. Reads a sandbox media grant that was already saved. The room, seat, and grant stay hidden. No media token is issued, no email is sent, and live video stays off.</p>

@@ -762,6 +762,211 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family TV media grant is read after the grant POST', async () => {
+  const {env} = await fixture();
+  const grantTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_tv_media_grants`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mgr-boot-00001', handle: 'mgr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mgr-login-0001', handle: 'mgr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mgr-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mgr-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const room = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mgr-room-00001', family_id: space.payload.family_id, title: 'Sandbox room'}
+  });
+  assert.equal(room.response.status, 201);
+  const seat = await env.DB.prepare(
+    `SELECT id FROM family_tv_room_memberships WHERE room_id=?`
+  ).bind(room.payload.room_id).first();
+  const body = {
+    request_id: 'mgr-fam-http01',
+    room_id: room.payload.room_id,
+    membership_id: seat.id,
+    endpoint_role: 'PHONE_PUBLISHER',
+    audio_route: 'PHONE_HEADSET'
+  };
+  const hebrew = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await grantTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await grantTotal(), 0);
+  const photo = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const email = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-mail-00001', live_email_sent: true}
+  });
+  assert.equal(email.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const video = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-video-0001', live_sfu_bound: true}
+  });
+  assert.equal(video.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const missingRoom = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-miss-00001', room_id: 'mgr-rom-miss01'}
+  });
+  assert.equal(missingRoom.response.status, 404);
+  assert.equal(await grantTotal(), 0);
+  const missingSeat = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'mgr-seat-00001', membership_id: 'mgr-mem-miss1'}
+  });
+  assert.equal(missingSeat.response.status, 404);
+  assert.equal(await grantTotal(), 0);
+  const created = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await grantTotal(), 1);
+  const replay = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status === 200 || replay.response.status === 409, true);
+  assert.equal(await grantTotal(), 1);
+  const changedRole = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, endpoint_role: 'TV_RECEIVER', audio_route: 'TV_OUTPUT'}
+  });
+  assert.equal(changedRole.response.status, 409);
+  assert.equal(await grantTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mgr-buyer-0001', handle: 'mgr-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mgr-blogin-001', handle: 'mgr-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mgr-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/tv/media/grants', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'mgr-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await grantTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/tv/media/grants/recorded?request_id=mgr-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/tv/media/grants/recorded?request_id=mgr-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/tv/media/grants/recorded?request_id=mgr-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/tv/media/grants/recorded?request_id=mgr-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/tv/media/grants/recorded?request_id=mgr-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.endpoint_role, 'PHONE_PUBLISHER');
+  assert.equal(read.payload.audio_route, 'PHONE_HEADSET');
+  assert.equal(read.payload.live_sfu_bound, false);
+  assert.equal(read.payload.token_issued, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'mgr-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT id, room_id, membership_id, status, endpoint_role, audio_route, live_sfu_bound, token_material
+     FROM family_tv_media_grants`
+  ).first();
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.endpoint_role, 'PHONE_PUBLISHER');
+  assert.equal(stored.audio_route, 'PHONE_HEADSET');
+  assert.equal(Number(stored.live_sfu_bound), 0);
+  assert.equal(stored.token_material, null);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.id), false);
+  assert.equal(text.includes(stored.room_id), false);
+  assert.equal(text.includes(stored.membership_id), false);
+  assert.equal(text.includes('fttvmed-'), false);
+  assert.equal(text.includes('fttvrmem-'), false);
+  assert.equal(text.includes('fttvroom-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/tv/media/grants?request_id=mgr-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.status, 'ACTIVE');
+  assert.equal(commandStill.payload.endpoint_role, 'PHONE_PUBLISHER');
+  assert.equal(commandStill.payload.audio_route, 'PHONE_HEADSET');
+  assert.equal(commandStill.payload.live_sfu_bound, false);
+  assert.equal(commandStill.payload.token_issued, false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.room_id), false);
+});
+
 test('recorded family TV preview is read after the preview POST', async () => {
   const {env} = await fixture();
   const previewTotal = async () => Number((await env.DB.prepare(

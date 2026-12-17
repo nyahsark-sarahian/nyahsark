@@ -1930,6 +1930,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decided.ministry_id && referral?.ministry_id && referral.ministry_id !== decided.ministry_id) {
           throw new Error('Parish assistance app refused automated aid.');
         }
+        if (decided.content_hash && referral?.content_hash && referral.content_hash !== decided.content_hash) {
+          throw new Error('Parish assistance app refused automated aid.');
+        }
         route = 'referral';
         phase = 'success';
         status = 'Referral withdrawn. No aid promised.';

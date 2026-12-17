@@ -630,6 +630,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/verified/review',
   '/api/app/verified/reviews/command',
   '/api/app/vocation-resources/acknowledge',
+  '/api/app/vocation-resources/acknowledge/command',
   '/api/app/vocation-resources/communities/command',
   '/api/app/vocation-resources/community',
   '/api/app/vocation-resources/director',

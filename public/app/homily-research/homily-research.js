@@ -234,6 +234,27 @@ document.getElementById('scripture-search-form')?.addEventListener('submit', asy
   paintSurface(panel, 'ready', items.map((item) => item.citation_label).join('; ') + '. Scripture is never invented.');
 });
 
+document.getElementById('work-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const workRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/works/command?request_id=${encodeURIComponent(workRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('work-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Work command read. The translator stays hidden. Scripture is not invented. A later passage does not change this command.'
+        : (payload?.error || 'The work command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

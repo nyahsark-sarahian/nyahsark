@@ -124,6 +124,13 @@
       </label>
       <button class="button" type="submit">Publish work</button>
     </form>
+    <form id="work-command-read-form" class="panel">
+      <label>Work request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read work command</button>
+      <p class="form-note">The work, the slug, the author, the title, the edition, and the translator stay hidden. This published work does not invent Scripture. A later passage does not change this command.</p>
+    </form>
     <section id="work-list" class="panel" data-state="empty">
       <h2>Patristic works</h2>
       <p id="work-list-copy" data-surface-copy>No qualified patristic works are listed.</p>

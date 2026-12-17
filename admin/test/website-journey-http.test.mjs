@@ -40457,6 +40457,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   );
   assert.equal(scriptureSearchHttp.response.status, 200);
   assert.equal(scriptureSearchHttp.payload.items.length, 1);
+  const vacantHomilyWorks = await call(env, '/api/app/homily-research/works', {token: buyer.token});
+  assert.equal(vacantHomilyWorks.response.status, 200);
+  assert.equal(vacantHomilyWorks.payload.state, 'empty');
+  assert.equal(vacantHomilyWorks.payload.invented_or_conflated, false);
+  assert.equal((await call(env, '/api/app/homily-research/works', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'http-hom-pat-000000002',
+      public_slug: 'augustine-http',
+      author_label: 'Augustine',
+      title: 'Tractates on John HTTP',
+      edition_label: 'Demo edition',
+      translator_label: 'Demo translator',
+      rights_class: 'PUBLIC_DOMAIN'
+    }
+  })).response.status, 403);
+  assert.equal(await env.DB.prepare(
+    'SELECT request_id FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-pat-000000002').first(), null);
   const workHttp = await call(env, '/api/app/homily-research/works', {
     method: 'POST',
     token: ownerToken,
@@ -40471,6 +40491,131 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(workHttp.response.status, 201);
+  const workReplay = await call(env, '/api/app/homily-research/works', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-hom-pat-000000001',
+      public_slug: 'augustine-http',
+      author_label: 'Augustine',
+      title: 'Tractates on John HTTP',
+      edition_label: 'Demo edition',
+      translator_label: 'Demo translator',
+      rights_class: 'PUBLIC_DOMAIN'
+    }
+  });
+  assert.equal(workReplay.response.status, 200);
+  assert.equal(workReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-pat-000000001').first()).n, 1);
+  const homilyWorkStored = await env.DB.prepare(
+    'SELECT action, result_json FROM homily_research_commands WHERE request_id=?'
+  ).bind('http-hom-pat-000000001').first();
+  const homilyWorkPrior = JSON.parse(homilyWorkStored.result_json);
+  assert.equal(homilyWorkStored.action, 'PUBLISH_PATRISTIC_WORK');
+  assert.equal(homilyWorkPrior.status, 'PUBLISHED');
+  assert.equal(homilyWorkPrior.rights_class, 'PUBLIC_DOMAIN');
+  assert.equal(homilyWorkPrior.faith_scope, 'CATHOLIC');
+  assert.equal(homilyWorkPrior.work_id, workHttp.payload.work_id);
+  assert.equal(homilyWorkPrior.public_slug, 'augustine-http');
+  assert.equal(homilyWorkPrior.author_label, 'Augustine');
+  assert.equal(homilyWorkPrior.title, 'Tractates on John HTTP');
+  assert.equal(homilyWorkPrior.edition_label, 'Demo edition');
+  assert.equal(homilyWorkPrior.translator_label, 'Demo translator');
+  assert.equal(typeof homilyWorkPrior.content_hash, 'string');
+  assert.equal(homilyWorkPrior.invented_or_conflated, undefined);
+  assert.equal(homilyWorkPrior.presented_as_doctrine, undefined);
+  assert.equal(homilyWorkPrior.final_homily, undefined);
+  assert.equal(homilyWorkPrior.faith_inferred, undefined);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/homily-research/works/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-scp-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/passages/command?request_id=http-hom-pat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/works?request_id=http-hom-pat-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/work?request_id=http-hom-pat-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readHomilyWorkCommand = await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001', {token: ownerToken});
+  assert.equal(readHomilyWorkCommand.response.status, 200);
+  assert.equal(readHomilyWorkCommand.payload.found, true);
+  assert.equal(readHomilyWorkCommand.payload.action, 'PUBLISH_PATRISTIC_WORK');
+  assert.equal(readHomilyWorkCommand.payload.status, 'PUBLISHED');
+  assert.equal(readHomilyWorkCommand.payload.rights_class, 'PUBLIC_DOMAIN');
+  assert.equal(readHomilyWorkCommand.payload.invented_or_conflated, false);
+  assert.equal(readHomilyWorkCommand.payload.presented_as_doctrine, false);
+  assert.equal(readHomilyWorkCommand.payload.final_homily, false);
+  assert.equal(readHomilyWorkCommand.payload.is_finding, false);
+  assert.equal(readHomilyWorkCommand.payload.legal_advice, false);
+  assert.equal(readHomilyWorkCommand.payload.outcome_predicted, false);
+  assert.equal(readHomilyWorkCommand.payload.faith_inferred, false);
+  assert.equal(readHomilyWorkCommand.payload.ai_final_conclusion, false);
+  assert.equal(readHomilyWorkCommand.payload.file_uploaded, false);
+  assert.equal(readHomilyWorkCommand.payload.suitability_scored, false);
+  assert.equal(readHomilyWorkCommand.payload.legal_ownership_claimed, false);
+  assert.equal(readHomilyWorkCommand.payload.legal_guarantee, false);
+  assert.equal(readHomilyWorkCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readHomilyWorkCommand.payload.eligibility_implied, false);
+  assert.equal(readHomilyWorkCommand.payload.confession_content, false);
+  assert.equal(readHomilyWorkCommand.payload.autonomous, false);
+  assert.equal(readHomilyWorkCommand.payload.autonomous_theology, false);
+  assert.equal(readHomilyWorkCommand.payload.teaching_authority, false);
+  assert.equal(readHomilyWorkCommand.payload.canonical_outcome, false);
+  assert.equal(readHomilyWorkCommand.payload.live_email, false);
+  assert.equal(readHomilyWorkCommand.payload.live_email_sent, false);
+  assert.equal(readHomilyWorkCommand.payload.email_sent, false);
+  assert.equal(readHomilyWorkCommand.payload.internal_notes_exposed, false);
+  assert.equal(readHomilyWorkCommand.payload.public, false);
+  assert.equal(readHomilyWorkCommand.payload.photo_attached, false);
+  assert.equal(readHomilyWorkCommand.payload.payment_executed, false);
+  assert.equal(readHomilyWorkCommand.payload.live_payment, false);
+  assert.equal(readHomilyWorkCommand.payload.catalog_published, false);
+  assert.equal(readHomilyWorkCommand.payload.theology_decided, false);
+  assert.equal(readHomilyWorkCommand.payload.mark_paid, false);
+  assert.equal(readHomilyWorkCommand.payload.emergency_dispatch, false);
+  assert.equal(readHomilyWorkCommand.payload.identity_verified, false);
+  assert.equal(readHomilyWorkCommand.payload.kyc_live, false);
+  assert.equal(readHomilyWorkCommand.payload.payments_enabled, false);
+  assert.equal(readHomilyWorkCommand.payload.live_storage, false);
+  assert.equal(readHomilyWorkCommand.payload.money_moved, false);
+  assert.equal(readHomilyWorkCommand.payload.can_publish, false);
+  assert.equal(readHomilyWorkCommand.payload.binding_determination, false);
+  assert.equal(readHomilyWorkCommand.payload.work_id, undefined);
+  assert.equal(readHomilyWorkCommand.payload.public_slug, undefined);
+  assert.equal(readHomilyWorkCommand.payload.author_label, undefined);
+  assert.equal(readHomilyWorkCommand.payload.title, undefined);
+  assert.equal(readHomilyWorkCommand.payload.edition_label, undefined);
+  assert.equal(readHomilyWorkCommand.payload.translator_label, undefined);
+  assert.equal(readHomilyWorkCommand.payload.language_tag, undefined);
+  assert.equal(readHomilyWorkCommand.payload.content_hash, undefined);
+  assert.equal(readHomilyWorkCommand.payload.legal_copy, undefined);
+  assert.equal(readHomilyWorkCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenHomilyWork = JSON.stringify(readHomilyWorkCommand.payload);
+  assert.equal(hiddenHomilyWork.includes(homilyWorkPrior.work_id), false);
+  assert.equal(hiddenHomilyWork.includes(homilyWorkPrior.content_hash), false);
+  assert.equal(hiddenHomilyWork.includes('augustine-http'), false);
+  assert.equal(hiddenHomilyWork.includes('Augustine'), false);
+  assert.equal(hiddenHomilyWork.includes('Tractates'), false);
+  assert.equal(hiddenHomilyWork.includes('Demo edition'), false);
+  assert.equal(hiddenHomilyWork.includes('Demo translator'), false);
+  assert.equal(hiddenHomilyWork.includes('ADD_SCRIPTURE_PASSAGE'), false);
+  assert.equal(hiddenHomilyWork.includes('Jn 1:1'), false);
+  assert.equal(hiddenHomilyWork.includes('AUTHORIZED'), false);
+  assert.equal(hiddenHomilyWork.includes('ACTIVE'), false);
+  assert.equal(hiddenHomilyWork.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenHomilyWork.includes('ADD_PATRISTIC_PASSAGE'), false);
+  assert.equal(readHomilyWorkCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readHomilyWorkCommand.payload.status === 'AUTHORIZED', false);
+  assert.equal(readHomilyWorkCommand.payload.invented_or_conflated === true, false);
+  const homilyWorkAfterReplay = await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(homilyWorkAfterReplay.payload), JSON.stringify(readHomilyWorkCommand.payload));
   const homilyPassageAfterWork = await call(env, '/api/app/homily-research/passages/command?request_id=http-hom-scp-000000001', {token: ownerToken});
   assert.equal(homilyPassageAfterWork.response.status, 200);
   assert.equal(homilyPassageAfterWork.payload.action, 'ADD_SCRIPTURE_PASSAGE');
@@ -40503,6 +40648,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     }
   });
   assert.equal(patristicHttp.response.status, 201);
+  const homilyWorkAfterPatristic = await call(env, '/api/app/homily-research/works/command?request_id=http-hom-pat-000000001', {token: ownerToken});
+  assert.equal(homilyWorkAfterPatristic.response.status, 200);
+  assert.equal(homilyWorkAfterPatristic.payload.action, 'PUBLISH_PATRISTIC_WORK');
+  assert.equal(homilyWorkAfterPatristic.payload.status, 'PUBLISHED');
+  assert.equal(homilyWorkAfterPatristic.payload.rights_class, 'PUBLIC_DOMAIN');
+  assert.equal(homilyWorkAfterPatristic.payload.invented_or_conflated, false);
+  assert.equal(JSON.stringify(homilyWorkAfterPatristic.payload).includes('ADD_PATRISTIC_PASSAGE'), false);
+  assert.equal(JSON.stringify(homilyWorkAfterPatristic.payload).includes('Tractate 1.1'), false);
+  assert.equal(JSON.stringify(homilyWorkAfterPatristic.payload).includes('Incarnation'), false);
+  assert.equal(JSON.stringify(homilyWorkAfterPatristic.payload).includes('CATALOG_APPROVED'), false);
   const patristicGet = await call(
     env,
     `/api/app/homily-research/patristic-passage?patristic_passage_id=${patristicHttp.payload.passage_id}`,

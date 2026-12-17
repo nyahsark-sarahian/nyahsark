@@ -762,6 +762,218 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded artisan QC review is read after the review POST', async () => {
+  const {env} = await fixture();
+  const reviewCount = async (requestId) => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_qc_reviews WHERE request_id=?`
+  ).bind(requestId).first())?.n || 0);
+  const hash = 'a'.repeat(64);
+  await env.DB.prepare(
+    `INSERT INTO artisan_participants(
+      id, display_name, preferred_language, communication_preference, privacy_level, content_hash
+    ) VALUES(?, 'Sandbox maker', 'en', 'email', 'PRIVATE', ?)`
+  ).bind('artn-qc-part-0001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO artisan_assignments(
+      id, participant_id, title, status, content_hash
+    ) VALUES(?, ?, 'Sandbox task', 'ACCEPTED', ?)`
+  ).bind('artn-qc-asg-00001', 'artn-qc-part-0001', hash).run();
+  await env.DB.prepare(
+    `INSERT INTO artisan_submissions(
+      id, assignment_id, participant_id, version, status, note, media_scan_state, content_hash
+    ) VALUES(?, ?, ?, 1, 'RECEIVED', 'Sandbox note', 'UNAVAILABLE', ?)`
+  ).bind('artn-qc-sub-00001', 'artn-qc-asg-00001', 'artn-qc-part-0001', hash).run();
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'artn-qc-boot-000001', handle: 'artn-qc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'artn-qc-login-00001', handle: 'artn-qc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-pw-00000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const hebrew = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-hebrew-0001',
+      submission_id: 'artn-qc-sub-00001',
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Sandbox feedback',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reviewCount('artn-qc-hebrew-0001'), 0);
+  const yiddish = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-yiddish-001',
+      submission_id: 'artn-qc-sub-00001',
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Sandbox feedback',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reviewCount('artn-qc-yiddish-001'), 0);
+  const photo = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-photo-00001',
+      submission_id: 'artn-qc-sub-00001',
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Sandbox feedback',
+      photo: 'portrait.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reviewCount('artn-qc-photo-00001'), 0);
+  const missing = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-absent-0001',
+      submission_id: 'artn-qc-sub-absent',
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Sandbox feedback'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await reviewCount('artn-qc-absent-0001'), 0);
+  const created = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-http-000001',
+      submission_id: 'artn-qc-sub-00001',
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Sandbox feedback'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await reviewCount('artn-qc-http-000001'), 1);
+  const replay = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-http-000001',
+      submission_id: 'artn-qc-sub-00001',
+      decision: 'CHANGES_REQUIRED',
+      feedback: 'Sandbox feedback'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reviewCount('artn-qc-http-000001'), 1);
+  const changedDecision = await call(env, '/api/app/artisan/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-http-000001',
+      submission_id: 'artn-qc-sub-00001',
+      decision: 'REJECT',
+      feedback: 'Sandbox feedback'
+    }
+  });
+  assert.equal(changedDecision.response.status, 409);
+  assert.equal(await reviewCount('artn-qc-http-000001'), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'artn-qc-buyer-0001',
+      handle: 'artn-qc-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'artn-qc-blogin-0001', handle: 'artn-qc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'artn-qc-bpw-0000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/artisan/reviews/recorded?request_id=artn-qc-http-000001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/reviews/recorded?request_id=artn-qc-absent-0001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/reviews/recorded?request_id=artn-qc-http-000001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/artisan/reviews/recorded?request_id=artn-qc-http-000001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/artisan/reviews/recorded?request_id=artn-qc-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.decision, 'CHANGES_REQUIRED');
+  assert.equal(read.payload.rubric_version, 'qc-rubric-v1');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.mark_paid, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.request_id, 'artn-qc-http-000001');
+  assert.equal(read.payload.feedback, undefined);
+  assert.equal(read.payload.review_id, undefined);
+  assert.equal(read.payload.submission_id, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('Sandbox feedback'), false);
+  assert.equal(text.includes('Sandbox maker'), false);
+  assert.equal(text.includes('Sandbox task'), false);
+  assert.equal(text.includes('Sandbox note'), false);
+  assert.equal(text.includes('artn-qc-sub-'), false);
+  assert.equal(text.includes('artn-qc-part-'), false);
+  assert.equal(text.includes('artn-qc-asg-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/artisan/reviews?request_id=artn-qc-http-000001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.decision, 'CHANGES_REQUIRED');
+  assert.equal(commandStill.payload.status, 'CHANGES_REQUIRED');
+  const stored = await env.DB.prepare(
+    `SELECT decision, feedback, rubric_version FROM artisan_qc_reviews WHERE request_id=?`
+  ).bind('artn-qc-http-000001').first();
+  assert.equal(stored.decision, 'CHANGES_REQUIRED');
+  assert.equal(stored.feedback, 'Sandbox feedback');
+  assert.equal(stored.rubric_version, 'qc-rubric-v1');
+});
+
 test('recorded parish cancellation event is read after the cancel POST', async () => {
   const {env} = await fixture();
   const eventCount = async (assistanceRequestId) => Number((await env.DB.prepare(

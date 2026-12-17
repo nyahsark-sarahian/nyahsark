@@ -1367,6 +1367,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/submissions/queue',
   '/api/app/artisan/submission',
   '/api/app/artisan/reviews',
+  '/api/app/artisan/reviews/recorded',
   '/api/app/artisan/artifacts',
   '/api/app/artisan/artifacts/publications',
   '/api/app/artisan/artifacts/publications/content-review',
@@ -2343,6 +2344,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/submission',
   '/api/app/artisan/review',
   '/api/app/artisan/reviews',
+  '/api/app/artisan/reviews/recorded',
   '/api/app/artisan/artifacts',
   '/api/app/artisan/artifacts/publications',
   '/api/app/artisan/artifacts/publications/content-review',
@@ -17418,6 +17420,55 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/submission') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSubmission(env.DB, principal, url.searchParams.get('submission_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/reviews/recorded') {
+    if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const review = await env.DB.prepare(
+      `SELECT id, submission_id, decision, feedback, rubric_version
+       FROM artisan_qc_reviews WHERE request_id=?`
+    ).bind(requestId).first();
+    if (
+      !review
+      || (review.decision !== 'APPROVE' && review.decision !== 'CHANGES_REQUIRED' && review.decision !== 'REJECT')
+      || typeof review.rubric_version !== 'string'
+      || review.rubric_version.length < 1
+    ) {
+      throw new HttpError(404, 'QC review not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      decision: review.decision,
+      rubric_version: review.rubric_version,
+      file_uploaded: false,
+      emergency_dispatch: false,
+      identity_verified: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      photo_attached: false,
+      payment_executed: false,
+      catalog_published: false,
+      mark_paid: false,
+      theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/reviews') {
     if (url.searchParams.has('request_id')) {

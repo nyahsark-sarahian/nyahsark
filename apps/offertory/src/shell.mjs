@@ -1342,6 +1342,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (sentParishId && selectedIntent?.parish_id && selectedIntent.parish_id !== sentParishId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.parish_id && selectedIntent?.parish_id && selectedIntent.parish_id !== created.parish_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedCampaign?.campaign_id && selectedIntent?.campaign_id && selectedIntent.campaign_id !== selectedCampaign.campaign_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

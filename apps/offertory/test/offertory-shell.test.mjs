@@ -5034,6 +5034,163 @@ test('Offertory campaign gift listing keeps the pledge when the fund is omitted'
   assert.equal(reads, 2);
 });
 
+test('Offertory campaign gift intent reload refuses a different parish', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        return {
+          campaign_id: 'campaign-aaaaaaaa',
+          payments_processed: false,
+          received_cents: 0,
+          charged: false,
+          status: 'ACTIVE',
+          accepting_gifts: true,
+          received_basis: 'NO_PAYMENTS_PROCESSED'
+        };
+      },
+      async createCampaignGift() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          campaign_id: 'campaign-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          amount_cents: 2500,
+          charged: false,
+          payment_attempted: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          accepting_gifts: true
+        };
+      },
+      async listIntents() {
+        return {
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            campaign_id: 'campaign-aaaaaaaa',
+            amount_cents: 2500,
+            charged: false,
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'USD',
+            accepting_gifts: true
+          }],
+          faith_scope: 'CATHOLIC',
+          charged: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          campaign_id: 'campaign-aaaaaaaa',
+          parish_id: 'parish-other',
+          amount_cents: 2500,
+          charged: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          accepting_gifts: true
+        };
+      }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const pledged = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await pledged;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory campaign gift intent reload keeps the pledge when the parish is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        return {
+          campaign_id: 'campaign-aaaaaaaa',
+          payments_processed: false,
+          received_cents: 0,
+          charged: false,
+          status: 'ACTIVE',
+          accepting_gifts: true,
+          received_basis: 'NO_PAYMENTS_PROCESSED'
+        };
+      },
+      async createCampaignGift() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          campaign_id: 'campaign-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          amount_cents: 2500,
+          charged: false,
+          payment_attempted: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          accepting_gifts: true
+        };
+      },
+      async listIntents() {
+        return {
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            campaign_id: 'campaign-aaaaaaaa',
+            amount_cents: 2500,
+            charged: false,
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'USD',
+            accepting_gifts: true
+          }],
+          faith_scope: 'CATHOLIC',
+          charged: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          campaign_id: 'campaign-aaaaaaaa',
+          amount_cents: 2500,
+          charged: false,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          accepting_gifts: true
+        };
+      }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory campaign gift intent list refuses a different fund', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

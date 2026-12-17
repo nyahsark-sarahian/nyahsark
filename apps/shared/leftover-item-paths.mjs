@@ -797,6 +797,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/translation/segment',
   '/api/app/translation/source',
   '/api/app/translation/sources/command',
+  '/api/app/translation/sources/recorded',
   '/api/app/translation/term',
   '/api/app/translation/terms/command',
   '/api/app/tribunal/case',

@@ -61,6 +61,13 @@
       <label>Summary <input name="summary" maxlength="240" required value="Sandbox health recorded without religious profiling."></label>
       <button class="button" type="submit">Record snapshot</button>
     </form>
+    <form id="snapshot-command-read-form" class="panel">
+      <label>Snapshot request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read snapshot command</button>
+      <p class="form-note">The summary stays hidden. The revoke command stays revoked.</p>
+    </form>
     <form id="alert-form" class="panel" hidden>
       <h2>Record alert</h2>
       <p>Owner only. Live email stays off.</p>

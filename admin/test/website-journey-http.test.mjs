@@ -50123,6 +50123,28 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
   assert.equal(snapshot.response.status, 201);
   assert.equal(snapshot.payload.live_deploy_executed, false);
   assert.equal(snapshot.payload.catholic_only_root, false);
+  assert.equal(snapshot.payload.summary, 'Sandbox health recorded without religious profiling.');
+  const snapshotReplay = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'http-ops-snap-00000001',
+      status: 'ROLLBACK_READY',
+      summary: 'Sandbox health recorded without religious profiling.'
+    }
+  });
+  assert.equal(snapshotReplay.response.status, 200);
+  assert.equal(snapshotReplay.payload.idempotent, true);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ops-snap-hebrew-01', storefront_key: 'HEBREW_JEWISH', status: 'ROLLBACK_READY', summary: 'Hebrew snapshot is refused.'}
+  })).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-ops-snap-root-0001', catholic_only_root: true, status: 'ROLLBACK_READY', summary: 'Catholic-only snapshot is refused.'}
+  })).response.status, 400);
 
   const alert = await call(env, '/api/app/ops-health/alerts', {
     method: 'POST',
@@ -50158,6 +50180,77 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
       summary: 'Catholic-only root is refused.'
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-snap-00000001'`
+  ).first()).n, 1);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-buyer-snap-01'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-snap-hebrew-01'`
+  ).first()).n, 0);
+  assert.equal((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_privacy_health_commands WHERE request_id='http-ops-snap-root-0001'`
+  ).first()).n, 0);
+  const snapshotCommandPath = '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001';
+  assert.equal((await call(env, snapshotCommandPath, {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, snapshotCommandPath, {token: maker.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-alert-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-smoke-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-priv-revoke-00001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=short', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/command?request_id=http-ops-snap-00000001&photo=1', {token: ownerToken})).response.status, 400);
+  const snapshotCommand = await call(env, snapshotCommandPath, {token: ownerToken});
+  assert.equal(snapshotCommand.response.status, 200);
+  assert.equal(snapshotCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(snapshotCommand.payload.found, true);
+  assert.equal(snapshotCommand.payload.action, 'RECORD_SNAPSHOT');
+  assert.equal(snapshotCommand.payload.state, 'ready');
+  assert.equal(snapshotCommand.payload.status, 'ROLLBACK_READY');
+  assert.equal(snapshotCommand.payload.recorded, true);
+  assert.equal(snapshotCommand.payload.dual_entry_retained, true);
+  assert.equal(snapshotCommand.payload.catholic_only_root, false);
+  assert.equal(snapshotCommand.payload.religious_profiling, false);
+  assert.equal(snapshotCommand.payload.hebrew_goods_invented, false);
+  assert.equal(snapshotCommand.payload.live_deploy_executed, false);
+  assert.equal(snapshotCommand.payload.faith_inferred, false);
+  assert.equal(snapshotCommand.payload.live_email_sent, false);
+  assert.equal(snapshotCommand.payload.payment_executed, false);
+  assert.equal(snapshotCommand.payload.emergency_dispatch, false);
+  assert.equal(snapshotCommand.payload.mark_paid, false);
+  assert.equal(snapshotCommand.payload.summary, undefined);
+  const snapshotText = JSON.stringify(snapshotCommand.payload);
+  const storedSnapshot = JSON.parse((await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id='http-ops-snap-00000001'`
+  ).first()).result_json);
+  assert.equal(storedSnapshot.account_subject ?? null, null);
+  assert.equal(snapshotText.includes(storedSnapshot.snapshot_id), false);
+  assert.equal(snapshotText.includes(storedSnapshot.summary), false);
+  assert.equal(snapshotText.includes('account_subject'), false);
+  assert.equal(snapshotText.includes('without religious profiling'), false);
+  assert.equal(snapshotText.includes('Buyer cannot record'), false);
+  assert.equal(snapshotText.includes('HEBREW'), false);
+  assert.equal(snapshotText.includes('Yiddish'), false);
+  assert.equal(snapshotText.includes('REVOKE_PREFERENCES'), false);
+  assert.equal(snapshotText.includes('RECORD_ALERT'), false);
+  assert.equal(snapshotText.includes('APPROVE'), false);
+  const snapshotCommandAgain = await call(env, snapshotCommandPath, {token: ownerToken});
+  assert.equal(JSON.stringify(snapshotCommandAgain.payload), snapshotText);
+  const revokeAfterSnapshot = await call(env, '/api/app/privacy/preferences/revoke/command?request_id=http-priv-revoke-00001', {token: ownerToken});
+  assert.equal(revokeAfterSnapshot.payload.action, 'REVOKE_PREFERENCES');
+  assert.equal(revokeAfterSnapshot.payload.state, 'ready');
+  assert.equal(revokeAfterSnapshot.payload.revoked, true);
+  assert.equal(revokeAfterSnapshot.payload.marketing_opt_in, false);
+  assert.equal(revokeAfterSnapshot.payload.last_storefront_preference, null);
+  assert.equal(revokeAfterSnapshot.payload.account_subject, undefined);
+  assert.equal(JSON.stringify(revokeAfterSnapshot.payload).includes('RECORD_SNAPSHOT'), false);
+  assert.equal(JSON.stringify(revokeAfterSnapshot.payload).includes('account_subject'), false);
   assert.equal((await call(env, '/api/app/privacy/preferences?foo=1', {
     method: 'POST',
     token: buyer.token,

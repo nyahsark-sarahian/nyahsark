@@ -68,6 +68,29 @@ async function loadWorkspace() {
   renderJourneyState('ready', 'Production health is ready. Religious profiling stays off.');
 }
 
+const snapshotCommandForm = document.getElementById('snapshot-command-read-form');
+if (snapshotCommandForm) {
+  snapshotCommandForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = snapshotCommandForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const snapshotRequestId = snapshotCommandForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/snapshots/command?request_id=${encodeURIComponent(snapshotRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('health-status'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Snapshot command read. The summary stays hidden. The revoke command stays revoked.'
+          : (payload?.error || 'The snapshot command could not be opened.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const snapshotForm = document.getElementById('snapshot-form');
 if (snapshotForm) {
   snapshotForm.addEventListener('submit', async (event) => {

@@ -833,6 +833,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-rsvp-command-read-form/);
   assert.match(family, /family-forum-recorded-read-form/);
   assert.match(family, /family-forum-command-read-form/);
+  assert.match(family, /family-comment-recorded-read-form/);
   assert.match(family, /family-comment-command-read-form/);
   assert.match(family, /family-reunion-recorded-read-form/);
   assert.match(family, /family-reunion-command-read-form/);
@@ -2463,6 +2464,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/forum');
   assert.equal(new URL(observed.url).search, '?request_id=http-family-forum-00001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/forum?request_id=http-family-forum-00001&foo=1'), env)).status, 404);
+  const familyCommentRecord = await proxyPublicRequest(
+    request('/api/app/family/comments/recorded?request_id=cmt-fam-http01'),
+    env
+  );
+  assert.equal(familyCommentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/comments/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=cmt-fam-http01');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/comments/recorded?request_id=cmt-fam-http01&foo=1'), env)).status, 404);
   const commentCommand = await proxyPublicRequest(
     request('/api/app/family/comments?request_id=http-family-cmt-00001'),
     env

@@ -762,6 +762,186 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded family comment is read after the comment POST', async () => {
+  const {env} = await fixture();
+  const commentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_post_comments`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cmt-boot-00001', handle: 'cmt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cmt-login-0001', handle: 'cmt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cmt-pw-0000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmt-space-0001', display_name: 'Sandbox household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const post = await call(env, '/api/app/family/forum', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cmt-post-00001',
+      family_id: familyId,
+      title: 'Sandbox thread',
+      body_text: 'Sandbox body'
+    }
+  });
+  assert.equal(post.response.status, 201);
+  const body = {
+    request_id: 'cmt-fam-http01',
+    family_id: familyId,
+    post_id: post.payload.post_id,
+    body_text: 'Sandbox comment'
+  };
+  const hebrew = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cmt-heb-000001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await commentTotal(), 0);
+  const yiddish = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cmt-yid-000001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 400);
+  assert.equal(await commentTotal(), 0);
+  const photo = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cmt-photo-0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await commentTotal(), 0);
+  const missing = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cmt-miss-00001', family_id: 'cmt-fam-miss01'}
+  });
+  assert.equal(missing.response.status, 403);
+  assert.equal(await commentTotal(), 0);
+  const missingPost = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cmt-pmiss0001', post_id: 'cmt-pst-miss01'}
+  });
+  assert.equal(missingPost.response.status, 404);
+  assert.equal(await commentTotal(), 0);
+  const created = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await commentTotal(), 1);
+  const replay = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await commentTotal(), 1);
+  const changedBody = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, body_text: 'Changed comment'}
+  });
+  assert.equal(changedBody.response.status, 409);
+  assert.equal(await commentTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmt-buyer-0001', handle: 'cmt-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cmt-blogin-001', handle: 'cmt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cmt-bpw-000001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/comments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'cmt-buyer-0002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await commentTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/comments/recorded?request_id=cmt-fam-http01', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/comments/recorded?request_id=cmt-absent001', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/comments/recorded?request_id=cmt-fam-http01&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paidRead = await call(env, '/api/app/family/comments/recorded?request_id=cmt-fam-http01&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidRead.response.status, 400);
+  const read = await call(env, '/api/app/family/comments/recorded?request_id=cmt-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.moderation_state, 'VISIBLE');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.request_id, 'cmt-fam-http01');
+  const stored = await env.DB.prepare(
+    `SELECT post_id, body_text, author_subject, moderation_state FROM family_post_comments`
+  ).first();
+  assert.equal(stored.moderation_state, 'VISIBLE');
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes(stored.body_text), false);
+  assert.equal(text.includes(stored.author_subject), false);
+  assert.equal(text.includes(stored.post_id), false);
+  assert.equal(text.includes('family-cmt-'), false);
+  assert.equal(text.includes('family-post-'), false);
+  assert.equal(text.includes('family-'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/family/comments?request_id=cmt-fam-http01', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.moderation_state, 'VISIBLE');
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.body_text), false);
+  assert.equal(JSON.stringify(commandStill.payload).includes(stored.post_id), false);
+});
+
 test('recorded family post is read after the forum POST', async () => {
   const {env} = await fixture();
   const postTotal = async () => Number((await env.DB.prepare(

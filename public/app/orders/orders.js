@@ -3485,6 +3485,27 @@ document.getElementById('order-snapshot-read-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('staff-export-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/orders/staff/export/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('staff-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored staff export audit read. The order list stays hidden. No email was sent and no refund was taken.'
+        : (payload?.error || 'The stored staff export audit could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('staff-export-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

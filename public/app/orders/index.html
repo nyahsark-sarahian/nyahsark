@@ -1409,6 +1409,14 @@
       <p>Owner only. This marks an in-app Catholic order list. It does not email a file, show a price, or move money.</p>
       <button class="button" type="submit">Record export</button>
     </form>
+    <form id="staff-export-recorded-read-form" class="panel">
+      <h2>Read a stored staff export audit</h2>
+      <p>Owner only. Reads the stored Catholic staff export audit for a sandbox request. The order list stays hidden. No email is sent and no refund is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored export</button>
+    </form>
     <form id="staff-export-command-read-form" class="panel">
       <h2>Read a staff export command</h2>
       <p>Owner only. Reads a sandbox staff export that was already recorded. The order list stays off this read. No email is sent, no price is shown, and no refund is taken.</p>

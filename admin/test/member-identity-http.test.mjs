@@ -762,6 +762,156 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded staff export audit is read after the export POST', async () => {
+  const {env} = await fixture();
+  const auditTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_staff_order_audit WHERE action='EXPORT_STAFF_ORDERS'`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'stf-exp-boot-0001', handle: 'stf-exp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'stf-exp-login-001', handle: 'stf-exp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'stf-exp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {request_id: 'stf-exp-http-0001', staff_role: 'OWNER'};
+  const hebrew = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-exp-hebrew-01', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await auditTotal(), 0);
+  const yiddish = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-exp-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await auditTotal(), 0);
+  const photo = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-exp-photo-001', photo: 'portrait.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await auditTotal(), 0);
+  const mailed = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'stf-exp-mail-0001', live_email_sent: true}
+  });
+  assert.equal(mailed.response.status, 400);
+  assert.equal(await auditTotal(), 0);
+  const created = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.item_count, 0);
+  assert.equal(await auditTotal(), 1);
+  const replay = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await auditTotal(), 1);
+  const changedRole = await call(env, '/api/app/orders/staff/export', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, staff_role: 'FINANCE'}
+  });
+  assert.equal(changedRole.response.status, 409);
+  assert.equal(await auditTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'stf-exp-buyer-001',
+      handle: 'stf-exp-buyer',
+      password: 'TemporaryPass-12',
+      role: 'BUYER'
+    }
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'stf-exp-blogin-01', handle: 'stf-exp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'stf-exp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerRead = await call(env, '/api/app/orders/staff/export/recorded?request_id=stf-exp-http-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/orders/staff/export/recorded?request_id=stf-exp-absent-01', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/orders/staff/export/recorded?request_id=stf-exp-http-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const paid = await call(env, '/api/app/orders/staff/export/recorded?request_id=stf-exp-http-0001&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paid.response.status, 400);
+  const read = await call(env, '/api/app/orders/staff/export/recorded?request_id=stf-exp-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.action, 'EXPORT_STAFF_ORDERS');
+  assert.equal(read.payload.hebrew_orders_invented, false);
+  assert.equal(read.payload.storefront_moved, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.live_refund_executed, false);
+  assert.equal(read.payload.request_id, 'stf-exp-http-0001');
+  assert.equal(read.payload.items, undefined);
+  const text = JSON.stringify(read.payload);
+  assert.equal(text.includes('JSON export'), false);
+  assert.equal(text.includes('Live email no'), false);
+  assert.equal(text.includes('HEBREW_JEWISH'), false);
+  const commandStill = await call(env, '/api/app/orders/staff/export/command?request_id=stf-exp-http-0001', {
+    token: login.payload.token
+  });
+  assert.equal(commandStill.response.status, 200);
+  assert.equal(commandStill.payload.action, 'EXPORT_STAFF_ORDERS');
+  assert.equal(commandStill.payload.item_count, 0);
+  const stored = await env.DB.prepare(
+    `SELECT action, from_fulfillment, to_fulfillment, order_ref FROM commerce_staff_order_audit WHERE action='EXPORT_STAFF_ORDERS'`
+  ).first();
+  assert.equal(stored.action, 'EXPORT_STAFF_ORDERS');
+  assert.equal(stored.from_fulfillment, 'NONE');
+  assert.equal(stored.to_fulfillment, 'NONE');
+  assert.equal(stored.order_ref, null);
+});
+
 test('recorded staff fulfillment audit is read after the fulfillment POST', async () => {
   const {env} = await fixture();
   const auditTotal = async () => Number((await env.DB.prepare(

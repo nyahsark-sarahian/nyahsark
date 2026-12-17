@@ -142,6 +142,14 @@
       </label>
       <button class="button" type="submit" aria-describedby="cyber-check-recovery" aria-controls="check-result">Assess excerpt</button>
     </form>
+    <form id="cyber-check-recorded-read-form" class="panel">
+      <h2>Read a stored message check</h2>
+      <p>Owner only. Reads the stored assessed check. The check, requester, excerpt, and guidance stay hidden. Safety is not guaranteed. No account action is taken. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored check</button>
+    </form>
     <form id="check-command-read-form" class="panel">
       <h2>Read a check command</h2>
       <p>Owner only. Reads a sandbox message check that was already recorded. A learning module and guidance stay off this read. The check list stays a list. The check, requester, guidance, excerpt, and account stay hidden. The channel and assessed risk stay with the command. This assessed check has no published status and is not an artisan catalog approval. Safety is not guaranteed. No account action runs. No exploit payload is returned. Dispatch is not promised. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

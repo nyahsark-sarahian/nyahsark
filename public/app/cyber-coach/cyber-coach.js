@@ -303,6 +303,27 @@ document.getElementById('publish-guidance-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('cyber-check-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/cyber-coach/checks/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('check-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored message check read. The check, requester, excerpt, and guidance stay hidden. Safety is not guaranteed. No account action is taken. No file is uploaded.'
+        : (payload?.error || 'The stored message check could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('check-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

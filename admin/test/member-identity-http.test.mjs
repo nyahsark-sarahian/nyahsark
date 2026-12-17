@@ -762,6 +762,158 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded cyber check is read after the check POST', async () => {
+  const {env} = await fixture();
+  const checkTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM cyber_check_submissions`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cchk-boot-0001', handle: 'cchk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cchk-login-001', handle: 'cchk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cchk-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'cchk-art-http1',
+    channel: 'OTHER',
+    redacted_excerpt: 'A calm parish bulletin note stays hidden'
+  };
+  const hebrew = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cchk-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await checkTotal(), 0);
+  const yiddish = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cchk-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await checkTotal(), 0);
+  const photo = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cchk-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await checkTotal(), 0);
+  const channel = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cchk-chn-00001', channel: 'PHONE'}
+  });
+  assert.equal(channel.response.status, 400);
+  assert.equal(await checkTotal(), 0);
+  const blank = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'cchk-exc-00001', redacted_excerpt: ''}
+  });
+  assert.equal(blank.response.status, 400);
+  assert.equal(await checkTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cchk-buyer-001', handle: 'cchk-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cchk-blogin-01', handle: 'cchk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cchk-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'cchk-buyer-002', redacted_excerpt: 'A buyer bulletin note stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await checkTotal(), 1);
+  const created = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await checkTotal(), 2);
+  const replay = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await checkTotal(), 2);
+  const changedExcerpt = await call(env, '/api/app/cyber-coach/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, redacted_excerpt: 'A changed bulletin note stays hidden'}
+  });
+  assert.equal(changedExcerpt.response.status, 409);
+  assert.equal(await checkTotal(), 2);
+  const buyerRead = await call(env, '/api/app/cyber-coach/checks/recorded?request_id=cchk-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/cyber-coach/checks/recorded?request_id=cchk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/cyber-coach/checks/recorded?request_id=cchk-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/cyber-coach/checks/recorded?request_id=cchk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ASSESSED');
+  assert.equal(read.payload.channel, 'OTHER');
+  assert.equal(read.payload.assessed_risk, 'LOW');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.automated_account_action, false);
+  assert.equal(read.payload.exploit_payload, false);
+  assert.equal(read.payload.safety_guaranteed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('cyc-chk-'), false);
+  assert.equal(hidden.includes('parish bulletin'), false);
+  assert.equal(hidden.includes('No published guidance'), false);
+  const command = await call(env, '/api/app/cyber-coach/checks/command?request_id=cchk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ASSESSED');
+  assert.equal(command.payload.assessed_risk, 'LOW');
+  assert.equal(JSON.stringify(command.payload).includes('parish bulletin'), false);
+});
+
 test('recorded volunteer renewal notice is read after the notice POST', async () => {
   const {env} = await fixture();
   const noticeTotal = async () => Number((await env.DB.prepare(

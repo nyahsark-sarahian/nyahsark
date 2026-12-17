@@ -222,6 +222,27 @@ document.getElementById('project-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('ethics-document-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/ethics/documents/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('document-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored magisterial document read. The document, slug, title, edition, and locator stay hidden. This is not catalog approval. Software has no teaching authority. No file is uploaded.'
+        : (payload?.error || 'The stored magisterial document could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('document-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

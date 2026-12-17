@@ -72,6 +72,14 @@
       <h2>Magisterial documents</h2>
       <p id="document-list-copy" data-surface-copy>No published Magisterial documents are listed. Teaching authority is not claimed.</p>
     </section>
+    <form id="ethics-document-recorded-read-form" class="panel">
+      <h2>Read a stored magisterial document</h2>
+      <p>Owner only. Reads the stored published document. The document, slug, title, edition, and locator stay hidden. This is not catalog approval. Software has no teaching authority. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored document</button>
+    </form>
     <form id="document-command-read-form" class="panel">
       <h2>Read a document command</h2>
       <p>Owner only. Reads a sandbox Magisterial document that was already recorded. A project stays off this read. The document list stays a list. The document, slug, title, edition, and locator stay hidden. This published document is not catalog approval and it is not a project. Software has no teaching authority. This is not autonomous theology. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

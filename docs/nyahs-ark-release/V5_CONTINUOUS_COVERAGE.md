@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Magisterial document read | Magisterial document read | LOCAL_TESTED |
 | Ethics project read | Ethics project read | LOCAL_TESTED |
 | Authority source read | Authority source read | LOCAL_TESTED |
 | Fact claim read | Fact claim read | LOCAL_TESTED |

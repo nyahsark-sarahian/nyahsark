@@ -103,6 +103,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('path-command-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const pathRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vocation-resources/paths/command?request_id=${encodeURIComponent(pathRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('path-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Path command read. The dated label stays hidden. This approved path is not a catalog approval.'
+        : (payload?.error || 'The path command could not be opened.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('path-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

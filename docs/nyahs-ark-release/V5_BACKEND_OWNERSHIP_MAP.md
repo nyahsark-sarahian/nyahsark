@@ -504,6 +504,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Evangelization publish command read | Evangelization publish command read | FamilyTies HTTP 1/1 |
 | Evangelization contact command read | Evangelization contact command read | FamilyTies HTTP 1/1 |
 | Evangelization referral command read | Evangelization referral command read | FamilyTies HTTP 1/1 |
+| Vocation path command read | Vocation path command read | FamilyTies HTTP 1/1 |
 | artisan rights clear | Artisan artifact rights clear | FamilyTies HTTP 1/1 |
 | educational guide | Catholic educational article guide | MyWorks HTTP 1/1 |
 

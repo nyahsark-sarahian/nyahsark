@@ -41,6 +41,13 @@
       <label>Accessibility <input name="accessibility_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Publish path</button>
     </form>
+    <form id="path-command-read-form" class="panel">
+      <label>Path request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read path command</button>
+      <p class="form-note">The dated label stays hidden. This approved path is not a catalog approval.</p>
+    </form>
     <section id="path-list" class="panel" data-state="empty">
       <h2>Paths</h2>
       <p id="path-list-copy" data-surface-copy>No approved vocation paths are listed. Suitability is never recommended.</p>

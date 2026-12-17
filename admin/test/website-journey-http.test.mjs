@@ -46063,6 +46063,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       human_reviewed: true
     }
   })).response.status, 403);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-pth-000000003').first()).n, 0);
   assert.equal((await call(env, '/api/app/vocation-resources/paths', {
     method: 'POST',
     token: ownerToken,
@@ -46078,6 +46081,9 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       suitability_recommendation: true
     }
   })).response.status, 400);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-pth-000000002').first()).n, 0);
   const vocationPathHttp = await call(env, '/api/app/vocation-resources/paths', {
     method: 'POST',
     token: ownerToken,
@@ -46110,12 +46116,146 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   });
   assert.equal(vocationPathReplay.response.status, 200);
   assert.equal(vocationPathReplay.payload.idempotent, true);
+  assert.equal((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-pth-000000001').first()).n, 1);
   assert.equal((await call(
     env,
     `/api/app/vocation-resources/path?path_id=${vocationPathHttp.payload.path_id}`,
     {token: buyer.token}
   )).payload.dated_label, '2026-02');
   assert.equal('dated_label' in (await call(env, '/api/app/vocation-resources/paths', {token: buyer.token})).payload.items[0], false);
+  const vocationPathStored = await env.DB.prepare(
+    'SELECT action, result_json FROM vocation_commands WHERE request_id=?'
+  ).bind('http-voc-pth-000000001').first();
+  const vocationPathPrior = JSON.parse(vocationPathStored.result_json);
+  assert.equal(vocationPathStored.action, 'PUBLISH_VOCATION_PATH');
+  assert.equal(vocationPathPrior.status, 'APPROVED');
+  assert.equal(vocationPathPrior.human_reviewed, true);
+  assert.equal(vocationPathPrior.suitability_recommendation, false);
+  assert.equal(vocationPathPrior.faith_scope, 'CATHOLIC');
+  assert.equal(vocationPathPrior.public_slug, 'diocesan-priesthood-http');
+  assert.equal(vocationPathPrior.title, 'Diocesan priesthood overview');
+  assert.equal(vocationPathPrior.source_label, 'Diocese vocation office');
+  assert.equal(vocationPathPrior.language_label, 'English');
+  assert.equal(vocationPathPrior.dated_label, '2026-02');
+  assert.equal(vocationPathPrior.accessibility_label, 'Screen-reader friendly');
+  assert.equal(vocationPathPrior.path_id, vocationPathHttp.payload.path_id);
+  assert.equal(typeof vocationPathPrior.content_hash, 'string');
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: contributor.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-missing-0000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000002', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000003', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-eva-res-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-eva-ref-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/resources/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/referrals/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/contacts/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/publish/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/packets/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/questions/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/formation-journal/entries/command?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/path?request_id=http-voc-pth-000000001', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001&faith_inferred=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001&live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001&emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001&payment_executed=true', {token: ownerToken})).response.status, 400);
+  const readVocationPathCommand = await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: ownerToken});
+  assert.equal(readVocationPathCommand.response.status, 200);
+  assert.equal(readVocationPathCommand.payload.found, true);
+  assert.equal(readVocationPathCommand.payload.action, 'PUBLISH_VOCATION_PATH');
+  assert.equal(readVocationPathCommand.payload.status, 'APPROVED');
+  assert.equal(readVocationPathCommand.payload.human_reviewed, true);
+  assert.equal(readVocationPathCommand.payload.suitability_recommendation, false);
+  assert.equal(readVocationPathCommand.payload.promise_made, false);
+  assert.equal(readVocationPathCommand.payload.public_slug, 'diocesan-priesthood-http');
+  assert.equal(readVocationPathCommand.payload.title, 'Diocesan priesthood overview');
+  assert.equal(readVocationPathCommand.payload.source_label, 'Diocese vocation office');
+  assert.equal(readVocationPathCommand.payload.language_label, 'English');
+  assert.equal(readVocationPathCommand.payload.emergency_dispatch, false);
+  assert.equal(readVocationPathCommand.payload.ranking_inferred, false);
+  assert.equal(readVocationPathCommand.payload.giving_or_purchase_involved, false);
+  assert.equal(readVocationPathCommand.payload.faith_scope, 'CATHOLIC');
+  assert.equal(readVocationPathCommand.payload.catalog_published, false);
+  assert.equal(readVocationPathCommand.payload.mark_paid, false);
+  assert.equal(readVocationPathCommand.payload.payments_enabled, false);
+  assert.equal(readVocationPathCommand.payload.kyc_live, false);
+  assert.equal(readVocationPathCommand.payload.identity_verified, false);
+  assert.equal(readVocationPathCommand.payload.legal_advice, false);
+  assert.equal(readVocationPathCommand.payload.live_email, false);
+  assert.equal(readVocationPathCommand.payload.dated_label, undefined);
+  assert.equal(readVocationPathCommand.payload.accessibility_label, undefined);
+  assert.equal(readVocationPathCommand.payload.path_id, undefined);
+  assert.equal(readVocationPathCommand.payload.content_hash, undefined);
+  assert.equal(readVocationPathCommand.payload.legal_copy, undefined);
+  assert.equal(readVocationPathCommand.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hiddenVocationPath = JSON.stringify(readVocationPathCommand.payload);
+  assert.equal(hiddenVocationPath.includes(vocationPathPrior.path_id), false);
+  assert.equal(hiddenVocationPath.includes(vocationPathPrior.content_hash), false);
+  assert.equal(hiddenVocationPath.includes('2026-02'), false);
+  assert.equal(hiddenVocationPath.includes('Screen-reader'), false);
+  assert.equal(hiddenVocationPath.includes('CATALOG_APPROVED'), false);
+  assert.equal(hiddenVocationPath.includes('PUBLISH_RESOURCE'), false);
+  assert.equal(hiddenVocationPath.includes('A seeker guide'), false);
+  assert.equal(hiddenVocationPath.includes('2024 edition'), false);
+  assert.equal(hiddenVocationPath.includes('SUBMIT_ASSISTANCE_REFERRAL'), false);
+  assert.equal(hiddenVocationPath.includes('REGISTER_PASTORAL_CONTACT'), false);
+  assert.equal(hiddenVocationPath.includes('PUBLISH_RESEARCH_PACKET'), false);
+  assert.equal(hiddenVocationPath.includes('CREATE_RESEARCH_PACKET'), false);
+  assert.equal(hiddenVocationPath.includes('OPEN_RESEARCH_QUESTION'), false);
+  assert.equal(hiddenVocationPath.includes('suffering'), false);
+  assert.equal(hiddenVocationPath.includes('QUEUED'), false);
+  assert.equal(hiddenVocationPath.includes('ACTIVE'), false);
+  assert.equal(hiddenVocationPath.includes('constitute'), false);
+  assert.equal(readVocationPathCommand.payload.status === 'CATALOG_APPROVED', false);
+  assert.equal(readVocationPathCommand.payload.human_reviewed === false, false);
+  assert.equal(readVocationPathCommand.payload.suitability_recommendation === true, false);
+  const vocationPathAfterReplay = await call(env, '/api/app/vocation-resources/paths/command?request_id=http-voc-pth-000000001', {token: ownerToken});
+  assert.equal(JSON.stringify(vocationPathAfterReplay.payload), JSON.stringify(readVocationPathCommand.payload));
+  const evangelResourceAfterPath = await call(env, '/api/app/evangelization/resources/command?request_id=http-eva-res-000000001', {token: ownerToken});
+  assert.equal(evangelResourceAfterPath.payload.action, 'PUBLISH_RESOURCE');
+  assert.equal(evangelResourceAfterPath.payload.status, 'APPROVED');
+  assert.equal(evangelResourceAfterPath.payload.title, 'A seeker guide');
+  assert.equal(evangelResourceAfterPath.payload.ranking_inferred, false);
+  assert.equal(JSON.stringify(evangelResourceAfterPath.payload).includes('2024 edition'), false);
+  assert.equal(JSON.stringify(evangelResourceAfterPath.payload).includes('CATALOG_APPROVED'), false);
+  const evangelReferralAfterPath = await call(env, '/api/app/evangelization/referrals/command?request_id=http-eva-ref-000000001', {token: ownerToken});
+  assert.equal(evangelReferralAfterPath.payload.action, 'SUBMIT_ASSISTANCE_REFERRAL');
+  assert.equal(evangelReferralAfterPath.payload.status, 'QUEUED');
+  assert.equal(evangelReferralAfterPath.payload.consent_given, true);
+  assert.equal(evangelReferralAfterPath.payload.giving_or_purchase_involved, false);
+  assert.equal(JSON.stringify(evangelReferralAfterPath.payload).includes('Please share'), false);
+  const evangelContactAfterPath = await call(env, '/api/app/evangelization/contacts/command?request_id=http-eva-ctc-000000001', {token: ownerToken});
+  assert.equal(evangelContactAfterPath.payload.action, 'REGISTER_PASTORAL_CONTACT');
+  assert.equal(evangelContactAfterPath.payload.status, 'ACTIVE');
+  assert.equal(evangelContactAfterPath.payload.verified, true);
+  assert.equal(JSON.stringify(evangelContactAfterPath.payload).includes('IN_APP'), false);
+  const evangelPublishAfterPath = await call(env, '/api/app/evangelization/publish/command?request_id=http-eva-pub-000000001', {token: ownerToken});
+  assert.equal(evangelPublishAfterPath.payload.action, 'PUBLISH_RESEARCH_PACKET');
+  assert.equal(evangelPublishAfterPath.payload.status, 'PUBLISHED');
+  assert.equal(evangelPublishAfterPath.payload.human_reviewed, true);
+  assert.equal(evangelPublishAfterPath.payload.fabricated_answer, false);
+  const evangelPacketAfterPath = await call(env, '/api/app/evangelization/packets/command?request_id=http-eva-pkt-000000001', {token: ownerToken});
+  assert.equal(evangelPacketAfterPath.payload.action, 'CREATE_RESEARCH_PACKET');
+  assert.equal(evangelPacketAfterPath.payload.status, 'READY_FOR_REVIEW');
+  assert.equal(evangelPacketAfterPath.payload.human_reviewed, false);
+  const evangelQuestionAfterPath = await call(env, '/api/app/evangelization/questions/command?request_id=http-eva-qst-000000001', {token: ownerToken});
+  assert.equal(evangelQuestionAfterPath.payload.action, 'OPEN_RESEARCH_QUESTION');
+  assert.equal(evangelQuestionAfterPath.payload.status, 'OPEN');
+  assert.equal(JSON.stringify(evangelQuestionAfterPath.payload).includes('suffering'), false);
+  const journalEntryAfterPath = await call(env, '/api/app/formation-journal/entries/command?request_id=http-frm-ent-000000001', {token: ownerToken});
+  assert.equal(journalEntryAfterPath.payload.action, 'CREATE_ENCRYPTED_ENTRY');
+  assert.equal(journalEntryAfterPath.payload.status, 'ACTIVE');
+  assert.equal(journalEntryAfterPath.payload.sealed, false);
+  const journalReadingAfterPath = await call(env, '/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001', {token: ownerToken});
+  assert.equal(journalReadingAfterPath.payload.action, 'ADD_READING_ITEM');
+  assert.equal(journalReadingAfterPath.payload.status, 'QUEUED');
+  assert.equal(journalReadingAfterPath.payload.public_metadata_leaked, false);
   const vocationCommunityHttp = await call(env, '/api/app/vocation-resources/communities', {
     method: 'POST',
     token: ownerToken,

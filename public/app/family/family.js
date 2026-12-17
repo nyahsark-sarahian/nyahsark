@@ -2849,6 +2849,27 @@ ballotForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-ballot-vote-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/ballots/votes/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('ballot-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ballot vote read. The voter, ballot, and proposal stay hidden. Faith was not inferred and no payment ran.'
+        : (payload?.error || 'The stored ballot vote could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-ballot-vote-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -887,6 +887,14 @@
       <label>Proposal<select name="proposal_id" required></select></label>
       <button class="button" type="submit">Save family ballot</button>
     </form>
+    <form id="family-ballot-vote-recorded-read-form" class="panel">
+      <h2>Read a stored ballot vote</h2>
+      <p>Owner only. Reads the stored for vote. The voter, ballot, and proposal stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored vote</button>
+    </form>
     <form id="family-ballot-vote-command-read-form" class="panel">
       <h2>Read a family ballot vote</h2>
       <p>Owner only. Reads a sandbox ballot vote that was already saved. The vote, ballot, proposal, and voter stay hidden. Faith is not inferred and no payment runs. The vote detail stays in place.</p>

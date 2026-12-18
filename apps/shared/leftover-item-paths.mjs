@@ -40,6 +40,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/appointment-dossiers/documents/command',
   '/api/app/appointment-dossiers/dossier',
   '/api/app/appointment-dossiers/dossiers/command',
+  '/api/app/appointment-dossiers/dossiers/recorded',
   '/api/app/appointment-dossiers/finding',
   '/api/app/appointment-dossiers/findings/command',
   '/api/app/appointment-dossiers/grant',

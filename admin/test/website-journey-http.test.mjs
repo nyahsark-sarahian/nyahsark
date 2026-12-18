@@ -80,6 +80,7 @@ import {requestArtisanScheduleChange} from '../src/artisan-schedule-service.js';
 import {archiveVaultDocument} from '../src/vault-archive-service.js';
 import {transitionPreservationNeed} from '../src/catholic-heritage-preservation-service.js';
 import {verifyTranscriptionSegment} from '../src/ecclesiastical-archive-verification-service.js';
+import {addAppointmentDossierDocument} from '../src/ecclesiastical-appointment-dossiers-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -61161,4 +61162,72 @@ test('recorded archive verification review is listed after the review', async ()
   assert.equal((await call(env, '/api/app/archive-verification/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/archive-verification/reviews/open?status=RECORDED&status=RECORDED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/archive-verification/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('received dossier document is listed after the registration', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'dd-buyer', role: 'BUYER', prefix: 'dd-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const documentTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM appt_dossier_documents'
+  ).first())?.n || 0);
+  assert.equal(await documentTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO appt_dossiers(
+      id,opaque_reference,purpose_summary,process_type_label,classification_label,competent_authority_label,status,suitability_scored,faith_scope,content_hash
+    ) VALUES('dos-dos-doc1','bench-dossier-1','Local bench purpose','Chapel bench process','Local class','Chapel bench authority','DRAFT',0,'CATHOLIC',?)`
+  ).bind(hash).run();
+  const empty = await call(env, '/api/app/appointment-dossiers/documents/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open', {token: buyer.token})).response.status, 403);
+  const created = await addAppointmentDossierDocument(env.DB, {
+    requestId: 'dos-open-http1',
+    dossierId: 'dos-dos-doc1',
+    documentClass: 'Letter',
+    provenanceSummary: 'Local bench provenance',
+    objectKey: 'local-bench-key'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'RECEIVED');
+  assert.equal(await documentTotal(), 1);
+  const dossier = await env.DB.prepare(
+    'SELECT status, suitability_scored FROM appt_dossiers WHERE id=?'
+  ).bind('dos-dos-doc1').first();
+  assert.equal(dossier.status, 'INTAKE');
+  assert.equal(Number(dossier.suitability_scored), 0);
+  const open = await call(env, '/api/app/appointment-dossiers/documents/open?status=RECEIVED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECEIVED');
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.document_id), false);
+  assert.equal(hidden.includes('dos-dos-doc1'), false);
+  assert.equal(hidden.includes('Local bench provenance'), false);
+  assert.equal(hidden.includes('Local bench purpose'), false);
+  assert.equal(hidden.includes('local-bench-key'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT provenance_summary, object_key, status FROM appt_dossier_documents WHERE id=?'
+  ).bind(created.document_id).first();
+  assert.equal(stored.provenance_summary, 'Local bench provenance');
+  assert.equal(stored.object_key, 'local-bench-key');
+  assert.equal(stored.status, 'RECEIVED');
+  const requested = await call(env, '/api/app/appointment-dossiers/documents/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(requested.response.status, 200);
+  assert.equal(requested.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?object_key=local-bench-key', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?status=RECEIVED&status=REQUESTED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

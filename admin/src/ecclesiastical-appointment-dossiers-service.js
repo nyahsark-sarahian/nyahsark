@@ -176,6 +176,28 @@ export async function addAppointmentDossierDocument(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listAppointmentDossierDocuments(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Appointment dossier documents are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,dossier_id,document_class,provenance_summary,status
+     FROM appt_dossier_documents
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      document_id: row.id,
+      dossier_id: row.dossier_id,
+      document_class: row.document_class,
+      provenance_summary: row.provenance_summary,
+      status: row.status
+    }))
+  };
+}
+
 export async function grantAppointmentDossierAccess(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Appointment dossier grants are temporarily unavailable');

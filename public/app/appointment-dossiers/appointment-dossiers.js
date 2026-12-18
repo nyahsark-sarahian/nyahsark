@@ -199,6 +199,27 @@ document.getElementById('dossier-form')?.addEventListener('submit', async (event
   }, 'dossier-result', 'Opening dossier…', 'The dossier could not be opened.', showDossier, 'dossier_id');
 });
 
+document.getElementById('dossier-document-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('dossier-document-open-status');
+  button.disabled = true;
+  try {
+    const documentStatus = form.elements.status.value;
+    const query = documentStatus ? `?status=${encodeURIComponent(documentStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/documents/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored dossier documents listed. The provenance stays hidden.'
+        : (payload?.error || 'Stored dossier documents could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('document-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

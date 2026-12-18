@@ -1716,6 +1716,7 @@ function publicRoute(pathname, method) {
       '/api/app/appointment-dossiers/dossiers/recorded': ['GET'],
       '/api/app/appointment-dossiers/dossier': ['GET'],
       '/api/app/appointment-dossiers/documents': ['GET', 'POST'],
+      '/api/app/appointment-dossiers/documents/open': ['GET'],
       '/api/app/appointment-dossiers/documents/command': ['GET'],
       '/api/app/appointment-dossiers/document': ['GET'],
       '/api/app/appointment-dossiers/grants/open': ['GET'],
@@ -5588,6 +5589,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/appointment-dossiers/documents/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['REQUESTED', 'RECEIVED', 'INVALID', 'EXPIRED', 'SUPERSEDED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/appointment-dossiers/documents/command') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

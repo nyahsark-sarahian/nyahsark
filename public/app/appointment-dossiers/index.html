@@ -110,6 +110,22 @@
       </label>
       <button class="button" type="submit">Record document</button>
     </form>
+    <form id="dossier-document-open-read-form" class="panel">
+      <h2>List visible dossier documents</h2>
+      <p>Owner only. Lists stored received dossier documents. The provenance stays hidden. The document stays received. The dossier stays in intake. No file is uploaded. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="REQUESTED">Requested</option>
+          <option value="RECEIVED">Received</option>
+          <option value="INVALID">Invalid</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="SUPERSEDED">Superseded</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List received documents</button>
+      <p id="dossier-document-open-status" role="status"></p>
+    </form>
     <form id="document-command-read-form" class="panel">
       <label>Document request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

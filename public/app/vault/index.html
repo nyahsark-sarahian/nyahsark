@@ -106,6 +106,20 @@
       <h2>Approval runs</h2>
       <p id="approval-list-copy" data-surface-copy>No vault approval runs are listed. No file is uploaded. Live storage is off.</p>
     </section>
+    <form id="vault-approval-open-read-form" class="panel">
+      <h2>List visible approval runs</h2>
+      <p>Owner only. Lists stored open vault approval runs. The document title stays hidden. The run stays open. The version stays submitted. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OPEN">Open</option>
+          <option value="DECIDED">Decided</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List open approval runs</button>
+      <p id="vault-approval-open-status" role="status"></p>
+    </form>
     <form id="approval-command-read-form" class="panel">
       <h2>Read an approval command</h2>
       <p>Owner only. Reads a sandbox approval command that was already recorded. A decision stays off this read. The approval list stays a list. The run, project, document, version, and reviewer stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

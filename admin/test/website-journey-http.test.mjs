@@ -84,6 +84,7 @@ import {addAppointmentDossierDocument} from '../src/ecclesiastical-appointment-d
 import {acceptFamilyInvitation} from '../src/family-invitation-service.js';
 import {openFacilitiesWorkOrder} from '../src/church-facilities-management-service.js';
 import {transitionFacilitiesWorkOrder} from '../src/church-facilities-management-service.js';
+import {openVaultApprovalRun} from '../src/vault-approval-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -61475,4 +61476,85 @@ test('facilities work order transition is listed while the order is in progress'
   assert.equal((await call(env, '/api/app/facilities-management/transitions/open?status=IN_PROGRESS&status=CLOSED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/facilities-management/transitions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/facilities-management/transitions/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
+test('opened vault approval run is listed while the version stays submitted', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'va-buyer', role: 'BUYER', prefix: 'va-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const runTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vault_approval_runs'
+  ).first())?.n || 0);
+  assert.equal(await runTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO vault_projects(id,public_slug,display_name,status,content_hash)
+     VALUES('vault-prj-apr1','chapel-bench-apr','Chapel bench vault','ACTIVE',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_memberships(id,project_id,account_subject,role,status,content_hash)
+     VALUES('vault-mem-apr1','vault-prj-apr1',?,'OWNER','ACTIVE',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_documents(id,project_id,title,status,current_version,content_hash)
+     VALUES('vault-doc-apr1','vault-prj-apr1','Chapel bench document','ACTIVE',1,?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_document_versions(
+      id,document_id,project_id,version_number,object_key,mime_type,byte_size,uploaded_by_subject,approval_state,content_hash
+    ) VALUES('vault-ver-apr1','vault-doc-apr1','vault-prj-apr1',1,'local-bench-key','text/plain',12,?,'DRAFT',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/vault/approvals/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/approvals/open', {token: buyer.token})).response.status, 403);
+  const created = await openVaultApprovalRun(env.DB, {
+    requestId: 'vap-open-http1',
+    documentId: 'vault-doc-apr1',
+    assignedReviewerSubject: ownerSubject
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.state, 'OPEN');
+  assert.equal(await runTotal(), 1);
+  const version = await env.DB.prepare(
+    'SELECT approval_state, object_key FROM vault_document_versions WHERE id=?'
+  ).bind('vault-ver-apr1').first();
+  assert.equal(version.approval_state, 'SUBMITTED');
+  assert.equal(version.object_key, 'local-bench-key');
+  const document = await env.DB.prepare(
+    'SELECT status FROM vault_documents WHERE id=?'
+  ).bind('vault-doc-apr1').first();
+  assert.equal(document.status, 'ACTIVE');
+  const open = await call(env, '/api/app/vault/approvals/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO vault_approval_runs(
+      id,project_id,document_id,version_id,version_hash,assigned_reviewer_subject,state,content_hash
+    ) VALUES('vault-apr-oth1','vault-prj-apr1','vault-doc-apr1','vault-ver-apr1',?,'other-vlt-2','OPEN',?)`
+  ).bind(hash, hash).run();
+  const still = await call(env, '/api/app/vault/approvals/open?status=OPEN', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.run_id), false);
+  assert.equal(hidden.includes('vault-prj-apr1'), false);
+  assert.equal(hidden.includes('vault-doc-apr1'), false);
+  assert.equal(hidden.includes('Chapel bench document'), false);
+  assert.equal(hidden.includes('local-bench-key'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('other-vlt-2'), false);
+  const decided = await call(env, '/api/app/vault/approvals/open?status=DECIDED', {token: ownerToken});
+  assert.equal(decided.response.status, 200);
+  assert.equal(decided.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/approvals/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/open?object_key=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/approvals/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/open?status=OPEN&status=DECIDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/approvals/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

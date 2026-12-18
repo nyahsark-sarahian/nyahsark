@@ -2091,6 +2091,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/backup': ['GET'],
       '/api/app/vault/backups/verify': ['GET', 'POST'],
       '/api/app/vault/approvals': ['GET', 'POST'],
+      '/api/app/vault/approvals/open': ['GET'],
       '/api/app/vault/approvals/command': ['GET'],
       '/api/app/vault/approval': ['GET'],
       '/api/app/vault/approvals/decide': ['GET', 'POST'],
@@ -4157,6 +4158,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/approvals/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['OPEN', 'DECIDED', 'CANCELLED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/vault/approvals/command') {
     if (!params.has('request_id')) return null;

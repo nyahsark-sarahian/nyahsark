@@ -676,6 +676,27 @@ document.getElementById('submit-command-read-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('vault-approval-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('vault-approval-open-status');
+  button.disabled = true;
+  try {
+    const runStatus = form.elements.status.value;
+    const query = runStatus ? `?status=${encodeURIComponent(runStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/vault/approvals/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored approval runs listed. The document title stays hidden.'
+        : (payload?.error || 'Stored approval runs could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('approval-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

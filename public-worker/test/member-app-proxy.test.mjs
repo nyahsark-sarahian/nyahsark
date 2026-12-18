@@ -2876,6 +2876,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /approval-result/);
   assert.match(vault, /Open approval run/);
   assert.match(vault, /approval-command-read-form/);
+  assert.match(vault, /id="vault-approval-open-read-form"/);
+  assert.match(vault, /\/api\/app\/vault\/approvals\/open/);
   assert.match(vault, /\/api\/app\/vault\/approvals/);
   assert.match(vault, /\/api\/app\/vault\/approval/);
   assert.match(vault, /verify-form/);
@@ -13370,6 +13372,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(approvals.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals');
   assert.equal(new URL(observed.url).search, '');
+  const vaultApprovalOpen = await proxyPublicRequest(request('/api/app/vault/approvals/open?status=OPEN'), env);
+  assert.equal(vaultApprovalOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/approvals/open?foo=1'), env)).status, 404);
   const vaultApprovalCommand = await proxyPublicRequest(
     request('/api/app/vault/approvals/command?request_id=http-vault-approval-0001'),
     env

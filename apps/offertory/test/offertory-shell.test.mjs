@@ -22763,6 +22763,117 @@ test('Offertory budget read keeps the budget when the budget id is omitted', asy
   assert.equal(reads, 1);
 });
 
+test('Offertory budget record refuses an empty budget id', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        return {
+          budget_id: '',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      },
+      async setBudget() {
+        return {
+          budget_id: '',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {
+          budget_id: 'budget-west',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const saved = shell.saveBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory budget record keeps the budget when the budget id is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      },
+      async setBudget() {
+        return {
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC'
+        };
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          annual_budget_cents: 2500,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const done = await shell.saveBudget();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Budget saved/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory budget read refuses an empty currency code', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

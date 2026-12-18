@@ -17360,6 +17360,21 @@ test('recorded seminary resource is read after the resource POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyResourceOpen = await call(env, '/api/app/seminary-formation/resources/open', {token: login.payload.token});
+  assert.equal(emptyResourceOpen.response.status, 200);
+  assert.equal(emptyResourceOpen.payload.items.length, 0);
+  assert.equal(emptyResourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyResourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyResourceOpen.payload.faith_inferred, false);
+  assert.equal(emptyResourceOpen.payload.live_email_sent, false);
+  assert.equal(emptyResourceOpen.payload.payment_executed, false);
+  assert.equal(emptyResourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/seminary-formation/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -17444,6 +17459,23 @@ test('recorded seminary resource is read after the resource POST', async () => {
   assert.equal(storedResult.status, 'PUBLISHED');
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
   assert.equal(storedResult.public, undefined);
+  const resourceOpen = await call(env, '/api/app/seminary-formation/resources/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(resourceOpen.response.status, 200);
+  assert.equal(resourceOpen.payload.items.length, 1);
+  assert.equal(resourceOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.license_status === 'ACTIVE' && item.access_class === 'AUTHORIZED' && item.confession_content === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(resourceOpen.payload).includes('Sandbox research resource'), false);
+  assert.equal(JSON.stringify(resourceOpen.payload).includes('sandbox-resource'), false);
+  assert.equal(JSON.stringify(resourceOpen.payload).includes('Sandbox citation'), false);
+  assert.equal(JSON.stringify(resourceOpen.payload).includes('sfc-res-'), false);
+  assert.equal((await call(env, '/api/app/seminary-formation/resources/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingResources = await call(env, '/api/app/seminary-formation/resources', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingResources.payload).includes('Sandbox research resource'), true);
+  assert.equal(resourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(resourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(resourceOpen.payload.faith_inferred, false);
+  assert.equal(resourceOpen.payload.live_email_sent, false);
+  assert.equal(resourceOpen.payload.payment_executed, false);
+  assert.equal(resourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded seminary assignment is read after the assignment POST', async () => {

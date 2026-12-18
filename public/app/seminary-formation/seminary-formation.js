@@ -634,6 +634,29 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('seminary-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('seminary-resource-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/seminary-formation/resources/open?status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const licenses = new Set(['ACTIVE', 'EXPIRED', 'RESTRICTED']);
+    const access = new Set(['PUBLIC', 'AUTHORIZED', 'RESTRICTED']);
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PUBLISHED' && licenses.has(item?.license_status) && access.has(item?.access_class) && item?.confession_content === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible resources keep the title hidden.'
+        : (payload?.error || 'Visible resources could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('seminary-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

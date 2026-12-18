@@ -1404,6 +1404,7 @@ function publicRoute(pathname, method) {
       '/api/app/seminary-formation/reviews/command': ['GET'],
       '/api/app/seminary-formation/review': ['GET'],
       '/api/app/seminary-formation/resources': ['GET', 'POST'],
+      '/api/app/seminary-formation/resources/open': ['GET'],
       '/api/app/seminary-formation/resources/command': ['GET'],
       '/api/app/seminary-formation/resources/recorded': ['GET'],
       '/api/app/seminary-formation/resource': ['GET'],
@@ -5395,6 +5396,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/resources/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/seminary-formation/resources/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

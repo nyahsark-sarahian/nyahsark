@@ -36,6 +36,32 @@ async function priorCommand(database, requestCmdId, requestHash) {
   return {...JSON.parse(prior.result_json), idempotent: true};
 }
 
+export async function listOwnerParishAppointments(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish appointments are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT a.id,a.state,a.contact_mode,a.timezone,a.starts_at,a.ends_at
+     FROM parish_appointments a
+     JOIN parish_assistance_requests r ON r.id=a.request_id
+     JOIN parish_request_assignments g ON g.id=a.assignment_id
+     WHERE r.requester_subject=? OR g.responder_subject=?
+     ORDER BY a.created_at DESC,a.id ASC
+     LIMIT 50`
+  ).bind(actor.subject, actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      appointment_id: row.id,
+      status: row.state,
+      contact_mode: row.contact_mode,
+      timezone: row.timezone,
+      starts_at: Number(row.starts_at),
+      ends_at: Number(row.ends_at)
+    }))
+  };
+}
+
 export async function proposeParishAppointment(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Parish appointments are temporarily unavailable');

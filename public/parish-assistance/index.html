@@ -33,6 +33,21 @@
       <li>Catholic faith scope fixed</li>
       <li>Assistance requests with optional authority notes</li>
     </ul>
+    <form id="parish-appointment-open-read-form" class="panel">
+      <h2>List visible parish appointments</h2>
+      <p>Owner only. Lists stored proposed appointments for the account. The time, timezone, and contact mode stay hidden. The appointment stays proposed. Nothing is confirmed.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="PROPOSED">Proposed</option>
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="CANCELLED">Cancelled</option>
+          <option value="COMPLETED">Completed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List parish appointments</button>
+      <p id="parish-appointment-open-status" role="status"></p>
+    </form>
     <form id="taxonomy-version-open-read-form" class="panel">
       <h2>List visible taxonomy versions</h2>
       <p>Owner only. Lists stored published taxonomy versions. The version label and category names stay hidden. Live routing stays off. Payments stay off.</p>

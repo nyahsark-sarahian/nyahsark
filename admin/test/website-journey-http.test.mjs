@@ -107,6 +107,7 @@ import {ingestOffertoryProviderEvent} from '../src/offertory-transaction-integri
 import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
 import {submitPastoralRequest} from '../src/offertory-pastoral-resource-service.js';
 import {createPastoralResource} from '../src/offertory-pastoral-resource-service.js';
+import {proposeParishAppointment} from '../src/parish-assistance-appointment-service.js';
 import {createOffertoryRecurringPlan} from '../src/offertory-recurring-plan-service.js';
 import {createOffertoryPolicyRecord} from '../src/offertory-policy-oversight-service.js';
 import {
@@ -62421,4 +62422,113 @@ test('owner pastoral resource open list strips the draft and stays unpublished',
   assert.equal((await call(env, '/api/app/offertory/pastoral-resources/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/pastoral-resources/open?status=DRAFT&status=PUBLISHED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/pastoral-resources/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('owner parish appointment open list stays on the account and strips the time', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ap-buyer', role: 'BUYER', prefix: 'ap-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_appointments'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/appointments/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open', {token: buyer.token})).response.status, 403);
+  await env.DB.prepare(
+    `INSERT INTO parish_service_categories(id,public_code,display_name,sort_order,status,faith_scope,content_hash)
+     VALUES('pa-cat-open1','chapel-visit','Chapel visit',1,'ACTIVE','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_assistance_requests(
+      id,category_id,requester_subject,for_self,summary,status,faith_scope,content_hash
+    ) VALUES('pa-req-open1','pa-cat-open1',?,1,'Private request note','SUBMITTED','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_verified_responders(
+      id,account_subject,role,organization_label,status,faith_scope,content_hash
+    ) VALUES('pa-rsp-open1',?,'DEACON','Chapel bench','ACTIVE','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_request_assignments(
+      id,request_id,responder_id,responder_subject,responder_role,verification_snapshot_hash,state,reason,faith_scope,content_hash
+    ) VALUES('pa-asg-open1','pa-req-open1','pa-rsp-open1',?,'DEACON',?,'ACCEPTED','Accepted for a visit','CATHOLIC',?)`
+  ).bind(ownerSubject, hash, hash).run();
+  const stillEmpty = await call(env, '/api/app/parish-assistance/appointments/open', {token: ownerToken});
+  assert.equal(stillEmpty.payload.items.length, 0);
+  const created = await proposeParishAppointment(env.DB, {
+    requestId: 'parish-apt-open1',
+    assistanceRequestId: 'pa-req-open1',
+    assignmentId: 'pa-asg-open1',
+    startsAt: 1700000000,
+    endsAt: 1700003600,
+    timezone: 'America/New_York',
+    contactMode: 'IN_PERSON'
+  }, actor);
+  assert.equal(created.state, 'PROPOSED');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/parish-assistance/appointments/open?status=PROPOSED', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'PROPOSED');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('America/New_York'), false);
+  assert.equal(serialized.includes('IN_PERSON'), false);
+  assert.equal(serialized.includes('1700000000'), false);
+  assert.equal(serialized.includes(created.appointment_id), false);
+  const stored = await env.DB.prepare(
+    `SELECT state,contact_mode,timezone,starts_at,ends_at FROM parish_appointments WHERE id=?`
+  ).bind(created.appointment_id).first();
+  assert.equal(stored.state, 'PROPOSED');
+  assert.equal(stored.contact_mode, 'IN_PERSON');
+  assert.equal(stored.timezone, 'America/New_York');
+  assert.equal(Number(stored.starts_at), 1700000000);
+  const requestRow = await env.DB.prepare(
+    `SELECT status FROM parish_assistance_requests WHERE id='pa-req-open1'`
+  ).first();
+  assert.equal(requestRow.status, 'SUBMITTED');
+  const assignmentRow = await env.DB.prepare(
+    `SELECT state FROM parish_request_assignments WHERE id='pa-asg-open1'`
+  ).first();
+  assert.equal(assignmentRow.state, 'ACCEPTED');
+  await env.DB.prepare(
+    `INSERT INTO parish_service_categories(id,public_code,display_name,sort_order,status,faith_scope,content_hash)
+     VALUES('pa-cat-oth01','other-visit','Other visit',2,'ACTIVE','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_assistance_requests(
+      id,category_id,requester_subject,for_self,summary,status,faith_scope,content_hash
+    ) VALUES('pa-req-oth001','pa-cat-oth01','other-apt-1',1,'Other request note','SUBMITTED','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_verified_responders(
+      id,account_subject,role,organization_label,status,faith_scope,content_hash
+    ) VALUES('pa-rsp-oth001','other-apt-1','DEACON','Other bench','ACTIVE','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_request_assignments(
+      id,request_id,responder_id,responder_subject,responder_role,verification_snapshot_hash,state,reason,faith_scope,content_hash
+    ) VALUES('pa-asg-oth001','pa-req-oth001','pa-rsp-oth001','other-apt-1','DEACON',?,'ACCEPTED','Accepted for another','CATHOLIC',?)`
+  ).bind(hash, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO parish_appointments(
+      id,request_id,assignment_id,starts_at,ends_at,timezone,contact_mode,state,version,faith_scope,content_hash
+    ) VALUES('pa-apt-oth001','pa-req-oth001','pa-asg-oth001',1700007200,1700010800,'America/Chicago','PHONE','PROPOSED',1,'CATHOLIC',?)`
+  ).bind(hash).run();
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/parish-assistance/appointments/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('America/Chicago'), false);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?status=CONFIRMED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?status=PROPOSED&status=CONFIRMED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });

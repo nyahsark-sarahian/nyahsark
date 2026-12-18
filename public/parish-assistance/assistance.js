@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('parish-appointment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('parish-appointment-open-status');
+  button.disabled = true;
+  try {
+    const appointmentStatus = form.elements.status.value;
+    const query = appointmentStatus ? `?status=${encodeURIComponent(appointmentStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/appointments/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored parish appointments listed. The time and contact mode stay hidden.'
+        : (payload?.error || 'Stored parish appointments could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('taxonomy-version-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

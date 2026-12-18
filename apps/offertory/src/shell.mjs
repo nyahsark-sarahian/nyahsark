@@ -642,6 +642,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.policyVersion && listedPlan?.policy_version && listedPlan.policy_version !== expected.policyVersion) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.policyVersion != null && listedPlan?.policy_version != null && listedPlan.policy_version !== expected.policyVersion) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (expected.dstObserved != null && listedPlan?.dst_observed != null && listedPlan.dst_observed !== expected.dstObserved) {
       throw new Error('Offertory app refused a charged or emailed response');
     }

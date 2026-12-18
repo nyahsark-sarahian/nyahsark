@@ -987,6 +987,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/support-grants/revoke/command': ['GET'],
       '/api/app/artisan/support-grant': ['GET'],
       '/api/app/artisan/support-messages': ['GET', 'POST'],
+      '/api/app/artisan/support-messages/open': ['GET'],
       '/api/app/artisan/support-messages/recorded': ['GET'],
       '/api/app/artisan/support-message': ['GET'],
       '/api/app/artisan/agreements': ['GET', 'POST'],
@@ -9653,6 +9654,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!grantId || params.getAll('grant_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(grantId)) return null;
     return `?grant_id=${encodeURIComponent(grantId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/support-messages/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['QUEUED', 'SENT_QUEUED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/support-messages/recorded') {
     if (method !== 'GET') return null;

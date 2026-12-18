@@ -41565,6 +41565,23 @@ test('recorded artisan support message is read after the message POST', async ()
     }
   });
   assert.equal(grant.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?status=QUEUED&status=SENT_QUEUED', {token: login.payload.token})).response.status, 404);
+  const emptyMessageOpen = await call(env, '/api/app/artisan/support-messages/open', {token: login.payload.token});
+  assert.equal(emptyMessageOpen.response.status, 200);
+  assert.equal(emptyMessageOpen.payload.items.length, 0);
+  assert.equal(await messageTotal(), 0);
+  assert.equal(emptyMessageOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyMessageOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyMessageOpen.payload.faith_inferred, false);
+  assert.equal(emptyMessageOpen.payload.live_email_sent, false);
+  assert.equal(emptyMessageOpen.payload.payment_executed, false);
+  assert.equal(emptyMessageOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/support-messages', {
     method: 'POST',
     token: login.payload.token,
@@ -41614,6 +41631,7 @@ test('recorded artisan support message is read after the message POST', async ()
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await messageTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/support-messages/recorded?request_id=smsg-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -41667,6 +41685,41 @@ test('recorded artisan support message is read after the message POST', async ()
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.grant_id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.participant_id), false);
+  const messageOpen = await call(env, '/api/app/artisan/support-messages/open?status=QUEUED', {token: login.payload.token});
+  assert.equal(messageOpen.response.status, 200);
+  assert.equal(messageOpen.payload.items.length, 1);
+  assert.equal(messageOpen.payload.items[0].notification_status, 'QUEUED');
+  assert.equal(messageOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(messageOpen.payload.items[0].public, false);
+  assert.equal(messageOpen.payload.items[0].file_uploaded, false);
+  assert.equal(messageOpen.payload.items[0].faith_inferred, false);
+  assert.equal(messageOpen.payload.items[0].teaching_authority, false);
+  assert.equal(messageOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(messageOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(messageOpen.payload.items[0].kyc_live, false);
+  assert.equal(messageOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(messageOpen.payload.items[0].live_email, false);
+  assert.equal(messageOpen.payload.items[0].live_payment, false);
+  const messageOpenText = JSON.stringify(messageOpen.payload);
+  assert.equal(messageOpenText.includes('Sandbox message'), false);
+  assert.equal(messageOpenText.includes('support-subject-01'), false);
+  assert.equal(messageOpenText.includes('Sandbox artisan'), false);
+  assert.equal(messageOpenText.includes('artisan-smsg-'), false);
+  assert.equal(messageOpenText.includes('artisan-sgr-'), false);
+  assert.equal(messageOpenText.includes('artisan-person-'), false);
+  assert.equal(messageOpenText.includes(stored.id), false);
+  assert.equal(messageOpenText.includes(stored.grant_id), false);
+  assert.equal(messageOpenText.includes(stored.participant_id), false);
+  assert.equal((await call(env, '/api/app/artisan/support-messages/open?status=SENT_QUEUED', {token: login.payload.token})).payload.items.length, 0);
+  const existingMessages = await call(env, '/api/app/artisan/support-messages', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingMessages.payload).includes('Sandbox message'), true);
+  assert.equal(JSON.stringify(existingMessages.payload).includes(stored.id), true);
+  assert.equal(messageOpen.payload.identity_verification.enabled, false);
+  assert.equal(messageOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(messageOpen.payload.faith_inferred, false);
+  assert.equal(messageOpen.payload.live_email_sent, false);
+  assert.equal(messageOpen.payload.payment_executed, false);
+  assert.equal(messageOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan support grant is read after the grant POST', async () => {

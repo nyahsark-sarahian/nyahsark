@@ -1431,6 +1431,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-list/);
   assert.match(artisan, /support-message-recorded-read-form/);
   assert.match(artisan, /support-message-command-read-form/);
+  assert.match(artisan, /support-message-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
   assert.match(artisan, /agreement-recorded-read-form/);
   assert.match(artisan, /agreement-command-read-form/);
@@ -4895,6 +4896,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const messageOpen = await proxyPublicRequest(request('/api/app/artisan/support-messages/open?status=QUEUED'), env);
+  assert.equal(messageOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/support-messages/open');
+  assert.equal(new URL(observed.url).search, '?status=QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/support-messages/open?status=QUEUED&foo=1'), env)).status, 404);
   const messagesList = await proxyPublicRequest(request('/api/app/artisan/support-messages'), env);
   assert.equal(messagesList.status, 200);
   const artisanSupportMessageRecord = await proxyPublicRequest(

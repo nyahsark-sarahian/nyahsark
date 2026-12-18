@@ -7890,6 +7890,69 @@ for (const [key, label] of charityComparisonFlags) {
   });
 }
 
+function ethicsDocumentRow(overrides = {}, omit = []) {
+  const row = {
+    document_id: 'ethics-aaaaaaaa',
+    document_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function ethicsDocumentPayload(overrides = {}, omit = [], item = ethicsDocumentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    document_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function ethicsDocumentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEthicsDocuments() { return payload; }
+    }
+  });
+  return shell.openEthicsDocuments();
+}
+
+const ethicsDocumentFlags = [
+  ['document_published', 'document'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of ethicsDocumentFlags) {
+  test(`Rosary ethics documents refuses an empty ${label} flag`, async () => {
+    const done = await ethicsDocumentCase(ethicsDocumentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ethics documents/i);
+  });
+  test(`Rosary ethics documents keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await ethicsDocumentCase(ethicsDocumentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ethics documents stay on the website Worker/i);
+  });
+  test(`Rosary ethics documents refuses an empty ${label} flag on a document row`, async () => {
+    const done = await ethicsDocumentCase(ethicsDocumentPayload({}, [], ethicsDocumentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ethics documents/i);
+  });
+  test(`Rosary ethics documents keeps the overlay when a document row ${label} flag is omitted`, async () => {
+    const done = await ethicsDocumentCase(ethicsDocumentPayload({}, [], ethicsDocumentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ethics documents stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

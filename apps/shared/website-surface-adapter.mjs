@@ -5457,6 +5457,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.document_published || payload.live_email) {
       throw new Error('Native app refused website ethics documents.');
     }
+    if (payload.document_published === '') {
+      throw new Error('Native app refused website ethics documents.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website ethics documents.');
+    }
+    const ethicsDocumentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ethicsDocumentItems.some((item) => item?.document_published || item?.live_email)) {
+      throw new Error('Native app refused website ethics documents.');
+    }
+    if (ethicsDocumentItems.some((item) => item?.document_published === '')) {
+      throw new Error('Native app refused website ethics documents.');
+    }
+    if (ethicsDocumentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website ethics documents.');
+    }
     return {route: 'website-ethics-documents', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-fact-sources') {

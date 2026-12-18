@@ -1323,6 +1323,7 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedPost = await client.getPost(value);
         if (selectedPost.live_email) throw new Error('Offertory app refused a charged or emailed response');
+        if (selectedPost.live_email === '') throw new Error('Offertory app refused a charged or emailed response');
         route = 'post';
         phase = selectedPost?.post_id ? 'success' : 'empty';
         status = !selectedPost?.post_id
@@ -1533,8 +1534,32 @@ export function createOffertoryShell({client, session} = {}) {
           if (payload?.live_email || payload?.charged || payload?.payment_attempted || payload?.email_sent) {
             throw new Error('Offertory app refused a charged or emailed response');
           }
+          if (payload?.live_email === '') {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (payload?.charged === '') {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (payload?.payment_attempted === '') {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (payload?.email_sent === '') {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
           posts = Array.isArray(payload.items) ? payload.items : [];
           if (posts.some((item) => item?.live_email || item?.charged || item?.payment_attempted || item?.email_sent)) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (posts.some((item) => item?.live_email === '')) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (posts.some((item) => item?.charged === '')) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (posts.some((item) => item?.payment_attempted === '')) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
+          if (posts.some((item) => item?.email_sent === '')) {
             throw new Error('Offertory app refused a charged or emailed response');
           }
           if (posts.some((item) => item?.post_id === value && item.canceled === false)) {

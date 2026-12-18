@@ -106093,3 +106093,187 @@ test('Offertory service keeps the time when confirmation stays false', async () 
   assert.equal(done.route, 'service');
   assert.match(done.status, /Not parish-confirmed/i);
 });
+
+function openPostRow(email) {
+  const row = {post_id: 'post-aaaaaaaa', live_email: false, canceled: false};
+  if (email === undefined) delete row.live_email;
+  else row.live_email = email;
+  return row;
+}
+
+async function openPostCase(email) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getPost() { return openPostRow(email); }
+    }
+  });
+  return shell.openPost('post-aaaaaaaa');
+}
+
+test('Offertory open post refuses an empty email flag', async () => {
+  const done = await openPostCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'post');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory open post keeps the announcement when the email flag is omitted', async () => {
+  const done = await openPostCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'post');
+  assert.match(done.status, /Published announcement/i);
+});
+
+test('Offertory open post keeps the announcement when email stays false', async () => {
+  const done = await openPostCase(false);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'post');
+  assert.match(done.status, /No live email/i);
+});
+
+function cancelReloadPayload(flag, value, item) {
+  const payload = {
+    items: item ? [item] : [],
+    live_email: false,
+    charged: false,
+    payment_attempted: false,
+    email_sent: false
+  };
+  if (flag) {
+    if (value === undefined) delete payload[flag];
+    else payload[flag] = value;
+  }
+  return payload;
+}
+
+async function cancelReloadCase(flag, value, item) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPosts() { return cancelReloadPayload(flag, value, item); }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  return shell.cancelCalendarEvent('post-aaaaaaaa');
+}
+
+test('Offertory cancel reload refuses an empty email flag', async () => {
+  const done = await cancelReloadCase('live_email', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when the email flag is omitted', async () => {
+  const done = await cancelReloadCase('live_email', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty charge flag', async () => {
+  const done = await cancelReloadCase('charged', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when the charge flag is omitted', async () => {
+  const done = await cancelReloadCase('charged', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty payment flag', async () => {
+  const done = await cancelReloadCase('payment_attempted', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when the payment flag is omitted', async () => {
+  const done = await cancelReloadCase('payment_attempted', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty sent flag', async () => {
+  const done = await cancelReloadCase('email_sent', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when the sent flag is omitted', async () => {
+  const done = await cancelReloadCase('email_sent', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty email flag on a post', async () => {
+  const done = await cancelReloadCase(null, null, {live_email: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when a post email flag is omitted', async () => {
+  const done = await cancelReloadCase(null, null, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty charge flag on a post', async () => {
+  const done = await cancelReloadCase(null, null, {charged: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when a post charge flag is omitted', async () => {
+  const done = await cancelReloadCase(null, null, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty payment flag on a post', async () => {
+  const done = await cancelReloadCase(null, null, {payment_attempted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when a post payment flag is omitted', async () => {
+  const done = await cancelReloadCase(null, null, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload refuses an empty sent flag on a post', async () => {
+  const done = await cancelReloadCase(null, null, {email_sent: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when a post sent flag is omitted', async () => {
+  const done = await cancelReloadCase(null, null, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel reload keeps the event when the closed post flags are false', async () => {
+  const done = await cancelReloadCase(null, null, {
+    live_email: false,
+    charged: false,
+    payment_attempted: false,
+    email_sent: false
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});

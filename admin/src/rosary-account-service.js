@@ -111,3 +111,31 @@ export async function getRosaryAccount(database, accountSubject) {
     updated_at: Number(row.updated_at)
   };
 }
+
+export async function listRosaryAccounts(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary accounts are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const accountSubject = subject(actor.subject);
+  const rows = await database.prepare(
+    `SELECT id,account_subject,display_name,preferred_language,status
+     FROM rosary_accounts
+     WHERE account_subject=? AND faith_scope='CATHOLIC'
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(accountSubject).all();
+  return {
+    storefront_inferred: false,
+    reminder_delivery: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      account_id: row.id,
+      account_subject: row.account_subject,
+      display_name: row.display_name,
+      preferred_language: row.preferred_language,
+      status: row.status,
+      storefront_inferred: false,
+      reminder_delivery: false
+    }))
+  };
+}

@@ -717,6 +717,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/privacy-preferences/revoke/command': ['GET'],
       '/api/app/rosary/account': ['GET'],
       '/api/app/rosary/accounts': ['POST'],
+      '/api/app/rosary/accounts/open': ['GET'],
       '/api/app/rosary/accounts/recorded': ['GET'],
       '/api/app/rosary/accounts/command': ['GET'],
       '/api/app/rosary/organizations/grants': ['POST'],
@@ -3283,6 +3284,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     || url.pathname === '/api/app/rosary/account'
     || url.pathname === '/api/app/rosary/prayer-sessions') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/rosary/accounts/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'SUSPENDED', 'CLOSED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/rosary/accounts') {
     if (method !== 'POST' || [...params].length !== 0) return null;

@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('rosary-account-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const accountStatus = document.getElementById('rosary-account-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/accounts/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (accountStatus) {
+      accountStatus.textContent = response.ok
+        ? 'Stored Rosary accounts listed. The name and the person stay hidden. Reminder delivery stays off.'
+        : (payload?.error || 'Stored Rosary accounts could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-account-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -32,6 +32,20 @@
       <li>Channels: email or push when configured</li>
       <li>Quiet hours optional</li>
     </ul>
+    <form id="rosary-account-open-read-form" class="panel">
+      <h2>List visible Rosary accounts</h2>
+      <p>Owner only. Lists this account's stored Rosary account. The name and the person stay hidden. Reminder delivery stays off. Storefront choice stays explicit. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List Rosary accounts</button>
+      <p id="rosary-account-open-status" role="status"></p>
+    </form>
     <form id="rosary-account-recorded-read-form" class="panel">
       <h2>Read a recorded Rosary account</h2>
       <p>Owner only. Reads a recorded sandbox account. The name and the person stay hidden. Reminder delivery stays off. Payments stay off.</p>

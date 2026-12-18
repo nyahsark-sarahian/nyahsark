@@ -87,6 +87,7 @@ import {openFacilitiesWorkOrder} from '../src/church-facilities-management-servi
 import {transitionFacilitiesWorkOrder} from '../src/church-facilities-management-service.js';
 import {openVaultApprovalRun} from '../src/vault-approval-service.js';
 import {joinRosaryCoordinatedSession} from '../src/rosary-coordinated-session-service.js';
+import {createRosaryCoordinatedSession} from '../src/rosary-coordinated-session-service.js';
 import {recordAccommodationPlan} from '../src/disability-accommodation-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
@@ -61873,4 +61874,60 @@ test('active vault membership is listed while the project stays active', async (
   assert.equal((await call(env, '/api/app/vault/memberships/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/memberships/open?status=ACTIVE&status=REVOKED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/memberships/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('live coordinated session is listed while individuals stay unenumerated', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'rs-buyer', role: 'BUYER', prefix: 'rs-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const sessionTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM rosary_coordinated_sessions'
+  ).first())?.n || 0);
+  assert.equal(await sessionTotal(), 0);
+  const empty = await call(env, '/api/app/rosary/coordinated-sessions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/open', {token: buyer.token})).response.status, 403);
+  const created = await createRosaryCoordinatedSession(env.DB, {
+    requestId: 'rosary-ses-open1',
+    publicSlug: 'chapel-live-rosary',
+    title: 'Chapel live mysteries',
+    mysterySet: 'JOYFUL',
+    startsAt: 1700200000
+  }, actor);
+  assert.equal(created.status, 'LIVE');
+  assert.equal(created.participant_count, 0);
+  assert.equal(created.individual_enumeration, false);
+  assert.equal(await sessionTotal(), 1);
+  const stored = await env.DB.prepare(
+    'SELECT status, participant_count, individual_enumeration, title FROM rosary_coordinated_sessions WHERE id=?'
+  ).bind(created.session_id).first();
+  assert.equal(stored.status, 'LIVE');
+  assert.equal(Number(stored.participant_count), 0);
+  assert.equal(Number(stored.individual_enumeration), 0);
+  assert.equal(stored.title, 'Chapel live mysteries');
+  const open = await call(env, '/api/app/rosary/coordinated-sessions/open?status=LIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'LIVE');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.session_id), false);
+  assert.equal(hidden.includes('chapel-live-rosary'), false);
+  assert.equal(hidden.includes('Chapel live mysteries'), false);
+  assert.equal(hidden.includes('JOYFUL'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const closed = await call(env, '/api/app/rosary/coordinated-sessions/open?status=CLOSED', {token: ownerToken});
+  assert.equal(closed.response.status, 200);
+  assert.equal(closed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/open?status=LIVE&status=CLOSED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Coordinated session open list | Coordinated session open list | LOCAL_TESTED |
 | Vault membership open list | Vault membership open list | LOCAL_TESTED |
 | Volunteer signup open list | Volunteer signup open list | LOCAL_TESTED |
 | Accommodation plan open list | Accommodation plan open list | LOCAL_TESTED |

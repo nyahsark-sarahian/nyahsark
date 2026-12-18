@@ -21,6 +21,27 @@ document.getElementById('rosary-live-open-read-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('rosary-session-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('rosary-session-open-status');
+  button.disabled = true;
+  try {
+    const sessionStatus = form.elements.status.value;
+    const query = sessionStatus ? `?status=${encodeURIComponent(sessionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/coordinated-sessions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored coordinated sessions listed. The session title stays hidden.'
+        : (payload?.error || 'Stored coordinated sessions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-participation-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

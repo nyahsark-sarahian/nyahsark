@@ -167,6 +167,31 @@ export async function joinRosaryCoordinatedSession(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerRosaryCoordinatedSessions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary coordinated sessions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,mystery_set,status,starts_at,participant_count,individual_enumeration
+     FROM rosary_coordinated_sessions
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      session_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      mystery_set: row.mystery_set,
+      status: row.status,
+      starts_at: Number(row.starts_at),
+      participant_count: Number(row.participant_count),
+      individual_enumeration: Number(row.individual_enumeration)
+    }))
+  };
+}
+
 export async function listOwnerRosaryParticipations(database, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Rosary coordinated sessions are temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) {

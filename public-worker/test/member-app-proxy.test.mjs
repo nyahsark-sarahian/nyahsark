@@ -1449,6 +1449,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /template-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/templates/);
   assert.match(artisan, /material-list/);
+  assert.match(artisan, /material-open-read-form/);
   assert.match(artisan, /material-recorded-read-form/);
   assert.match(artisan, /material-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/materials/);
@@ -5045,6 +5046,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(templatesPost.status, 200);
+  const materialOpen = await proxyPublicRequest(request('/api/app/artisan/materials/open?status=RESERVED'), env);
+  assert.equal(materialOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/materials/open');
+  assert.equal(new URL(observed.url).search, '?status=RESERVED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/materials/open?status=RESERVED&foo=1'), env)).status, 404);
   const materialsList = await proxyPublicRequest(request('/api/app/artisan/materials'), env);
   assert.equal(materialsList.status, 200);
   const artisanMaterialRecord = await proxyPublicRequest(

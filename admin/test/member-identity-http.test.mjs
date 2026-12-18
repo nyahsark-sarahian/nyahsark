@@ -40550,6 +40550,23 @@ test('recorded artisan material reservation is read after the material POST', as
     }
   });
   assert.equal(template.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?status=RESERVED&status=CONSUMED', {token: login.payload.token})).response.status, 404);
+  const emptyMaterialOpen = await call(env, '/api/app/artisan/materials/open', {token: login.payload.token});
+  assert.equal(emptyMaterialOpen.response.status, 200);
+  assert.equal(emptyMaterialOpen.payload.items.length, 0);
+  assert.equal(await reservationTotal(), 0);
+  assert.equal(emptyMaterialOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyMaterialOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyMaterialOpen.payload.faith_inferred, false);
+  assert.equal(emptyMaterialOpen.payload.live_email_sent, false);
+  assert.equal(emptyMaterialOpen.payload.payment_executed, false);
+  assert.equal(emptyMaterialOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/materials', {
     method: 'POST',
     token: login.payload.token,
@@ -40599,6 +40616,7 @@ test('recorded artisan material reservation is read after the material POST', as
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await reservationTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/materials/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/materials/recorded?request_id=mat-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -40655,6 +40673,39 @@ test('recorded artisan material reservation is read after the material POST', as
   assert.equal(commandText.includes(stored.sku_label), false);
   assert.equal(commandText.includes(stored.id), false);
   assert.equal(commandText.includes(stored.template_id), false);
+  const materialOpen = await call(env, '/api/app/artisan/materials/open?status=RESERVED', {token: login.payload.token});
+  assert.equal(materialOpen.response.status, 200);
+  assert.equal(materialOpen.payload.items.length, 1);
+  assert.equal(materialOpen.payload.items[0].status, 'RESERVED');
+  assert.equal(materialOpen.payload.items[0].quantity, 1);
+  assert.equal(materialOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(materialOpen.payload.items[0].public, false);
+  assert.equal(materialOpen.payload.items[0].file_uploaded, false);
+  assert.equal(materialOpen.payload.items[0].faith_inferred, false);
+  assert.equal(materialOpen.payload.items[0].teaching_authority, false);
+  assert.equal(materialOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(materialOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(materialOpen.payload.items[0].kyc_live, false);
+  assert.equal(materialOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(materialOpen.payload.items[0].live_email, false);
+  assert.equal(materialOpen.payload.items[0].live_payment, false);
+  const materialOpenText = JSON.stringify(materialOpen.payload);
+  assert.equal(materialOpenText.includes('Sandbox sku'), false);
+  assert.equal(materialOpenText.includes('Sandbox template'), false);
+  assert.equal(materialOpenText.includes('artisan-mat-'), false);
+  assert.equal(materialOpenText.includes('artisan-tpl-'), false);
+  assert.equal(materialOpenText.includes(stored.id), false);
+  assert.equal(materialOpenText.includes(stored.template_id), false);
+  assert.equal((await call(env, '/api/app/artisan/materials/open?status=CONSUMED', {token: login.payload.token})).payload.items.length, 0);
+  const existingMaterials = await call(env, '/api/app/artisan/materials', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingMaterials.payload).includes('Sandbox sku'), true);
+  assert.equal(JSON.stringify(existingMaterials.payload).includes(stored.id), true);
+  assert.equal(materialOpen.payload.identity_verification.enabled, false);
+  assert.equal(materialOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(materialOpen.payload.faith_inferred, false);
+  assert.equal(materialOpen.payload.live_email_sent, false);
+  assert.equal(materialOpen.payload.payment_executed, false);
+  assert.equal(materialOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan assignment template is read after the template POST', async () => {

@@ -4797,6 +4797,69 @@ for (const [key, label] of canonLawFlags) {
   });
 }
 
+function vocationInquiryRow(overrides = {}, omit = []) {
+  const row = {
+    inquiry_id: 'vocation-aaaaaaaa',
+    inquiry_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function vocationInquiryPayload(overrides = {}, omit = [], item = vocationInquiryRow()) {
+  const row = {
+    items: item ? [item] : [],
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function vocationInquiryCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVocationInquiries() { return payload; }
+    }
+  });
+  return shell.openVocationInquiries();
+}
+
+const vocationInquiryFlags = [
+  ['inquiry_sent', 'inquiry'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of vocationInquiryFlags) {
+  test(`Rosary vocation inquiries refuse an empty ${label} flag`, async () => {
+    const done = await vocationInquiryCase(vocationInquiryPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vocation inquiries/i);
+  });
+  test(`Rosary vocation inquiries keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await vocationInquiryCase(vocationInquiryPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vocation inquiries stay on the website Worker/i);
+  });
+  test(`Rosary vocation inquiries refuse an empty ${label} flag on an inquiry row`, async () => {
+    const done = await vocationInquiryCase(vocationInquiryPayload({}, [], vocationInquiryRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vocation inquiries/i);
+  });
+  test(`Rosary vocation inquiries keep the overlay when an inquiry row ${label} flag is omitted`, async () => {
+    const done = await vocationInquiryCase(vocationInquiryPayload({}, [], vocationInquiryRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vocation inquiries stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

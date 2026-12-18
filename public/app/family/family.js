@@ -2187,6 +2187,27 @@ document.getElementById('family-invitation-recorded-read-form')?.addEventListene
   }
 });
 
+document.getElementById('family-membership-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-membership-open-status');
+  button.disabled = true;
+  try {
+    const membershipStatus = form.elements.status.value;
+    const query = membershipStatus ? `?status=${encodeURIComponent(membershipStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/memberships/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored family memberships listed. The family name stays hidden.'
+        : (payload?.error || 'Stored family memberships could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-invitation-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

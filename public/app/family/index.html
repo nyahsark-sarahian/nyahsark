@@ -525,6 +525,19 @@
       </label>
       <button class="button" type="submit">Read stored invitation</button>
     </form>
+    <form id="family-membership-open-read-form" class="panel">
+      <h2>List visible family memberships</h2>
+      <p>Owner only. Lists stored active family memberships. The family name stays hidden. The membership stays active. The invitation stays accepted. No email is sent. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List active memberships</button>
+      <p id="family-membership-open-status" role="status"></p>
+    </form>
     <form id="family-invitation-command-read-form" class="panel">
       <h2>Read an invitation command</h2>
       <p>Owner only. Reads a sandbox invitation that was already saved. The invitation, family, handle, and token stay hidden. No email is sent and faith is not inferred. The invitation list stays in place.</p>

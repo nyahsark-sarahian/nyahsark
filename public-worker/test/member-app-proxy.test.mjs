@@ -876,6 +876,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/invitations\/open\?family_id=/);
   assert.match(family, /family-invitation-recorded-read-form/);
   assert.match(family, /family-invitation-command-read-form/);
+  assert.match(family, /id="family-membership-open-read-form"/);
+  assert.match(family, /\/api\/app\/family\/memberships\/open/);
   assert.match(family, /family-invitation-decline-read-form/);
   assert.match(family, /family-memorial-open-read-form/);
   assert.match(family, /\/api\/app\/family\/memorials\/open\?family_id=/);
@@ -12671,6 +12673,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/invitations/decline');
   assert.equal(new URL(observed.url).search, '?request_id=http-family-decline-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/invitations/decline?request_id=http-family-decline-0001&foo=1'), env)).status, 404);
+  const familyMembershipOpen = await proxyPublicRequest(request('/api/app/family/memberships/open?status=ACTIVE'), env);
+  assert.equal(familyMembershipOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/memberships/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/memberships/open?foo=1'), env)).status, 404);
   const acceptRead = await proxyPublicRequest(request('/api/app/family/invitations/accept?request_id=http-family-accept-0001'), env);
   assert.equal(acceptRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/family/invitations/accept');

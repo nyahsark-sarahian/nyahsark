@@ -81,6 +81,7 @@ import {archiveVaultDocument} from '../src/vault-archive-service.js';
 import {transitionPreservationNeed} from '../src/catholic-heritage-preservation-service.js';
 import {verifyTranscriptionSegment} from '../src/ecclesiastical-archive-verification-service.js';
 import {addAppointmentDossierDocument} from '../src/ecclesiastical-appointment-dossiers-service.js';
+import {acceptFamilyInvitation} from '../src/family-invitation-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -61230,4 +61231,82 @@ test('received dossier document is listed after the registration', async () => {
   assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?status=RECEIVED&status=REQUESTED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/appointment-dossiers/documents/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('accepted family invitation is listed as an active membership', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'fm-buyer', role: 'BUYER', prefix: 'fm-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const token = 'family-open-token1';
+  const tokenHash = Buffer.from(await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`nyahsark.family-invitation-token.v1:${token}`)
+  )).toString('hex');
+  const membershipTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM family_memberships'
+  ).first())?.n || 0);
+  assert.equal(await membershipTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO family_spaces(id,display_name,creator_subject,status,content_hash)
+     VALUES('fam-spc-mem1','Chapel bench family',?,'ACTIVE',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO family_invitations(
+      id,family_id,inviter_subject,invitee_subject,role,status,expires_at,token_hash,content_hash
+    ) VALUES('fam-inv-mem1','fam-spc-mem1',?,?,'MEMBER','PENDING',2000000000,? ,?)`
+  ).bind(ownerSubject, ownerSubject, tokenHash, hash).run();
+  const empty = await call(env, '/api/app/family/memberships/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/family/memberships/open', {token: buyer.token})).response.status, 403);
+  const created = await acceptFamilyInvitation(env.DB, {
+    requestId: 'fam-open-http1',
+    invitationToken: token
+  }, {subject: ownerSubject, ownerSubject}, 1700000000);
+  assert.equal(created.status, 'ACCEPTED');
+  assert.equal(created.role, 'MEMBER');
+  assert.equal(await membershipTotal(), 1);
+  const invitation = await env.DB.prepare(
+    'SELECT status FROM family_invitations WHERE id=?'
+  ).bind('fam-inv-mem1').first();
+  assert.equal(invitation.status, 'ACCEPTED');
+  const membership = await env.DB.prepare(
+    'SELECT status, role FROM family_memberships WHERE id=?'
+  ).bind(created.membership_id).first();
+  assert.equal(membership.status, 'ACTIVE');
+  assert.equal(membership.role, 'MEMBER');
+  const open = await call(env, '/api/app/family/memberships/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO family_memberships(id,family_id,account_subject,role,status,content_hash)
+     VALUES('fam-mem-oth1','fam-spc-mem1','other-fam-1','MEMBER','ACTIVE',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/family/memberships/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.membership_id), false);
+  assert.equal(hidden.includes('fam-spc-mem1'), false);
+  assert.equal(hidden.includes('Chapel bench family'), false);
+  assert.equal(hidden.includes(token), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const revoked = await call(env, '/api/app/family/memberships/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/memberships/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/memberships/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/memberships/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/memberships/open?status=ACTIVE&status=REVOKED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/memberships/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/memberships/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

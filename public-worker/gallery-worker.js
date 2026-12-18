@@ -784,6 +784,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/invitations/recorded': ['GET'],
       '/api/app/family/invitations/open': ['GET'],
       '/api/app/family/invitations/accept': ['GET', 'POST'],
+      '/api/app/family/memberships/open': ['GET'],
       '/api/app/family/invitations/decline': ['GET', 'POST'],
       '/api/app/family/tree': ['GET'],
       '/api/app/family/tree/open': ['GET'],
@@ -13619,6 +13620,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/memberships/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'REVOKED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/family/invitations/accept') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

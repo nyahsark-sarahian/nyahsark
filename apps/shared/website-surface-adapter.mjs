@@ -3687,6 +3687,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.filing_sent || payload.live_email) {
       throw new Error('Native app refused website tribunal cases.');
     }
+    if (payload.filing_sent === '') {
+      throw new Error('Native app refused website tribunal cases.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website tribunal cases.');
+    }
+    const tribunalItems = Array.isArray(payload.items) ? payload.items : [];
+    if (tribunalItems.some((item) => item?.filing_sent || item?.live_email)) {
+      throw new Error('Native app refused website tribunal cases.');
+    }
+    if (tribunalItems.some((item) => item?.filing_sent === '')) {
+      throw new Error('Native app refused website tribunal cases.');
+    }
+    if (tribunalItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website tribunal cases.');
+    }
     return {route: 'website-tribunal', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ocia') {

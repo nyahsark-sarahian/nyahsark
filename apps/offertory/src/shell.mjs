@@ -4072,6 +4072,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.owner_subject && opened?.owner_subject && opened.owner_subject !== created.owner_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.owner_subject != null && opened?.owner_subject != null && opened.owner_subject !== created.owner_subject) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.created_at != null && opened?.created_at != null && Number(opened.created_at) !== Number(created.created_at)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

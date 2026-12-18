@@ -96172,6 +96172,208 @@ test('Offertory support save refuses live email on the case list', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory memorial save refuses an empty currency', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: '',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          status: 'INTENT_RECORDED',
+          faith_scope: 'CATHOLIC',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, charged: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory memorial save keeps the memorial when the currency is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          status: 'INTENT_RECORDED',
+          faith_scope: 'CATHOLIC',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, charged: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      }
+    }
+  });
+  const done = await shell.submitMemorial();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged memorial contribution recorded/i);
+  assert.equal(reads, 2);
+});
+
+test('Offertory memorial save refuses an empty cadence', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: '',
+          visibility: 'NAMED',
+          status: 'INTENT_RECORDED',
+          faith_scope: 'CATHOLIC',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, charged: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory memorial save keeps the memorial when the cadence is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          live_email: false,
+          payment_attempted: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          visibility: 'NAMED',
+          status: 'INTENT_RECORDED',
+          faith_scope: 'CATHOLIC',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, charged: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'intent-aaaaaaaa',
+          charged: false,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          memorial_handoff: true,
+          memorial_dedication: true
+        };
+      }
+    }
+  });
+  const done = await shell.submitMemorial();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged memorial contribution recorded/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory memorial save refuses a non-dollar handoff', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

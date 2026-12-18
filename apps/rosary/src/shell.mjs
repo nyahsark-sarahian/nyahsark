@@ -1423,6 +1423,12 @@ export function createRosaryShell({session, client} = {}) {
         if ((selectedGroup?.membership_status && selectedGroup.membership_status !== 'ACTIVE') || (selectedGroup?.role && selectedGroup.role !== 'MEMBER')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (selectedGroup?.membership_status != null && selectedGroup.membership_status !== 'ACTIVE') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (selectedGroup?.role != null && selectedGroup.role !== 'MEMBER') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         if (selectedGroup?.group_kind && selectedGroup.group_kind !== 'PARISH') {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }

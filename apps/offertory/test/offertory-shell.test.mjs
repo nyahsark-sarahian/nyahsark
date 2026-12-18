@@ -86120,6 +86120,36 @@ test('Offertory cancel keeps the event when the event type is omitted', async ()
   assert.equal(reads.count, 1);
 });
 
+test('Offertory cancel reload refuses an empty event type', async () => {
+  const reads = {count: 0};
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: canceledEventClient({loadExtra: {post_type: ''}, reads})
+  });
+  const saved = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory cancel reload keeps the event when the event type is omitted', async () => {
+  const reads = {count: 0};
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: canceledEventClient({loadExtra: {post_type: undefined}, reads})
+  });
+  const done = await shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory cancel list refuses an empty title', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

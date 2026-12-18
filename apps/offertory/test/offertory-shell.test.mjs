@@ -10936,6 +10936,110 @@ test('Offertory home parish reload keeps the parish when the staff access flag i
   assert.equal(reads, 1);
 });
 
+test('Offertory home parish reload refuses a zero canonical registration flag', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: true, is_home: false, grants_staff_access: false, canonical_registration: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        return {
+          account_subject: 'member-aaaaaaaa',
+          home_parish_id: 'parish-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          grants_staff_access: false,
+          canonical_registration: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getHomeParish() {
+        return {
+          account_subject: 'member-aaaaaaaa',
+          home_parish_id: 'parish-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          grants_staff_access: false,
+          canonical_registration: 0,
+          charged: false,
+          live_email: false
+        };
+      },
+      async listSavedParishes() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', grants_staff_access: false, canonical_registration: false};
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveCurrentParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory home parish reload keeps the parish when the canonical registration flag is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: true, is_home: false, grants_staff_access: false, canonical_registration: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        return {
+          account_subject: 'member-aaaaaaaa',
+          home_parish_id: 'parish-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          grants_staff_access: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getHomeParish() {
+        return {
+          account_subject: 'member-aaaaaaaa',
+          home_parish_id: 'parish-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          grants_staff_access: false,
+          canonical_registration: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async listSavedParishes() {
+        return {items: [], faith_scope: 'CATHOLIC', grants_staff_access: false, canonical_registration: false};
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const done = await shell.saveCurrentParish();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory home parish save refuses a different parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

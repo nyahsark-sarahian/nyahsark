@@ -4298,6 +4298,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.referral_sent || payload.live_email) {
       throw new Error('Native app refused website evangelization referrals.');
     }
+    if (payload.referral_sent === '') {
+      throw new Error('Native app refused website evangelization referrals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website evangelization referrals.');
+    }
+    const evangelizationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (evangelizationItems.some((item) => item?.referral_sent || item?.live_email)) {
+      throw new Error('Native app refused website evangelization referrals.');
+    }
+    if (evangelizationItems.some((item) => item?.referral_sent === '')) {
+      throw new Error('Native app refused website evangelization referrals.');
+    }
+    if (evangelizationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website evangelization referrals.');
+    }
     return {route: 'website-evangelization', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-financial') {

@@ -4081,13 +4081,25 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.account_subject && opened?.account_subject && opened.account_subject !== created.account_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.account_subject != null && opened?.account_subject != null && opened.account_subject !== created.account_subject) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.subject_summary && opened?.subject_summary && opened.subject_summary !== created.subject_summary) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.subject_summary != null && opened?.subject_summary != null && opened.subject_summary !== created.subject_summary) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.details_summary && opened?.details_summary && opened.details_summary !== created.details_summary) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.details_summary != null && opened?.details_summary != null && opened.details_summary !== created.details_summary) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.donation_reference && opened?.donation_reference && opened.donation_reference !== created.donation_reference) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.donation_reference != null && opened?.donation_reference != null && opened.donation_reference !== created.donation_reference) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.receipt_version != null && opened?.receipt_version != null && Number(opened.receipt_version) !== Number(created.receipt_version)) {
@@ -4109,19 +4121,34 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.owner_subject && selectedSupport?.owner_subject && selectedSupport.owner_subject !== created.owner_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.owner_subject != null && selectedSupport?.owner_subject != null && selectedSupport.owner_subject !== created.owner_subject) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.created_at != null && selectedSupport?.created_at != null && Number(selectedSupport.created_at) !== Number(created.created_at)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.account_subject && selectedSupport?.account_subject && selectedSupport.account_subject !== created.account_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.account_subject != null && selectedSupport?.account_subject != null && selectedSupport.account_subject !== created.account_subject) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.subject_summary && selectedSupport?.subject_summary && selectedSupport.subject_summary !== created.subject_summary) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.subject_summary != null && selectedSupport?.subject_summary != null && selectedSupport.subject_summary !== created.subject_summary) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.details_summary && selectedSupport?.details_summary && selectedSupport.details_summary !== created.details_summary) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.details_summary != null && selectedSupport?.details_summary != null && selectedSupport.details_summary !== created.details_summary) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.donation_reference && selectedSupport?.donation_reference && selectedSupport.donation_reference !== created.donation_reference) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.donation_reference != null && selectedSupport?.donation_reference != null && selectedSupport.donation_reference !== created.donation_reference) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (created.receipt_version != null && selectedSupport?.receipt_version != null && Number(selectedSupport.receipt_version) !== Number(created.receipt_version)) {

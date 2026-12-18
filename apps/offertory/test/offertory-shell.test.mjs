@@ -93885,6 +93885,228 @@ test('Offertory support reload refuses a different created time', async () => {
   assert.equal(reads, 1);
 });
 
+function supportReceipt(extra = {}) {
+  return {
+    case_id: 'support-aaaaaaaa',
+    category: 'RECEIPT',
+    summary: 'Need a receipt copy.',
+    state: 'OPEN',
+    charged: false,
+    live_email: false,
+    automated_resolution: false,
+    human_handling: true,
+    ...extra
+  };
+}
+
+async function runSupportField({createExtra = {}, listExtra = null, loadExtra = {}, phase, status, readsExpected}) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return supportReceipt(createExtra);
+      },
+      async listSupport() {
+        return {
+          items: listExtra == null ? [] : [supportReceipt(listExtra)],
+          charged: false,
+          live_email: false,
+          human_handling: true
+        };
+      },
+      async getSupport() {
+        reads.count += 1;
+        return supportReceipt(loadExtra);
+      }
+    }
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  const saved = shell.submitSupport();
+  if (phase === 'error') assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, phase);
+  if (phase === 'error') assert.match(done.error, /charged or emailed/i);
+  if (status) assert.match(done.status, status);
+  assert.equal(reads.count, readsExpected);
+}
+
+test('Offertory support list refuses an empty account subject', async () => {
+  await runSupportField({
+    createExtra: {account_subject: 'donor-aaaaaaaa'},
+    listExtra: {account_subject: ''},
+    loadExtra: {account_subject: 'donor-aaaaaaaa'},
+    phase: 'error',
+    readsExpected: 0
+  });
+});
+
+test('Offertory support list keeps the account subject when the account subject is omitted', async () => {
+  await runSupportField({
+    createExtra: {account_subject: 'donor-aaaaaaaa'},
+    listExtra: {},
+    loadExtra: {account_subject: 'donor-aaaaaaaa'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support list refuses an empty subject summary', async () => {
+  await runSupportField({
+    createExtra: {subject_summary: 'Receipt copy'},
+    listExtra: {subject_summary: ''},
+    loadExtra: {subject_summary: 'Receipt copy'},
+    phase: 'error',
+    readsExpected: 0
+  });
+});
+
+test('Offertory support list keeps the subject summary when the subject summary is omitted', async () => {
+  await runSupportField({
+    createExtra: {subject_summary: 'Receipt copy'},
+    listExtra: {},
+    loadExtra: {subject_summary: 'Receipt copy'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support list refuses an empty details summary', async () => {
+  await runSupportField({
+    createExtra: {details_summary: 'Last confirmation'},
+    listExtra: {details_summary: ''},
+    loadExtra: {details_summary: 'Last confirmation'},
+    phase: 'error',
+    readsExpected: 0
+  });
+});
+
+test('Offertory support list keeps the details summary when the details summary is omitted', async () => {
+  await runSupportField({
+    createExtra: {details_summary: 'Last confirmation'},
+    listExtra: {},
+    loadExtra: {details_summary: 'Last confirmation'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support list refuses an empty donation reference', async () => {
+  await runSupportField({
+    createExtra: {donation_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa'},
+    listExtra: {donation_reference: ''},
+    loadExtra: {donation_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa'},
+    phase: 'error',
+    readsExpected: 0
+  });
+});
+
+test('Offertory support list keeps the donation reference when the donation reference is omitted', async () => {
+  await runSupportField({
+    createExtra: {donation_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa'},
+    listExtra: {},
+    loadExtra: {donation_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload refuses an empty owner', async () => {
+  await runSupportField({
+    createExtra: {owner_subject: 'donor-aaaaaaaa'},
+    loadExtra: {owner_subject: ''},
+    phase: 'error',
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload keeps the owner when the owner is omitted', async () => {
+  await runSupportField({
+    createExtra: {owner_subject: 'donor-aaaaaaaa'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload refuses an empty account subject', async () => {
+  await runSupportField({
+    createExtra: {account_subject: 'donor-aaaaaaaa'},
+    loadExtra: {account_subject: ''},
+    phase: 'error',
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload keeps the account subject when the account subject is omitted', async () => {
+  await runSupportField({
+    createExtra: {account_subject: 'donor-aaaaaaaa'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload refuses an empty subject summary', async () => {
+  await runSupportField({
+    createExtra: {subject_summary: 'Receipt copy'},
+    loadExtra: {subject_summary: ''},
+    phase: 'error',
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload keeps the subject summary when the subject summary is omitted', async () => {
+  await runSupportField({
+    createExtra: {subject_summary: 'Receipt copy'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload refuses an empty details summary', async () => {
+  await runSupportField({
+    createExtra: {details_summary: 'Last confirmation'},
+    loadExtra: {details_summary: ''},
+    phase: 'error',
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload keeps the details summary when the details summary is omitted', async () => {
+  await runSupportField({
+    createExtra: {details_summary: 'Last confirmation'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload refuses an empty donation reference', async () => {
+  await runSupportField({
+    createExtra: {donation_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa'},
+    loadExtra: {donation_reference: ''},
+    phase: 'error',
+    readsExpected: 1
+  });
+});
+
+test('Offertory support reload keeps the donation reference when the donation reference is omitted', async () => {
+  await runSupportField({
+    createExtra: {donation_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa'},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
 test('Offertory support list refuses a different account subject', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

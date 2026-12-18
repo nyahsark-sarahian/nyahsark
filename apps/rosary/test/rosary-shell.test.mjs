@@ -10699,6 +10699,137 @@ test('Rosary parish group create list refuses a different role', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary parish group create list refuses an empty membership status', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            role: 'OWNER',
+            membership_status: '',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        reads += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createParishGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary parish group create list keeps the group when the membership status is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            role: 'OWNER',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        reads += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createParishGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Parish group created/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary parish group create list refuses a membership that is not active', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

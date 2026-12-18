@@ -4213,6 +4213,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.fund_id && selectedMemorial?.fund_id && selectedMemorial.fund_id !== created.fund_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fund_id != null && selectedMemorial?.fund_id != null && selectedMemorial.fund_id !== created.fund_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged memorial contribution recorded. Dedication stays PRIVATE. Nothing was charged.';

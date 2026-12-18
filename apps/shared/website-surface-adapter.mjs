@@ -4777,6 +4777,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.plan_approved || payload.live_email) {
       throw new Error('Native app refused website liturgical rubrics.');
     }
+    if (payload.plan_approved === '') {
+      throw new Error('Native app refused website liturgical rubrics.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website liturgical rubrics.');
+    }
+    const rubricItems = Array.isArray(payload.items) ? payload.items : [];
+    if (rubricItems.some((item) => item?.plan_approved || item?.live_email)) {
+      throw new Error('Native app refused website liturgical rubrics.');
+    }
+    if (rubricItems.some((item) => item?.plan_approved === '')) {
+      throw new Error('Native app refused website liturgical rubrics.');
+    }
+    if (rubricItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website liturgical rubrics.');
+    }
     return {route: 'website-rubrics', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-institute') {

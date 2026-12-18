@@ -3453,6 +3453,52 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.marketing_on || payload.skip_selector || payload.religious_profiling || payload.live_email || payload.live_deploy || payload.live_payment_executed || payload.live_wcag_claimed) {
       throw new Error('Native app refused website privacy health.');
     }
+    if (payload.marketing_on === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (payload.skip_selector === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (payload.religious_profiling === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (payload.live_deploy === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (payload.live_wcag_claimed === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
+    const healthItems = Array.isArray(payload.items) ? payload.items : [];
+    if (healthItems.some((item) => item?.marketing_on || item?.skip_selector || item?.religious_profiling || item?.live_email || item?.live_deploy || item?.live_payment_executed || item?.live_wcag_claimed)) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.marketing_on === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.skip_selector === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.religious_profiling === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.live_deploy === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.live_wcag_claimed === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
     return {route: 'privacy-health', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'leftover-website') {

@@ -2827,6 +2827,98 @@ test('Rosary artisan portfolio keeps the overlay when a portfolio row Hebrew-goo
   assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
 });
 
+function privacyHealthRow(overrides = {}, omit = []) {
+  const row = {
+    health_id: 'health-aaaaaaaa',
+    marketing_on: false,
+    directory_on: false,
+    skip_selector: false,
+    religious_profiling: false,
+    live_email: false,
+    live_deploy: false,
+    live_payment_executed: false,
+    live_wcag_claimed: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function privacyHealthPayload(overrides = {}, omit = [], item = privacyHealthRow()) {
+  const row = {
+    items: item ? [item] : [],
+    marketing_on: false,
+    directory_on: false,
+    skip_selector: false,
+    religious_profiling: false,
+    live_email: false,
+    live_deploy: false,
+    live_payment_executed: false,
+    live_wcag_claimed: false,
+    website_slice: '0176',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function privacyHealthCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectPrivacyHealth() { return payload; }
+    }
+  });
+  return shell.openPrivacyHealth();
+}
+
+const privacyHealthFlags = [
+  ['marketing_on', 'marketing'],
+  ['skip_selector', 'skip'],
+  ['religious_profiling', 'profiling'],
+  ['live_email', 'email'],
+  ['live_deploy', 'deploy'],
+  ['live_payment_executed', 'payment'],
+  ['live_wcag_claimed', 'WCAG']
+];
+
+for (const [key, label] of privacyHealthFlags) {
+  test(`Rosary privacy health refuses an empty ${label} flag`, async () => {
+    const done = await privacyHealthCase(privacyHealthPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website privacy health/i);
+  });
+  test(`Rosary privacy health keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await privacyHealthCase(privacyHealthPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
+  });
+  test(`Rosary privacy health refuses an empty ${label} flag on a health row`, async () => {
+    const done = await privacyHealthCase(privacyHealthPayload({}, [], privacyHealthRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website privacy health/i);
+  });
+  test(`Rosary privacy health keeps the overlay when a health row ${label} flag is omitted`, async () => {
+    const done = await privacyHealthCase(privacyHealthPayload({}, [], privacyHealthRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
+  });
+}
+
+test('Rosary privacy health keeps the overlay when directory stays blank', async () => {
+  const done = await privacyHealthCase(privacyHealthPayload({directory_on: ''}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
+});
+
+test('Rosary privacy health keeps the overlay when a health row directory stays blank', async () => {
+  const done = await privacyHealthCase(privacyHealthPayload({}, [], privacyHealthRow({directory_on: ''})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

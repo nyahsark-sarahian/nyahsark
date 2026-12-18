@@ -4188,6 +4188,60 @@ test('Rosary coordinated prayer join refuses a different session', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary coordinated prayer join reload refuses an empty session id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', participation_status: 'JOINED', faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: '', status: 'LIVE', participation_status: 'JOINED', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary coordinated prayer join reload keeps the session when the session id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', participation_status: 'JOINED', faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', hardware: false};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {status: 'LIVE', participation_status: 'JOINED', hardware: false};
+      }
+    }
+  });
+  const done = await shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joined coordinated prayer/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary coordinated prayer join reload refuses a different session', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -5231,6 +5285,94 @@ test('Rosary coordinated prayer join list refuses a different mystery', async ()
   assert.equal(done.phase, 'error');
   assert.match(done.error, /hardware or enumeration/i);
   assert.equal(reads, 0);
+});
+
+test('Rosary coordinated prayer join reload refuses an empty mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {
+          session_id: 'live-aaaaaaaa',
+          status: 'LIVE',
+          mystery_set: 'JOYFUL',
+          participation_status: 'JOINED',
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {
+          items: [{
+            session_id: 'live-aaaaaaaa',
+            status: 'LIVE',
+            participation_status: 'JOINED',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }],
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', mystery_set: '', participation_status: 'JOINED', hardware: false};
+      }
+    }
+  });
+  const joined = shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary coordinated prayer join reload keeps the session when the mystery is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinLiveSession() {
+        return {
+          session_id: 'live-aaaaaaaa',
+          status: 'LIVE',
+          mystery_set: 'JOYFUL',
+          participation_status: 'JOINED',
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {
+          items: [{
+            session_id: 'live-aaaaaaaa',
+            status: 'LIVE',
+            participation_status: 'JOINED',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }],
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {session_id: 'live-aaaaaaaa', status: 'LIVE', participation_status: 'JOINED', hardware: false};
+      }
+    }
+  });
+  const done = await shell.joinLiveSession('live-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joined coordinated prayer/i);
+  assert.equal(reads, 2);
 });
 
 test('Rosary coordinated prayer join reload refuses a different mystery', async () => {

@@ -762,6 +762,182 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded curial matter is read after the matter POST', async () => {
+  const {env} = await fixture();
+  const matterTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM curial_matters`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cmat-boot-0001', handle: 'cmat-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cmat-login-001', handle: 'cmat-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cmat-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const badSlug = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-slg-00001', public_slug: 'Sandbox Matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await matterTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-ttl-00001', public_slug: 'sandbox-matter', title: ' ', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await matterTotal(), 0);
+  const confession = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-cnf-00001', public_slug: 'sandbox-matter', title: 'confession note', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await matterTotal(), 0);
+  const hebrew = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-heb-00001', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await matterTotal(), 0);
+  const yiddish = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-yid-00001', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await matterTotal(), 0);
+  const photo = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-photo-001', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await matterTotal(), 0);
+  const autonomous = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-aut-00001', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await matterTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-buyer-001', handle: 'cmat-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cmat-blogin-001', handle: 'cmat-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cmat-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'cmat-buyer-002', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await matterTotal(), 0);
+  const created = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-art-http1', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(await matterTotal(), 1);
+  const replay = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-art-http1', public_slug: 'sandbox-matter', title: 'Sandbox curial matter', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await matterTotal(), 1);
+  const changedTitle = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cmat-art-http1', public_slug: 'sandbox-matter', title: 'Changed curial matter', jurisdiction_label: 'Sandbox jurisdiction'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await matterTotal(), 1);
+  const buyerRead = await call(env, '/api/app/curial-drafting/matters/recorded?request_id=cmat-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/curial-drafting/matters/recorded?request_id=cmat-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/curial-drafting/matters/recorded?request_id=cmat-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/curial-drafting/matters/recorded?request_id=cmat-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.represented_as_issued, false);
+  assert.equal(read.payload.binding_determination, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('cdw-mat-'), false);
+  assert.equal(hidden.includes('sandbox-matter'), false);
+  assert.equal(hidden.includes('Sandbox curial matter'), false);
+  assert.equal(hidden.includes('Sandbox jurisdiction'), false);
+  const command = await call(env, '/api/app/curial-drafting/matters/command?request_id=cmat-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.represented_as_issued, false);
+  assert.equal(command.payload.binding_determination, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM curial_drafting_commands WHERE request_id=? AND action='OPEN_MATTER'`
+  ).bind('cmat-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-matter');
+  assert.equal(storedResult.title, 'Sandbox curial matter');
+  assert.equal(storedResult.jurisdiction_label, 'Sandbox jurisdiction');
+  assert.equal(storedResult.status, 'OPEN');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  assert.equal(storedResult.represented_as_issued, undefined);
+  assert.equal(storedResult.binding_determination, undefined);
+});
+
 test('recorded heritage inventory entry is read after the entry POST', async () => {
   const {env} = await fixture();
   const entryTotal = async () => Number((await env.DB.prepare(

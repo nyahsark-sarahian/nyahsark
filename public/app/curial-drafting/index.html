@@ -44,6 +44,14 @@
       </label>
       <button class="button" type="submit">Open matter</button>
     </form>
+    <form id="curial-matter-recorded-read-form" class="panel">
+      <h2>Read a stored curial matter</h2>
+      <p>Owner only. Reads the stored open matter. The slug, title, and jurisdiction stay hidden. It is not represented as issued.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored curial matter</button>
+    </form>
     <form id="matter-command-read-form" class="panel">
       <label>Matter request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

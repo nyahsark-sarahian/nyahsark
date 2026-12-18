@@ -184,6 +184,27 @@ async function loadCurialDrafting() {
   await loadFindings();
 }
 
+document.getElementById('curial-matter-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/matters/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('matter-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored curial matter read. The slug, title, and jurisdiction stay hidden. It is not represented as issued.'
+        : (payload?.error || 'The stored curial matter could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('matter-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

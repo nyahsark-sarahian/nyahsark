@@ -762,6 +762,226 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded canon jurisprudence is read after the jurisprudence POST', async () => {
+  const {env} = await fixture();
+  const decisionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM canon_jurisprudence_records`
+  ).first())?.n || 0);
+  const decisionBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'sandbox-decision',
+    tribunal_label: 'Sandbox tribunal',
+    decision_date_label: 'Sandbox date',
+    procedural_posture: 'Sandbox posture',
+    stable_locator: 'Sandbox locator',
+    treatment_summary: 'Sandbox treatment',
+    access_class: 'LICENSED',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cjur-boot-0001', handle: 'cjur-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cjur-login-001', handle: 'cjur-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cjur-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-cnf-00001', {treatment_summary: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const spaced = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-slg-00001', {public_slug: 'bad slug'})
+  });
+  assert.equal(spaced.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const unknownClass = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-cls-00001', {access_class: 'RANKED'})
+  });
+  assert.equal(unknownClass.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const emptyTribunal = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-trb-00001', {tribunal_label: ' '})
+  });
+  assert.equal(emptyTribunal.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const hebrew = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-heb-00001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await decisionTotal(), 0);
+  const yiddish = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-yid-00001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await decisionTotal(), 0);
+  const photo = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-photo-001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const autonomous = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-aut-00001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await decisionTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cjur-buyer-001', handle: 'cjur-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cjur-blogin-001', handle: 'cjur-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cjur-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: decisionBody('cjur-buyer-002')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await decisionTotal(), 0);
+  const created = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'PUBLISHED');
+  assert.equal(created.payload.access_class, 'LICENSED');
+  assert.equal(await decisionTotal(), 1);
+  const replay = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await decisionTotal(), 1);
+  const changedTribunal = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-art-http1', {tribunal_label: 'Changed tribunal'})
+  });
+  assert.equal(changedTribunal.response.status, 409);
+  assert.equal(await decisionTotal(), 1);
+  const privateDecision = await call(env, '/api/app/canon-law/jurisprudence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: decisionBody('cjur-prv-00001', {public_slug: 'sandbox-private', access_class: 'PRIVATE'})
+  });
+  assert.equal(privateDecision.response.status, 201);
+  assert.equal(privateDecision.payload.status, 'COMPARTMENTED');
+  assert.equal(await decisionTotal(), 2);
+  const privateRead = await call(env, '/api/app/canon-law/jurisprudence/recorded?request_id=cjur-prv-00001', {
+    token: login.payload.token
+  });
+  assert.equal(privateRead.response.status, 404);
+  const buyerRead = await call(env, '/api/app/canon-law/jurisprudence/recorded?request_id=cjur-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/canon-law/jurisprudence/recorded?request_id=cjur-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/canon-law/jurisprudence/recorded?request_id=cjur-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/canon-law/jurisprudence/recorded?request_id=cjur-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.access_class, 'LICENSED');
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.legal_advice, false);
+  assert.equal(read.payload.outcome_predicted, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('can-jur-'), false);
+  assert.equal(hidden.includes('sandbox-decision'), false);
+  assert.equal(hidden.includes('Sandbox tribunal'), false);
+  assert.equal(hidden.includes('Sandbox date'), false);
+  assert.equal(hidden.includes('Sandbox posture'), false);
+  assert.equal(hidden.includes('Sandbox locator'), false);
+  assert.equal(hidden.includes('Sandbox treatment'), false);
+  const command = await call(env, '/api/app/canon-law/jurisprudence/command?request_id=cjur-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.access_class, 'LICENSED');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM canon_law_commands WHERE request_id=? AND action='PUBLISH_JURISPRUDENCE'`
+  ).bind('cjur-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-decision');
+  assert.equal(storedResult.tribunal_label, 'Sandbox tribunal');
+  assert.equal(storedResult.decision_date_label, 'Sandbox date');
+  assert.equal(storedResult.procedural_posture, 'Sandbox posture');
+  assert.equal(storedResult.stable_locator, 'Sandbox locator');
+  assert.equal(storedResult.treatment_summary, 'Sandbox treatment');
+  assert.equal(storedResult.access_class, 'LICENSED');
+  assert.equal(storedResult.status, 'PUBLISHED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.is_finding, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedDecision = await env.DB.prepare(
+    `SELECT status, access_class FROM canon_jurisprudence_records WHERE id=?`
+  ).bind(created.payload.jurisprudence_id).first();
+  assert.equal(storedDecision?.status, 'PUBLISHED');
+  assert.equal(storedDecision?.access_class, 'LICENSED');
+});
+
 test('recorded canon search is read after the search POST', async () => {
   const {env} = await fixture();
   const runTotal = async () => Number((await env.DB.prepare(

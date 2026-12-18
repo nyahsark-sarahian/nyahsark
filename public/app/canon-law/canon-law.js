@@ -297,6 +297,27 @@ document.getElementById('search-form')?.addEventListener('submit', async (event)
   }, 'search-result', 'Recording search…', 'The search could not be recorded.', showSearch, 'search_run_id');
 });
 
+document.getElementById('canon-jurisprudence-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/jurisprudence/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('jurisprudence-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored decision read. The treatment stays hidden. This published decision is licensed.'
+        : (payload?.error || 'The stored decision could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('jurisprudence-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

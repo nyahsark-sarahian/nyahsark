@@ -2018,6 +2018,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(canonPages, /provision-command-read-form/);
   assert.match(canonPages, /canon-search-recorded-read-form/);
   assert.match(canonPages, /search-command-read-form/);
+  assert.match(canonPages, /canon-jurisprudence-recorded-read-form/);
   assert.match(canonPages, /jurisprudence-command-read-form/);
   assert.match(canonPages, /matter-command-read-form/);
   assert.match(canonPages, /flag-command-read-form/);
@@ -9102,6 +9103,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matters/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matters?request_id=http-can-mat-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/matter?request_id=http-can-mat-000000001'), env)).status, 404);
+  const canonDecisionRecord = await proxyPublicRequest(
+    request('/api/app/canon-law/jurisprudence/recorded?request_id=cjur-art-http1'),
+    env
+  );
+  assert.equal(canonDecisionRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/jurisprudence/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=cjur-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/jurisprudence/recorded?request_id=cjur-art-http1&foo=1'), env)).status, 404);
   const canonDecisionCommand = await proxyPublicRequest(request('/api/app/canon-law/jurisprudence/command?request_id=http-can-jur-000000001'), env);
   assert.equal(canonDecisionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/jurisprudence/command');

@@ -19434,6 +19434,63 @@ test('recorded formation reading item is read after the reading POST', async () 
   assert.equal(storedResult.owner_subject, storedItem.owner_subject);
   assert.equal(storedResult.public_metadata_leaked, false);
   assert.equal(storedResult.private_note_summary, undefined);
+  const progressEmpty = await call(env, '/api/app/formation-journal/progress/open?reading_status=IN_PROGRESS', {token: login.payload.token});
+  assert.equal(progressEmpty.response.status, 200);
+  assert.deepEqual(progressEmpty.payload.items, []);
+  assert.equal(progressEmpty.payload.identity_verification.enabled, false);
+  const progressBad = await call(env, '/api/app/formation-journal/progress/open?reading_status=PAYMENT', {token: login.payload.token});
+  assert.equal(progressBad.response.status, 400);
+  const progressPhoto = await call(env, '/api/app/formation-journal/progress/open?photo=1', {token: login.payload.token});
+  assert.equal(progressPhoto.response.status, 400);
+  const progressStorefront = await call(env, '/api/app/formation-journal/progress/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(progressStorefront.response.status, 404);
+  const progressCreated = await call(env, '/api/app/formation-journal/progress', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fjrd-prg-http1',
+      reading_item_id: created.payload.reading_item_id,
+      progress_percent: 40
+    }
+  });
+  assert.equal(progressCreated.response.status, 201);
+  assert.equal(progressCreated.payload.status, 'RECORDED');
+  assert.equal(progressCreated.payload.reading_status, 'IN_PROGRESS');
+  const progressBuyer = await call(env, '/api/app/formation-journal/progress/open?reading_status=IN_PROGRESS', {token: buyerLogin.payload.token});
+  assert.equal(progressBuyer.response.status, 403);
+  const progressQueued = await call(env, '/api/app/formation-journal/progress/open?reading_status=QUEUED', {token: login.payload.token});
+  assert.equal(progressQueued.response.status, 200);
+  assert.deepEqual(progressQueued.payload.items, []);
+  const progressOpen = await call(env, '/api/app/formation-journal/progress/open?reading_status=IN_PROGRESS', {token: login.payload.token});
+  assert.equal(progressOpen.response.status, 200);
+  assert.equal(progressOpen.payload.items.length, 1);
+  assert.equal(progressOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(progressOpen.payload.items[0].reading_status, 'IN_PROGRESS');
+  assert.equal(progressOpen.payload.items[0].self, true);
+  assert.equal(progressOpen.payload.items[0].plaintext_retained, false);
+  assert.equal(progressOpen.payload.items[0].server_can_read_plaintext, false);
+  assert.equal(progressOpen.payload.items[0].public_metadata_leaked, false);
+  assert.equal(progressOpen.payload.items[0].punitive_streak, false);
+  assert.equal(progressOpen.payload.items[0].spiritual_state_inferred, false);
+  assert.equal(progressOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(progressOpen.payload.items[0].live_email, false);
+  assert.equal(progressOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(progressOpen.payload.items[0].live_payment, false);
+  assert.equal(progressOpen.payload.identity_verification.enabled, false);
+  assert.equal(progressOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(progressOpen.payload.payment_executed, false);
+  assert.equal(progressOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const progressText = JSON.stringify(progressOpen.payload);
+  assert.equal(progressText.includes('40'), false);
+  assert.equal(progressText.includes('Sandbox reading'), false);
+  assert.equal(progressText.includes('Sandbox private note'), false);
+  assert.equal(progressText.includes('frm-prg-'), false);
+  assert.equal(progressText.includes('frm-rdg-'), false);
+  assert.equal(progressText.includes('legal advice'), false);
+  const progressStill = await call(env, '/api/app/formation-journal/progress', {token: login.payload.token});
+  assert.equal(progressStill.response.status, 200);
+  assert.equal(JSON.stringify(progressStill.payload).includes('frm-prg-'), true);
+  assert.equal(JSON.stringify(progressStill.payload).includes('IN_PROGRESS'), true);
 });
 
 test('recorded formation journal entry is read after the entry POST', async () => {

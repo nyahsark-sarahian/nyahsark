@@ -302,6 +302,27 @@ document.getElementById('reading-form')?.addEventListener('submit', async (event
   }, 'reading-result', 'Adding reading…', 'The reading item could not be added.', showReading, 'reading_item_id');
 });
 
+document.getElementById('formation-progress-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('formation-progress-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/formation-journal/progress/open?reading_status=IN_PROGRESS');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECORDED' && item?.reading_status === 'IN_PROGRESS' && item?.self === true && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible reading progress keeps the percent hidden.'
+        : (payload?.error || 'Visible reading progress could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('progress-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

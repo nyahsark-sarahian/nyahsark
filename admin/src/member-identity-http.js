@@ -2294,6 +2294,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/formation-journal/reading-item',
   '/api/app/formation-journal/progress',
   '/api/app/formation-journal/progress/command',
+  '/api/app/formation-journal/progress/open',
   '/api/app/formation-journal/progress-record',
   '/api/app/formation-journal/goals',
   '/api/app/formation-journal/goals/command',
@@ -3300,6 +3301,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/formation-journal/reading/command',
   '/api/app/formation-journal/reading/recorded',
   '/api/app/formation-journal/progress/command',
+  '/api/app/formation-journal/progress/open',
   '/api/app/formation-journal/goals/command',
   '/api/app/formation-journal/goals/recorded',
   '/api/app/formation-journal/goals/open',
@@ -56123,6 +56125,51 @@ async function dispatchMember(request, env, url) {
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/progress/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['reading_status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const readingStatuses = new Set(['QUEUED', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const readingStatus = url.searchParams.get('reading_status');
+    if (url.searchParams.getAll('reading_status').length > 1) throw new HttpError(404, 'Not found');
+    if (readingStatus && !readingStatuses.has(readingStatus)) throw new HttpError(400, 'Reading status is invalid');
+    const listed = await listMemberJournalProgress(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !readingStatus || item.reading_status === readingStatus)
+      .map((item) => ({
+        status: item.status,
+        reading_status: item.reading_status,
+        self: true,
+        plaintext_retained: false,
+        server_can_read_plaintext: false,
+        public_metadata_leaked: false,
+        punitive_streak: false,
+        spiritual_state_inferred: false,
+        emergency_dispatch: false,
+        live_email: false,
+        autonomous_theology: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/progress') {
     if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

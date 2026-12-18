@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Formation progress open list | Formation progress open list | LOCAL_TESTED |
 | Formation goal open list | Formation goal open list | LOCAL_TESTED |
 | Formation check-in open list | Formation check-in open list | LOCAL_TESTED |
 | Evangelization resource open list | Evangelization resource open list | LOCAL_TESTED |

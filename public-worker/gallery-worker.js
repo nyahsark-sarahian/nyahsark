@@ -1665,6 +1665,7 @@ function publicRoute(pathname, method) {
       '/api/app/formation-journal/reading-item': ['GET'],
       '/api/app/formation-journal/progress': ['GET', 'POST'],
       '/api/app/formation-journal/progress/command': ['GET'],
+      '/api/app/formation-journal/progress/open': ['GET'],
       '/api/app/formation-journal/progress-record': ['GET'],
       '/api/app/formation-journal/goals': ['GET', 'POST'],
       '/api/app/formation-journal/goals/command': ['GET'],
@@ -4122,6 +4123,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/formation-journal/progress/open') {
+    if (method !== 'GET') return null;
+    const readingStatus = url.searchParams.get('reading_status');
+    if (url.searchParams.getAll('reading_status').length > 1) return null;
+    if (readingStatus && !['QUEUED', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED'].includes(readingStatus)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'reading_status')) return null;
+    if (!readingStatus) return '';
+    return `?reading_status=${encodeURIComponent(readingStatus)}`;
   }
   if (url.pathname === '/api/app/formation-journal/progress/command') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

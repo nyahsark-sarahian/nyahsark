@@ -117,6 +117,12 @@
       </label>
       <button class="button" type="submit">Record progress</button>
     </form>
+    <form id="formation-progress-open-read-form" class="panel">
+      <h2>Read visible reading progress</h2>
+      <p>Owner only. Lists recorded reading progress. The percent stays hidden. Nothing is sent.</p>
+      <button class="button" type="submit">Read visible reading progress</button>
+      <p id="formation-progress-open-status" role="status"></p>
+    </form>
     <form id="progress-command-read-form" class="panel">
       <label>Progress request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

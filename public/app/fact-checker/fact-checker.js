@@ -342,6 +342,27 @@ document.getElementById('publish-source-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('fact-review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('fact-review-open-status');
+  button.disabled = true;
+  try {
+    const reviewStatus = form.elements.status.value;
+    const query = reviewStatus ? `?status=${encodeURIComponent(reviewStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/fact-checker/reviews/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored fact reviews listed. The decision stays hidden.'
+        : (payload?.error || 'Stored fact reviews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

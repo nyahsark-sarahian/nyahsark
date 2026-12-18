@@ -146,6 +146,21 @@
       </label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="fact-review-open-read-form" class="panel">
+      <h2>List visible fact reviews</h2>
+      <p>Owner only. Lists stored recorded fact reviews. The decision stays hidden. The review stays recorded. The claim is in review. AI is not authorized. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded reviews</button>
+      <p id="fact-review-open-status" role="status"></p>
+    </form>
     <form id="review-command-read-form" class="panel">
       <h2>Read a review command</h2>
       <p>Owner only. Reads a sandbox fact review that was already recorded. A source stays off this read. The review list stays a list. The review, claim, reviewer, source, and decision summary stay hidden. This recorded review is not published and it is not catalog approval. AI is not authorized. This is not autonomous theology. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

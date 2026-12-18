@@ -1879,6 +1879,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /\/api\/app\/fact-checker\/source/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/reviews/);
   assert.match(factChecker, /review-command-read-form/);
+  assert.match(factChecker, /id="fact-review-open-read-form"/);
+  assert.match(factChecker, /\/api\/app\/fact-checker\/reviews\/open/);
   assert.match(factChecker, /\/api\/app\/fact-checker\/review/);
   assert.match(factChecker, /This is not autonomous theology/);
   assert.match(factChecker, /Software has no teaching authority/);
@@ -7631,6 +7633,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const factReviews = await proxyPublicRequest(request('/api/app/fact-checker/reviews'), env);
   assert.equal(factReviews.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews?request_id=http-fac-rev-0000001'), env)).status, 404);
+  const factReviewOpen = await proxyPublicRequest(request('/api/app/fact-checker/reviews/open?status=RECORDED'), env);
+  assert.equal(factReviewOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/fact-checker/reviews/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/fact-checker/reviews/open?foo=1'), env)).status, 404);
   const factReviewCommand = await proxyPublicRequest(
     request('/api/app/fact-checker/reviews/command?request_id=http-fac-rev-0000001'),
     env

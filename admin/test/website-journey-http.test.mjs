@@ -74,6 +74,7 @@ import {recordSeminaryFormationReview} from '../src/seminary-formation-companion
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
+import {recordFactReview} from '../src/catholic-fact-checker-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -60261,4 +60262,78 @@ test('recorded clergy draft is listed after the draft', async () => {
   assert.equal((await call(env, '/api/app/clergy-office/drafts/open?status=REVIEW_REQUIRED&status=DRAFT', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/clergy-office/drafts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/clergy-office/drafts/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded fact review is listed after the review', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'fr-buyer', role: 'BUYER', prefix: 'fr-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM fact_reviews'
+  ).first())?.n || 0);
+  assert.equal(await reviewTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO fact_claims(id,submitter_subject,claim_text,status,faith_scope,content_hash)
+     VALUES('fac-clm-rev1',?,'Local bench claim','SUBMITTED','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/fact-checker/reviews/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/open', {token: buyer.token})).response.status, 403);
+  const created = await recordFactReview(env.DB, {
+    requestId: 'fact-open-http1',
+    claimId: 'fac-clm-rev1',
+    evidenceStance: 'INSUFFICIENT',
+    decisionSummary: 'Local bench decision note',
+    uncertaintyNote: 'Local bench uncertainty'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'RECORDED');
+  assert.equal(created.ai_authorized, false);
+  assert.equal(await reviewTotal(), 1);
+  const claim = await env.DB.prepare(
+    'SELECT status FROM fact_claims WHERE id=?'
+  ).bind('fac-clm-rev1').first();
+  assert.equal(claim.status, 'IN_REVIEW');
+  const open = await call(env, '/api/app/fact-checker/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO fact_reviews(
+      id,claim_id,reviewer_subject,evidence_stance,decision_summary,uncertainty_note,status,faith_scope,content_hash
+    ) VALUES('fac-rev-other1','fac-clm-rev1','other-fact-1','INSUFFICIENT','Other bench decision','Other bench note','RECORDED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/fact-checker/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.review_id), false);
+  assert.equal(hidden.includes('fac-clm-rev1'), false);
+  assert.equal(hidden.includes('Local bench claim'), false);
+  assert.equal(hidden.includes('Local bench decision note'), false);
+  assert.equal(hidden.includes('Local bench uncertainty'), false);
+  assert.equal(hidden.includes('Other bench decision'), false);
+  assert.equal(hidden.includes('Other bench note'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT decision_summary, status FROM fact_reviews WHERE id=?'
+  ).bind(created.review_id).first();
+  assert.equal(stored.decision_summary, 'Local bench decision note');
+  assert.equal(stored.status, 'RECORDED');
+  const draft = await call(env, '/api/app/fact-checker/reviews/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/open?status=RECORDED&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

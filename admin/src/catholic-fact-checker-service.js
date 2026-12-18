@@ -247,3 +247,27 @@ export async function recordFactReview(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listFactReviews(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Fact reviews are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,claim_id,reviewer_subject,decision_summary,uncertainty_note,status
+     FROM fact_reviews
+     WHERE reviewer_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      review_id: row.id,
+      claim_id: row.claim_id,
+      reviewer_subject: row.reviewer_subject,
+      decision_summary: row.decision_summary,
+      uncertainty_note: row.uncertainty_note,
+      status: row.status
+    }))
+  };
+}

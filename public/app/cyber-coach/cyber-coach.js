@@ -303,6 +303,27 @@ document.getElementById('publish-guidance-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('cyber-check-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('cyber-check-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/cyber-coach/checks/open?status=ASSESSED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['ASSESSED', 'ESCALATED', 'CLOSED'].includes(item?.status) && item?.status === 'ASSESSED' && ['EMAIL', 'SMS', 'CHAT', 'SOCIAL', 'OTHER'].includes(item?.channel) && ['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN'].includes(item?.assessed_risk) && item?.automated_account_action === false && item?.exploit_payload === false && item?.safety_guaranteed === false && item?.dispatch_promised === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible checks keep the message hidden.'
+        : (payload?.error || 'Visible checks could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('cyber-check-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

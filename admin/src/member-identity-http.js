@@ -1738,6 +1738,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cyber-coach/guidance/recorded',
   '/api/app/cyber-coach/guide',
   '/api/app/cyber-coach/checks',
+  '/api/app/cyber-coach/checks/open',
   '/api/app/cyber-coach/checks/command',
   '/api/app/cyber-coach/checks/recorded',
   '/api/app/cyber-coach/check',
@@ -3109,6 +3110,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cyber-coach/guidance/command',
   '/api/app/cyber-coach/guidance/recorded',
   '/api/app/cyber-coach/guide',
+  '/api/app/cyber-coach/checks/open',
   '/api/app/cyber-coach/checks/command',
   '/api/app/cyber-coach/checks/recorded',
   '/api/app/cyber-coach/check',
@@ -32922,6 +32924,60 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/checks/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['ASSESSED', 'ESCALATED', 'CLOSED']);
+    const channels = new Set(['EMAIL', 'SMS', 'CHAT', 'SOCIAL', 'OTHER']);
+    const risks = new Set(['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberCyberChecks(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .filter((item) => channels.has(item.channel) && risks.has(item.assessed_risk))
+      .map((item) => ({
+        status: item.status,
+        channel: item.channel,
+        assessed_risk: item.assessed_risk,
+        automated_account_action: false,
+        exploit_payload: false,
+        safety_guaranteed: false,
+        dispatch_promised: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cyber-coach/checks/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -34993,6 +34993,24 @@ test('recorded cyber check is read after the check POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?status=ASSESSED&status=ESCALATED', {token: login.payload.token})).response.status, 404);
+  const emptyCheckOpen = await call(env, '/api/app/cyber-coach/checks/open', {token: login.payload.token});
+  assert.equal(emptyCheckOpen.response.status, 200);
+  assert.equal(emptyCheckOpen.payload.items.length, 0);
+  assert.equal(emptyCheckOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCheckOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCheckOpen.payload.faith_inferred, false);
+  assert.equal(emptyCheckOpen.payload.live_email_sent, false);
+  assert.equal(emptyCheckOpen.payload.payment_executed, false);
+  assert.equal(emptyCheckOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(await checkTotal(), 0);
   const buyerPost = await call(env, '/api/app/cyber-coach/checks', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -35056,6 +35074,29 @@ test('recorded cyber check is read after the check POST', async () => {
   assert.equal(command.payload.status, 'ASSESSED');
   assert.equal(command.payload.assessed_risk, 'LOW');
   assert.equal(JSON.stringify(command.payload).includes('parish bulletin'), false);
+  const checkOpen = await call(env, '/api/app/cyber-coach/checks/open?status=ASSESSED', {token: login.payload.token});
+  assert.equal(checkOpen.response.status, 200);
+  assert.equal(checkOpen.payload.items.length, 1);
+  assert.equal(checkOpen.payload.items.every((item) => item.status === 'ASSESSED' && item.channel === 'OTHER' && item.assessed_risk === 'LOW' && item.automated_account_action === false && item.exploit_payload === false && item.safety_guaranteed === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const checkOpenText = JSON.stringify(checkOpen.payload);
+  assert.equal(checkOpenText.includes('parish bulletin'), false);
+  assert.equal(checkOpenText.includes('buyer bulletin'), false);
+  assert.equal(checkOpenText.includes('cyc-chk-'), false);
+  assert.equal(checkOpenText.includes('cyc-gde-'), false);
+  assert.equal(checkOpenText.includes('No published guidance'), false);
+  assert.equal((await call(env, '/api/app/cyber-coach/checks/open?status=ESCALATED', {token: login.payload.token})).payload.items.length, 0);
+  const existingChecks = await call(env, '/api/app/cyber-coach/checks', {token: login.payload.token});
+  const existingCheckText = JSON.stringify(existingChecks.payload);
+  assert.equal(existingCheckText.includes('OTHER'), true);
+  assert.equal(existingCheckText.includes('LOW'), true);
+  assert.equal(existingCheckText.includes('cyc-chk-'), true);
+  assert.equal(existingCheckText.includes('buyer bulletin'), false);
+  assert.equal(checkOpen.payload.identity_verification.enabled, false);
+  assert.equal(checkOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(checkOpen.payload.faith_inferred, false);
+  assert.equal(checkOpen.payload.live_email_sent, false);
+  assert.equal(checkOpen.payload.payment_executed, false);
+  assert.equal(checkOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded volunteer renewal notice is read after the notice POST', async () => {

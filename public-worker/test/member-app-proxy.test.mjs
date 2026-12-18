@@ -1610,6 +1610,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cyber, /guidance-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/guide/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/checks/);
+  assert.match(cyber, /cyber-check-open-read-form/);
   assert.match(cyber, /cyber-check-recorded-read-form/);
   assert.match(cyber, /check-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/check/);
@@ -6463,6 +6464,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const cyberChecks = await proxyPublicRequest(request('/api/app/cyber-coach/checks'), env);
   assert.equal(cyberChecks.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks?request_id=http-cyc-chk-0000001'), env)).status, 404);
+  const cyberCheckOpen = await proxyPublicRequest(request('/api/app/cyber-coach/checks/open?status=ASSESSED'), env);
+  assert.equal(cyberCheckOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/checks/open');
+  assert.equal(new URL(observed.url).search, '?status=ASSESSED');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/checks/open?status=ASSESSED&foo=1'), env)).status, 404);
   const cyberCheckRecord = await proxyPublicRequest(
     request('/api/app/cyber-coach/checks/recorded?request_id=cchk-art-http1'),
     env

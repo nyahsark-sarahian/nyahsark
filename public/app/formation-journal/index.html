@@ -92,6 +92,14 @@
       </label>
       <button class="button" type="submit">Add reading</button>
     </form>
+    <form id="formation-journal-reading-recorded-read-form" class="panel">
+      <h2>Read a stored reading item</h2>
+      <p>Owner only. Reads the stored queued item. The title, the source, and the private note stay hidden. Reading choices stay off public metadata.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored reading item</button>
+    </form>
     <form id="reading-command-read-form" class="panel">
       <label>Reading request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

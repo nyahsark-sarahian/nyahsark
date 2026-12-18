@@ -249,6 +249,27 @@ document.getElementById('seal-form')?.addEventListener('submit', async (event) =
   }, 'entry-result', 'Sealing entry…', 'The entry could not be sealed.', showEntry, 'entry_id');
 });
 
+document.getElementById('formation-journal-reading-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/reading/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reading-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored reading item read. The title, the source, and the private note stay hidden. Reading choices stay off public metadata.'
+        : (payload?.error || 'The stored reading item could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('reading-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

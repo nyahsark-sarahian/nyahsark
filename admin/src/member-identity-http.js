@@ -2140,6 +2140,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/formation-journal/seal/command',
   '/api/app/formation-journal/reading',
   '/api/app/formation-journal/reading/command',
+  '/api/app/formation-journal/reading/recorded',
   '/api/app/formation-journal/reading-item',
   '/api/app/formation-journal/progress',
   '/api/app/formation-journal/progress/command',
@@ -2993,6 +2994,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/formation-journal/entries/recorded',
   '/api/app/formation-journal/seal/command',
   '/api/app/formation-journal/reading/command',
+  '/api/app/formation-journal/reading/recorded',
   '/api/app/formation-journal/progress/command',
   '/api/app/formation-journal/goals/command',
   '/api/app/formation-journal/checkins/command',
@@ -48927,6 +48929,64 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('reading_item_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/reading/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.status, r.faith_scope
+       FROM formation_reading_items r
+       JOIN formation_journal_commands k
+         ON k.action='ADD_READING_ITEM'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.reading_item_id')=r.id
+        AND json_extract(k.result_json, '$.owner_subject')=r.owner_subject
+        AND json_extract(k.result_json, '$.title')=r.title
+        AND json_extract(k.result_json, '$.source_label')=r.source_label
+        AND json_extract(k.result_json, '$.public_metadata_leaked')=0
+        AND json_extract(k.result_json, '$.private_note_summary') IS NULL
+        AND IFNULL(json_extract(k.result_json, '$.plaintext_retained'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.server_can_read_plaintext'), 0)=0
+       WHERE r.status='QUEUED'
+         AND r.public_metadata_leaked=0
+         AND r.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'QUEUED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Formation reading item not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'QUEUED',
+      public_metadata_leaked: false,
+      plaintext_retained: false,
+      server_can_read_plaintext: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/reading/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

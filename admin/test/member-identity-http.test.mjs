@@ -762,6 +762,181 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded formation reading item is read after the reading POST', async () => {
+  const {env} = await fixture();
+  const readingTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM formation_reading_items`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fjrd-boot-0001', handle: 'fjrd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fjrd-login-001', handle: 'fjrd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fjrd-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'fjrd-art-http1',
+    title: 'Sandbox reading',
+    source_label: 'Sandbox source',
+    private_note_summary: 'Sandbox private note'
+  };
+  const leaked = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjrd-lek-00001', title: 'Leaked reading', public_metadata_leaked: true}
+  });
+  assert.equal(leaked.response.status, 400);
+  assert.equal(await readingTotal(), 0);
+  const hebrew = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjrd-heb-00001', title: 'Hebrew reading', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await readingTotal(), 0);
+  const yiddish = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjrd-yid-00001', title: 'Yiddish reading', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await readingTotal(), 0);
+  const photo = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjrd-photo-001', title: 'Photo reading', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await readingTotal(), 0);
+  const autonomous = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjrd-aut-00001', title: 'Auto reading', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await readingTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fjrd-buyer-001', handle: 'fjrd-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fjrd-blogin-001', handle: 'fjrd-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fjrd-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fjrd-buyer-002', title: 'Buyer reading', private_note_summary: 'Buyer private note'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await readingTotal(), 1);
+  const created = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.public_metadata_leaked, false);
+  assert.equal(await readingTotal(), 2);
+  const storedItem = await env.DB.prepare(
+    `SELECT owner_subject, status, public_metadata_leaked, private_note_summary FROM formation_reading_items WHERE id=?`
+  ).bind(created.payload.reading_item_id).first();
+  assert.equal(storedItem?.status, 'QUEUED');
+  assert.equal(Number(storedItem?.public_metadata_leaked), 0);
+  assert.equal(storedItem?.private_note_summary, 'Sandbox private note');
+  const buyerItem = await env.DB.prepare(
+    `SELECT status FROM formation_reading_items WHERE id=?`
+  ).bind(buyerPost.payload.reading_item_id).first();
+  assert.equal(buyerItem?.status, 'QUEUED');
+  const replay = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await readingTotal(), 2);
+  const changedTitle = await call(env, '/api/app/formation-journal/reading', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed reading'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await readingTotal(), 2);
+  const buyerRead = await call(env, '/api/app/formation-journal/reading/recorded?request_id=fjrd-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/formation-journal/reading/recorded?request_id=fjrd-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/formation-journal/reading/recorded?request_id=fjrd-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/formation-journal/reading/recorded?request_id=fjrd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'QUEUED');
+  assert.equal(read.payload.public_metadata_leaked, false);
+  assert.equal(read.payload.plaintext_retained, false);
+  assert.equal(read.payload.server_can_read_plaintext, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('frm-rdg-'), false);
+  assert.equal(hidden.includes('Sandbox reading'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  assert.equal(hidden.includes('Sandbox private note'), false);
+  assert.equal(hidden.includes(storedItem.owner_subject), false);
+  const command = await call(env, '/api/app/formation-journal/reading/command?request_id=fjrd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'QUEUED');
+  assert.equal(command.payload.public_metadata_leaked, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM formation_journal_commands WHERE request_id=? AND action='ADD_READING_ITEM'`
+  ).bind('fjrd-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.title, 'Sandbox reading');
+  assert.equal(storedResult.source_label, 'Sandbox source');
+  assert.equal(storedResult.owner_subject, storedItem.owner_subject);
+  assert.equal(storedResult.public_metadata_leaked, false);
+  assert.equal(storedResult.private_note_summary, undefined);
+});
+
 test('recorded formation journal entry is read after the entry POST', async () => {
   const {env} = await fixture();
   const entryTotal = async () => Number((await env.DB.prepare(

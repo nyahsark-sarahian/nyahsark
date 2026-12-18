@@ -218,6 +218,12 @@ function rejectMemorialShape(row) {
   if (row?.memorial_handoff === false || row?.memorial_dedication === false || row?.payment_attempted === true) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.memorial_handoff === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.memorial_dedication === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   return row;
 }
 

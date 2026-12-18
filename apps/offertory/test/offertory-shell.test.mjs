@@ -106656,3 +106656,69 @@ test('Offertory support list keeps the cases when the closed flags stay false', 
   assert.equal(done.phase, 'empty');
   assert.match(done.status, /In-app donor support/i);
 });
+
+function memorialCreated(extra) {
+  return Object.assign({
+    intent_id: 'intent-aaaaaaaa',
+    memorial_id: 'intent-aaaaaaaa',
+    charged: false,
+    live_email: false,
+    payment_attempted: false,
+    dedication_visibility: 'PRIVATE',
+    dedication_consent_recorded: true,
+    currency_code: 'USD',
+    cadence: 'ONE_TIME',
+    visibility: 'NAMED',
+    status: 'INTENT_RECORDED',
+    faith_scope: 'CATHOLIC',
+    memorial_handoff: true,
+    memorial_dedication: true
+  }, extra);
+}
+
+async function memorialSaveCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() { return memorialCreated(extra); },
+      async listMemorials() {
+        return {items: [], dedication_visibility: 'PRIVATE', dedication_consent_recorded: true, charged: false, live_email: false};
+      },
+      async getMemorial() { return memorialCreated({}); }
+    }
+  });
+  return shell.submitMemorial();
+}
+
+test('Offertory memorial save refuses an empty handoff flag', async () => {
+  const done = await memorialSaveCase({memorial_handoff: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'memorial');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory memorial save keeps the memorial when the handoff flag is omitted', async () => {
+  const done = await memorialSaveCase({memorial_handoff: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged memorial contribution recorded/i);
+});
+
+test('Offertory memorial save refuses an empty dedication flag', async () => {
+  const done = await memorialSaveCase({memorial_dedication: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory memorial save keeps the memorial when the dedication flag is omitted', async () => {
+  const done = await memorialSaveCase({memorial_dedication: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Dedication stays PRIVATE/i);
+});
+
+test('Offertory memorial save keeps the memorial when handoff and dedication stay true', async () => {
+  const done = await memorialSaveCase({});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});

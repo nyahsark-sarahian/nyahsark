@@ -993,6 +993,7 @@ import {getRosaryAccount} from './rosary-account-service.js';
 import {createRosaryAccount} from './rosary-account-service.js';
 import {listRosaryAccounts} from './rosary-account-service.js';
 import {grantRosaryOrganizationRole} from './rosary-organization-role-service.js';
+import {listRosaryOrganizationRoleGrants} from './rosary-organization-role-service.js';
 import {createRosaryCoordinatedSession} from './rosary-coordinated-session-service.js';
 import {listLiveRosaryParticipation} from './rosary-coordinated-session-service.js';
 import {listFamilyPosts} from './family-forum-service.js';
@@ -1142,6 +1143,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/rosary/organizations/grants',
   '/api/app/rosary/organizations/grants/recorded',
   '/api/app/rosary/organizations/grants/command',
+  '/api/app/rosary/organizations/grants/open',
   '/api/app/rosary/prayer-sessions/open',
   '/api/app/rosary/prayer-sessions',
   '/api/app/rosary/prayer-sessions/command',
@@ -2667,6 +2669,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/rosary/accounts/open',
   '/api/app/rosary/organizations/grants/recorded',
   '/api/app/rosary/organizations/grants/command',
+  '/api/app/rosary/organizations/grants/open',
   '/api/app/offertory/saved-parish',
   '/api/app/offertory/saved-parishes/command',
   '/api/app/offertory/saved-parishes/remove/command',
@@ -6562,6 +6565,60 @@ async function dispatchMember(request, env, url) {
       faithScope: 'CATHOLIC'
     }, {subject: principal.subject, ownerSubject: principal.subject});
     return publicJson(offertoryPrivacyMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/organizations/grants/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['ACTIVE', 'REVOKED']);
+    const roles = new Set(['OWNER', 'STEWARD', 'COORDINATOR', 'FINANCE']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status) && !roles.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listRosaryOrganizationRoleGrants(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status || item.role_code === status)
+      .map((item) => ({
+        status: item.status,
+        role_code: item.role_code,
+        live_payment_executed: false,
+        finance_visible: false,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      live_payment_executed: false,
+      finance_visible: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/rosary/organizations/grants/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

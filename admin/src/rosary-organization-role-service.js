@@ -297,3 +297,27 @@ export async function getRosaryOrganizationFinanceSummary(database, input, actor
     viewer_role: grantRole || 'OWNER'
   };
 }
+
+export async function listRosaryOrganizationRoleGrants(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary organizations are temporarily unavailable');
+  requireOwner(actor);
+  const rows = await database.prepare(
+    `SELECT id,organization_id,account_id,role_code,status
+     FROM rosary_organization_role_grants
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_payment_executed: false,
+    finance_visible: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      grant_id: row.id,
+      organization_id: row.organization_id,
+      account_id: row.account_id,
+      role_code: row.role_code,
+      status: row.status,
+      live_payment_executed: false,
+      finance_visible: false
+    }))
+  };
+}

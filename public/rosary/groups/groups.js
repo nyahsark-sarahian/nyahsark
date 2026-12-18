@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('rosary-role-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const roleStatus = document.getElementById('rosary-role-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/organizations/grants/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (roleStatus) {
+      roleStatus.textContent = response.ok
+        ? 'Stored organization roles listed. The account and the organization stay hidden. Finance stays off the list.'
+        : (payload?.error || 'Stored organization roles could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-role-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

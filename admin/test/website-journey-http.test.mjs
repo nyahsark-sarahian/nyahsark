@@ -11,6 +11,8 @@ import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-se
 import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js';
 import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {createRosaryAccount} from '../src/rosary-account-service.js';
+import {registerRosaryOrganization} from '../src/rosary-organization-role-service.js';
+import {grantRosaryOrganizationRole} from '../src/rosary-organization-role-service.js';
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
 import {recordRollbackSmoke} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
@@ -55850,4 +55852,80 @@ test('recorded artisan profile is listed after the profile', async () => {
   assert.equal((await call(env, '/api/app/artisan/participants/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/participants/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/participants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded organization role is listed after the grant', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'role-open-buyer', role: 'BUYER', prefix: 'role-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const grantTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM rosary_organization_role_grants'
+  ).first())?.n || 0);
+  assert.equal(await grantTotal(), 0);
+  const empty = await call(env, '/api/app/rosary/organizations/grants/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_payment_executed, false);
+  assert.equal(empty.payload.finance_visible, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/rosary/organizations/grants/open', {token: buyer.token})).response.status, 403);
+  const account = await createRosaryAccount(env.DB, {
+    requestId: 'rorg-open-acct1',
+    displayName: 'Owner rosary shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const organization = await registerRosaryOrganization(env.DB, {
+    requestId: 'rorg-open-org1',
+    founderAccountId: account.account_id,
+    publicSlug: 'parish-rosary-shelf',
+    displayName: 'Parish rosary shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await grantRosaryOrganizationRole(env.DB, {
+    requestId: 'rorg-open-http1',
+    organizationId: organization.organization_id,
+    accountId: account.account_id,
+    roleCode: 'STEWARD'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.role_code, 'STEWARD');
+  assert.equal(await grantTotal(), 2);
+  const open = await call(env, '/api/app/rosary/organizations/grants/open?status=STEWARD', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].role_code, 'STEWARD');
+  assert.equal(open.payload.items[0].live_payment_executed, false);
+  assert.equal(open.payload.items[0].finance_visible, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.grant_id), false);
+  assert.equal(hidden.includes(organization.organization_id), false);
+  assert.equal(hidden.includes(account.account_id), false);
+  assert.equal(hidden.includes('rosary-orggrant-'), false);
+  assert.equal(hidden.includes('rosary-org-'), false);
+  assert.equal(hidden.includes('parish-rosary-shelf'), false);
+  assert.equal(hidden.includes('Parish rosary shelf'), false);
+  assert.equal(hidden.includes('Owner rosary shelf'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT organization_id, account_id, role_code, status FROM rosary_organization_role_grants WHERE id=?'
+  ).bind(created.grant_id).first();
+  assert.equal(stored.organization_id, organization.organization_id);
+  assert.equal(stored.account_id, account.account_id);
+  assert.equal(stored.role_code, 'STEWARD');
+  assert.equal(stored.status, 'ACTIVE');
+  const revoked = await call(env, '/api/app/rosary/organizations/grants/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -27,6 +27,23 @@
     <p class="eyebrow">Prayer groups</p>
     <h1>Rosary groups</h1>
     <p>Create private prayer groups or join parish and organization groups when signed in with a Rosary account. Groups stay Catholic-scoped and never claim unsupported hardware features.</p>
+    <form id="rosary-role-open-read-form" class="panel">
+      <h2>List visible organization roles</h2>
+      <p>Owner only. Lists stored organization role grants. The account and the organization stay hidden. Finance stays off the list. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+          <option value="OWNER">Owner</option>
+          <option value="STEWARD">Steward</option>
+          <option value="COORDINATOR">Coordinator</option>
+          <option value="FINANCE">Finance</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List organization roles</button>
+      <p id="rosary-role-open-status" role="status"></p>
+    </form>
     <form id="rosary-role-recorded-read-form" class="panel">
       <h2>Read a recorded organization role</h2>
       <p>Owner only. Reads a recorded coordinator grant. The account and the organization stay hidden. The organization stays active. Payments stay off.</p>

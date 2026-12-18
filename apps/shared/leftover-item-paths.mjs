@@ -606,6 +606,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/liturgical-rubrics/norms/recorded',
   '/api/app/liturgical-rubrics/passage',
   '/api/app/liturgical-rubrics/passages/command',
+  '/api/app/liturgical-rubrics/passages/recorded',
   '/api/app/liturgical-rubrics/plan',
   '/api/app/liturgical-rubrics/plans/command',
   '/api/app/liturgical-rubrics/run',

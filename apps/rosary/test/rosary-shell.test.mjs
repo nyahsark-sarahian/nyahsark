@@ -12819,6 +12819,81 @@ test('Rosary sacramental offerings keeps the overlay when the closed flags are f
   assert.match(done.status, /Sacramental offerings stay on the website Worker/i);
 });
 
+function sacredEnsembleRow(overrides = {}, omit = []) {
+  const row = {
+    ensemble_id: 'ensemble-aaaaaaaa',
+    ensemble_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacredEnsemblePayload(overrides = {}, omit = [], item = sacredEnsembleRow()) {
+  const row = {
+    items: item ? [item] : [],
+    ensemble_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacredEnsembleCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacredEnsembles() { return payload; }
+    }
+  });
+  return shell.openSacredEnsembles();
+}
+
+const sacredEnsembleFlags = [
+  ['ensemble_published', 'ensemble'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacredEnsembleFlags) {
+  test(`Rosary sacred music ensembles refuses an empty ${label} flag`, async () => {
+    const done = await sacredEnsembleCase(sacredEnsemblePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music ensembles/i);
+  });
+  test(`Rosary sacred music ensembles keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacredEnsembleCase(sacredEnsemblePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music ensembles stay on the website Worker/i);
+  });
+  test(`Rosary sacred music ensembles refuses an empty ${label} flag on an ensemble row`, async () => {
+    const done = await sacredEnsembleCase(sacredEnsemblePayload({}, [], sacredEnsembleRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music ensembles/i);
+  });
+  test(`Rosary sacred music ensembles keeps the overlay when an ensemble row ${label} flag is omitted`, async () => {
+    const done = await sacredEnsembleCase(sacredEnsemblePayload({}, [], sacredEnsembleRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music ensembles stay on the website Worker/i);
+  });
+}
+
+test('Rosary sacred music ensembles keeps the overlay when the closed flags are false', async () => {
+  const done = await sacredEnsembleCase(sacredEnsemblePayload({
+    ensemble_published: false,
+    live_email: false
+  }, [], sacredEnsembleRow({
+    ensemble_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Sacred music ensembles stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

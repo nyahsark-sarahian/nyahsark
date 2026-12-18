@@ -7259,6 +7259,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.ensemble_published || payload.live_email) {
       throw new Error('Native app refused website sacred music ensembles.');
     }
+    if (payload.ensemble_published === '') {
+      throw new Error('Native app refused website sacred music ensembles.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacred music ensembles.');
+    }
+    const sacredEnsembleItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacredEnsembleItems.some((item) => item?.ensemble_published || item?.live_email)) {
+      throw new Error('Native app refused website sacred music ensembles.');
+    }
+    if (sacredEnsembleItems.some((item) => item?.ensemble_published === '')) {
+      throw new Error('Native app refused website sacred music ensembles.');
+    }
+    if (sacredEnsembleItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacred music ensembles.');
+    }
     return {route: 'website-sacred-ensembles', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary-modules') {

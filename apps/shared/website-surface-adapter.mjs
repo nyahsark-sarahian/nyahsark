@@ -6853,6 +6853,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.enrollment_sent || payload.live_email) {
       throw new Error('Native app refused website artisan enrollments.');
     }
+    if (payload.enrollment_sent === '') {
+      throw new Error('Native app refused website artisan enrollments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan enrollments.');
+    }
+    const artisanEnrollmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanEnrollmentItems.some((item) => item?.enrollment_sent || item?.live_email)) {
+      throw new Error('Native app refused website artisan enrollments.');
+    }
+    if (artisanEnrollmentItems.some((item) => item?.enrollment_sent === '')) {
+      throw new Error('Native app refused website artisan enrollments.');
+    }
+    if (artisanEnrollmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan enrollments.');
+    }
     return {route: 'website-artisan-enrollments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-canon-provisions') {

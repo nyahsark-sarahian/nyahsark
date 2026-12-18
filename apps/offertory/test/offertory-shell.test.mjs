@@ -69576,6 +69576,52 @@ test('Offertory cancel list refuses a different event notice', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory cancel reload refuses an empty event notice', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', body: '', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', body: 'Bring a dish.', canceled: true, live_email: false, charged: false};
+      }
+    }
+  });
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory cancel keeps an event when the receipt omits the notice', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', title: 'Parish supper', body: 'Bring a dish.', canceled: true, live_email: false, charged: false};
+      }
+    }
+  });
+  const done = await shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /canceled/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory cancel reload refuses a different event notice', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

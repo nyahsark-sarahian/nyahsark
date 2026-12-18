@@ -1213,6 +1213,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (canceled.body && selectedPost?.body && selectedPost.body !== canceled.body) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (canceled.body != null && selectedPost?.body != null && selectedPost.body !== canceled.body) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedParish?.public_slug) {
           const payload = await client.getPosts(selectedParish.public_slug, postsFrom);
           if (payload?.live_email || payload?.charged || payload?.payment_attempted || payload?.email_sent) {

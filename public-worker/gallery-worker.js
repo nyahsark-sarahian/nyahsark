@@ -737,6 +737,7 @@ function publicRoute(pathname, method) {
       '/api/app/parish-assistance/requests/command': ['GET'],
       '/api/app/parish-assistance/requests/recorded': ['GET'],
       '/api/app/parish-assistance/delegations': ['POST'],
+      '/api/app/parish-assistance/delegations/open': ['GET'],
       '/api/app/parish-assistance/delegations/recorded': ['GET'],
       '/api/app/parish-assistance/delegations/command': ['GET'],
       '/api/app/parish-assistance/request': ['GET'],
@@ -2920,6 +2921,14 @@ function sanitizedParishAssistanceMemberSearch(pathname, params) {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)
       ? `?request_id=${encodeURIComponent(requestId)}`
       : null;
+  }
+  if (pathname === '/api/app/parish-assistance/delegations/open') {
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'REVOKED', 'EXPIRED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (pathname === '/api/app/parish-assistance/delegations') {
     return entries.length === 0 ? '' : null;

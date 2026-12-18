@@ -21,6 +21,27 @@ document.getElementById('category-open-read-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('delegation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const delegationStatus = document.getElementById('delegation-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/delegations/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (delegationStatus) {
+      delegationStatus.textContent = response.ok
+        ? 'Stored assistance delegations listed. The people and the subject stay hidden. Live routing stays off.'
+        : (payload?.error || 'Stored assistance delegations could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('delegation-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

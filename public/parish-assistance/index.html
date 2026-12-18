@@ -46,6 +46,20 @@
       <button class="button" type="submit">List service categories</button>
       <p id="category-open-status" role="status"></p>
     </form>
+    <form id="delegation-open-read-form" class="panel">
+      <h2>List visible assistance delegations</h2>
+      <p>Owner only. Lists this account's stored delegations. The people, the subject, and the clock stay hidden. Family authority stays off. Live routing stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+          <option value="EXPIRED">Expired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List assistance delegations</button>
+      <p id="delegation-open-status" role="status"></p>
+    </form>
     <form id="delegation-recorded-read-form" class="panel">
       <h2>Read a recorded assistance delegation</h2>
       <p>Owner only. Reads a recorded sandbox delegation. The people and the subject stay hidden. Family authority stays off. Live routing stays off. Payments stay off.</p>

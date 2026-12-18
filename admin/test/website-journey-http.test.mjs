@@ -9,6 +9,7 @@ import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
 import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js';
+import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
 import {recordRollbackSmoke} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
@@ -55648,4 +55649,76 @@ test('recorded video access grant is listed after the grant', async () => {
   assert.equal((await call(env, '/api/app/artisan/videos/grants/open?object_key=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/videos/grants/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/videos/grants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded assistance delegation is listed after the delegation', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'deleg-open-buyer', role: 'BUYER', prefix: 'deleg-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const delegationTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_assistance_delegations'
+  ).first())?.n || 0);
+  assert.equal(await delegationTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/delegations/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.family_relationship_authority, false);
+  assert.equal(empty.payload.live_routing_enabled, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/parish-assistance/delegations/open', {token: buyer.token})).response.status, 403);
+  const created = await createParishAssistanceDelegation(env.DB, {
+    requestId: 'pdel-open-http1',
+    delegateSubject: buyerSubject,
+    subjectLabel: 'Owner assistance shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerDelegation = await createParishAssistanceDelegation(env.DB, {
+    requestId: 'pdel-open-buyer1',
+    delegateSubject: ownerSubject,
+    subjectLabel: 'Buyer assistance shelf'
+  }, {subject: buyerSubject, ownerSubject: buyerSubject});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.family_relationship_authority, false);
+  assert.equal(await delegationTotal(), 2);
+  const open = await call(env, '/api/app/parish-assistance/delegations/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].family_relationship_authority, false);
+  assert.equal(open.payload.items[0].live_routing_enabled, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.delegation_id), false);
+  assert.equal(hidden.includes('paxdel-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Owner assistance shelf'), false);
+  assert.equal(hidden.includes('Buyer assistance shelf'), false);
+  assert.equal(hidden.includes(String(created.expires_at)), false);
+  const stored = await env.DB.prepare(
+    'SELECT grantor_subject, delegate_subject, subject_label, status FROM parish_assistance_delegations WHERE id=?'
+  ).bind(created.delegation_id).first();
+  assert.equal(stored.grantor_subject, ownerSubject);
+  assert.equal(stored.delegate_subject, buyerSubject);
+  assert.equal(stored.subject_label, 'Owner assistance shelf');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(buyerDelegation.status, 'ACTIVE');
+  const revoked = await call(env, '/api/app/parish-assistance/delegations/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  const expired = await call(env, '/api/app/parish-assistance/delegations/open?status=EXPIRED', {token: ownerToken});
+  assert.equal(expired.response.status, 200);
+  assert.equal(expired.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/delegations/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/delegations/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/delegations/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/delegations/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

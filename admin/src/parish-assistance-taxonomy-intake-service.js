@@ -362,3 +362,32 @@ export async function getParishTaxonomyIntake(database, intakeRequestId, actor) 
     assigned: false
   };
 }
+
+export async function listParishAssistanceDelegations(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish assistance delegation is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const grantor = subject(actor.subject, 'Grantor subject');
+  const rows = await database.prepare(
+    `SELECT id,grantor_subject,delegate_subject,subject_label,status,expires_at
+     FROM parish_assistance_delegations
+     WHERE grantor_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(grantor).all();
+  return {
+    family_relationship_authority: false,
+    live_routing_enabled: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      delegation_id: row.id,
+      grantor_subject: row.grantor_subject,
+      delegate_subject: row.delegate_subject,
+      subject_label: row.subject_label,
+      status: row.status,
+      expires_at: Number(row.expires_at),
+      family_relationship_authority: false,
+      live_routing_enabled: false
+    }))
+  };
+}

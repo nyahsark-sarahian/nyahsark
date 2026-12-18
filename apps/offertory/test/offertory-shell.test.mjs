@@ -22566,7 +22566,7 @@ test('Offertory daily set-aside reload refuses an empty faith scope', async () =
           settled_cents: 0,
           budget_year: 2026,
           currency_code: 'USD',
-          faith_scope: '',
+          faith_scope: 'CATHOLIC',
           money_held: false
         };
       },
@@ -22579,7 +22579,7 @@ test('Offertory daily set-aside reload refuses an empty faith scope', async () =
           settled_cents: 0,
           budget_year: 2026,
           currency_code: 'USD',
-          faith_scope: 'CATHOLIC',
+          faith_scope: '',
           basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
         };
       }
@@ -23370,6 +23370,130 @@ test('Offertory budget read keeps the budget when the currency is omitted', asyn
       async getBudgetRecord() {
         reads += 1;
         return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const done = await shell.saveBudget();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Budget saved for 2026/i);
+  assert.equal(reads, 3);
+});
+
+test('Offertory budget first read refuses an empty faith scope', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  let writes = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        reads += 1;
+        if (reads === 1) {
+          return {charged: false, settled_cents: 0, budget_year: 2026, currency_code: 'USD', faith_scope: ''};
+        }
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC'};
+      },
+      async setBudget() {
+        writes += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC'};
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC'};
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const saved = shell.saveBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+  assert.equal(reads, 1);
+  assert.equal(writes, 0);
+});
+
+test('Offertory budget first read keeps the budget when the faith scope is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        reads += 1;
+        return {charged: false, settled_cents: 0, budget_year: 2026, currency_code: 'USD', annual_budget_cents: 2500};
+      },
+      async setBudget() {
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD'};
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD'};
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const done = await shell.saveBudget();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Budget saved for 2026/i);
+  assert.equal(reads, 3);
+});
+
+test('Offertory budget first read refuses an empty basis', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  let writes = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        reads += 1;
+        if (reads === 1) {
+          return {charged: false, settled_cents: 0, budget_year: 2026, currency_code: 'USD', faith_scope: 'CATHOLIC', basis: ''};
+        }
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC', basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'};
+      },
+      async setBudget() {
+        writes += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC', basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'};
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC', basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'};
+      }
+    }
+  });
+  shell.setBudgetText('25.00');
+  const saved = shell.saveBudget();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+  assert.equal(reads, 1);
+  assert.equal(writes, 0);
+});
+
+test('Offertory budget first read keeps the budget when the basis is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() {
+        reads += 1;
+        return {charged: false, settled_cents: 0, budget_year: 2026, currency_code: 'USD', faith_scope: 'CATHOLIC', annual_budget_cents: 2500};
+      },
+      async setBudget() {
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC'};
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {budget_id: 'budget-aaaaaaaa', charged: false, settled_cents: 0, budget_year: 2026, annual_budget_cents: 2500, currency_code: 'USD', faith_scope: 'CATHOLIC'};
       }
     }
   });

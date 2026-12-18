@@ -50,6 +50,9 @@ function rejectSettledBudget(payload, expected = {}) {
   if (payload?.faith_scope && payload.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged budget.');
   }
+  if (payload?.faith_scope != null && payload.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged budget.');
+  }
   if (expected.year != null && payload?.budget_year != null && Number(payload.budget_year) !== expected.year) {
     throw new Error('Offertory app refused a charged budget.');
   }
@@ -57,6 +60,9 @@ function rejectSettledBudget(payload, expected = {}) {
     throw new Error('Offertory app refused a charged budget.');
   }
   if (payload?.basis && payload.basis !== 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS') {
+    throw new Error('Offertory app refused a charged budget.');
+  }
+  if (payload?.basis != null && payload.basis !== 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS') {
     throw new Error('Offertory app refused a charged budget.');
   }
   return payload;

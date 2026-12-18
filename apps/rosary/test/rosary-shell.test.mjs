@@ -5247,6 +5247,69 @@ for (const [key, label] of familyMemorialFlags) {
   });
 }
 
+function familyArchiveRow(overrides = {}, omit = []) {
+  const row = {
+    record_id: 'archive-aaaaaaaa',
+    record_released: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyArchivePayload(overrides = {}, omit = [], item = familyArchiveRow()) {
+  const row = {
+    items: item ? [item] : [],
+    record_released: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyArchiveCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyArchive() { return payload; }
+    }
+  });
+  return shell.openFamilyArchive();
+}
+
+const familyArchiveFlags = [
+  ['record_released', 'record'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyArchiveFlags) {
+  test(`Rosary family archive refuses an empty ${label} flag`, async () => {
+    const done = await familyArchiveCase(familyArchivePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family archive/i);
+  });
+  test(`Rosary family archive keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyArchiveCase(familyArchivePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family archive stays on the website Worker/i);
+  });
+  test(`Rosary family archive refuses an empty ${label} flag on a record row`, async () => {
+    const done = await familyArchiveCase(familyArchivePayload({}, [], familyArchiveRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family archive/i);
+  });
+  test(`Rosary family archive keeps the overlay when a record row ${label} flag is omitted`, async () => {
+    const done = await familyArchiveCase(familyArchivePayload({}, [], familyArchiveRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family archive stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

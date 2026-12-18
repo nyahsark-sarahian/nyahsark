@@ -4454,6 +4454,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.record_released || payload.live_email) {
       throw new Error('Native app refused website family archive.');
     }
+    if (payload.record_released === '') {
+      throw new Error('Native app refused website family archive.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family archive.');
+    }
+    const archiveItems = Array.isArray(payload.items) ? payload.items : [];
+    if (archiveItems.some((item) => item?.record_released || item?.live_email)) {
+      throw new Error('Native app refused website family archive.');
+    }
+    if (archiveItems.some((item) => item?.record_released === '')) {
+      throw new Error('Native app refused website family archive.');
+    }
+    if (archiveItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family archive.');
+    }
     return {route: 'website-family-archive', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-forum') {

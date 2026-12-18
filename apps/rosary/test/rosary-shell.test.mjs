@@ -27032,6 +27032,146 @@ test('Rosary offline reconcile reload refuses a changed content version', async 
   assert.equal(reads, 2);
 });
 
+function reconcileRows() {
+  const started = {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+  const receipt = {session_id: 'rosary-pry-aaaaaaaa', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+  const reloaded = {...started, reconciled_offline: true};
+  return {started, receipt, reloaded};
+}
+
+async function reconcileOfflineCase(receipt, reloaded) {
+  const {started} = reconcileRows();
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return started;
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1 ? started : reloaded;
+      },
+      async reconcilePrayer() {
+        return receipt;
+      }
+    }
+  });
+  await shell.startPray();
+  const done = await shell.reconcileOffline();
+  return {done, reads};
+}
+
+test('Rosary offline reconcile refuses an empty receipt checkpoint', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  receipt.offline_checkpoint = '';
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary offline reconcile keeps the session when the receipt checkpoint is omitted', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  delete receipt.offline_checkpoint;
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile refuses an empty receipt reconciled flag', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  receipt.reconciled_offline = '';
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary offline reconcile keeps the session when the receipt reconciled flag is omitted', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  delete receipt.reconciled_offline;
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload refuses an empty checkpoint', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  reloaded.offline_checkpoint = '';
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload keeps the session when the checkpoint is omitted', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  delete reloaded.offline_checkpoint;
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload refuses an empty reconciled flag', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  reloaded.reconciled_offline = '';
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload keeps the session when the reconciled flag is omitted', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  delete reloaded.reconciled_offline;
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile refuses an empty receipt bead', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  receipt.bead_index = '';
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary offline reconcile keeps the session when the receipt bead is omitted', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  delete receipt.bead_index;
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload refuses an empty bead', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  reloaded.bead_index = '';
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload keeps the session when the bead is omitted', async () => {
+  const {receipt, reloaded} = reconcileRows();
+  delete reloaded.bead_index;
+  const {done, reads} = await reconcileOfflineCase(receipt, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary offline reconcile refuses a dropped checkpoint', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

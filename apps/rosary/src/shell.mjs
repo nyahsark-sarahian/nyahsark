@@ -2975,6 +2975,12 @@ export function createRosaryShell({session, client} = {}) {
         if (reconciled.offline_checkpoint === false || reconciled.reconciled_offline === false) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (reconciled.offline_checkpoint != null && reconciled.offline_checkpoint !== true) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.reconciled_offline != null && reconciled.reconciled_offline !== true) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (reconciled.session_id && reconciled.session_id !== prayerId) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -2985,6 +2991,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.bead_index != null && Number(reconciled.bead_index) !== priorBead) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.bead_index === '') {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.mystery_set && expectedMystery && reconciled.mystery_set !== expectedMystery) {
@@ -3012,6 +3021,12 @@ export function createRosaryShell({session, client} = {}) {
         if (prayer.offline_checkpoint === false || prayer.reconciled_offline === false) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (prayer.offline_checkpoint != null && prayer.offline_checkpoint !== true) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer.reconciled_offline != null && prayer.reconciled_offline !== true) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (prayer.session_id && prayer.session_id !== prayerId) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -3022,6 +3037,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer.bead_index != null && Number(prayer.bead_index) !== priorBead) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer.bead_index === '') {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer.mystery_set && expectedMystery && prayer.mystery_set !== expectedMystery) {

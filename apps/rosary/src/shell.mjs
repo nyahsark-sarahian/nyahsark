@@ -165,6 +165,9 @@ function rejectInviteStatus(row, expected, inviteId) {
     if (match?.status && match.status !== expected) {
       throw new Error('Rosary app refused a live reminder channel.');
     }
+    if (match?.status != null && match.status !== expected) {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
   }
   return row;
 }

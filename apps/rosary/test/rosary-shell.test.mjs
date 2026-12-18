@@ -6260,6 +6260,74 @@ test('Rosary group invite keeps the invite when the status is omitted', async ()
   assert.equal(reads, 2);
 });
 
+test('Rosary group invite refuses an empty matched status', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-group-aaaaaaaa',
+          status: 'IN_APP_QUEUED',
+          items: [{invite_id: 'ros-invite-aaaaaaaa', status: '', live_email: false, hardware: false}],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        reads += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group invite keeps the invite when the matched status is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-group-aaaaaaaa',
+          status: 'IN_APP_QUEUED',
+          items: [{invite_id: 'ros-invite-aaaaaaaa', live_email: false, hardware: false}],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        reads += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false};
+      }
+    }
+  });
+  const done = await shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary group invite refuses an invite that is already accepted', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

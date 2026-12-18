@@ -7074,6 +7074,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.packet_sent || payload.live_email) {
       throw new Error('Native app refused website evangelization packets.');
     }
+    if (payload.packet_sent === '') {
+      throw new Error('Native app refused website evangelization packets.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website evangelization packets.');
+    }
+    const evangelizationPacketItems = Array.isArray(payload.items) ? payload.items : [];
+    if (evangelizationPacketItems.some((item) => item?.packet_sent || item?.live_email)) {
+      throw new Error('Native app refused website evangelization packets.');
+    }
+    if (evangelizationPacketItems.some((item) => item?.packet_sent === '')) {
+      throw new Error('Native app refused website evangelization packets.');
+    }
+    if (evangelizationPacketItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website evangelization packets.');
+    }
     return {route: 'website-evangelization-packets', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-facilities-reports') {

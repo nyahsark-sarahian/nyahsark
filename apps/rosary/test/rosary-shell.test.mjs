@@ -12268,6 +12268,81 @@ test('Rosary curial findings keeps the overlay when the closed flags are false',
   assert.match(done.status, /Curial findings stay on the website Worker/i);
 });
 
+function evangelizationPacketRow(overrides = {}, omit = []) {
+  const row = {
+    packet_id: 'packet-aaaaaaaa',
+    packet_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function evangelizationPacketPayload(overrides = {}, omit = [], item = evangelizationPacketRow()) {
+  const row = {
+    items: item ? [item] : [],
+    packet_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function evangelizationPacketCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEvangelizationPackets() { return payload; }
+    }
+  });
+  return shell.openEvangelizationPackets();
+}
+
+const evangelizationPacketFlags = [
+  ['packet_sent', 'packet'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of evangelizationPacketFlags) {
+  test(`Rosary evangelization packets refuses an empty ${label} flag`, async () => {
+    const done = await evangelizationPacketCase(evangelizationPacketPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website evangelization packets/i);
+  });
+  test(`Rosary evangelization packets keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await evangelizationPacketCase(evangelizationPacketPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Evangelization packets stay on the website Worker/i);
+  });
+  test(`Rosary evangelization packets refuses an empty ${label} flag on a packet row`, async () => {
+    const done = await evangelizationPacketCase(evangelizationPacketPayload({}, [], evangelizationPacketRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website evangelization packets/i);
+  });
+  test(`Rosary evangelization packets keeps the overlay when a packet row ${label} flag is omitted`, async () => {
+    const done = await evangelizationPacketCase(evangelizationPacketPayload({}, [], evangelizationPacketRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Evangelization packets stay on the website Worker/i);
+  });
+}
+
+test('Rosary evangelization packets keeps the overlay when the closed flags are false', async () => {
+  const done = await evangelizationPacketCase(evangelizationPacketPayload({
+    packet_sent: false,
+    live_email: false
+  }, [], evangelizationPacketRow({
+    packet_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Evangelization packets stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

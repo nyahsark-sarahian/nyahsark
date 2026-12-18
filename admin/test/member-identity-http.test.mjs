@@ -762,6 +762,223 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded homily context is read after the context POST', async () => {
+  const {env} = await fixture();
+  const contextTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM homily_context_entries`
+  ).first())?.n || 0);
+  const contextBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'sandbox-context',
+    title: 'Sandbox context',
+    context_summary: 'Sandbox summary',
+    source_citation: 'Sandbox citation',
+    limitations_summary: 'Sandbox limits',
+    human_reviewed: true,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hctx-boot-0001', handle: 'hctx-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hctx-login-001', handle: 'hctx-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hctx-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-cnf-00001', {context_summary: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const doctrine = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-doc-00001', {presented_as_doctrine: true})
+  });
+  assert.equal(doctrine.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const unreviewed = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-rev-00001', {human_reviewed: false})
+  });
+  assert.equal(unreviewed.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const spaced = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-slg-00001', {public_slug: 'bad slug'})
+  });
+  assert.equal(spaced.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-ttl-00001', {title: ' '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const hebrew = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-heb-00001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await contextTotal(), 0);
+  const yiddish = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-yid-00001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await contextTotal(), 0);
+  const photo = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-photo-001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const autonomous = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-aut-00001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await contextTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hctx-buyer-001', handle: 'hctx-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hctx-blogin-001', handle: 'hctx-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hctx-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: contextBody('hctx-buyer-002')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await contextTotal(), 0);
+  const created = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'REVIEWED');
+  assert.equal(created.payload.presented_as_doctrine, false);
+  assert.equal(created.payload.human_reviewed, true);
+  assert.equal(await contextTotal(), 1);
+  const replay = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await contextTotal(), 1);
+  const changedTitle = await call(env, '/api/app/homily-research/context', {
+    method: 'POST',
+    token: login.payload.token,
+    body: contextBody('hctx-art-http1', {title: 'Changed context'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await contextTotal(), 1);
+  const buyerRead = await call(env, '/api/app/homily-research/context/recorded?request_id=hctx-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/homily-research/context/recorded?request_id=hctx-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/homily-research/context/recorded?request_id=hctx-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/homily-research/context/recorded?request_id=hctx-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REVIEWED');
+  assert.equal(read.payload.presented_as_doctrine, false);
+  assert.equal(read.payload.human_reviewed, true);
+  assert.equal(read.payload.invented_or_conflated, false);
+  assert.equal(read.payload.final_homily, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('hom-ctx-'), false);
+  assert.equal(hidden.includes('sandbox-context'), false);
+  assert.equal(hidden.includes('Sandbox context'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  assert.equal(hidden.includes('Sandbox citation'), false);
+  assert.equal(hidden.includes('Sandbox limits'), false);
+  const command = await call(env, '/api/app/homily-research/context/command?request_id=hctx-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'REVIEWED');
+  assert.equal(command.payload.presented_as_doctrine, false);
+  assert.equal(command.payload.human_reviewed, true);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM homily_research_commands WHERE request_id=? AND action='REVIEW_CONTEXT'`
+  ).bind('hctx-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-context');
+  assert.equal(storedResult.title, 'Sandbox context');
+  assert.equal(storedResult.context_summary, 'Sandbox summary');
+  assert.equal(storedResult.source_citation, 'Sandbox citation');
+  assert.equal(storedResult.limitations_summary, 'Sandbox limits');
+  assert.equal(storedResult.presented_as_doctrine, false);
+  assert.equal(storedResult.human_reviewed, true);
+  assert.equal(storedResult.status, 'REVIEWED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.invented_or_conflated, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedEntry = await env.DB.prepare(
+    `SELECT status, presented_as_doctrine, human_reviewed FROM homily_context_entries WHERE id=?`
+  ).bind(created.payload.context_entry_id).first();
+  assert.equal(storedEntry?.status, 'REVIEWED');
+  assert.equal(Number(storedEntry?.presented_as_doctrine), 0);
+  assert.equal(Number(storedEntry?.human_reviewed), 1);
+});
+
 test('recorded homily patristic passage is read after the patristic POST', async () => {
   const {env} = await fixture();
   const passageTotal = async () => Number((await env.DB.prepare(

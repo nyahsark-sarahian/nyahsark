@@ -230,6 +230,14 @@
       </label>
       <button class="button" type="submit">Review context</button>
     </form>
+    <form id="homily-context-recorded-read-form" class="panel">
+      <h2>Read a stored context note</h2>
+      <p>Owner only. Reads the stored reviewed note. The summary stays hidden. This note is not doctrine.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored note</button>
+    </form>
     <form id="context-command-read-form" class="panel">
       <label>Context request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

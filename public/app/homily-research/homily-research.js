@@ -410,6 +410,27 @@ document.getElementById('patristics-search-form')?.addEventListener('submit', as
   paintSurface(panel, 'ready', items.map((item) => item.locator_label).join('; ') + '. Qualification is required.');
 });
 
+document.getElementById('homily-context-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/context/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('context-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored context note read. The summary stays hidden. This note is not doctrine.'
+        : (payload?.error || 'The stored context note could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('context-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

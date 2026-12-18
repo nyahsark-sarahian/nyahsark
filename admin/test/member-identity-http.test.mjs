@@ -34205,6 +34205,22 @@ test('recorded magisterial document is read after the document POST', async () =
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await documentTotal(), 0);
+  assert.equal((await call(env, '/api/app/ethics/documents/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyDocumentOpen = await call(env, '/api/app/ethics/documents/open', {token: login.payload.token});
+  assert.equal(emptyDocumentOpen.response.status, 200);
+  assert.equal(emptyDocumentOpen.payload.items.length, 0);
+  assert.equal(emptyDocumentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyDocumentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyDocumentOpen.payload.faith_inferred, false);
+  assert.equal(emptyDocumentOpen.payload.live_email_sent, false);
+  assert.equal(emptyDocumentOpen.payload.payment_executed, false);
+  assert.equal(emptyDocumentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/ethics/documents', {
     method: 'POST',
     token: login.payload.token,
@@ -34268,6 +34284,28 @@ test('recorded magisterial document is read after the document POST', async () =
   assert.equal(command.payload.status, 'PUBLISHED');
   assert.equal(command.payload.authority_level, 'PAPAL');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox document'), false);
+  const documentOpen = await call(env, '/api/app/ethics/documents/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(documentOpen.response.status, 200);
+  assert.equal(documentOpen.payload.items.length, 1);
+  assert.equal(documentOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.authority_level === 'PAPAL' && item.moral_verdict === false && item.personalized_advice === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const documentOpenText = JSON.stringify(documentOpen.payload);
+  assert.equal(documentOpenText.includes('Sandbox document'), false);
+  assert.equal(documentOpenText.includes('sandbox-document'), false);
+  assert.equal(documentOpenText.includes('buyer-document'), false);
+  assert.equal(documentOpenText.includes('Sandbox edition'), false);
+  assert.equal(documentOpenText.includes('Sandbox locator'), false);
+  assert.equal(documentOpenText.includes('eth-doc-'), false);
+  assert.equal((await call(env, '/api/app/ethics/documents/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingDocuments = await call(env, '/api/app/ethics/documents', {token: login.payload.token});
+  const existingDocumentText = JSON.stringify(existingDocuments.payload);
+  assert.equal(existingDocumentText.includes('Sandbox document'), true);
+  assert.equal(existingDocumentText.includes('PAPAL'), true);
+  assert.equal(documentOpen.payload.identity_verification.enabled, false);
+  assert.equal(documentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(documentOpen.payload.faith_inferred, false);
+  assert.equal(documentOpen.payload.live_email_sent, false);
+  assert.equal(documentOpen.payload.payment_executed, false);
+  assert.equal(documentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded ethics project is read after the project POST', async () => {

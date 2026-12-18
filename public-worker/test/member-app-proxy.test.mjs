@@ -1683,6 +1683,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ethics, /project-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/project/);
   assert.match(ethics, /\/api\/app\/ethics\/documents/);
+  assert.match(ethics, /ethics-document-open-read-form/);
   assert.match(ethics, /ethics-document-recorded-read-form/);
   assert.match(ethics, /document-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/document/);
@@ -6893,6 +6894,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?q=laborem');
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/documents?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/documents?request_id=http-eth-doc-0000001'), env)).status, 404);
+  const ethicsDocumentOpen = await proxyPublicRequest(request('/api/app/ethics/documents/open?status=PUBLISHED'), env);
+  assert.equal(ethicsDocumentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/documents/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/documents/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const ethicsDocumentRecord = await proxyPublicRequest(
     request('/api/app/ethics/documents/recorded?request_id=edoc-art-http1'),
     env

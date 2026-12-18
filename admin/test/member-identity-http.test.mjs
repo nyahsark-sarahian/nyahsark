@@ -43226,6 +43226,23 @@ test('recorded artisan skills program is read after the program POST', async () 
   });
   assert.equal(emptyTitle.response.status, 400);
   assert.equal(await programTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?status=PUBLISHED&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyProgramOpen = await call(env, '/api/app/artisan/skills/programs/open', {token: login.payload.token});
+  assert.equal(emptyProgramOpen.response.status, 200);
+  assert.equal(emptyProgramOpen.payload.items.length, 0);
+  assert.equal(await programTotal(), 0);
+  assert.equal(emptyProgramOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProgramOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProgramOpen.payload.faith_inferred, false);
+  assert.equal(emptyProgramOpen.payload.live_email_sent, false);
+  assert.equal(emptyProgramOpen.payload.payment_executed, false);
+  assert.equal(emptyProgramOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/skills/programs', {
     method: 'POST',
     token: login.payload.token,
@@ -43275,6 +43292,7 @@ test('recorded artisan skills program is read after the program POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await programTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/skills/programs/recorded?request_id=skp-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -43328,6 +43346,41 @@ test('recorded artisan skills program is read after the program POST', async () 
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.summary), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.accessibility_notes), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const programOpen = await call(env, '/api/app/artisan/skills/programs/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(programOpen.response.status, 200);
+  assert.equal(programOpen.payload.items.length, 1);
+  assert.equal(programOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(programOpen.payload.items[0].punitive_grading, false);
+  assert.equal(programOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(programOpen.payload.items[0].public, false);
+  assert.equal(programOpen.payload.items[0].file_uploaded, false);
+  assert.equal(programOpen.payload.items[0].faith_inferred, false);
+  assert.equal(programOpen.payload.items[0].teaching_authority, false);
+  assert.equal(programOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(programOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(programOpen.payload.items[0].kyc_live, false);
+  assert.equal(programOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(programOpen.payload.items[0].live_email, false);
+  assert.equal(programOpen.payload.items[0].live_payment, false);
+  const programOpenText = JSON.stringify(programOpen.payload);
+  assert.equal(programOpenText.includes('Sandbox program'), false);
+  assert.equal(programOpenText.includes('Sandbox summary'), false);
+  assert.equal(programOpenText.includes('Sandbox notes'), false);
+  assert.equal(programOpenText.includes('Sandbox artisan'), false);
+  assert.equal(programOpenText.includes('artisan-skp-'), false);
+  assert.equal(programOpenText.includes('artisan-person-'), false);
+  assert.equal(programOpenText.includes(stored.id), false);
+  assert.equal((await call(env, '/api/app/artisan/skills/programs/open?status=DRAFT', {token: login.payload.token})).payload.items.length, 0);
+  const existingPrograms = await call(env, '/api/app/artisan/skills/programs', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingPrograms.payload).includes('Sandbox program'), true);
+  assert.equal(JSON.stringify(existingPrograms.payload).includes('Sandbox summary'), true);
+  assert.equal(JSON.stringify(existingPrograms.payload).includes('Sandbox notes'), true);
+  assert.equal(programOpen.payload.identity_verification.enabled, false);
+  assert.equal(programOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(programOpen.payload.faith_inferred, false);
+  assert.equal(programOpen.payload.live_email_sent, false);
+  assert.equal(programOpen.payload.payment_executed, false);
+  assert.equal(programOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan ability link is read after the ability POST', async () => {

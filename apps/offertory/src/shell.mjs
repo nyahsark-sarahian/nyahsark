@@ -4588,6 +4588,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (recordedId && loadedId && loadedId !== recordedId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (recordedId != null && loadedId != null && loadedId !== recordedId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedMemorial?.amount_cents != null && Number(selectedMemorial.amount_cents) !== sentAmount) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

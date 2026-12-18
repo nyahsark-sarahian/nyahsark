@@ -4022,6 +4022,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_sync || payload.live_email) {
       throw new Error('Native app refused website family calendar.');
     }
+    if (payload.live_sync === '') {
+      throw new Error('Native app refused website family calendar.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family calendar.');
+    }
+    const calendarItems = Array.isArray(payload.items) ? payload.items : [];
+    if (calendarItems.some((item) => item?.live_sync || item?.live_email)) {
+      throw new Error('Native app refused website family calendar.');
+    }
+    if (calendarItems.some((item) => item?.live_sync === '')) {
+      throw new Error('Native app refused website family calendar.');
+    }
+    if (calendarItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family calendar.');
+    }
     return {route: 'website-family-calendar', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-reunions') {

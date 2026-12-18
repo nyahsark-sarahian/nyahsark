@@ -4104,6 +4104,69 @@ for (const [key, label] of artisanGrantFlags) {
   });
 }
 
+function familyCalendarRow(overrides = {}, omit = []) {
+  const row = {
+    event_id: 'calendar-aaaaaaaa',
+    live_sync: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyCalendarPayload(overrides = {}, omit = [], item = familyCalendarRow()) {
+  const row = {
+    items: item ? [item] : [],
+    live_sync: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyCalendarCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyCalendar() { return payload; }
+    }
+  });
+  return shell.openFamilyCalendar();
+}
+
+const familyCalendarFlags = [
+  ['live_sync', 'sync'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyCalendarFlags) {
+  test(`Rosary family calendar refuses an empty ${label} flag`, async () => {
+    const done = await familyCalendarCase(familyCalendarPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family calendar/i);
+  });
+  test(`Rosary family calendar keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyCalendarCase(familyCalendarPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family calendar stays on the website Worker/i);
+  });
+  test(`Rosary family calendar refuses an empty ${label} flag on an event row`, async () => {
+    const done = await familyCalendarCase(familyCalendarPayload({}, [], familyCalendarRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family calendar/i);
+  });
+  test(`Rosary family calendar keeps the overlay when an event row ${label} flag is omitted`, async () => {
+    const done = await familyCalendarCase(familyCalendarPayload({}, [], familyCalendarRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family calendar stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

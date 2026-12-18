@@ -4408,6 +4408,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.membership_changed || payload.live_email) {
       throw new Error('Native app refused website family households.');
     }
+    if (payload.membership_changed === '') {
+      throw new Error('Native app refused website family households.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family households.');
+    }
+    const householdItems = Array.isArray(payload.items) ? payload.items : [];
+    if (householdItems.some((item) => item?.membership_changed || item?.live_email)) {
+      throw new Error('Native app refused website family households.');
+    }
+    if (householdItems.some((item) => item?.membership_changed === '')) {
+      throw new Error('Native app refused website family households.');
+    }
+    if (householdItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family households.');
+    }
     return {route: 'website-family-households', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-memorials') {

@@ -5365,6 +5365,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.work_published || payload.live_email) {
       throw new Error('Native app refused website homily works.');
     }
+    if (payload.work_published === '') {
+      throw new Error('Native app refused website homily works.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website homily works.');
+    }
+    const homilyWorkItems = Array.isArray(payload.items) ? payload.items : [];
+    if (homilyWorkItems.some((item) => item?.work_published || item?.live_email)) {
+      throw new Error('Native app refused website homily works.');
+    }
+    if (homilyWorkItems.some((item) => item?.work_published === '')) {
+      throw new Error('Native app refused website homily works.');
+    }
+    if (homilyWorkItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website homily works.');
+    }
     return {route: 'website-homily-works', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-safeguarding-resources') {

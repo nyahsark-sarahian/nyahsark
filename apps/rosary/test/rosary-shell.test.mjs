@@ -7638,6 +7638,69 @@ for (const [key, label] of sacredWorkFlags) {
   });
 }
 
+function homilyWorkRow(overrides = {}, omit = []) {
+  const row = {
+    work_id: 'homily-aaaaaaaa',
+    work_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function homilyWorkPayload(overrides = {}, omit = [], item = homilyWorkRow()) {
+  const row = {
+    items: item ? [item] : [],
+    work_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function homilyWorkCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHomilyWorks() { return payload; }
+    }
+  });
+  return shell.openHomilyWorks();
+}
+
+const homilyWorkFlags = [
+  ['work_published', 'work'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of homilyWorkFlags) {
+  test(`Rosary homily works refuses an empty ${label} flag`, async () => {
+    const done = await homilyWorkCase(homilyWorkPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website homily works/i);
+  });
+  test(`Rosary homily works keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await homilyWorkCase(homilyWorkPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Homily works stay on the website Worker/i);
+  });
+  test(`Rosary homily works refuses an empty ${label} flag on a work row`, async () => {
+    const done = await homilyWorkCase(homilyWorkPayload({}, [], homilyWorkRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website homily works/i);
+  });
+  test(`Rosary homily works keeps the overlay when a work row ${label} flag is omitted`, async () => {
+    const done = await homilyWorkCase(homilyWorkPayload({}, [], homilyWorkRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Homily works stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

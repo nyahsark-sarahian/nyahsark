@@ -4740,6 +4740,9 @@ export function createOffertoryShell({client, session} = {}) {
         if ((listed.dedication_visibility && listed.dedication_visibility !== 'PRIVATE') || listed.dedication_consent_recorded === false) {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
+        if (listed.dedication_visibility != null && listed.dedication_visibility !== 'PRIVATE') {
+          throw new Error('Offertory app refused a public memorial dedication.');
+        }
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Offertory app refused a charged or emailed response');
         }

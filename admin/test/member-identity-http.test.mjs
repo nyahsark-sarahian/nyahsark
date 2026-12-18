@@ -18502,6 +18502,21 @@ test('recorded clergy office task is read after the task POST', async () => {
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await taskTotal(), 0);
   assert.equal(await officeTotal(), 0);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open?status=SENT', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open?status=OPEN&status=DONE', {token: login.payload.token})).response.status, 404);
+  const emptyTaskOpen = await call(env, '/api/app/clergy-office/tasks/open', {token: login.payload.token});
+  assert.equal(emptyTaskOpen.response.status, 200);
+  assert.equal(emptyTaskOpen.payload.items.length, 0);
+  assert.equal(emptyTaskOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyTaskOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyTaskOpen.payload.faith_inferred, false);
+  assert.equal(emptyTaskOpen.payload.live_email_sent, false);
+  assert.equal(emptyTaskOpen.payload.payment_executed, false);
+  assert.equal(emptyTaskOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const office = await call(env, '/api/app/clergy-office/offices', {
     method: 'POST',
     token: login.payload.token,
@@ -18600,6 +18615,24 @@ test('recorded clergy office task is read after the task POST', async () => {
   assert.equal(storedResult.version, 1);
   assert.equal(storedResult.cancelable, true);
   assert.equal(storedResult.approval_state, undefined);
+  const taskOpen = await call(env, '/api/app/clergy-office/tasks/open?status=OPEN', {token: login.payload.token});
+  assert.equal(taskOpen.response.status, 200);
+  assert.equal(taskOpen.payload.items.length, 1);
+  assert.equal(taskOpen.payload.items.every((item) => item.status === 'OPEN' && item.version === 1 && item.cancelable === true && item.faith_scope === 'CATHOLIC' && item.confession_content === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(taskOpen.payload).includes('Sandbox task'), false);
+  assert.equal(JSON.stringify(taskOpen.payload).includes('weekly sandbox'), false);
+  assert.equal(JSON.stringify(taskOpen.payload).includes('caa-tsk-'), false);
+  assert.equal(JSON.stringify(taskOpen.payload).includes('caa-off-'), false);
+  assert.equal(JSON.stringify(taskOpen.payload).includes(storedTask.owner_subject), false);
+  assert.equal((await call(env, '/api/app/clergy-office/tasks/open?status=DONE', {token: login.payload.token})).payload.items.length, 0);
+  const existingTasks = await call(env, '/api/app/clergy-office/tasks', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingTasks.payload).includes('Sandbox task'), true);
+  assert.equal(taskOpen.payload.identity_verification.enabled, false);
+  assert.equal(taskOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(taskOpen.payload.faith_inferred, false);
+  assert.equal(taskOpen.payload.live_email_sent, false);
+  assert.equal(taskOpen.payload.payment_executed, false);
+  assert.equal(taskOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded clergy correspondence is read after the correspondence POST', async () => {

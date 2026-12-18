@@ -242,6 +242,36 @@ export async function recordParishResponderDisposition(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listParishResponderDispositions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish responder disposition is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT d.id,d.intake_request_id,d.credential_id,d.disposition,d.note,
+            c.responder_subject,c.role_code,c.jurisdiction_label
+     FROM parish_responder_dispositions d
+     JOIN parish_responder_credentials c ON c.id=d.credential_id
+     WHERE c.responder_subject=?
+     ORDER BY d.created_at DESC,d.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    automatic_assignment: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      disposition_id: row.id,
+      intake_request_id: row.intake_request_id,
+      credential_id: row.credential_id,
+      responder_subject: row.responder_subject,
+      role_code: row.role_code,
+      jurisdiction_label: row.jurisdiction_label,
+      status: row.disposition,
+      note: row.note,
+      automatic_assignment: false
+    }))
+  };
+}
+
 export async function listParishResponderCredentials(database, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Parish responder credentials are temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) {

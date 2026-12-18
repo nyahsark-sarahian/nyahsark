@@ -59,6 +59,19 @@
       <button class="button" type="submit">List verified responders</button>
       <p id="verified-responder-open-status" role="status"></p>
     </form>
+    <form id="disposition-open-read-form" class="panel">
+      <h2>List visible responder dispositions</h2>
+      <p>Owner only. Lists dispositions recorded for this account. The note, the role, and the parish stay hidden. Automatic assignment stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="DECLINED">Declined</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List dispositions</button>
+      <p id="disposition-open-status" role="status"></p>
+    </form>
     <form id="credential-open-read-form" class="panel">
       <h2>List visible responder credentials</h2>
       <p>Owner only. Lists credentials recorded for this account. The role, the parish, and the expiry stay hidden. Automatic assignment stays off.</p>

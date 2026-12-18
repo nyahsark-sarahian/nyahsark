@@ -1029,6 +1029,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(parishAssistance, /id="delegation-recorded-read-form"/);
   assert.match(parishAssistance, /verified-responder-open-read-form/);
   assert.match(parishAssistance, /\/api\/app\/parish-assistance\/verified-responders\/open/);
+  assert.match(parishAssistance, /disposition-open-read-form/);
+  assert.match(parishAssistance, /\/api\/app\/parish-assistance\/dispositions\/open/);
   assert.match(parishAssistance, /credential-open-read-form/);
   assert.match(parishAssistance, /\/api\/app\/parish-assistance\/credentials\/open/);
   assert.match(parishAssistance, /notification-open-read-form/);
@@ -4056,6 +4058,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/verified-responders/open');
   assert.equal(new URL(observed.url).search, '?status=ACTIVE');
   assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/verified-responders/open?foo=1'), env)).status, 404);
+  const parishDispositionOpen = await proxyPublicRequest(request('/api/app/parish-assistance/dispositions/open?status=ACCEPTED'), env);
+  assert.equal(parishDispositionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/dispositions/open');
+  assert.equal(new URL(observed.url).search, '?status=ACCEPTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/dispositions/open?foo=1'), env)).status, 404);
   const parishCredentialOpen = await proxyPublicRequest(request('/api/app/parish-assistance/credentials/open?status=ACTIVE'), env);
   assert.equal(parishCredentialOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/credentials/open');

@@ -42,6 +42,27 @@ document.getElementById('verified-responder-open-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('disposition-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const dispositionStatus = document.getElementById('disposition-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/dispositions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (dispositionStatus) {
+      dispositionStatus.textContent = response.ok
+        ? 'Stored dispositions listed. The note stays hidden. Automatic assignment stays off.'
+        : (payload?.error || 'Stored dispositions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('credential-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

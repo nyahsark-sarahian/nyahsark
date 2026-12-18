@@ -49,6 +49,9 @@ import {createParishServiceCategory} from '../src/parish-assistance-category-ser
 import {createParishAssistanceRequest} from '../src/parish-assistance-request-service.js';
 import {recordParishNotificationDelivery} from '../src/parish-assistance-notification-service.js';
 import {verifyParishResponderCredential} from '../src/parish-assistance-responder-service.js';
+import {recordParishResponderDisposition} from '../src/parish-assistance-responder-service.js';
+import {publishParishAssistanceTaxonomy} from '../src/parish-assistance-taxonomy-service.js';
+import {createParishTaxonomyIntakeDraft, submitParishTaxonomyIntake} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {registerParishVerifiedResponder} from '../src/parish-assistance-assignment-service.js';
 import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-service.js';
 import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-service.js';
@@ -58031,4 +58034,125 @@ test('recorded support message is listed after the message', async () => {
   assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded responder disposition is listed after the disposition', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'disposition-buyer', role: 'BUYER', prefix: 'disposition-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const dispositionTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_responder_dispositions'
+  ).first())?.n || 0);
+  assert.equal(await dispositionTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/dispositions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.automatic_assignment, false);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open', {token: buyer.token})).response.status, 403);
+  const taxonomy = await publishParishAssistanceTaxonomy(env.DB, {
+    requestId: 'disposition-open-tax1',
+    versionLabel: 'disposition-open-v1'
+  }, ownerActor);
+  const category = taxonomy.categories.find((item) => item.stable_code === 'HOMEBOUND_VISIT');
+  const draft = await createParishTaxonomyIntakeDraft(env.DB, {
+    requestId: 'disposition-open-draft1',
+    taxonomyCategoryId: category.category_id,
+    summary: 'Local bench intake'
+  }, ownerActor);
+  const submitted = await submitParishTaxonomyIntake(env.DB, {
+    requestId: 'disposition-open-submit1',
+    intakeRequestId: draft.intake_request_id
+  }, ownerActor);
+  assert.equal(submitted.status, 'SUBMITTED');
+  const ownerCredential = await verifyParishResponderCredential(env.DB, {
+    requestId: 'disposition-open-cred1',
+    responderSubject: ownerSubject,
+    roleCode: 'VOLUNTEER',
+    jurisdictionLabel: 'Local bench parish',
+    now: 1700000000,
+    expiresAt: 1893456000
+  }, ownerActor);
+  const buyerCredential = await verifyParishResponderCredential(env.DB, {
+    requestId: 'disposition-open-cred2',
+    responderSubject: buyerSubject,
+    roleCode: 'COORDINATOR',
+    jurisdictionLabel: 'Buyer bench parish',
+    now: 1700000000,
+    expiresAt: 1893456000
+  }, buyerActor);
+  assert.equal(await dispositionTotal(), 0);
+  const note = 'Local bench note';
+  const created = await recordParishResponderDisposition(env.DB, {
+    requestId: 'disposition-open-http1',
+    intakeRequestId: draft.intake_request_id,
+    credentialId: ownerCredential.credential_id,
+    disposition: 'ACCEPTED',
+    note,
+    now: 1700000100
+  }, ownerActor);
+  const buyerDisposition = await recordParishResponderDisposition(env.DB, {
+    requestId: 'disposition-open-buyer1',
+    intakeRequestId: draft.intake_request_id,
+    credentialId: buyerCredential.credential_id,
+    disposition: 'ACCEPTED',
+    note: 'Buyer bench note',
+    now: 1700000100
+  }, buyerActor);
+  assert.equal(created.disposition, 'ACCEPTED');
+  assert.equal(created.automatic_assignment, false);
+  assert.equal(await dispositionTotal(), 2);
+  const open = await call(env, '/api/app/parish-assistance/dispositions/open?status=ACCEPTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACCEPTED');
+  assert.equal(open.payload.items[0].automatic_assignment, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.automatic_assignment, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.disposition_id), false);
+  assert.equal(hidden.includes(buyerDisposition.disposition_id), false);
+  assert.equal(hidden.includes(ownerCredential.credential_id), false);
+  assert.equal(hidden.includes(buyerCredential.credential_id), false);
+  assert.equal(hidden.includes(draft.intake_request_id), false);
+  assert.equal(hidden.includes('paxdisp-'), false);
+  assert.equal(hidden.includes('paxcred-'), false);
+  assert.equal(hidden.includes('paxin-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('VOLUNTEER'), false);
+  assert.equal(hidden.includes('COORDINATOR'), false);
+  assert.equal(hidden.includes('Local bench parish'), false);
+  assert.equal(hidden.includes('Buyer bench parish'), false);
+  assert.equal(hidden.includes(note), false);
+  assert.equal(hidden.includes('Buyer bench note'), false);
+  assert.equal(hidden.includes('Local bench intake'), false);
+  assert.equal(hidden.includes('HOMEBOUND_VISIT'), false);
+  assert.equal(hidden.includes('Homebound visit'), false);
+  const stored = await env.DB.prepare(
+    'SELECT intake_request_id, credential_id, disposition, note, automatic_assignment FROM parish_responder_dispositions WHERE id=?'
+  ).bind(created.disposition_id).first();
+  assert.equal(stored.intake_request_id, draft.intake_request_id);
+  assert.equal(stored.credential_id, ownerCredential.credential_id);
+  assert.equal(stored.disposition, 'ACCEPTED');
+  assert.equal(stored.note, note);
+  assert.equal(Number(stored.automatic_assignment), 0);
+  const declined = await call(env, '/api/app/parish-assistance/dispositions/open?status=DECLINED', {token: ownerToken});
+  assert.equal(declined.response.status, 200);
+  assert.equal(declined.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

@@ -311,11 +311,17 @@ function rejectParishWrite(row) {
   if (row?.saved === false || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
     throw new Error('Offertory app refused a canonical registration claim.');
   }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
   return row;
 }
 
 function rejectPreferenceChannel(row) {
   if ((row?.notification_channel && row.notification_channel !== 'IN_APP') || row?.anonymity === false || row?.dual_approval_required === false) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.notification_channel != null && row.notification_channel !== 'IN_APP') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return row;

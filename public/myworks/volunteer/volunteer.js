@@ -103,6 +103,27 @@ document.getElementById('volunteer-review-recorded-read-form')?.addEventListener
   }
 });
 
+document.getElementById('volunteer-signup-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('volunteer-signup-open-status');
+  button.disabled = true;
+  try {
+    const signupStatus = form.elements.status.value;
+    const query = signupStatus ? `?status=${encodeURIComponent(signupStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/myworks/volunteer-signups/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored volunteer signups listed. The accommodation note stays hidden.'
+        : (payload?.error || 'Stored volunteer signups could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('volunteer-signup-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

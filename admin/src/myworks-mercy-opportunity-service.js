@@ -173,6 +173,29 @@ export async function createMyWorksVolunteerSignup(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerVolunteerSignups(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'MyWorks opportunities are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,opportunity_id,volunteer_subject,status,accommodation_note
+     FROM myworks_volunteer_signups
+     WHERE volunteer_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      signup_id: row.id,
+      opportunity_id: row.opportunity_id,
+      volunteer_subject: row.volunteer_subject,
+      status: row.status,
+      accommodation_note: row.accommodation_note
+    }))
+  };
+}
+
 export async function listMyWorksMercyOpportunities(database, {workCategory, limit = 25} = {}) {
   if (!database?.prepare) throw new HttpError(503, 'MyWorks opportunities are temporarily unavailable');
   const safeLimit = Number.isSafeInteger(limit) && limit > 0 && limit <= 100 ? limit : 25;

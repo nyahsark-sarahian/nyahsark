@@ -84,6 +84,20 @@
       <button class="button" type="submit">Read recorded review</button>
       <p id="volunteer-review-recorded-status" role="status"></p>
     </form>
+    <form id="volunteer-signup-open-read-form" class="panel">
+      <h2>List visible volunteer signups</h2>
+      <p>Owner only. Lists stored requested volunteer signups. The accommodation note stays hidden. The signup stays requested. The opportunity stays open. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="REQUESTED">Requested</option>
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List requested signups</button>
+      <p id="volunteer-signup-open-status" role="status"></p>
+    </form>
     <form id="volunteer-signup-command-read-form" class="panel">
       <h2>Read a recorded volunteer signup</h2>
       <p>Owner only. Reads a Catholic volunteer signup that was already recorded. The signup, the opportunity, the volunteer, the note, and the title stay hidden. Interest is not an assignment. Live email stays off. Payments stay off. Faith is not inferred.</p>

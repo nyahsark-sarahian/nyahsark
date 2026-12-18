@@ -61716,3 +61716,79 @@ test('recorded accommodation plan is listed while the request is approved', asyn
   assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?status=RECORDED&status=SUPERSEDED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
+
+test('requested volunteer signup is listed while the opportunity stays open', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'vs-buyer', role: 'BUYER', prefix: 'vs-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const signupTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_volunteer_signups'
+  ).first())?.n || 0);
+  assert.equal(await signupTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/volunteer-signups/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open', {token: buyer.token})).response.status, 403);
+  const opportunity = await createMyWorksMercyOpportunity(env.DB, {
+    requestId: 'vol-open-opp1',
+    publicSlug: 'chapel-bench-mercy',
+    workCategory: 'CORPORAL',
+    title: 'Chapel bench mercy',
+    summary: 'Local bench summary',
+    capacity: 4
+  }, actor);
+  await publishMyWorksOpportunityPublic(env.DB, {
+    requestId: 'vol-open-publish1',
+    opportunityId: opportunity.opportunity_id
+  }, actor);
+  const created = await createMyWorksVolunteerSignup(env.DB, {
+    requestId: 'vol-open-http1',
+    opportunityId: opportunity.opportunity_id,
+    accommodationNote: 'Local bench note'
+  }, actor);
+  assert.equal(created.status, 'REQUESTED');
+  assert.equal(await signupTotal(), 1);
+  const storedOpportunity = await env.DB.prepare(
+    'SELECT status, signup_count FROM myworks_mercy_opportunities WHERE id=?'
+  ).bind(opportunity.opportunity_id).first();
+  assert.equal(storedOpportunity.status, 'OPEN');
+  assert.equal(Number(storedOpportunity.signup_count), 1);
+  const stored = await env.DB.prepare(
+    'SELECT status, accommodation_note FROM myworks_volunteer_signups WHERE id=?'
+  ).bind(created.signup_id).first();
+  assert.equal(stored.status, 'REQUESTED');
+  assert.equal(stored.accommodation_note, 'Local bench note');
+  const open = await call(env, '/api/app/myworks/volunteer-signups/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'REQUESTED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO myworks_volunteer_signups(id,opportunity_id,volunteer_subject,status,accommodation_note,content_hash)
+     VALUES('myw-sgn-oth1',?,'other-vol-1','REQUESTED','Other bench note',?)`
+  ).bind(opportunity.opportunity_id, hash).run();
+  const still = await call(env, '/api/app/myworks/volunteer-signups/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.signup_id), false);
+  assert.equal(hidden.includes(opportunity.opportunity_id), false);
+  assert.equal(hidden.includes('Chapel bench mercy'), false);
+  assert.equal(hidden.includes('Local bench note'), false);
+  assert.equal(hidden.includes('Other bench note'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('other-vol-1'), false);
+  const confirmed = await call(env, '/api/app/myworks/volunteer-signups/open?status=CONFIRMED', {token: ownerToken});
+  assert.equal(confirmed.response.status, 200);
+  assert.equal(confirmed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?status=REQUESTED&status=CONFIRMED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

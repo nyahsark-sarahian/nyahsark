@@ -1513,6 +1513,7 @@ function publicRoute(pathname, method) {
       '/api/app/homily-research/scripture-search': ['GET'],
       '/api/app/homily-research/works': ['GET', 'POST'],
       '/api/app/homily-research/works/command': ['GET'],
+      '/api/app/homily-research/works/recorded': ['GET'],
       '/api/app/homily-research/work': ['GET'],
       '/api/app/homily-research/patristic-passages': ['GET', 'POST'],
       '/api/app/homily-research/patristic-passages/command': ['GET'],
@@ -3754,6 +3755,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/homily-research/patristic-passages/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/homily-research/works/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

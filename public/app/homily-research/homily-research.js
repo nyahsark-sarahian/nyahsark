@@ -276,6 +276,27 @@ document.getElementById('scripture-search-form')?.addEventListener('submit', asy
   paintSurface(panel, 'ready', items.map((item) => item.citation_label).join('; ') + '. Scripture is never invented.');
 });
 
+document.getElementById('homily-work-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/works/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('work-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored work read. The title stays hidden. This published work is public domain.'
+        : (payload?.error || 'The stored work could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

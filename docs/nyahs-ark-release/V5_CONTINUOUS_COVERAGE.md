@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Homily work read | Homily work read | LOCAL_TESTED |
 | Homily passage read | Homily passage read | LOCAL_TESTED |
 | Homily edition read | Homily edition read | LOCAL_TESTED |
 | Canon flag read | Canon flag read | LOCAL_TESTED |

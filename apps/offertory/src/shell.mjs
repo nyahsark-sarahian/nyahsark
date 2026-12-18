@@ -660,6 +660,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.fundExact != null && listedPlan?.fund_id != null && listedPlan.fund_id !== expected.fundExact) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.nextDueExact != null && listedPlan?.next_due_date != null && listedPlan.next_due_date !== expected.nextDueExact) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -2542,7 +2545,8 @@ export function createOffertoryShell({client, session} = {}) {
           cadenceExact: paused.cadence,
           parishExact: paused.parish_id,
           donorExact: paused.donor_subject,
-          fundExact: paused.fund_id
+          fundExact: paused.fund_id,
+          nextDueExact: paused.next_due_date
         });
       });
     },

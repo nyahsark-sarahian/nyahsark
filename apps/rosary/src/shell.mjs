@@ -2082,6 +2082,9 @@ export function createRosaryShell({session, client} = {}) {
         if (joinedRow?.title && listedLive?.title && listedLive.title !== joinedRow.title) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        if (joinedRow?.title != null && listedLive?.title != null && listedLive.title !== joinedRow.title) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
         if (joinedRow?.starts_at != null && listedLive?.starts_at != null && Number(listedLive.starts_at) !== Number(joinedRow.starts_at)) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
@@ -2089,6 +2092,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         if (joinedRow?.public_slug && listedLive?.public_slug && listedLive.public_slug !== joinedRow.public_slug) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (joinedRow?.public_slug != null && listedLive?.public_slug != null && listedLive.public_slug !== joinedRow.public_slug) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         if (joinedRow?.faith_scope != null && listedLive?.faith_scope != null && listedLive.faith_scope !== joinedRow.faith_scope) {

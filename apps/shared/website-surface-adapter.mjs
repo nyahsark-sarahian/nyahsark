@@ -7236,6 +7236,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.offering_booked || payload.live_email) {
       throw new Error('Native app refused website sacramental offerings.');
     }
+    if (payload.offering_booked === '') {
+      throw new Error('Native app refused website sacramental offerings.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacramental offerings.');
+    }
+    const sacramentalOfferingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacramentalOfferingItems.some((item) => item?.offering_booked || item?.live_email)) {
+      throw new Error('Native app refused website sacramental offerings.');
+    }
+    if (sacramentalOfferingItems.some((item) => item?.offering_booked === '')) {
+      throw new Error('Native app refused website sacramental offerings.');
+    }
+    if (sacramentalOfferingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacramental offerings.');
+    }
     return {route: 'website-sacramental-offerings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacred-ensembles') {

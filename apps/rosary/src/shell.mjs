@@ -227,13 +227,22 @@ function rejectLiveShape(row, expected = {}) {
   if (expected.status && row?.status && row.status !== expected.status) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
+  if (expected.status && row?.status != null && row.status !== expected.status) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
   if (expected.statuses && row?.status && !expected.statuses.includes(row.status)) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
   if (expected.mystery && row?.mystery_set && row.mystery_set !== expected.mystery) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
+  if (expected.mystery && row?.mystery_set != null && row.mystery_set !== expected.mystery) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
   if (expected.participation && row?.participation_status && row.participation_status !== expected.participation) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (expected.participation && row?.participation_status != null && row.participation_status !== expected.participation) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
   return row;

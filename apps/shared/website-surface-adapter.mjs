@@ -3912,6 +3912,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.check_executed || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website cyber coach.');
     }
+    if (payload.check_executed === '') {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    const coachItems = Array.isArray(payload.items) ? payload.items : [];
+    if (coachItems.some((item) => item?.check_executed || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    if (coachItems.some((item) => item?.check_executed === '')) {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    if (coachItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website cyber coach.');
+    }
+    if (coachItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website cyber coach.');
+    }
     return {route: 'website-cyber-coach', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-parish-accessibility') {

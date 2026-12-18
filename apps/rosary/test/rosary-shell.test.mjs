@@ -3843,6 +3843,72 @@ for (const [key, label] of catholicCharityFlags) {
   });
 }
 
+function cyberCoachRow(overrides = {}, omit = []) {
+  const row = {
+    check_id: 'coach-aaaaaaaa',
+    check_executed: false,
+    dispatch: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function cyberCoachPayload(overrides = {}, omit = [], item = cyberCoachRow()) {
+  const row = {
+    items: item ? [item] : [],
+    check_executed: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function cyberCoachCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCyberCoach() { return payload; }
+    }
+  });
+  return shell.openCyberCoach();
+}
+
+const cyberCoachFlags = [
+  ['check_executed', 'check'],
+  ['dispatch', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of cyberCoachFlags) {
+  test(`Rosary cyber coach refuses an empty ${label} flag`, async () => {
+    const done = await cyberCoachCase(cyberCoachPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website cyber coach/i);
+  });
+  test(`Rosary cyber coach keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await cyberCoachCase(cyberCoachPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Cyber coach stays on the website Worker/i);
+  });
+  test(`Rosary cyber coach refuses an empty ${label} flag on a coach row`, async () => {
+    const done = await cyberCoachCase(cyberCoachPayload({}, [], cyberCoachRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website cyber coach/i);
+  });
+  test(`Rosary cyber coach keeps the overlay when a coach row ${label} flag is omitted`, async () => {
+    const done = await cyberCoachCase(cyberCoachPayload({}, [], cyberCoachRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Cyber coach stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

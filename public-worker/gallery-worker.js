@@ -1307,6 +1307,7 @@ function publicRoute(pathname, method) {
       '/api/app/clergy-office/task': ['GET'],
       '/api/app/seminary-formation/programs': ['GET', 'POST'],
       '/api/app/seminary-formation/programs/command': ['GET'],
+      '/api/app/seminary-formation/programs/recorded': ['GET'],
       '/api/app/seminary-formation/program': ['GET'],
       '/api/app/seminary-formation/enrollments': ['GET', 'POST'],
       '/api/app/seminary-formation/enrollments/command': ['GET'],
@@ -4081,6 +4082,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/seminary-formation/enrollments/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/seminary-formation/programs/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

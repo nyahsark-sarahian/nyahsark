@@ -250,6 +250,27 @@ async function loadSeminaryFormation() {
   await loadResources();
 }
 
+document.getElementById('seminary-program-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/programs/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('program-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored seminary program read. The title and the curriculum stay hidden. No vocation score is recorded.'
+        : (payload?.error || 'The stored seminary program could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('program-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1843,6 +1843,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(clergy, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(clergy), false);
   assert.match(seminary, /\/api\/app\/seminary-formation\/programs/);
+  assert.match(seminary, /seminary-program-recorded-read-form/);
   assert.match(seminary, /program-command-read-form/);
   assert.match(seminary, /enrollment-command-read-form/);
   assert.match(seminary, /module-command-read-form/);
@@ -7981,6 +7982,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(seminaryPrograms.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/programs');
   assert.equal(new URL(observed.url).search, '');
+  const seminaryProgramRecord = await proxyPublicRequest(
+    request('/api/app/seminary-formation/programs/recorded?request_id=sfpg-art-http1'),
+    env
+  );
+  assert.equal(seminaryProgramRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/programs/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=sfpg-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/programs/recorded?request_id=sfpg-art-http1&foo=1'), env)).status, 404);
   const seminaryProgramCommand = await proxyPublicRequest(request('/api/app/seminary-formation/programs/command?request_id=http-sfc-prg-000000001'), env);
   assert.equal(seminaryProgramCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/programs/command');

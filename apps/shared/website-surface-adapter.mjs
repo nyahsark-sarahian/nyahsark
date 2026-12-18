@@ -4944,6 +4944,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.draft_published || payload.live_email) {
       throw new Error('Native app refused website curial drafting.');
     }
+    if (payload.draft_published === '') {
+      throw new Error('Native app refused website curial drafting.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website curial drafting.');
+    }
+    const curialItems = Array.isArray(payload.items) ? payload.items : [];
+    if (curialItems.some((item) => item?.draft_published || item?.live_email)) {
+      throw new Error('Native app refused website curial drafting.');
+    }
+    if (curialItems.some((item) => item?.draft_published === '')) {
+      throw new Error('Native app refused website curial drafting.');
+    }
+    if (curialItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website curial drafting.');
+    }
     return {route: 'website-curial', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-dossiers') {

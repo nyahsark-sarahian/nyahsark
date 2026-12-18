@@ -6534,6 +6534,69 @@ test('Rosary crisis coordination keeps the overlay when dispatch is false', asyn
   assert.match(done.status, /Crisis coordination stays on the website Worker/i);
 });
 
+function curialDraftRow(overrides = {}, omit = []) {
+  const row = {
+    draft_id: 'curial-aaaaaaaa',
+    draft_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function curialDraftPayload(overrides = {}, omit = [], item = curialDraftRow()) {
+  const row = {
+    items: item ? [item] : [],
+    draft_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function curialDraftCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCurialDrafts() { return payload; }
+    }
+  });
+  return shell.openCurialDrafts();
+}
+
+const curialDraftFlags = [
+  ['draft_published', 'draft'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of curialDraftFlags) {
+  test(`Rosary curial drafting refuses an empty ${label} flag`, async () => {
+    const done = await curialDraftCase(curialDraftPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website curial drafting/i);
+  });
+  test(`Rosary curial drafting keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await curialDraftCase(curialDraftPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Curial drafting stays on the website Worker/i);
+  });
+  test(`Rosary curial drafting refuses an empty ${label} flag on a draft row`, async () => {
+    const done = await curialDraftCase(curialDraftPayload({}, [], curialDraftRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website curial drafting/i);
+  });
+  test(`Rosary curial drafting keeps the overlay when a draft row ${label} flag is omitted`, async () => {
+    const done = await curialDraftCase(curialDraftPayload({}, [], curialDraftRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Curial drafting stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

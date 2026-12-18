@@ -105317,3 +105317,84 @@ test('Offertory home parish save refuses a canonical claim on the write', async 
   assert.match(done.error, /canonical registration/i);
   assert.equal(homeWrites, 0);
 });
+
+function offertoryQuote(overrides = {}, omit = []) {
+  const row = {
+    charged: false,
+    payment_attempted: false,
+    commerce_checkout: false,
+    hosted_charge: false,
+    live_email: false,
+    email_sent: false,
+    scheduled_charge_enabled: false,
+    money_held: false,
+    parish_facing_name: false,
+    charged_extra: false,
+    card_on_file: false,
+    policy_version: 'local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function offertoryQuoteCase(payload) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async quoteGive() { return payload; }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  return shell.quoteGive();
+}
+
+const offertoryQuoteFlags = [
+  ['charged', 'charged'],
+  ['payment_attempted', 'payment'],
+  ['commerce_checkout', 'checkout'],
+  ['hosted_charge', 'hosted'],
+  ['live_email', 'email'],
+  ['email_sent', 'sent'],
+  ['scheduled_charge_enabled', 'schedule'],
+  ['money_held', 'held'],
+  ['parish_facing_name', 'parish'],
+  ['charged_extra', 'extra'],
+  ['card_on_file', 'card']
+];
+
+for (const [key, label] of offertoryQuoteFlags) {
+  test(`Offertory quote refuses an empty ${label} flag`, async () => {
+    const done = await offertoryQuoteCase(offertoryQuote({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.equal(done.route, 'give');
+    assert.match(done.error, /charged or emailed response/i);
+  });
+  test(`Offertory quote keeps give when the ${label} flag is omitted`, async () => {
+    const done = await offertoryQuoteCase(offertoryQuote({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.equal(done.route, 'give');
+    assert.match(done.status, /Nothing was charged/i);
+  });
+}
+
+test('Offertory quote keeps give when the closed charge flags are false', async () => {
+  const done = await offertoryQuoteCase(offertoryQuote({
+    charged: false,
+    payment_attempted: false,
+    commerce_checkout: false,
+    hosted_charge: false,
+    live_email: false,
+    email_sent: false,
+    scheduled_charge_enabled: false,
+    money_held: false,
+    parish_facing_name: false,
+    charged_extra: false,
+    card_on_file: false
+  }));
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'give');
+  assert.match(done.status, /Nothing was charged/i);
+});

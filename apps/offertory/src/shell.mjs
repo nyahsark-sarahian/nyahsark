@@ -30,6 +30,39 @@ function rejectCharged(payload) {
   if (payload?.charged || payload?.payment_attempted || payload?.commerce_checkout || payload?.hosted_charge || payload?.live_email || payload?.email_sent || payload?.scheduled_charge_enabled || payload?.money_held || payload?.parish_facing_name || payload?.charged_extra || payload?.card_on_file) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (payload?.charged === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.payment_attempted === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.commerce_checkout === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.hosted_charge === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.live_email === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.email_sent === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.scheduled_charge_enabled === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.money_held === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.parish_facing_name === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.charged_extra === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.card_on_file === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (PAID_PLAN_STATUS.has(String(payload?.last_payment_status || '').toUpperCase())) {
     throw new Error('Offertory app refused a charged or emailed response');
   }

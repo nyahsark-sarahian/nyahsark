@@ -126,6 +126,27 @@ document.getElementById('donation-intent-open-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('publisher-grant-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const grantForm = event.currentTarget;
+  const button = grantForm.querySelector('button[type="submit"]');
+  const grantStatus = document.getElementById('publisher-grant-open-status');
+  button.disabled = true;
+  try {
+    const selected = grantForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/publisher-grants/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (grantStatus) {
+      grantStatus.textContent = response.ok
+        ? 'Stored publisher grants listed. The role and the parish stay hidden.'
+        : (payload?.error || 'Stored publisher grants could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('pastoral-role-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

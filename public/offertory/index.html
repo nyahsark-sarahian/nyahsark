@@ -112,6 +112,19 @@
       <button class="button" type="submit">List donation intents</button>
       <p id="donation-intent-open-status" role="status"></p>
     </form>
+    <form id="publisher-grant-open-read-form" class="panel">
+      <h2>List visible publisher grants</h2>
+      <p>Owner only. Lists parish publisher grants recorded for this account. The role and the parish stay hidden. Live email stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List publisher grants</button>
+      <p id="publisher-grant-open-status" role="status"></p>
+    </form>
     <form id="pastoral-role-open-read-form" class="panel">
       <h2>List visible pastoral role grants</h2>
       <p>Owner only. Lists pastoral role grants recorded for this account. The role and the parish stay hidden. Live email stays off.</p>

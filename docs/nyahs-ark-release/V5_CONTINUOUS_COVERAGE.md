@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Publisher grant open list | Publisher grant open list | LOCAL_TESTED |
 | Donation refund open list | Donation refund open list | LOCAL_TESTED |
 | Group membership open list | Group membership open list | LOCAL_TESTED |
 | Staff export open list | Staff export open list | LOCAL_TESTED |

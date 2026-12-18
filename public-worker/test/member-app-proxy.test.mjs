@@ -1137,6 +1137,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/donation-refunds\/open/);
   assert.match(offertoryDirectory, /id="donation-intent-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/donation-intents\/open/);
+  assert.match(offertoryDirectory, /id="publisher-grant-open-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/publisher-grants\/open/);
   assert.match(offertoryDirectory, /id="pastoral-role-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/pastoral-role-grants\/open/);
   assert.match(offertoryDirectory, /id="support-case-open-read-form"/);
@@ -3866,6 +3868,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/travel-visits/remove/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-travel-rm-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/travel-visits/remove/command?request_id=offertory-travel-rm-http01&foo=1'), env)).status, 404);
+  const publisherGrantOpen = await proxyPublicRequest(request('/api/app/offertory/publisher-grants/open?status=ACTIVE'), env);
+  assert.equal(publisherGrantOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/publisher-grants/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/publisher-grants/open?foo=1'), env)).status, 404);
   const pastoralRoleOpen = await proxyPublicRequest(request('/api/app/offertory/pastoral-role-grants/open?status=ACTIVE'), env);
   assert.equal(pastoralRoleOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/pastoral-role-grants/open');

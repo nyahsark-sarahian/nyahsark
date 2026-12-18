@@ -60,6 +60,7 @@ import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-serv
 import {createArtisanIndependentArrangement} from '../src/artisan-independent-selling-service.js';
 import {grantOffertoryPastoralRole} from '../src/offertory-pastoral-workflow-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
+import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
 import {requestOffertoryDonationRefund} from '../src/offertory-transaction-integrity-service.js';
@@ -58854,4 +58855,83 @@ test('recorded donation refund is listed after the request', async () => {
   assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded publisher grant is listed after the grant', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'pub-buyer', role: 'BUYER', prefix: 'pub-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const grantTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_parish_publisher_grants'
+  ).first())?.n || 0);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'pub-par-http1',
+    publicSlug: 'recorded-publisher',
+    displayName: 'Recorded publisher parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, ownerActor);
+  assert.equal(await grantTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/publisher-grants/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/publisher-grants/open', {token: buyer.token})).response.status, 403);
+  const created = await grantOffertoryParishPublisher(env.DB, {
+    requestId: 'pub-grant-owner1',
+    parishId: parish.parish_id,
+    subject: ownerSubject
+  }, ownerActor);
+  await grantOffertoryParishPublisher(env.DB, {
+    requestId: 'pub-grant-buyer1',
+    parishId: parish.parish_id,
+    subject: buyerSubject
+  }, ownerActor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.role, 'CONTENT_EDITOR');
+  assert.equal(await grantTotal(), 2);
+  const open = await call(env, '/api/app/offertory/publisher-grants/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.grant_id), false);
+  assert.equal(hidden.includes('offppub-'), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('CONTENT_EDITOR'), false);
+  assert.equal(hidden.includes('recorded-publisher'), false);
+  assert.equal(hidden.includes('Recorded publisher parish'), false);
+  const stored = await env.DB.prepare(
+    'SELECT role, status, subject, parish_id FROM offertory_parish_publisher_grants WHERE id=?'
+  ).bind(created.grant_id).first();
+  assert.equal(stored.role, 'CONTENT_EDITOR');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.subject, ownerSubject);
+  assert.equal(stored.parish_id, parish.parish_id);
+  const revoked = await call(env, '/api/app/offertory/publisher-grants/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/publisher-grants/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/publisher-grants/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/publisher-grants/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/publisher-grants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

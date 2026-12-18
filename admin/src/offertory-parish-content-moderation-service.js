@@ -107,6 +107,29 @@ export async function grantOffertoryParishPublisher(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOffertoryParishPublisherGrants(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory parish content moderation is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,parish_id,subject,role,status
+     FROM offertory_parish_publisher_grants
+     WHERE subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      grant_id: row.id,
+      parish_id: row.parish_id,
+      subject: row.subject,
+      role: row.role,
+      status: row.status
+    }))
+  };
+}
+
 export async function attachOffertoryParishContentSource(database, input, actor) {
   assertDatabase(database);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');

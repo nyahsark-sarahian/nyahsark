@@ -7575,6 +7575,69 @@ test('Rosary manuscript works keeps the overlay when stored bytes are zero', asy
   assert.match(done.status, /Manuscript works stay on the website Worker/i);
 });
 
+function sacredWorkRow(overrides = {}, omit = []) {
+  const row = {
+    work_id: 'sacred-aaaaaaaa',
+    work_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacredWorkPayload(overrides = {}, omit = [], item = sacredWorkRow()) {
+  const row = {
+    items: item ? [item] : [],
+    work_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacredWorkCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacredWorks() { return payload; }
+    }
+  });
+  return shell.openSacredWorks();
+}
+
+const sacredWorkFlags = [
+  ['work_published', 'work'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacredWorkFlags) {
+  test(`Rosary sacred music works refuses an empty ${label} flag`, async () => {
+    const done = await sacredWorkCase(sacredWorkPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music works/i);
+  });
+  test(`Rosary sacred music works keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacredWorkCase(sacredWorkPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music works stay on the website Worker/i);
+  });
+  test(`Rosary sacred music works refuses an empty ${label} flag on a work row`, async () => {
+    const done = await sacredWorkCase(sacredWorkPayload({}, [], sacredWorkRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music works/i);
+  });
+  test(`Rosary sacred music works keeps the overlay when a work row ${label} flag is omitted`, async () => {
+    const done = await sacredWorkCase(sacredWorkPayload({}, [], sacredWorkRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music works stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

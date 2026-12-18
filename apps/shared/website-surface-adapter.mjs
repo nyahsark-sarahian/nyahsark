@@ -5342,6 +5342,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.work_published || payload.live_email) {
       throw new Error('Native app refused website sacred music works.');
     }
+    if (payload.work_published === '') {
+      throw new Error('Native app refused website sacred music works.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacred music works.');
+    }
+    const sacredWorkItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacredWorkItems.some((item) => item?.work_published || item?.live_email)) {
+      throw new Error('Native app refused website sacred music works.');
+    }
+    if (sacredWorkItems.some((item) => item?.work_published === '')) {
+      throw new Error('Native app refused website sacred music works.');
+    }
+    if (sacredWorkItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacred music works.');
+    }
     return {route: 'website-sacred-works', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-homily-works') {

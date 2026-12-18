@@ -4846,6 +4846,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.commitment_booked || payload.live_email) {
       throw new Error('Native app refused website adoration schedules.');
     }
+    if (payload.commitment_booked === '') {
+      throw new Error('Native app refused website adoration schedules.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website adoration schedules.');
+    }
+    const adorationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (adorationItems.some((item) => item?.commitment_booked || item?.live_email)) {
+      throw new Error('Native app refused website adoration schedules.');
+    }
+    if (adorationItems.some((item) => item?.commitment_booked === '')) {
+      throw new Error('Native app refused website adoration schedules.');
+    }
+    if (adorationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website adoration schedules.');
+    }
     return {route: 'website-adoration', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-facilities') {

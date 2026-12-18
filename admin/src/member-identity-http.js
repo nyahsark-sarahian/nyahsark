@@ -971,6 +971,7 @@ import {listOwnerRosaryCoordinatedSessions} from './rosary-coordinated-session-s
 import {listOwnerArtisanProfiles} from './artisan-participant-service.js';
 import {listOwnerArtisanInstructionPacks} from './artisan-instruction-service.js';
 import {listOwnerTranslationProjects} from './ecclesiastical-translation-service.js';
+import {listOwnerParishTaxonomyVersions} from './parish-assistance-taxonomy-service.js';
 import {listOwnerAccommodationPlans} from './disability-accommodation-service.js';
 import {listOwnerVolunteerSignups} from './myworks-mercy-opportunity-service.js';
 import {listOwnerVaultMemberships} from './vault-project-service.js';
@@ -1242,6 +1243,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/rosary/coordinated-sessions/live',
   '/api/app/rosary/coordinated-sessions/command',
   '/api/app/parish-assistance/categories/open',
+  '/api/app/parish-assistance/taxonomy/open',
   '/api/app/parish-assistance/categories',
   '/api/app/parish-assistance/requests/open',
   '/api/app/parish-assistance/requests',
@@ -2892,6 +2894,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/volunteer-signup/cancel/command',
   '/api/app/myworks/volunteer-signup',
   '/api/app/parish-assistance/categories/open',
+  '/api/app/parish-assistance/taxonomy/open',
   '/api/app/parish-assistance/requests/open',
   '/api/app/parish-assistance/requests/command',
   '/api/app/parish-assistance/requests/recorded',
@@ -8170,6 +8173,54 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('session_id'),
       {subject: principal.subject}
     ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/taxonomy/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['DRAFT', 'PUBLISHED', 'RETIRED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listOwnerParishTaxonomyVersions(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/categories/open') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

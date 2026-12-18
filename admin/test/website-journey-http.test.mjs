@@ -62159,3 +62159,63 @@ test('open translation project is listed for the owner account', async () => {
   assert.equal((await call(env, '/api/app/translation/projects/open?status=OPEN&status=IN_REVIEW', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/translation/projects/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
+
+test('published parish taxonomy version is listed for the owner', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'tx-buyer', role: 'BUYER', prefix: 'tx-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const versionTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_service_taxonomy_versions'
+  ).first())?.n || 0);
+  assert.equal(await versionTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/taxonomy/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open', {token: buyer.token})).response.status, 403);
+  const created = await publishParishAssistanceTaxonomy(env.DB, {
+    requestId: 'paxtax-open1',
+    versionLabel: 'taxonomy-open-v1'
+  }, actor);
+  assert.equal(created.status, 'PUBLISHED');
+  assert.equal(created.live_routing_enabled, false);
+  assert.equal(created.category_count, 10);
+  assert.equal(await versionTotal(), 1);
+  const stored = await env.DB.prepare(
+    'SELECT status, version_label, live_routing_enabled FROM parish_service_taxonomy_versions WHERE id=?'
+  ).bind(created.taxonomy_version_id).first();
+  assert.equal(stored.status, 'PUBLISHED');
+  assert.equal(stored.version_label, 'taxonomy-open-v1');
+  assert.equal(Number(stored.live_routing_enabled), 0);
+  const categories = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_service_taxonomy_categories WHERE taxonomy_version_id=?'
+  ).bind(created.taxonomy_version_id).first();
+  assert.equal(Number(categories.n), 10);
+  const open = await call(env, '/api/app/parish-assistance/taxonomy/open?status=PUBLISHED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PUBLISHED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.taxonomy_version_id), false);
+  assert.equal(hidden.includes('taxonomy-open-v1'), false);
+  assert.equal(hidden.includes('Sacramental care'), false);
+  assert.equal(hidden.includes('SACRAMENTAL_CARE'), false);
+  const draft = await call(env, '/api/app/parish-assistance/taxonomy/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  const still = await env.DB.prepare(
+    'SELECT status, live_routing_enabled FROM parish_service_taxonomy_versions WHERE id=?'
+  ).bind(created.taxonomy_version_id).first();
+  assert.equal(still.status, 'PUBLISHED');
+  assert.equal(Number(still.live_routing_enabled), 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open?status=PUBLISHED&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

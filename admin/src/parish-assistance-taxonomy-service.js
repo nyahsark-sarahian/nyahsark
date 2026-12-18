@@ -120,6 +120,27 @@ export async function publishParishAssistanceTaxonomy(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerParishTaxonomyVersions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish assistance taxonomy is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,version_label,status,live_routing_enabled
+     FROM parish_service_taxonomy_versions
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      taxonomy_version_id: row.id,
+      version_label: row.version_label,
+      status: row.status,
+      live_routing_enabled: Number(row.live_routing_enabled) === 1
+    }))
+  };
+}
+
 export async function getPublishedParishAssistanceTaxonomy(database) {
   if (!database?.prepare) throw new HttpError(503, 'Parish assistance taxonomy is temporarily unavailable');
   const version = await database.prepare(

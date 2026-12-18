@@ -2130,6 +2130,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(journalPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(journalPages), false);
   assert.match(evangelPages, /\/api\/app\/evangelization\/resources/);
+  assert.match(evangelPages, /evangel-resource-recorded-read-form/);
   assert.match(evangelPages, /resource-command-read-form/);
   assert.match(evangelPages, /evangelization-question-recorded-read-form/);
   assert.match(evangelPages, /question-command-read-form/);
@@ -9847,6 +9848,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/questions/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/questions?request_id=http-eva-qst-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/question?request_id=http-eva-qst-000000001'), env)).status, 404);
+  const evangelResourceRecord = await proxyPublicRequest(
+    request('/api/app/evangelization/resources/recorded?request_id=eres-art-http1'),
+    env
+  );
+  assert.equal(evangelResourceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/resources/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=eres-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/resources/recorded?request_id=eres-art-http1&foo=1'), env)).status, 404);
   const evangelResourceCommand = await proxyPublicRequest(request('/api/app/evangelization/resources/command?request_id=http-eva-res-000000001'), env);
   assert.equal(evangelResourceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/resources/command');

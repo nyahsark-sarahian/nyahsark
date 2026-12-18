@@ -9189,6 +9189,69 @@ for (const [key, label] of evangelizationResourceFlags) {
   });
 }
 
+function formationCheckinRow(overrides = {}, omit = []) {
+  const row = {
+    checkin_id: 'checkin-aaaaaaaa',
+    checkin_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function formationCheckinPayload(overrides = {}, omit = [], item = formationCheckinRow()) {
+  const row = {
+    items: item ? [item] : [],
+    checkin_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function formationCheckinCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFormationCheckins() { return payload; }
+    }
+  });
+  return shell.openFormationCheckins();
+}
+
+const formationCheckinFlags = [
+  ['checkin_sent', 'check-in'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of formationCheckinFlags) {
+  test(`Rosary formation check-ins refuses an empty ${label} flag`, async () => {
+    const done = await formationCheckinCase(formationCheckinPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website formation check-ins/i);
+  });
+  test(`Rosary formation check-ins keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await formationCheckinCase(formationCheckinPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Formation check-ins stay on the website Worker/i);
+  });
+  test(`Rosary formation check-ins refuses an empty ${label} flag on a check-in row`, async () => {
+    const done = await formationCheckinCase(formationCheckinPayload({}, [], formationCheckinRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website formation check-ins/i);
+  });
+  test(`Rosary formation check-ins keeps the overlay when a check-in row ${label} flag is omitted`, async () => {
+    const done = await formationCheckinCase(formationCheckinPayload({}, [], formationCheckinRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Formation check-ins stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

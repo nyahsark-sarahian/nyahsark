@@ -5954,6 +5954,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.checkin_sent || payload.live_email) {
       throw new Error('Native app refused website formation check-ins.');
     }
+    if (payload.checkin_sent === '') {
+      throw new Error('Native app refused website formation check-ins.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website formation check-ins.');
+    }
+    const formationCheckinItems = Array.isArray(payload.items) ? payload.items : [];
+    if (formationCheckinItems.some((item) => item?.checkin_sent || item?.live_email)) {
+      throw new Error('Native app refused website formation check-ins.');
+    }
+    if (formationCheckinItems.some((item) => item?.checkin_sent === '')) {
+      throw new Error('Native app refused website formation check-ins.');
+    }
+    if (formationCheckinItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website formation check-ins.');
+    }
     return {route: 'website-formation-checkins', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-healthcare-directives') {

@@ -762,6 +762,225 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded homily passage is read after the passage POST', async () => {
+  const {env} = await fixture();
+  const passageTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM homily_scripture_passages`
+  ).first())?.n || 0);
+  const passageBody = (requestId, editionId, extra = {}) => ({
+    request_id: requestId,
+    edition_id: editionId,
+    citation_label: 'Sandbox citation',
+    verse_text: 'Sandbox verse',
+    source_link: 'Sandbox source',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hscp-boot-0001', handle: 'hscp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hscp-login-001', handle: 'hscp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hscp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-cnf-00001', 'hom-edt-absent0001', {verse_text: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const invented = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-inv-00001', 'hom-edt-absent0001', {invented_or_conflated: true})
+  });
+  assert.equal(invented.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const shortEdition = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-bad-00001', 'short')
+  });
+  assert.equal(shortEdition.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const missing = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-mis-00001', 'hom-edt-absent0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await passageTotal(), 0);
+  const hebrew = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-heb-00001', 'hom-edt-absent0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const yiddish = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-yid-00001', 'hom-edt-absent0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const photo = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-photo-001', 'hom-edt-absent0001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const autonomous = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-aut-00001', 'hom-edt-absent0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hscp-buyer-001', handle: 'hscp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hscp-blogin-001', handle: 'hscp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hscp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: passageBody('hscp-buyer-002', 'hom-edt-absent0001')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const edition = await call(env, '/api/app/homily-research/editions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hscp-edt-00001', public_slug: 'sandbox-edition', title: 'Sandbox edition', language_tag: 'en'}
+  });
+  assert.equal(edition.response.status, 201);
+  const emptyVerse = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-vrs-00001', edition.payload.edition_id, {verse_text: ' '})
+  });
+  assert.equal(emptyVerse.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const created = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-art-http1', edition.payload.edition_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.invented_or_conflated, false);
+  assert.equal(await passageTotal(), 1);
+  const storedEdition = await env.DB.prepare(
+    `SELECT status FROM homily_scripture_editions WHERE id=?`
+  ).bind(edition.payload.edition_id).first();
+  assert.equal(storedEdition?.status, 'AUTHORIZED');
+  const replay = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-art-http1', edition.payload.edition_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await passageTotal(), 1);
+  const changedVerse = await call(env, '/api/app/homily-research/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hscp-art-http1', edition.payload.edition_id, {verse_text: 'Changed verse'})
+  });
+  assert.equal(changedVerse.response.status, 409);
+  assert.equal(await passageTotal(), 1);
+  const buyerRead = await call(env, '/api/app/homily-research/passages/recorded?request_id=hscp-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/homily-research/passages/recorded?request_id=hscp-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/homily-research/passages/recorded?request_id=hscp-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/homily-research/passages/recorded?request_id=hscp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.invented_or_conflated, false);
+  assert.equal(read.payload.presented_as_doctrine, false);
+  assert.equal(read.payload.final_homily, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('hom-scp-'), false);
+  assert.equal(hidden.includes('hom-edt-'), false);
+  assert.equal(hidden.includes('Sandbox citation'), false);
+  assert.equal(hidden.includes('Sandbox verse'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  const command = await call(env, '/api/app/homily-research/passages/command?request_id=hscp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.invented_or_conflated, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM homily_research_commands WHERE request_id=? AND action='ADD_SCRIPTURE_PASSAGE'`
+  ).bind('hscp-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.edition_id, edition.payload.edition_id);
+  assert.equal(storedResult.citation_label, 'Sandbox citation');
+  assert.equal(storedResult.lectionary_label, null);
+  assert.equal(storedResult.verse_text, 'Sandbox verse');
+  assert.equal(storedResult.source_link, 'Sandbox source');
+  assert.equal(storedResult.invented_or_conflated, false);
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.presented_as_doctrine, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedPassage = await env.DB.prepare(
+    `SELECT status, invented_or_conflated FROM homily_scripture_passages WHERE id=?`
+  ).bind(created.payload.passage_id).first();
+  assert.equal(storedPassage?.status, 'ACTIVE');
+  assert.equal(Number(storedPassage?.invented_or_conflated), 0);
+});
+
 test('recorded homily edition is read after the edition POST', async () => {
   const {env} = await fixture();
   const editionTotal = async () => Number((await env.DB.prepare(

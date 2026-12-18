@@ -87,6 +87,14 @@
       </label>
       <button class="button" type="submit">Add passage</button>
     </form>
+    <form id="homily-passage-recorded-read-form" class="panel">
+      <h2>Read a stored passage</h2>
+      <p>Owner only. Reads the stored active passage. The verse stays hidden. Scripture is not invented.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored passage</button>
+    </form>
     <form id="passage-command-read-form" class="panel">
       <label>Passage request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -70,6 +70,7 @@ import {allocateUpload} from '../src/catalog.js';
 import {createRosaryMemorialCampaign} from '../src/rosary-memorial-donation-service.js';
 import {createMyWorksTestimony} from '../src/myworks-learn-service.js';
 import {createMyWorksParticipatingChurch} from '../src/myworks-church-service.js';
+import {recordSeminaryFormationReview} from '../src/seminary-formation-companion-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -59954,4 +59955,82 @@ test('recorded participating church is listed after the church', async () => {
   assert.equal((await call(env, '/api/app/myworks/participating-churches/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/participating-churches/open?status=UNVERIFIED&status=SUSPENDED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/participating-churches/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded formation review is listed after the review', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'sf-buyer', role: 'BUYER', prefix: 'sf-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM seminary_formation_reviews'
+  ).first())?.n || 0);
+  assert.equal(await reviewTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO seminary_formation_programs(id,public_slug,title,curriculum_summary,status,faith_scope,content_hash)
+     VALUES('sem-prog-rev1','chapel-bench-form','Chapel bench program','Local bench curriculum','ACTIVE','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO seminary_enrollments(id,program_id,learner_subject,status,faith_scope,content_hash)
+     VALUES('sem-enr-rev1','sem-prog-rev1',?,'ACTIVE','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO seminary_formation_assignments(
+      id,enrollment_id,formator_subject,title,instructions_summary,status,faith_scope,content_hash
+    ) VALUES('sem-asg-rev1','sem-enr-rev1',?,'Chapel bench work','Local bench instructions','SUBMITTED','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/seminary-formation/reviews/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/open', {token: buyer.token})).response.status, 403);
+  const created = await recordSeminaryFormationReview(env.DB, {
+    requestId: 'review-open-http1',
+    assignmentId: 'sem-asg-rev1',
+    feedbackSummary: 'Local bench formation note'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'RECORDED');
+  assert.equal(await reviewTotal(), 1);
+  const assignment = await env.DB.prepare(
+    'SELECT status FROM seminary_formation_assignments WHERE id=?'
+  ).bind('sem-asg-rev1').first();
+  assert.equal(assignment.status, 'REVIEWED');
+  const open = await call(env, '/api/app/seminary-formation/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO seminary_formation_reviews(
+      id,assignment_id,reviewer_subject,feedback_summary,ai_completed,status,faith_scope,content_hash
+    ) VALUES('sem-rev-other1','sem-asg-rev1','other-form-1','Other bench note',0,'RECORDED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const owned = await call(env, '/api/app/seminary-formation/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  const hidden = JSON.stringify(owned.payload);
+  assert.equal(hidden.includes(created.review_id), false);
+  assert.equal(hidden.includes('sem-asg-rev1'), false);
+  assert.equal(hidden.includes('Local bench formation note'), false);
+  assert.equal(hidden.includes('Other bench note'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT feedback_summary, status, ai_completed FROM seminary_formation_reviews WHERE id=?'
+  ).bind(created.review_id).first();
+  assert.equal(stored.feedback_summary, 'Local bench formation note');
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(Number(stored.ai_completed), 0);
+  const appealed = await call(env, '/api/app/seminary-formation/reviews/open?status=APPEALED', {token: ownerToken});
+  assert.equal(appealed.response.status, 200);
+  assert.equal(appealed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?status=RECORDED&status=APPEALED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

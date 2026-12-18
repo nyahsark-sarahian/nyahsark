@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Formation review open list | Formation review open list | LOCAL_TESTED |
 | Participating church open list | Participating church open list | LOCAL_TESTED |
 | Testimony open list | Testimony open list | LOCAL_TESTED |
 | Memorial campaign open list | Memorial campaign open list | LOCAL_TESTED |

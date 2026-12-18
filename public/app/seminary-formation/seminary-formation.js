@@ -668,6 +668,27 @@ document.getElementById('submit-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('seminary-review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('seminary-review-open-status');
+  button.disabled = true;
+  try {
+    const reviewStatus = form.elements.status.value;
+    const query = reviewStatus ? `?status=${encodeURIComponent(reviewStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/reviews/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored formation reviews listed. The feedback, the assignment, and the reviewer stay hidden.'
+        : (payload?.error || 'Stored formation reviews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -231,6 +231,20 @@
       </label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="seminary-review-open-read-form" class="panel">
+      <h2>List visible formation reviews</h2>
+      <p>Owner only. Lists stored recorded reviews. The feedback, the assignment, and the reviewer stay hidden. The review stays recorded. AI cannot complete formation evaluation. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="APPEALED">Appealed</option>
+          <option value="CORRECTED">Corrected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded reviews</button>
+      <p id="seminary-review-open-status" role="status"></p>
+    </form>
     <form id="review-command-read-form" class="panel">
       <label>Review request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

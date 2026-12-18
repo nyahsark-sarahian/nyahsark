@@ -2223,6 +2223,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /\/api\/app\/seminary-formation\/assignments/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/submissions/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/reviews/);
+  assert.match(seminary, /id="seminary-review-open-read-form"/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/reviews\/open/);
   assert.match(seminary, /\/api\/app\/seminary-formation\/resources/);
   assert.match(seminary, /Confession, spiritual-direction, and vocation-score content is not collected/);
   assert.match(seminary, /AI cannot complete formation evaluation/);
@@ -9839,6 +9841,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(seminaryReviews.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/reviews');
   assert.equal(new URL(observed.url).search, '');
+  const seminaryReviewOpen = await proxyPublicRequest(request('/api/app/seminary-formation/reviews/open?status=RECORDED'), env);
+  assert.equal(seminaryReviewOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/reviews/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/reviews/open?foo=1'), env)).status, 404);
   const seminaryReviewCommand = await proxyPublicRequest(request('/api/app/seminary-formation/reviews/command?request_id=http-sfc-rev-000000001'), env);
   assert.equal(seminaryReviewCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/reviews/command');

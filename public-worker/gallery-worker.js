@@ -841,6 +841,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/church': ['GET'],
       '/api/app/myworks/opportunities': ['GET'],
       '/api/app/myworks/mercy-opportunities': ['POST'],
+      '/api/app/myworks/mercy-opportunities/open': ['GET'],
       '/api/app/myworks/mercy-opportunities/recorded': ['GET'],
       '/api/app/myworks/mercy-opportunities/command': ['GET'],
       '/api/app/myworks/opportunity': ['GET'],
@@ -2566,6 +2567,23 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['slug']));
     const publicSlug = values?.size === 1 ? slug(values.get('slug')) : null;
     return publicSlug ? `?slug=${encodeURIComponent(publicSlug)}` : null;
+  }
+  if (pathname === '/api/app/myworks/mercy-opportunities/open') {
+    const values = singleValues(new Set(['work_category', 'limit']));
+    if (!values) return null;
+    const output = new URLSearchParams();
+    if (values.has('work_category')) {
+      const category = values.get('work_category');
+      if (category !== 'CORPORAL' && category !== 'SPIRITUAL') return null;
+      output.set('work_category', category);
+    }
+    if (values.has('limit')) {
+      const limit = values.get('limit');
+      if (!validUnsigned(limit, 1, 100)) return null;
+      output.set('limit', limit);
+    }
+    const search = output.toString();
+    return search ? `?${search}` : '';
   }
   if (pathname === '/api/app/myworks/mercy-opportunities') {
     return entries.length === 0 ? '' : null;

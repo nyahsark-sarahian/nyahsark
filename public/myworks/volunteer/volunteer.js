@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('mercy-opportunity-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('mercy-opportunity-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/myworks/mercy-opportunities/open?work_category=CORPORAL');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'OPEN' && item.work_category === 'CORPORAL' && item.faith_scope === 'CATHOLIC' && item.signup_count >= 0);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false
+        ? 'Open mercy opportunities stay off the public list.'
+        : (payload?.error || 'Open mercy opportunities could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('mercy-opportunity-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

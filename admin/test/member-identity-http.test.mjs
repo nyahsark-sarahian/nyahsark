@@ -1241,6 +1241,28 @@ test('recorded mercy opportunity is read after the opportunity POST', async () =
     }
   });
   assert.equal(changed.response.status, 200);
+  const emptyOpen = await call(env, '/api/app/myworks/mercy-opportunities/open', {
+    token: login.payload.token
+  });
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.items, []);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  const badOpenCategory = await call(env, '/api/app/myworks/mercy-opportunities/open?work_category=PAYMENT', {
+    token: login.payload.token
+  });
+  assert.equal(badOpenCategory.response.status, 400);
+  const openPhoto = await call(env, '/api/app/myworks/mercy-opportunities/open?photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, '/api/app/myworks/mercy-opportunities/open?storefront=hebrew', {
+    token: login.payload.token
+  });
+  assert.equal(openStorefront.response.status, 404);
+  const openLimit = await call(env, '/api/app/myworks/mercy-opportunities/open?limit=101', {
+    token: login.payload.token
+  });
+  assert.equal(openLimit.response.status, 404);
   const query = await call(env, '/api/app/myworks/mercy-opportunities?foo=1', {
     method: 'POST',
     token: login.payload.token,
@@ -1398,6 +1420,34 @@ test('recorded mercy opportunity is read after the opportunity POST', async () =
     `SELECT COUNT(*) AS n FROM myworks_opportunity_public_listings WHERE opportunity_id=?`
   ).bind(created.payload.opportunity_id).first();
   assert.equal(Number(listings?.n || 0), 0);
+  const buyerOpen = await call(env, '/api/app/myworks/mercy-opportunities/open?work_category=CORPORAL', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerOpen.response.status, 403);
+  const openExtra = await call(env, '/api/app/myworks/mercy-opportunities/open?work_category=CORPORAL&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(openExtra.response.status, 404);
+  const spiritualOpen = await call(env, '/api/app/myworks/mercy-opportunities/open?work_category=SPIRITUAL', {
+    token: login.payload.token
+  });
+  assert.equal(spiritualOpen.response.status, 200);
+  assert.deepEqual(spiritualOpen.payload.items, []);
+  const openList = await call(env, '/api/app/myworks/mercy-opportunities/open?work_category=CORPORAL', {
+    token: login.payload.token
+  });
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.equal(openList.payload.items[0].status, 'OPEN');
+  assert.equal(openList.payload.items[0].work_category, 'CORPORAL');
+  assert.equal(openList.payload.items[0].capacity, 4);
+  assert.equal(openList.payload.items[0].signup_count, 0);
+  assert.equal(openList.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(openList.payload).includes('mopp-sandbox'), false);
+  assert.equal(JSON.stringify(openList.payload).includes('Sandbox opportunity'), false);
+  assert.equal(JSON.stringify(openList.payload).includes('myworks-opp-'), false);
 });
 
 test('recorded assistance delegation is read after the delegation POST', async () => {

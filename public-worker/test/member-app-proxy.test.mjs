@@ -974,6 +974,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const volunteerPage = readFileSync(new URL('../../public/myworks/volunteer/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/volunteer/volunteer.js', import.meta.url), 'utf8');
   assert.match(volunteerPage, /id="volunteer-signup-command-read-form"/);
+  assert.match(volunteerPage, /id="mercy-opportunity-open-read-form"/);
+  assert.match(volunteerPage, /\/api\/app\/myworks\/mercy-opportunities\/open\?work_category=CORPORAL/);
   assert.match(volunteerPage, /id="mercy-opportunity-recorded-read-form"/);
   assert.match(volunteerPage, /\/api\/app\/myworks\/mercy-opportunities\/recorded\?request_id=/);
   assert.match(volunteerPage, /id="volunteer-review-recorded-read-form"/);
@@ -3406,6 +3408,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/mercy-opportunities/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=mopp-proxy01');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/mercy-opportunities/recorded?request_id=mopp-proxy01&foo=1'), env)).status, 404);
+  const mercyOpportunityOpen = await proxyPublicRequest(
+    request('/api/app/myworks/mercy-opportunities/open?work_category=CORPORAL'),
+    env
+  );
+  assert.equal(mercyOpportunityOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/mercy-opportunities/open');
+  assert.equal(new URL(observed.url).search, '?work_category=CORPORAL');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/mercy-opportunities/open?work_category=CORPORAL&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001&foo=1'), env)).status, 404);
   const volunteerCancelCommand = await proxyPublicRequest(request('/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001'), env);
   assert.equal(volunteerCancelCommand.status, 200);

@@ -4894,6 +4894,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE') {
           throw new Error('Offertory app refused a public home-parish listing.');
         }
+        if (selectedMemorial.dedication_visibility != null && selectedMemorial.dedication_visibility !== 'PRIVATE') {
+          throw new Error('Offertory app refused a public home-parish listing.');
+        }
         route = 'memorial';
         phase = selectedMemorial?.memorial_id || selectedMemorial?.intent_id ? 'success' : 'empty';
         status = selectedMemorial?.memorial_id || selectedMemorial?.intent_id

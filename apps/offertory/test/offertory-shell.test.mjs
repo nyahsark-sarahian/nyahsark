@@ -6363,6 +6363,40 @@ test('Offertory memorial screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /uncharged memorial contribution first/i);
 });
 
+test('Offertory memorial open refuses an empty dedication visibility', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getMemorial() {
+        return {memorial_id: 'memorial-aaaaaaaa', charged: false, live_email: false, dedication_visibility: ''};
+      }
+    }
+  });
+  const opened = shell.openMemorial('memorial-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public home-parish listing/i);
+});
+
+test('Offertory memorial open keeps the memorial when the dedication visibility is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getMemorial() {
+        return {memorial_id: 'memorial-aaaaaaaa', charged: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.openMemorial('memorial-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Dedication stays PRIVATE/i);
+});
+
 test('Offertory donor support screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

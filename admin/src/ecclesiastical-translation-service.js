@@ -214,6 +214,29 @@ export async function openTranslationProject(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerTranslationSegments(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Translation segments are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT s.id,s.source_text,s.target_text,s.status
+     FROM translation_segments s
+     JOIN translation_projects p ON p.id=s.project_id
+     WHERE p.owner_subject=?
+     ORDER BY s.created_at DESC,s.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      segment_id: row.id,
+      source_text: row.source_text,
+      target_text: row.target_text,
+      status: row.status
+    }))
+  };
+}
+
 export async function listOwnerTranslationProjects(database, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Translation projects are temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) {

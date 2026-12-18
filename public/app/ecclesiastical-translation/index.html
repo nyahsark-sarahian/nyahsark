@@ -105,6 +105,20 @@
       </label>
       <button class="button" type="submit">Open project</button>
     </form>
+    <form id="translation-segment-open-read-form" class="panel">
+      <h2>List visible translation segments</h2>
+      <p>Owner only. Lists stored draft segments for the account. The source and target text stay hidden. The segment stays a draft. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="FLAGGED">Flagged</option>
+          <option value="RESOLVED">Resolved</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List translation segments</button>
+      <p id="translation-segment-open-status" role="status"></p>
+    </form>
     <form id="translation-project-open-read-form" class="panel">
       <h2>List visible translation projects</h2>
       <p>Owner only. Lists stored open translation projects for the account. The title and segment text stay hidden. The project stays open. Payments stay off.</p>

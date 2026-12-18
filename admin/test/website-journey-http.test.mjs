@@ -62532,3 +62532,86 @@ test('owner parish appointment open list stays on the account and strips the tim
   assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?status=PROPOSED&status=CONFIRMED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/parish-assistance/appointments/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });
+
+test('owner translation segment open list stays on the account and strips the text', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'sg-buyer', role: 'BUYER', prefix: 'sg-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM translation_segments'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/translation/segments/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/translation/segments/open', {token: buyer.token})).response.status, 403);
+  const source = await registerTranslationSource(env.DB, {
+    requestId: 'trn-src-seg-open1',
+    publicSlug: 'chapel-segment-source',
+    title: 'Chapel segment leaf',
+    sourceLanguage: 'la',
+    contentChecksum: hash,
+    rightsStatus: 'CLEARED'
+  }, actor);
+  assert.equal(source.status, 'READY');
+  assert.equal(await storedTotal(), 0);
+  const created = await openTranslationProject(env.DB, {
+    requestId: 'trn-prj-seg-open1',
+    sourceDocumentId: source.source_document_id,
+    targetLanguage: 'en',
+    title: 'Chapel segment line',
+    ownerSubject,
+    segments: [{sourceText: 'Sand the seat'}]
+  }, actor);
+  assert.equal(created.status, 'OPEN');
+  assert.equal(created.machine_draft, false);
+  assert.equal(created.segments[0].status, 'DRAFT');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/translation/segments/open?status=DRAFT', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'DRAFT');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Sand the seat'), false);
+  assert.equal(serialized.includes('Chapel segment line'), false);
+  assert.equal(serialized.includes(created.segments[0].segment_id), false);
+  const stored = await env.DB.prepare(
+    `SELECT source_text,target_text,status FROM translation_segments WHERE id=?`
+  ).bind(created.segments[0].segment_id).first();
+  assert.equal(stored.source_text, 'Sand the seat');
+  assert.equal(stored.status, 'DRAFT');
+  const projectRow = await env.DB.prepare(
+    `SELECT status,machine_draft FROM translation_projects WHERE id=?`
+  ).bind(created.project_id).first();
+  assert.equal(projectRow.status, 'OPEN');
+  assert.equal(Number(projectRow.machine_draft), 0);
+  const sourceRow = await env.DB.prepare(
+    `SELECT status FROM translation_source_documents WHERE id=?`
+  ).bind(source.source_document_id).first();
+  assert.equal(sourceRow.status, 'READY');
+  await env.DB.prepare(
+    `INSERT INTO translation_projects(
+      id,source_document_id,owner_subject,target_language,title,status,machine_draft,faith_scope,content_hash
+    ) VALUES('trn-oth-prj1',?,'other-trn-1','en','Other segment line','OPEN',0,'CATHOLIC',?)`
+  ).bind(source.source_document_id, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO translation_segments(
+      id,project_id,segment_order,source_text,source_hash,target_text,target_version,status,faith_scope,content_hash
+    ) VALUES('trn-oth-seg1','trn-oth-prj1',1,'Other seat line',?,'',1,'DRAFT','CATHOLIC',?)`
+  ).bind(hash, hash).run();
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/translation/segments/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other seat line'), false);
+  assert.equal((await call(env, '/api/app/translation/segments/open?status=FLAGGED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/translation/segments/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/segments/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/segments/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/segments/open?status=DRAFT&status=FLAGGED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/segments/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

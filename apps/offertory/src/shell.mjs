@@ -218,6 +218,9 @@ function rejectNamedIntent(row, expected = {}) {
   if (expected.display && row?.display_status && row.display_status !== expected.display) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (expected.display != null && row?.display_status != null && row.display_status !== expected.display) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   return row;
 }
 

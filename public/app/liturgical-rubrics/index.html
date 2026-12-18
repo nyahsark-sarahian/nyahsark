@@ -224,6 +224,14 @@
       </label>
       <button class="button" type="submit">Add item</button>
     </form>
+    <form id="liturgy-item-recorded-read-form" class="panel">
+      <h2>Read a stored plan item</h2>
+      <p>Owner only. Reads the stored pending item. The summary stays hidden. No assignee is stored.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored item</button>
+    </form>
     <form id="item-command-read-form" class="panel">
       <label>Item request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -399,6 +399,27 @@ document.getElementById('plan-form')?.addEventListener('submit', async (event) =
   }, 'plan-result', 'Creating plan…', 'The plan could not be created.', showPlan, 'plan_id');
 });
 
+document.getElementById('liturgy-item-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/items/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored plan item read. The summary stays hidden. No assignee is stored.'
+        : (payload?.error || 'The stored plan item could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('item-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

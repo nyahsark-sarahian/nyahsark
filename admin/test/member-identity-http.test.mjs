@@ -762,6 +762,233 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded liturgy item is read after the item POST', async () => {
+  const {env} = await fixture();
+  const itemTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM liturgy_plan_items`
+  ).first())?.n || 0);
+  const itemBody = (requestId, planId, extra = {}) => ({
+    request_id: requestId,
+    plan_id: planId,
+    item_summary: 'Sandbox item',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'litm-boot-0001', handle: 'litm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'litm-login-001', handle: 'litm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'litm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-cnf-00001', 'lit-pln-absent0001', {item_summary: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const shortPlan = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-bad-00001', 'short')
+  });
+  assert.equal(shortPlan.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const missing = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-mis-00001', 'lit-pln-absent0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await itemTotal(), 0);
+  const hebrew = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-heb-00001', 'lit-pln-absent0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await itemTotal(), 0);
+  const yiddish = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-yid-00001', 'lit-pln-absent0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await itemTotal(), 0);
+  const photo = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-photo-001', 'lit-pln-absent0001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const autonomous = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-aut-00001', 'lit-pln-absent0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'litm-buyer-001', handle: 'litm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'litm-blogin-001', handle: 'litm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'litm-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: itemBody('litm-buyer-002', 'lit-pln-absent0001')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await itemTotal(), 0);
+  const plan = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'litm-pln-00001',
+      public_slug: 'sandbox-plan',
+      title: 'Sandbox plan',
+      celebration_label: 'Sandbox celebration'
+    }
+  });
+  assert.equal(plan.response.status, 201);
+  const emptySummary = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-sum-00001', plan.payload.plan_id, {item_summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await itemTotal(), 0);
+  const assigned = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-asg-00001', plan.payload.plan_id, {assignee_subject: 'liturgist-owner-1'})
+  });
+  assert.equal(assigned.response.status, 201);
+  assert.equal(assigned.payload.status, 'ASSIGNED');
+  assert.equal(await itemTotal(), 1);
+  const assignedRead = await call(env, '/api/app/liturgical-rubrics/items/recorded?request_id=litm-asg-00001', {
+    token: login.payload.token
+  });
+  assert.equal(assignedRead.response.status, 404);
+  const assignedCommand = await call(env, '/api/app/liturgical-rubrics/items/command?request_id=litm-asg-00001', {
+    token: login.payload.token
+  });
+  assert.equal(assignedCommand.response.status, 404);
+  const created = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-art-http1', plan.payload.plan_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'PENDING');
+  assert.equal(await itemTotal(), 2);
+  const storedPlan = await env.DB.prepare(
+    `SELECT status, validity_guaranteed FROM liturgy_celebration_plans WHERE id=?`
+  ).bind(plan.payload.plan_id).first();
+  assert.equal(storedPlan?.status, 'DRAFT');
+  assert.equal(Number(storedPlan?.validity_guaranteed), 0);
+  const replay = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-art-http1', plan.payload.plan_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await itemTotal(), 2);
+  const changedSummary = await call(env, '/api/app/liturgical-rubrics/items', {
+    method: 'POST',
+    token: login.payload.token,
+    body: itemBody('litm-art-http1', plan.payload.plan_id, {item_summary: 'Changed item'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await itemTotal(), 2);
+  const buyerRead = await call(env, '/api/app/liturgical-rubrics/items/recorded?request_id=litm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/liturgical-rubrics/items/recorded?request_id=litm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/liturgical-rubrics/items/recorded?request_id=litm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/liturgical-rubrics/items/recorded?request_id=litm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PENDING');
+  assert.equal(read.payload.validity_guaranteed, false);
+  assert.equal(read.payload.silent_jurisdiction, false);
+  assert.equal(read.payload.sacrament_validity, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('lit-itm-'), false);
+  assert.equal(hidden.includes('lit-pln-'), false);
+  assert.equal(hidden.includes('Sandbox item'), false);
+  assert.equal(hidden.includes('liturgist-owner-1'), false);
+  const command = await call(env, '/api/app/liturgical-rubrics/items/command?request_id=litm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PENDING');
+  assert.equal(command.payload.validity_guaranteed, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM liturgy_rubrics_commands WHERE request_id=? AND action='ADD_PLAN_ITEM'`
+  ).bind('litm-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.plan_id, plan.payload.plan_id);
+  assert.equal(storedResult.item_summary, 'Sandbox item');
+  assert.equal(storedResult.assignee_subject, null);
+  assert.equal(storedResult.status, 'PENDING');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedItem = await env.DB.prepare(
+    `SELECT status, assignee_subject FROM liturgy_plan_items WHERE id=?`
+  ).bind(created.payload.item_id).first();
+  assert.equal(storedItem?.status, 'PENDING');
+  assert.equal(storedItem?.assignee_subject, null);
+});
+
 test('recorded liturgy plan is read after the plan POST', async () => {
   const {env} = await fixture();
   const planTotal = async () => Number((await env.DB.prepare(

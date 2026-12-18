@@ -223,3 +223,33 @@ export async function revokeFamilyTvMediaGrant(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listFamilyTvMediaGrants(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'FamilyTies TV media grants are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT g.id,g.room_id,g.membership_id,g.endpoint_role,g.status,g.audio_route,g.expires_at
+     FROM family_tv_media_grants g
+     JOIN family_tv_rooms r ON r.id=g.room_id
+     WHERE r.host_subject=?
+     ORDER BY g.created_at DESC,g.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_sfu_bound: false,
+    token_issued: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      grant_id: row.id,
+      room_id: row.room_id,
+      membership_id: row.membership_id,
+      endpoint_role: row.endpoint_role,
+      status: row.status,
+      audio_route: row.audio_route,
+      expires_at: Number(row.expires_at),
+      live_sfu_bound: false,
+      token_issued: false
+    }))
+  };
+}

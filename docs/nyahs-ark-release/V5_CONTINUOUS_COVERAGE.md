@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| TV media grant open list | TV media grant open list | LOCAL_TESTED |
 | Artisan catalog draft open list | Artisan catalog draft open list | LOCAL_TESTED |
 | Artisan artifact open list | Artisan artifact open list | LOCAL_TESTED |
 | MyWorks profile open list | MyWorks profile open list | LOCAL_TESTED |

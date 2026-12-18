@@ -977,6 +977,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-pairing-status-form/);
   assert.match(family, /family-tv-media-grant-form/);
   assert.match(family, /family-tv-media-grant-recorded-read-form/);
+  assert.match(family, /family-tv-media-grant-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/tv\/media\/grants\/open/);
   assert.match(family, /family-tv-media-grant-read-form/);
   assert.match(family, /family-tv-media-audio-form/);
   assert.match(family, /family-tv-media-audio-read-form/);
@@ -3636,6 +3638,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const familyTvMediaOpen = await proxyPublicRequest(request('/api/app/family/tv/media/grants/open?status=ACTIVE'), env);
+  assert.equal(familyTvMediaOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/media/grants/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/media/grants/open?foo=1'), env)).status, 404);
   const familyTvMediaRecord = await proxyPublicRequest(
     request('/api/app/family/tv/media/grants/recorded?request_id=mgr-fam-http01'),
     env

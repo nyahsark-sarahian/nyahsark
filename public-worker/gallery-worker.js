@@ -801,6 +801,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tv/pairing/status': ['GET'],
       '/api/app/family/tv/media/grants': ['GET', 'POST'],
       '/api/app/family/tv/media/grants/recorded': ['GET'],
+      '/api/app/family/tv/media/grants/open': ['GET'],
       '/api/app/family/tv/media/audio-route': ['GET', 'POST'],
       '/api/app/family/tv/media/revoke': ['GET', 'POST'],
       '/api/app/family/relationship': ['GET'],
@@ -3572,6 +3573,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/tv/media/grants/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'REVOKED', 'EXPIRED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/family/tv/media/grants/recorded') {
     if (method !== 'GET') return null;

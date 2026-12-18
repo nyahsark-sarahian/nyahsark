@@ -1804,6 +1804,27 @@ document.getElementById('family-tv-media-grant-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('family-tv-media-grant-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const grantStatus = document.getElementById('family-tv-media-grant-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/media/grants/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (grantStatus) {
+      grantStatus.textContent = response.ok
+        ? 'Stored media grants listed. The room, the seat, and the grant stay hidden. Live video stays off.'
+        : (payload?.error || 'Stored media grants could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-media-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

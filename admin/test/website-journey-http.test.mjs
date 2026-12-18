@@ -5,6 +5,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
+import {createFamilyTvRoom} from '../src/familyties-tv-room-service.js';
+import {issueFamilyTvMediaGrant} from '../src/familyties-tv-media-service.js';
 import {createFamilyPerson} from '../src/family-people-service.js';
 import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
@@ -56487,4 +56489,120 @@ test('recorded catalog draft is listed after the publication', async () => {
   assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded TV media grant is listed after the grant', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'tvmedia-buyer', role: 'BUYER', prefix: 'tvmedia-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const grantTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM family_tv_media_grants'
+  ).first())?.n || 0);
+  assert.equal(await grantTotal(), 0);
+  const empty = await call(env, '/api/app/family/tv/media/grants/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_sfu_bound, false);
+  assert.equal(empty.payload.token_issued, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants/open', {token: buyer.token})).response.status, 403);
+  const ownerFamily = await createFamilySpace(env.DB, {
+    requestId: 'tvmed-open-family1',
+    displayName: 'Owner media family'
+  }, ownerActor);
+  const ownerRoom = await createFamilyTvRoom(env.DB, {
+    requestId: 'tvmed-open-room1',
+    familySpaceId: ownerFamily.family_id,
+    title: 'Owner gathering room'
+  }, ownerActor);
+  const ownerSeat = await env.DB.prepare(
+    'SELECT id FROM family_tv_room_memberships WHERE room_id=?'
+  ).bind(ownerRoom.room_id).first();
+  const created = await issueFamilyTvMediaGrant(env.DB, {
+    requestId: 'tvmed-open-http1',
+    roomId: ownerRoom.room_id,
+    membershipId: ownerSeat.id,
+    endpointRole: 'TV_RECEIVER'
+  }, ownerActor);
+  const buyerFamily = await createFamilySpace(env.DB, {
+    requestId: 'tvmed-open-family2',
+    displayName: 'Buyer media family'
+  }, buyerActor);
+  const buyerRoom = await createFamilyTvRoom(env.DB, {
+    requestId: 'tvmed-open-room2',
+    familySpaceId: buyerFamily.family_id,
+    title: 'Buyer gathering room'
+  }, buyerActor);
+  const buyerSeat = await env.DB.prepare(
+    'SELECT id FROM family_tv_room_memberships WHERE room_id=?'
+  ).bind(buyerRoom.room_id).first();
+  const buyerGrant = await issueFamilyTvMediaGrant(env.DB, {
+    requestId: 'tvmed-open-buyer1',
+    roomId: buyerRoom.room_id,
+    membershipId: buyerSeat.id,
+    endpointRole: 'PHONE_PUBLISHER'
+  }, buyerActor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.endpoint_role, 'TV_RECEIVER');
+  assert.equal(created.audio_route, 'TV_OUTPUT');
+  assert.equal(created.live_sfu_bound, false);
+  assert.equal(created.token_issued, false);
+  assert.equal(created.token_material, null);
+  assert.equal(await grantTotal(), 2);
+  const open = await call(env, '/api/app/family/tv/media/grants/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].endpoint_role, 'TV_RECEIVER');
+  assert.equal(open.payload.items[0].audio_route, 'TV_OUTPUT');
+  assert.equal(open.payload.items[0].live_sfu_bound, false);
+  assert.equal(open.payload.items[0].token_issued, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.items[0].grant_id, undefined);
+  assert.equal(open.payload.items[0].expires_at, undefined);
+  assert.equal(open.payload.live_sfu_bound, false);
+  assert.equal(open.payload.token_issued, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.grant_id), false);
+  assert.equal(hidden.includes(buyerGrant.grant_id), false);
+  assert.equal(hidden.includes(ownerRoom.room_id), false);
+  assert.equal(hidden.includes(buyerRoom.room_id), false);
+  assert.equal(hidden.includes(ownerSeat.id), false);
+  assert.equal(hidden.includes(buyerSeat.id), false);
+  assert.equal(hidden.includes('fttvmed-'), false);
+  assert.equal(hidden.includes('fttvroom-'), false);
+  assert.equal(hidden.includes('fttvrmem-'), false);
+  assert.equal(hidden.includes('Owner gathering room'), false);
+  assert.equal(hidden.includes('Buyer gathering room'), false);
+  assert.equal(hidden.includes('PHONE_PUBLISHER'), false);
+  const stored = await env.DB.prepare(
+    'SELECT room_id, membership_id, endpoint_role, status, audio_route, token_material FROM family_tv_media_grants WHERE id=?'
+  ).bind(created.grant_id).first();
+  assert.equal(stored.room_id, ownerRoom.room_id);
+  assert.equal(stored.membership_id, ownerSeat.id);
+  assert.equal(stored.endpoint_role, 'TV_RECEIVER');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.audio_route, 'TV_OUTPUT');
+  assert.equal(stored.token_material, null);
+  const revoked = await call(env, '/api/app/family/tv/media/grants/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  const expired = await call(env, '/api/app/family/tv/media/grants/open?status=EXPIRED', {token: ownerToken});
+  assert.equal(expired.response.status, 200);
+  assert.equal(expired.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/media/grants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

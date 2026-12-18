@@ -369,6 +369,20 @@
       </label>
       <button class="button" type="submit">Issue grant</button>
     </form>
+    <form id="family-tv-media-grant-open-read-form" class="panel">
+      <h2>List visible TV media grants</h2>
+      <p>Owner only. Lists media grants for rooms this account hosts. The room, the seat, and the grant stay hidden. No token is issued and live video stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+          <option value="EXPIRED">Expired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List media grants</button>
+      <p id="family-tv-media-grant-open-status" role="status"></p>
+    </form>
     <form id="family-tv-media-grant-recorded-read-form" class="panel">
       <h2>Read a stored TV media grant</h2>
       <p>Owner only. Reads the stored grant. The room, seat, and grant stay hidden. No token is issued and no payment is taken.</p>

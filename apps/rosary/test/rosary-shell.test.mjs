@@ -17989,6 +17989,81 @@ test('Rosary ecumenical sources keeps the overlay when the closed flags are fals
   assert.match(done.status, /Ecumenical sources stay on the website Worker/i);
 });
 
+function artisanSkillProgressRow(overrides = {}, omit = []) {
+  const row = {
+    progress_id: 'progress-aaaaaaaa',
+    progress_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanSkillProgressPayload(overrides = {}, omit = [], item = artisanSkillProgressRow()) {
+  const row = {
+    items: item ? [item] : [],
+    progress_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanSkillProgressCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanSkillProgress() { return payload; }
+    }
+  });
+  return shell.openArtisanSkillProgress();
+}
+
+const artisanSkillProgressFlags = [
+  ['progress_published', 'progress'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanSkillProgressFlags) {
+  test(`Rosary artisan skill progress refuses an empty ${label} flag`, async () => {
+    const done = await artisanSkillProgressCase(artisanSkillProgressPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan skill progress/i);
+  });
+  test(`Rosary artisan skill progress keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanSkillProgressCase(artisanSkillProgressPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan skill progress stays on the website Worker/i);
+  });
+  test(`Rosary artisan skill progress refuses an empty ${label} flag on a progress row`, async () => {
+    const done = await artisanSkillProgressCase(artisanSkillProgressPayload({}, [], artisanSkillProgressRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan skill progress/i);
+  });
+  test(`Rosary artisan skill progress keeps the overlay when a progress row ${label} flag is omitted`, async () => {
+    const done = await artisanSkillProgressCase(artisanSkillProgressPayload({}, [], artisanSkillProgressRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan skill progress stays on the website Worker/i);
+  });
+}
+
+test('Rosary artisan skill progress keeps the overlay when the closed flags are false', async () => {
+  const done = await artisanSkillProgressCase(artisanSkillProgressPayload({
+    progress_published: false,
+    live_email: false
+  }, [], artisanSkillProgressRow({
+    progress_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan skill progress stays on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

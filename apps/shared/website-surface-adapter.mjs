@@ -7924,6 +7924,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.progress_published || payload.live_email) {
       throw new Error('Native app refused website artisan skill progress.');
     }
+    if (payload.progress_published === '') {
+      throw new Error('Native app refused website artisan skill progress.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan skill progress.');
+    }
+    const artisanSkillProgressItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanSkillProgressItems.some((item) => item?.progress_published || item?.live_email)) {
+      throw new Error('Native app refused website artisan skill progress.');
+    }
+    if (artisanSkillProgressItems.some((item) => item?.progress_published === '')) {
+      throw new Error('Native app refused website artisan skill progress.');
+    }
+    if (artisanSkillProgressItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan skill progress.');
+    }
     return {route: 'website-artisan-progress', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-support-messages') {

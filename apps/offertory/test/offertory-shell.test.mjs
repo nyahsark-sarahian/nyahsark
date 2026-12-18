@@ -106539,3 +106539,63 @@ test('Offertory intents keep the list when the closed charge flags are false', a
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Named uncharged intents/i);
 });
+
+function followUpRow(queued) {
+  const row = {
+    resource_id: 'resource-aaaaaaaa',
+    legal_product: false,
+    live_email: false,
+    charged: false,
+    automatic_commitment: false,
+    professional_referral: true,
+    human_follow_up: true,
+    human_follow_up_queued: true
+  };
+  if (queued === undefined) delete row.human_follow_up_queued;
+  else row.human_follow_up_queued = queued;
+  return row;
+}
+
+async function followUpCase(queuedValue, loadedValue) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async requestResourceFollowUp() { return followUpRow(queuedValue); },
+      async getResource() { return followUpRow(loadedValue); }
+    }
+  });
+  return shell.requestResourceFollowUp('resource-aaaaaaaa');
+}
+
+test('Offertory resource follow-up refuses an empty queued flag', async () => {
+  const done = await followUpCase('', true);
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'resource');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resource follow-up keeps the notice when the queued flag is omitted', async () => {
+  const done = await followUpCase(undefined, true);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human follow-up queued/i);
+});
+
+test('Offertory resource follow-up refuses an empty queued flag on the reload', async () => {
+  const done = await followUpCase(true, '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resource follow-up keeps the notice when the reloaded queued flag is omitted', async () => {
+  const done = await followUpCase(true, undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human follow-up queued/i);
+});
+
+test('Offertory resource follow-up keeps the notice when follow-up stays queued', async () => {
+  const done = await followUpCase(true, true);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No automatic commitment/i);
+});

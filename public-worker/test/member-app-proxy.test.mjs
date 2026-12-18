@@ -1871,6 +1871,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /\/api\/app\/archive-verification\/archives/);
   assert.match(archive, /archive-recorded-read-form/);
   assert.match(archive, /archive-command-read-form/);
+  assert.match(archive, /archive-document-recorded-read-form/);
   assert.match(archive, /document-command-read-form/);
   assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /verify-command-read-form/);
@@ -8224,6 +8225,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(archiveDocuments.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents');
   assert.equal(new URL(observed.url).search, '');
+  const eavDocumentRecord = await proxyPublicRequest(
+    request('/api/app/archive-verification/documents/recorded?request_id=edoc-art-http1'),
+    env
+  );
+  assert.equal(eavDocumentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=edoc-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/documents/recorded?request_id=edoc-art-http1&foo=1'), env)).status, 404);
   const eavDocumentCommand = await proxyPublicRequest(request('/api/app/archive-verification/documents/command?request_id=http-eav-doc-000000001'), env);
   assert.equal(eavDocumentCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents/command');

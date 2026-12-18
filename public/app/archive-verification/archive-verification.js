@@ -236,6 +236,27 @@ document.getElementById('archive-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('archive-document-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-verification/documents/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('document-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored archive document read. The title, provenance, reference, and image checksum stay hidden. Access stays authorized.'
+        : (payload?.error || 'The stored archive document could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('document-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

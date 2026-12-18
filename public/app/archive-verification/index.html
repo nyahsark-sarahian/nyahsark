@@ -93,6 +93,14 @@
       </label>
       <button class="button" type="submit">Publish document</button>
     </form>
+    <form id="archive-document-recorded-read-form" class="panel">
+      <h2>Read a stored archive document</h2>
+      <p>Owner only. Reads the stored restricted document. The title, provenance, reference, and image checksum stay hidden. Access stays authorized.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored archive document</button>
+    </form>
     <form id="document-command-read-form" class="panel">
       <label>Document request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

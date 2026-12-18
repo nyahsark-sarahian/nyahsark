@@ -6506,6 +6506,16 @@ test('recorded curial revision is read after the revision POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await revisionTotal(), 0);
+  const curialRevisionEmpty = await call(env, '/api/app/curial-drafting/revisions/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(curialRevisionEmpty.response.status, 200);
+  assert.deepEqual(curialRevisionEmpty.payload.items, []);
+  assert.equal(curialRevisionEmpty.payload.identity_verification.enabled, false);
+  const curialRevisionBad = await call(env, '/api/app/curial-drafting/revisions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(curialRevisionBad.response.status, 400);
+  const curialRevisionPhoto = await call(env, '/api/app/curial-drafting/revisions/open?photo=1', {token: login.payload.token});
+  assert.equal(curialRevisionPhoto.response.status, 400);
+  const curialRevisionStorefront = await call(env, '/api/app/curial-drafting/revisions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(curialRevisionStorefront.response.status, 404);
   const matter = await call(env, '/api/app/curial-drafting/matters', {
     method: 'POST',
     token: login.payload.token,
@@ -6621,6 +6631,30 @@ test('recorded curial revision is read after the revision POST', async () => {
   });
   assert.equal(setupCommand.response.status, 200);
   assert.equal(setupCommand.payload.action, 'CREATE_DRAFT');
+  const curialRevisionBuyer = await call(env, '/api/app/curial-drafting/revisions/open?status=RECORDED', {token: buyerLogin.payload.token});
+  assert.equal(curialRevisionBuyer.response.status, 403);
+  const curialRevisionOpen = await call(env, '/api/app/curial-drafting/revisions/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(curialRevisionOpen.response.status, 200);
+  assert.equal(curialRevisionOpen.payload.items.length, 2);
+  assert.equal(curialRevisionOpen.payload.items.every((item) => item.status === 'RECORDED' && item.represented_as_issued === false), true);
+  assert.equal(curialRevisionOpen.payload.items[0].kyc_live, false);
+  assert.equal(curialRevisionOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(curialRevisionOpen.payload.items[0].live_email, false);
+  assert.equal(curialRevisionOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(curialRevisionOpen.payload.items[0].live_payment, false);
+  assert.equal(curialRevisionOpen.payload.identity_verification.enabled, false);
+  assert.equal(curialRevisionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(curialRevisionOpen.payload.payment_executed, false);
+  assert.equal(curialRevisionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const curialRevisionText = JSON.stringify(curialRevisionOpen.payload);
+  assert.equal(curialRevisionText.includes('Sandbox revision'), false);
+  assert.equal(curialRevisionText.includes('Sandbox draft body'), false);
+  assert.equal(curialRevisionText.includes('cdw-rev-'), false);
+  assert.equal(curialRevisionText.includes('cdw-dft-'), false);
+  assert.equal(curialRevisionText.includes('legal advice'), false);
+  const curialRevisionsStill = await call(env, '/api/app/curial-drafting/revisions', {token: login.payload.token});
+  assert.equal(curialRevisionsStill.response.status, 200);
+  assert.equal(JSON.stringify(curialRevisionsStill.payload).includes('cdw-rev-'), true);
 });
 
 test('recorded rollback smoke is read after the smoke POST', async () => {

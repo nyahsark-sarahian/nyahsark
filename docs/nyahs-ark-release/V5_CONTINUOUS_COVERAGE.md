@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Organization role read | Organization role read | LOCAL_TESTED |
 | Rosary account read | Rosary account read | LOCAL_TESTED |
 | Participating church read | Participating church read | LOCAL_TESTED |
 | Video access grant read | Video access grant read | LOCAL_TESTED |

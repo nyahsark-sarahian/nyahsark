@@ -8,6 +8,7 @@ import {createParishServiceCategory} from '../src/parish-assistance-category-ser
 import {createVaultProject} from '../src/vault-project-service.js';
 import {createVaultDocument} from '../src/vault-document-service.js';
 import {assertArchiveOwnership, registerArchiveRightsWork} from '../src/religious-archive-rights-service.js';
+import {registerRosaryOrganization} from '../src/rosary-organization-role-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -972,6 +973,236 @@ test('recorded parish assistance request is read after the request POST', async 
     `SELECT status FROM parish_service_categories WHERE id=?`
   ).bind(category.category_id).first();
   assert.equal(categoryRow?.status, 'ACTIVE');
+});
+
+test('recorded organization role is read after the grant POST', async () => {
+  const {env} = await fixture();
+  const grantTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM rosary_organization_role_grants`
+  ).first())?.n || 0);
+  const grantBody = (requestId, organizationId, accountId, extra = {}) => ({
+    request_id: requestId,
+    organization_id: organizationId,
+    account_id: accountId,
+    role_code: 'COORDINATOR',
+    ...extra
+  });
+  const accountBody = (requestId, accountSubject) => ({
+    request_id: requestId,
+    account_subject: accountSubject,
+    display_name: 'Sandbox rosary',
+    preferred_language: 'en'
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rorg-boot-001', handle: 'rorg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rorg-login-01', handle: 'rorg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rorg-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const ownerSubject = (await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('rorg-owner').first())?.account_subject;
+  const founder = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('rorg-acc-0001', 'rorg-person-01')
+  });
+  assert.equal(founder.response.status, 201);
+  const grantee = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('rorg-acc-0002', 'rorg-person-02')
+  });
+  assert.equal(grantee.response.status, 201);
+  const organization = await registerRosaryOrganization(env.DB, {
+    requestId: 'rorg-reg-0001',
+    founderAccountId: founder.payload.account_id,
+    publicSlug: 'rorg-sandbox',
+    displayName: 'Sandbox organization',
+    sandboxBalanceMinor: 0,
+    currency: 'USD'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(organization.status, 'ACTIVE');
+  assert.equal(await grantTotal(), 1);
+  const organizationId = organization.organization_id;
+  const accountId = grantee.payload.account_id;
+  const query = await call(env, '/api/app/rosary/organizations/grants?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-qry-0001', organizationId, accountId)
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await grantTotal(), 1);
+  const shortRequest = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('short', organizationId, accountId)
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await grantTotal(), 1);
+  const badRole = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-rol-0001', organizationId, accountId, {role_code: 'PAYMENT'})
+  });
+  assert.equal(badRole.response.status, 400);
+  assert.equal(await grantTotal(), 1);
+  const missingOrg = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-mis-0001', 'rorg-missing1', accountId)
+  });
+  assert.equal(missingOrg.response.status, 404);
+  assert.equal(await grantTotal(), 1);
+  const photo = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-pic-0001', organizationId, accountId, {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await grantTotal(), 1);
+  const storefront = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-str-0001', organizationId, accountId, {storefront: 'HEBREW_JEWISH'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await grantTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rorg-buyer-01', handle: 'rorg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rorg-blogin01', handle: 'rorg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rorg-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: grantBody('rorg-buyer-02', organizationId, accountId)
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await grantTotal(), 1);
+  const created = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-gnt-0001', organizationId, accountId)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.role_code, 'COORDINATOR');
+  assert.equal(await grantTotal(), 2);
+  const replay = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-gnt-0001', organizationId, accountId)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await grantTotal(), 2);
+  const changedRole = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-gnt-0001', organizationId, accountId, {role_code: 'STEWARD'})
+  });
+  assert.equal(changedRole.response.status, 409);
+  assert.equal(await grantTotal(), 2);
+  const sameRole = await call(env, '/api/app/rosary/organizations/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('rorg-gnt-0002', organizationId, accountId)
+  });
+  assert.equal(sameRole.response.status, 409);
+  assert.equal(await grantTotal(), 2);
+  const buyerRead = await call(env, '/api/app/rosary/organizations/grants/recorded?request_id=rorg-gnt-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/rosary/organizations/grants/recorded?request_id=rorg-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/rosary/organizations/grants/recorded?request_id=rorg-gnt-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const accountRead = await call(env, '/api/app/rosary/accounts/recorded?request_id=rorg-gnt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(accountRead.response.status, 404);
+  const read = await call(env, '/api/app/rosary/organizations/grants/recorded?request_id=rorg-gnt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.role_code, 'COORDINATOR');
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rosary-orggrant-'), false);
+  assert.equal(hidden.includes('rosary-org-'), false);
+  assert.equal(hidden.includes('rosary-acct-'), false);
+  assert.equal(hidden.includes('rorg-sandbox'), false);
+  const command = await call(env, '/api/app/rosary/organizations/grants/command?request_id=rorg-gnt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.role_code, 'COORDINATOR');
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json FROM rosary_organization_commands WHERE request_id=?`
+  ).bind('rorg-gnt-0001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'GRANT_ROLE');
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.role_code, 'COORDINATOR');
+  assert.equal(storedResult.account_id, accountId);
+  assert.equal(storedResult.organization_id, organizationId);
+  const storedGrant = await env.DB.prepare(
+    `SELECT status, role_code, account_id, organization_id FROM rosary_organization_role_grants WHERE id=?`
+  ).bind(created.payload.grant_id).first();
+  assert.equal(storedGrant?.status, 'ACTIVE');
+  assert.equal(storedGrant?.role_code, 'COORDINATOR');
+  assert.equal(storedGrant?.account_id, accountId);
+  assert.equal(storedGrant?.organization_id, organizationId);
+  const storedOrg = await env.DB.prepare(
+    `SELECT status, faith_scope, display_name FROM rosary_organizations WHERE id=?`
+  ).bind(organizationId).first();
+  assert.equal(storedOrg?.status, 'ACTIVE');
+  assert.equal(storedOrg?.faith_scope, 'CATHOLIC');
+  assert.equal(storedOrg?.display_name, 'Sandbox organization');
+  const finance = await env.DB.prepare(
+    `SELECT live_payment_executed FROM rosary_organization_finance_summaries WHERE organization_id=?`
+  ).bind(organizationId).first();
+  assert.equal(Number(finance?.live_payment_executed), 0);
 });
 
 test('recorded Rosary account is read after the account POST', async () => {

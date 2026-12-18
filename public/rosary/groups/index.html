@@ -27,7 +27,17 @@
     <p class="eyebrow">Prayer groups</p>
     <h1>Rosary groups</h1>
     <p>Create private prayer groups or join parish and organization groups when signed in with a Rosary account. Groups stay Catholic-scoped and never claim unsupported hardware features.</p>
+    <form id="rosary-role-recorded-read-form" class="panel">
+      <h2>Read a recorded organization role</h2>
+      <p>Owner only. Reads a recorded coordinator grant. The account and the organization stay hidden. The organization stays active. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recorded role</button>
+      <p id="rosary-role-recorded-status" role="status"></p>
+    </form>
     <p><a class="button" href="/rosary/">Back to Rosary</a></p>
+    <script type="module" src="/rosary/groups/groups.js"></script>
   </main>
   <footer class="footer"><div class="wrap"><span>&copy; 2026 <span class="brand-name"><span class="brand-letter">N</span><span class="brand-letter">y</span><span class="brand-letter">a</span><span class="brand-letter">h</span><span class="brand-letter">'</span><span class="brand-letter">s</span> <span class="brand-letter">A</span><span class="brand-letter">r</span><span class="brand-letter">k</span></span></span><div><a href="/privacy.html">Privacy</a><a href="/terms.html">Site terms</a><a href="/rosary/">Rosary home</a><a href="/">Choose another storefront</a></div></div></footer>
 </body>

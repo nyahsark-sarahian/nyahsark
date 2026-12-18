@@ -699,6 +699,9 @@ function publicRoute(pathname, method) {
       '/api/app/rosary/accounts': ['POST'],
       '/api/app/rosary/accounts/recorded': ['GET'],
       '/api/app/rosary/accounts/command': ['GET'],
+      '/api/app/rosary/organizations/grants': ['POST'],
+      '/api/app/rosary/organizations/grants/recorded': ['GET'],
+      '/api/app/rosary/organizations/grants/command': ['GET'],
       '/api/app/rosary/prayer-sessions': ['GET', 'POST'],
       '/api/app/rosary/prayer-sessions/command': ['GET'],
       '/api/app/rosary/prayer-session': ['GET'],
@@ -2878,6 +2881,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/rosary/accounts') {
     if (method !== 'POST' || [...params].length !== 0) return null;
     return '';
+  }
+  if (url.pathname === '/api/app/rosary/organizations/grants') {
+    if (method !== 'POST' || [...params].length !== 0) return null;
+    return '';
+  }
+  if (url.pathname === '/api/app/rosary/organizations/grants/recorded' || url.pathname === '/api/app/rosary/organizations/grants/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/rosary/accounts/recorded' || url.pathname === '/api/app/rosary/accounts/command') {
     if (method !== 'GET') return null;

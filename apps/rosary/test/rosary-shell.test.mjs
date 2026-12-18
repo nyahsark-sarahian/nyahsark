@@ -4230,6 +4230,69 @@ for (const [key, label] of familyReunionFlags) {
   });
 }
 
+function familyBallotRow(overrides = {}, omit = []) {
+  const row = {
+    ballot_id: 'ballot-aaaaaaaa',
+    ballot_cast: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyBallotPayload(overrides = {}, omit = [], item = familyBallotRow()) {
+  const row = {
+    items: item ? [item] : [],
+    ballot_cast: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyBallotCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyBallots() { return payload; }
+    }
+  });
+  return shell.openFamilyBallots();
+}
+
+const familyBallotFlags = [
+  ['ballot_cast', 'ballot'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyBallotFlags) {
+  test(`Rosary family ballots refuses an empty ${label} flag`, async () => {
+    const done = await familyBallotCase(familyBallotPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family ballots/i);
+  });
+  test(`Rosary family ballots keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyBallotCase(familyBallotPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family ballots stay on the website Worker/i);
+  });
+  test(`Rosary family ballots refuses an empty ${label} flag on a ballot row`, async () => {
+    const done = await familyBallotCase(familyBallotPayload({}, [], familyBallotRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family ballots/i);
+  });
+  test(`Rosary family ballots keeps the overlay when a ballot row ${label} flag is omitted`, async () => {
+    const done = await familyBallotCase(familyBallotPayload({}, [], familyBallotRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family ballots stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

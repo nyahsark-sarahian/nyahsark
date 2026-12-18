@@ -4068,6 +4068,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.ballot_cast || payload.live_email) {
       throw new Error('Native app refused website family ballots.');
     }
+    if (payload.ballot_cast === '') {
+      throw new Error('Native app refused website family ballots.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family ballots.');
+    }
+    const ballotItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ballotItems.some((item) => item?.ballot_cast || item?.live_email)) {
+      throw new Error('Native app refused website family ballots.');
+    }
+    if (ballotItems.some((item) => item?.ballot_cast === '')) {
+      throw new Error('Native app refused website family ballots.');
+    }
+    if (ballotItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family ballots.');
+    }
     return {route: 'website-family-ballots', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-members') {

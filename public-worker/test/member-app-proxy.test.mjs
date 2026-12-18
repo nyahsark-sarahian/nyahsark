@@ -830,6 +830,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-relationship-command-read-form/);
   assert.match(family, /family-calendar-recorded-read-form/);
   assert.match(family, /family-calendar-command-read-form/);
+  assert.match(family, /family-household-calendar-recorded-read-form/);
   assert.match(family, /family-household-calendar-command-read-form/);
   assert.match(family, /family-household-memory-command-read-form/);
   assert.match(family, /family-rsvp-recorded-read-form/);
@@ -2618,6 +2619,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/person?request_id=http-family-person-0001'), env)).status, 404);
+  const householdCalendarRecord = await proxyPublicRequest(
+    request('/api/app/family/household/calendar/recorded?request_id=hcal-art-http1'),
+    env
+  );
+  assert.equal(householdCalendarRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/household/calendar/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=hcal-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/calendar/recorded?request_id=hcal-art-http1&foo=1'), env)).status, 404);
   const calendarEventRecord = await proxyPublicRequest(
     request('/api/app/family/calendar/recorded?request_id=fam-cal-http-0001'),
     env

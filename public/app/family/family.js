@@ -2263,6 +2263,27 @@ personForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-household-calendar-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/household/calendar/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('calendar-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored household event read. The event, family, household, and title stay hidden. Payments stay off.'
+        : (payload?.error || 'The stored household event could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-household-calendar-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

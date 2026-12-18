@@ -1315,6 +1315,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/households',
   '/api/app/family/household',
   '/api/app/family/household/calendar',
+  '/api/app/family/household/calendar/recorded',
   '/api/app/family/household/members',
   '/api/app/family/household/memories',
   '/api/app/family/event',
@@ -2388,6 +2389,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/households',
   '/api/app/family/household',
   '/api/app/family/household/calendar',
+  '/api/app/family/household/calendar/recorded',
   '/api/app/family/household/members',
   '/api/app/family/household/memories',
   '/api/app/family/forum',
@@ -15248,6 +15250,62 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('family_id'),
       url.searchParams.get('household_id')
     ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/household/calendar/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT e.status, e.visibility
+       FROM family_calendar_events e
+       JOIN family_calendar_commands k
+         ON k.action='CREATE_EVENT'
+        AND k.request_id=?
+        AND k.event_id=e.id
+        AND json_extract(k.result_json, '$.event_id')=e.id
+        AND json_extract(k.result_json, '$.family_id')=e.family_id
+        AND json_extract(k.result_json, '$.title')=e.title
+        AND json_extract(k.result_json, '$.starts_at')=e.starts_at
+        AND json_extract(k.result_json, '$.timezone')=e.timezone
+        AND json_extract(k.result_json, '$.visibility')=e.visibility
+        AND json_extract(k.result_json, '$.status')=e.status
+        AND json_extract(k.result_json, '$.content_hash')=e.content_hash
+        AND json_extract(k.result_json, '$.scope_kind')='HOUSEHOLD'
+        AND json_extract(k.result_json, '$.faith_inferred')=0
+       WHERE e.status='SCHEDULED' AND e.visibility='FAMILY_ONLY'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'SCHEDULED' || rows[0].visibility !== 'FAMILY_ONLY') {
+      throw new HttpError(404, 'Household calendar event not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'SCHEDULED',
+      visibility: 'FAMILY_ONLY',
+      scope_kind: 'HOUSEHOLD',
+      privacy_visibility: 'PRIVATE',
+      public: false,
+      notification_sent: false,
+      invitation_sent: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/household/calendar') {
     if (url.searchParams.has('request_id')) {

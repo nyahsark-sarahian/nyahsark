@@ -6597,6 +6597,69 @@ for (const [key, label] of curialDraftFlags) {
   });
 }
 
+function appointmentDossierRow(overrides = {}, omit = []) {
+  const row = {
+    dossier_id: 'dossier-aaaaaaaa',
+    finding_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function appointmentDossierPayload(overrides = {}, omit = [], item = appointmentDossierRow()) {
+  const row = {
+    items: item ? [item] : [],
+    finding_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function appointmentDossierCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAppointmentDossiers() { return payload; }
+    }
+  });
+  return shell.openAppointmentDossiers();
+}
+
+const appointmentDossierFlags = [
+  ['finding_published', 'finding'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of appointmentDossierFlags) {
+  test(`Rosary appointment dossiers refuses an empty ${label} flag`, async () => {
+    const done = await appointmentDossierCase(appointmentDossierPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website appointment dossiers/i);
+  });
+  test(`Rosary appointment dossiers keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await appointmentDossierCase(appointmentDossierPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Appointment dossiers stay on the website Worker/i);
+  });
+  test(`Rosary appointment dossiers refuses an empty ${label} flag on a dossier row`, async () => {
+    const done = await appointmentDossierCase(appointmentDossierPayload({}, [], appointmentDossierRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website appointment dossiers/i);
+  });
+  test(`Rosary appointment dossiers keeps the overlay when a dossier row ${label} flag is omitted`, async () => {
+    const done = await appointmentDossierCase(appointmentDossierPayload({}, [], appointmentDossierRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Appointment dossiers stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

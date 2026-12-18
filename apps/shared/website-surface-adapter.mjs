@@ -4967,6 +4967,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.finding_published || payload.live_email) {
       throw new Error('Native app refused website appointment dossiers.');
     }
+    if (payload.finding_published === '') {
+      throw new Error('Native app refused website appointment dossiers.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website appointment dossiers.');
+    }
+    const dossierItems = Array.isArray(payload.items) ? payload.items : [];
+    if (dossierItems.some((item) => item?.finding_published || item?.live_email)) {
+      throw new Error('Native app refused website appointment dossiers.');
+    }
+    if (dossierItems.some((item) => item?.finding_published === '')) {
+      throw new Error('Native app refused website appointment dossiers.');
+    }
+    if (dossierItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website appointment dossiers.');
+    }
     return {route: 'website-dossiers', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vault-folders') {

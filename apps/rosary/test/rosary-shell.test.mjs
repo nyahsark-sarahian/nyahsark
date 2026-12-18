@@ -15594,6 +15594,96 @@ test('Rosary formation status keeps the overlay when the closed flags are false'
   assert.match(done.status, /Formation status stays on the website Worker/i);
 });
 
+function heritageEntryRow(overrides = {}, omit = []) {
+  const row = {
+    entry_id: 'entry-aaaaaaaa',
+    entry_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function heritageEntryPayload(overrides = {}, omit = [], item = heritageEntryRow()) {
+  const row = {
+    items: item ? [item] : [],
+    entry_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function heritageEntryCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHeritageEntries() { return payload; }
+    }
+  });
+  return shell.openHeritageEntries();
+}
+
+const heritageEntryFlags = [
+  ['entry_published', 'entry'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of heritageEntryFlags) {
+  test(`Rosary heritage entries refuses an empty ${label} flag`, async () => {
+    const done = await heritageEntryCase(heritageEntryPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website heritage entries/i);
+  });
+  test(`Rosary heritage entries keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await heritageEntryCase(heritageEntryPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Heritage entries stay on the website Worker/i);
+  });
+  test(`Rosary heritage entries refuses an empty ${label} flag on an entry row`, async () => {
+    const done = await heritageEntryCase(heritageEntryPayload({}, [], heritageEntryRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website heritage entries/i);
+  });
+  test(`Rosary heritage entries keeps the overlay when an entry row ${label} flag is omitted`, async () => {
+    const done = await heritageEntryCase(heritageEntryPayload({}, [], heritageEntryRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Heritage entries stay on the website Worker/i);
+  });
+}
+
+test('Rosary heritage entries keeps the overlay when the closed flags are false', async () => {
+  const done = await heritageEntryCase(heritageEntryPayload({
+    entry_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], heritageEntryRow({
+    entry_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Heritage entries stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Annual statement open list | Annual statement open list | LOCAL_TESTED |
 | Provider event open list | Provider event open list | LOCAL_TESTED |
 | Settlement run open list | Settlement run open list | LOCAL_TESTED |
 | Publisher grant open list | Publisher grant open list | LOCAL_TESTED |

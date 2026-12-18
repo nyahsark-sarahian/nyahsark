@@ -247,6 +247,32 @@ export async function getAnnualContributionStatement(database, reference, yearVa
   return {...result, idempotent: false};
 }
 
+export async function listAnnualContributionStatements(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory giving is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT s.id,s.donor_reference,s.statement_year,s.is_payment_receipt,s.is_tax_substantiation,s.disclaimer
+     FROM offertory_annual_statements s
+     JOIN offertory_donation_intents i ON i.donor_reference=s.donor_reference
+     WHERE i.donor_subject=?
+     ORDER BY s.created_at DESC,s.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      statement_id: row.id,
+      donor_reference: row.donor_reference,
+      statement_year: Number(row.statement_year),
+      disclaimer: row.disclaimer,
+      status: Number(row.is_payment_receipt) === 0 ? 'RECORDED' : 'RECEIPT',
+      is_payment_receipt: Number(row.is_payment_receipt) === 1,
+      is_tax_substantiation: Number(row.is_tax_substantiation) === 1
+    }))
+  };
+}
+
 export async function listPublicOffertoryFunds(database, slug) {
   if (!database?.prepare) throw new HttpError(503, 'Offertory giving is temporarily unavailable');
   if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) throw new HttpError(404, 'Parish not found');

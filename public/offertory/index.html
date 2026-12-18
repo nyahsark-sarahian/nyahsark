@@ -129,6 +129,19 @@
       <button class="button" type="submit">List donation refunds</button>
       <p id="donation-refund-open-status" role="status"></p>
     </form>
+    <form id="annual-statement-open-read-form" class="panel">
+      <h2>List visible annual statements</h2>
+      <p>Owner only. Lists stored annual contribution statements for this account. The donor reference, the year, and the disclaimer stay hidden. Nothing is a payment receipt. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="RECEIPT">Receipt</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List annual statements</button>
+      <p id="annual-statement-open-status" role="status"></p>
+    </form>
     <form id="donation-intent-open-read-form" class="panel">
       <h2>List visible donation intents</h2>
       <p>Owner only. Lists this account's stored intents. The parish, the fund, and the donor stay hidden. Nothing is charged. Live email stays off. Payments stay off.</p>

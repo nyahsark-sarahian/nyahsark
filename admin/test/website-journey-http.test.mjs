@@ -63,6 +63,7 @@ import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
+import {getAnnualContributionStatement} from '../src/offertory-anonymous-giving-service.js';
 import {requestOffertoryDonationRefund} from '../src/offertory-transaction-integrity-service.js';
 import {reconcileOffertorySettlement} from '../src/offertory-transaction-integrity-service.js';
 import {ingestOffertoryProviderEvent} from '../src/offertory-transaction-integrity-service.js';
@@ -59096,4 +59097,107 @@ test('recorded provider event is listed after the event', async () => {
   assert.equal((await call(env, '/api/app/offertory/provider-events/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/provider-events/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/provider-events/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded annual statement is listed after the statement', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'stmt-buyer', role: 'BUYER', prefix: 'stmt-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const statementTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_annual_statements'
+  ).first())?.n || 0);
+  const yearOf = async (intentId) => {
+    const row = await env.DB.prepare(
+      'SELECT created_at FROM offertory_donation_intents WHERE id=?'
+    ).bind(intentId).first();
+    return new Date(Number(row.created_at) * 1000).getUTCFullYear();
+  };
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'stmt-par-http1',
+    publicSlug: 'recorded-statement',
+    displayName: 'Recorded statement parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, ownerActor);
+  const fund = await createOffertoryFund(env.DB, {
+    requestId: 'stmt-fund-http1',
+    parishId: parish.parish_id,
+    publicCode: 'recorded-statement-fund',
+    displayName: 'Recorded statement fund'
+  }, ownerActor);
+  const intent = await createOffertoryDonationIntent(env.DB, {
+    requestId: 'stmt-intent-http1',
+    fundId: fund.fund_id,
+    amountCents: 250,
+    visibility: 'NAMED'
+  }, ownerActor);
+  const buyerIntent = await createOffertoryDonationIntent(env.DB, {
+    requestId: 'stmt-intent-buyer1',
+    fundId: fund.fund_id,
+    amountCents: 300,
+    visibility: 'ANONYMOUS'
+  }, {subject: buyerSubject});
+  assert.equal(intent.payment_attempted, false);
+  assert.equal(await statementTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/annual-statements/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/annual-statements/open', {token: buyer.token})).response.status, 403);
+  const created = await getAnnualContributionStatement(env.DB, intent.donor_reference, await yearOf(intent.intent_id));
+  await getAnnualContributionStatement(env.DB, buyerIntent.donor_reference, await yearOf(buyerIntent.intent_id));
+  assert.equal(created.is_payment_receipt, false);
+  assert.equal(created.is_tax_substantiation, false);
+  assert.equal(created.charged, false);
+  assert.equal(await statementTotal(), 2);
+  const open = await call(env, '/api/app/offertory/annual-statements/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.statement_id), false);
+  assert.equal(hidden.includes(intent.donor_reference), false);
+  assert.equal(hidden.includes(buyerIntent.donor_reference), false);
+  assert.equal(hidden.includes('NA-DON-'), false);
+  assert.equal(hidden.includes('offertory-stmt-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('tax substantiation'), false);
+  assert.equal(hidden.includes('payment receipt'), false);
+  assert.equal(hidden.includes('250'), false);
+  assert.equal(hidden.includes('300'), false);
+  assert.equal(hidden.includes('recorded-statement'), false);
+  assert.equal(hidden.includes('Recorded statement parish'), false);
+  assert.equal(hidden.includes('Recorded statement fund'), false);
+  const stored = await env.DB.prepare(
+    'SELECT donor_reference, is_payment_receipt, is_tax_substantiation, disclaimer FROM offertory_annual_statements WHERE id=?'
+  ).bind(created.statement_id).first();
+  assert.equal(stored.donor_reference, intent.donor_reference);
+  assert.equal(Number(stored.is_payment_receipt), 0);
+  assert.equal(Number(stored.is_tax_substantiation), 0);
+  assert.equal(String(stored.disclaimer).includes('not tax substantiation'), true);
+  const receipt = await call(env, '/api/app/offertory/annual-statements/open?status=RECEIPT', {token: ownerToken});
+  assert.equal(receipt.response.status, 200);
+  assert.equal(receipt.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/annual-statements/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/annual-statements/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/annual-statements/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/annual-statements/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

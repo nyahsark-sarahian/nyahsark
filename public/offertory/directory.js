@@ -147,6 +147,27 @@ document.getElementById('donation-refund-open-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('annual-statement-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const statementForm = event.currentTarget;
+  const button = statementForm.querySelector('button[type="submit"]');
+  const statementStatus = document.getElementById('annual-statement-open-status');
+  button.disabled = true;
+  try {
+    const selected = statementForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/annual-statements/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (statementStatus) {
+      statementStatus.textContent = response.ok
+        ? 'Stored annual statements listed. The donor reference and the disclaimer stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored annual statements could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('donation-intent-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const intentForm = event.currentTarget;

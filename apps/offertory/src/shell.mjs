@@ -341,6 +341,18 @@ function rejectParishWrite(row) {
   if (row?.grants_staff_access || row?.canonical_registration || row?.charged || row?.live_email) {
     throw new Error('Offertory app refused a canonical registration claim.');
   }
+  if (row?.grants_staff_access === '') {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
+  if (row?.canonical_registration === '') {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
+  if (row?.charged === '') {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
+  if (row?.live_email === '') {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
   if (row?.saved === false || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
     throw new Error('Offertory app refused a canonical registration claim.');
   }

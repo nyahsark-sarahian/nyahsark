@@ -105623,3 +105623,71 @@ test('Offertory campaign gift reload keeps the pledge when payments stay false',
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Uncharged campaign pledge recorded/i);
 });
+
+test('Offertory parish write refuses an empty staff grant', async () => {
+  const {saved} = await startParishWrite({grants_staff_access: ''}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+});
+
+test('Offertory parish write keeps the parish when the staff grant is omitted', async () => {
+  const {saved} = await startParishWrite({grants_staff_access: undefined}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+});
+
+test('Offertory parish write refuses an empty canonical registration', async () => {
+  const {saved} = await startParishWrite({canonical_registration: ''}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+});
+
+test('Offertory parish write keeps the parish when the canonical registration is omitted', async () => {
+  const {saved} = await startParishWrite({canonical_registration: undefined}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+});
+
+test('Offertory parish write refuses an empty charge flag', async () => {
+  const {saved} = await startParishWrite({charged: ''}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+});
+
+test('Offertory parish write keeps the parish when the charge flag is omitted', async () => {
+  const {saved} = await startParishWrite({charged: undefined}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+});
+
+test('Offertory parish write refuses an empty email flag', async () => {
+  const {saved} = await startParishWrite({live_email: ''}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+});
+
+test('Offertory parish write keeps the parish when the email flag is omitted', async () => {
+  const {saved} = await startParishWrite({live_email: undefined}, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+});
+
+test('Offertory parish write keeps the parish when the closed write flags are false', async () => {
+  const {saved} = await startParishWrite({
+    grants_staff_access: false,
+    canonical_registration: false,
+    charged: false,
+    live_email: false
+  }, {count: 0});
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+});

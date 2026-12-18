@@ -6731,6 +6731,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.parish_published || payload.live_wcag_claimed || payload.live_email) {
       throw new Error('Native app refused website accessibility parishes.');
     }
+    if (payload.parish_published === '') {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
+    if (payload.live_wcag_claimed === '') {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
+    const accessibilityParishItems = Array.isArray(payload.items) ? payload.items : [];
+    if (accessibilityParishItems.some((item) => item?.parish_published || item?.live_wcag_claimed || item?.live_email)) {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
+    if (accessibilityParishItems.some((item) => item?.parish_published === '')) {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
+    if (accessibilityParishItems.some((item) => item?.live_wcag_claimed === '')) {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
+    if (accessibilityParishItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website accessibility parishes.');
+    }
     return {route: 'website-accessibility-parishes', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ai-exercises') {

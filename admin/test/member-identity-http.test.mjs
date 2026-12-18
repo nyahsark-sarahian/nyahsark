@@ -16639,6 +16639,21 @@ test('recorded transcription segment is read after the segment POST', async () =
   });
   assert.equal(emptyRegion.response.status, 400);
   assert.equal(await segmentTotal(), 0);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open?status=DRAFT&status=HUMAN_VERIFIED', {token: login.payload.token})).response.status, 404);
+  const emptySegmentOpen = await call(env, '/api/app/archive-verification/segments/open', {token: login.payload.token});
+  assert.equal(emptySegmentOpen.response.status, 200);
+  assert.equal(emptySegmentOpen.payload.items.length, 0);
+  assert.equal(emptySegmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptySegmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptySegmentOpen.payload.faith_inferred, false);
+  assert.equal(emptySegmentOpen.payload.live_email_sent, false);
+  assert.equal(emptySegmentOpen.payload.payment_executed, false);
+  assert.equal(emptySegmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/archive-verification/segments', {
     method: 'POST',
     token: login.payload.token,
@@ -16737,6 +16752,25 @@ test('recorded transcription segment is read after the segment POST', async () =
   assert.equal(storedResult.version, 1);
   assert.equal(storedResult.publishable, false);
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const segmentOpen = await call(env, '/api/app/archive-verification/segments/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(segmentOpen.response.status, 200);
+  assert.equal(segmentOpen.payload.items.length, 1);
+  assert.equal(segmentOpen.payload.items.every((item) => item.status === 'DRAFT' && item.method_label === 'HUMAN' && item.publishable === false && item.ocr_verified === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(segmentOpen.payload).includes('Sandbox region'), false);
+  assert.equal(JSON.stringify(segmentOpen.payload).includes('Sandbox transcript'), false);
+  assert.equal(JSON.stringify(segmentOpen.payload).includes('Sandbox uncertainty'), false);
+  assert.equal(JSON.stringify(segmentOpen.payload).includes('eav-seg-'), false);
+  assert.equal(JSON.stringify(segmentOpen.payload).includes('eav-doc-'), false);
+  assert.equal(JSON.stringify(segmentOpen.payload).includes(imageHash), false);
+  assert.equal((await call(env, '/api/app/archive-verification/segments/open?status=HUMAN_VERIFIED', {token: login.payload.token})).payload.items.length, 0);
+  const existingSegments = await call(env, '/api/app/archive-verification/segments', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingSegments.payload).includes('Sandbox region'), true);
+  assert.equal(segmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(segmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(segmentOpen.payload.faith_inferred, false);
+  assert.equal(segmentOpen.payload.live_email_sent, false);
+  assert.equal(segmentOpen.payload.payment_executed, false);
+  assert.equal(segmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded archive document is read after the document POST', async () => {

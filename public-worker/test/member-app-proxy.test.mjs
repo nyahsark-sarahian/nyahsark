@@ -1985,6 +1985,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /archive-document-recorded-read-form/);
   assert.match(archive, /document-command-read-form/);
   assert.match(archive, /archive-segment-recorded-read-form/);
+  assert.match(archive, /archive-segment-open-read-form/);
   assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /verify-command-read-form/);
   assert.match(archive, /inconsistency-open-read-form/);
@@ -8903,6 +8904,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(archiveSegments.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments');
   assert.equal(new URL(observed.url).search, '');
+  const eavSegmentOpen = await proxyPublicRequest(request('/api/app/archive-verification/segments/open?status=DRAFT'), env);
+  assert.equal(eavSegmentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segments/open?status=DRAFT&foo=1'), env)).status, 404);
   const eavSegmentRecord = await proxyPublicRequest(
     request('/api/app/archive-verification/segments/recorded?request_id=eseg-art-http1'),
     env

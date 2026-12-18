@@ -311,6 +311,28 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('archive-segment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('archive-segment-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/archive-verification/segments/open?status=DRAFT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const methods = new Set(['OCR', 'HUMAN', 'OCR_THEN_HUMAN']);
+    const safe = items?.every((item) => item?.status === 'DRAFT' && methods.has(item?.method_label) && item?.publishable === false && item?.ocr_verified === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible segments keep the region hidden.'
+        : (payload?.error || 'Visible segments could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('archive-segment-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -55641,6 +55641,22 @@ test('recorded contractor availability is read after the availability POST', asy
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await availabilityCount('ctr-avl-missing-001'), 0);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?status=PUBLISHED', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open?status=DRAFT&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyAvailabilityOpen = await call(env, '/api/app/contractor/availabilities/open', {token: login.payload.token});
+  assert.equal(emptyAvailabilityOpen.response.status, 200);
+  assert.equal(emptyAvailabilityOpen.payload.items.length, 0);
+  assert.equal(emptyAvailabilityOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyAvailabilityOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyAvailabilityOpen.payload.faith_inferred, false);
+  assert.equal(emptyAvailabilityOpen.payload.live_email_sent, false);
+  assert.equal(emptyAvailabilityOpen.payload.payment_executed, false);
+  assert.equal(emptyAvailabilityOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/contractor/availabilities', {
     method: 'POST',
     token: login.payload.token,
@@ -55703,6 +55719,7 @@ test('recorded contractor availability is read after the availability POST', asy
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/contractor/availabilities/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/contractor/availabilities/recorded?request_id=ctr-avl-http-000001', {
     token: buyerLogin.payload.token
   });
@@ -55771,6 +55788,29 @@ test('recorded contractor availability is read after the availability POST', asy
   assert.equal(stored.note, 'Sandbox note');
   assert.equal(Number(stored.photo_uploaded), 0);
   assert.equal(Number(stored.price_set), 0);
+  const availabilityOpen = await call(env, '/api/app/contractor/availabilities/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(availabilityOpen.response.status, 200);
+  assert.equal(availabilityOpen.payload.items.length, 1);
+  assert.equal(availabilityOpen.payload.items.every((item) => item.status === 'DRAFT' && item.availability_status === 'MADE_TO_ORDER' && item.published === false && item.photo_uploaded === false && item.price_set === false && item.payments_enabled === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const availabilityOpenText = JSON.stringify(availabilityOpen.payload);
+  assert.equal(availabilityOpenText.includes('Sandbox note'), false);
+  assert.equal(availabilityOpenText.includes('Draft listing'), false);
+  assert.equal(availabilityOpenText.includes('Sandbox description'), false);
+  assert.equal(availabilityOpenText.includes('Draft stall'), false);
+  assert.equal(availabilityOpenText.includes('Sandbox merchant'), false);
+  assert.equal(availabilityOpenText.includes('sandbox-avail'), false);
+  assert.equal(availabilityOpenText.includes('ctr-avl-'), false);
+  assert.equal(availabilityOpenText.includes('member-acct-'), false);
+  assert.equal(availabilityOpenText.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(availabilityOpenText.includes('does not constitute legal advice'), false);
+  const existingAvailability = await call(env, '/api/app/contractor/availabilities', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingAvailability.payload).includes('Sandbox note'), true);
+  assert.equal(availabilityOpen.payload.identity_verification.enabled, false);
+  assert.equal(availabilityOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(availabilityOpen.payload.faith_inferred, false);
+  assert.equal(availabilityOpen.payload.live_email_sent, false);
+  assert.equal(availabilityOpen.payload.payment_executed, false);
+  assert.equal(availabilityOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded contractor customization is read after the customization POST', async () => {

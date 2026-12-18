@@ -681,6 +681,27 @@ document.getElementById('availability-command-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('availability-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('availability-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/contractor/availabilities/open?status=DRAFT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'DRAFT' && ['AVAILABLE', 'UNAVAILABLE', 'MADE_TO_ORDER'].includes(item?.availability_status) && item?.published === false && item?.price_set === false && item?.photo_uploaded === false && item?.payments_enabled === false && item?.kyc_live === false && item?.public === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible availability keeps the note hidden.'
+        : (payload?.error || 'Visible availability could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('availability-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

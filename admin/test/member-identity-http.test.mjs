@@ -44385,6 +44385,23 @@ test('recorded artisan schedule is read after the schedule POST', async () => {
   });
   assert.equal(badEnd.response.status, 400);
   assert.equal(await scheduleTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?status=SCHEDULED&status=CANCELLED', {token: login.payload.token})).response.status, 404);
+  const emptyScheduleOpen = await call(env, '/api/app/artisan/schedules/open', {token: login.payload.token});
+  assert.equal(emptyScheduleOpen.response.status, 200);
+  assert.equal(emptyScheduleOpen.payload.items.length, 0);
+  assert.equal(await scheduleTotal(), 0);
+  assert.equal(emptyScheduleOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyScheduleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyScheduleOpen.payload.faith_inferred, false);
+  assert.equal(emptyScheduleOpen.payload.live_email_sent, false);
+  assert.equal(emptyScheduleOpen.payload.payment_executed, false);
+  assert.equal(emptyScheduleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/schedules', {
     method: 'POST',
     token: login.payload.token,
@@ -44441,6 +44458,7 @@ test('recorded artisan schedule is read after the schedule POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await scheduleTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/schedules/recorded?request_id=sch-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -44494,6 +44512,43 @@ test('recorded artisan schedule is read after the schedule POST', async () => {
   assert.equal(commandStill.payload.category, 'WORK');
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.note), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const scheduleOpen = await call(env, '/api/app/artisan/schedules/open?status=SCHEDULED', {token: login.payload.token});
+  assert.equal(scheduleOpen.response.status, 200);
+  assert.equal(scheduleOpen.payload.items.length, 1);
+  assert.equal(scheduleOpen.payload.items[0].status, 'SCHEDULED');
+  assert.equal(scheduleOpen.payload.items[0].category, 'WORK');
+  assert.equal(scheduleOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(scheduleOpen.payload.items[0].public, false);
+  assert.equal(scheduleOpen.payload.items[0].file_uploaded, false);
+  assert.equal(scheduleOpen.payload.items[0].faith_inferred, false);
+  assert.equal(scheduleOpen.payload.items[0].teaching_authority, false);
+  assert.equal(scheduleOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(scheduleOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(scheduleOpen.payload.items[0].kyc_live, false);
+  assert.equal(scheduleOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(scheduleOpen.payload.items[0].live_email, false);
+  assert.equal(scheduleOpen.payload.items[0].live_payment, false);
+  const scheduleOpenText = JSON.stringify(scheduleOpen.payload);
+  assert.equal(scheduleOpenText.includes('Sandbox schedule'), false);
+  assert.equal(scheduleOpenText.includes('America/New_York'), false);
+  assert.equal(scheduleOpenText.includes('1700000000'), false);
+  assert.equal(scheduleOpenText.includes('1700003600'), false);
+  assert.equal(scheduleOpenText.includes('Sandbox artisan'), false);
+  assert.equal(scheduleOpenText.includes('artisan-sched-'), false);
+  assert.equal(scheduleOpenText.includes('artisan-person-'), false);
+  assert.equal(scheduleOpenText.includes(stored.id), false);
+  assert.equal(scheduleOpenText.includes(stored.participant_id), false);
+  assert.equal((await call(env, '/api/app/artisan/schedules/open?status=CHANGE_REQUESTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingSchedules = await call(env, '/api/app/artisan/schedules', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingSchedules.payload).includes('Sandbox schedule'), true);
+  assert.equal(JSON.stringify(existingSchedules.payload).includes('America/New_York'), true);
+  assert.equal(JSON.stringify(existingSchedules.payload).includes('1700000000'), true);
+  assert.equal(scheduleOpen.payload.identity_verification.enabled, false);
+  assert.equal(scheduleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(scheduleOpen.payload.faith_inferred, false);
+  assert.equal(scheduleOpen.payload.live_email_sent, false);
+  assert.equal(scheduleOpen.payload.payment_executed, false);
+  assert.equal(scheduleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan help request is read after the help POST', async () => {

@@ -1247,6 +1247,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Save schedule/);
   assert.match(artisan, /schedule-history/);
   assert.match(artisan, /schedule-list/);
+  assert.match(artisan, /schedule-open-read-form/);
   assert.match(artisan, /schedule-recorded-read-form/);
   assert.match(artisan, /schedule-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/schedules/);
@@ -4132,6 +4133,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(helpsPost.status, 200);
+  const scheduleOpen = await proxyPublicRequest(request('/api/app/artisan/schedules/open?status=SCHEDULED'), env);
+  assert.equal(scheduleOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/schedules/open');
+  assert.equal(new URL(observed.url).search, '?status=SCHEDULED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/schedules/open?status=SCHEDULED&foo=1'), env)).status, 404);
   const schedules = await proxyPublicRequest(request('/api/app/artisan/schedules'), env);
   assert.equal(schedules.status, 200);
   const artisanScheduleRecord = await proxyPublicRequest(

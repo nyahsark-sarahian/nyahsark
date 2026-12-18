@@ -3905,6 +3905,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (payload.pan_stored || payload.supported || payload.hosted_checkout_pending) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (payload.pan_stored === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (payload.supported === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (payload.hosted_checkout_pending === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (payload.method && payload.method !== 'CARD_ON_FILE') {
           throw new Error('Offertory app refused a charged or emailed response');
         }

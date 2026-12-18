@@ -107965,3 +107965,80 @@ test('Offertory give return keeps the parish off give when eligibility is false'
   assert.equal(done.route, 'parish');
   assert.match(done.status, /not giving-eligible/i);
 });
+
+async function paymentBlockCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async refusePaymentMethod() {
+        return Object.assign({
+          supported: false,
+          blocked: true,
+          pan_stored: false,
+          charged: false,
+          payment_attempted: false,
+          hosted_charge: false,
+          hosted_checkout_pending: false
+        }, extra);
+      }
+    }
+  });
+  return shell.refuseUnsupportedPayment();
+}
+
+test('Offertory payment block refuses an empty stored-pan flag', async () => {
+  const done = await paymentBlockCase({pan_stored: ''});
+  assert.equal(done.phase, 'error');
+  assert.notEqual(done.route, 'give');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory payment block keeps the block when the stored-pan flag is omitted', async () => {
+  const done = await paymentBlockCase({pan_stored: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No PAN is stored/i);
+});
+
+test('Offertory payment block keeps the block when no pan is stored', async () => {
+  const done = await paymentBlockCase({pan_stored: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory payment block refuses an empty supported flag', async () => {
+  const done = await paymentBlockCase({supported: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory payment block keeps the block when the supported flag is omitted', async () => {
+  const done = await paymentBlockCase({supported: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsupported payment method blocked/i);
+});
+
+test('Offertory payment block keeps the block when the method is not supported', async () => {
+  const done = await paymentBlockCase({supported: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory payment block refuses an empty hosted-checkout flag', async () => {
+  const done = await paymentBlockCase({hosted_checkout_pending: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory payment block keeps the block when the hosted-checkout flag is omitted', async () => {
+  const done = await paymentBlockCase({hosted_checkout_pending: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No PAN is stored/i);
+});
+
+test('Offertory payment block keeps the block when hosted checkout is not pending', async () => {
+  const done = await paymentBlockCase({hosted_checkout_pending: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});

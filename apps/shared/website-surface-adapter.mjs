@@ -3664,6 +3664,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.record_released || payload.live_email) {
       throw new Error('Native app refused website sacramental records.');
     }
+    if (payload.record_released === '') {
+      throw new Error('Native app refused website sacramental records.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacramental records.');
+    }
+    const sacramentalItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacramentalItems.some((item) => item?.record_released || item?.live_email)) {
+      throw new Error('Native app refused website sacramental records.');
+    }
+    if (sacramentalItems.some((item) => item?.record_released === '')) {
+      throw new Error('Native app refused website sacramental records.');
+    }
+    if (sacramentalItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacramental records.');
+    }
     return {route: 'website-sacramental', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-tribunal') {

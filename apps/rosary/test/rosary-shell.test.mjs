@@ -3204,6 +3204,69 @@ for (const [key, label] of verifiedCheckFlags) {
   });
 }
 
+function sacramentalRecordRow(overrides = {}, omit = []) {
+  const row = {
+    record_id: 'rec-aaaaaaaa',
+    record_released: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacramentalRecordPayload(overrides = {}, omit = [], item = sacramentalRecordRow()) {
+  const row = {
+    items: item ? [item] : [],
+    record_released: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacramentalRecordCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacramentalRecords() { return payload; }
+    }
+  });
+  return shell.openSacramentalRecords();
+}
+
+const sacramentalRecordFlags = [
+  ['record_released', 'released'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacramentalRecordFlags) {
+  test(`Rosary sacramental records refuse an empty ${label} flag`, async () => {
+    const done = await sacramentalRecordCase(sacramentalRecordPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacramental records/i);
+  });
+  test(`Rosary sacramental records keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacramentalRecordCase(sacramentalRecordPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacramental record requests stay on the website Worker/i);
+  });
+  test(`Rosary sacramental records refuse an empty ${label} flag on a record row`, async () => {
+    const done = await sacramentalRecordCase(sacramentalRecordPayload({}, [], sacramentalRecordRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacramental records/i);
+  });
+  test(`Rosary sacramental records keep the overlay when a record row ${label} flag is omitted`, async () => {
+    const done = await sacramentalRecordCase(sacramentalRecordPayload({}, [], sacramentalRecordRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacramental record requests stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

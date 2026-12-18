@@ -14424,6 +14424,96 @@ test('Rosary archive-rights messages keeps the overlay when the closed flags are
   assert.match(done.status, /Archive-rights messages stay on the website Worker/i);
 });
 
+function verificationGapRow(overrides = {}, omit = []) {
+  const row = {
+    gap_id: 'gap-aaaaaaaa',
+    finding_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function verificationGapPayload(overrides = {}, omit = [], item = verificationGapRow()) {
+  const row = {
+    items: item ? [item] : [],
+    finding_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function verificationGapCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVerificationInconsistencies() { return payload; }
+    }
+  });
+  return shell.openVerificationInconsistencies();
+}
+
+const verificationGapFlags = [
+  ['finding_published', 'finding'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of verificationGapFlags) {
+  test(`Rosary archive verification gaps refuses an empty ${label} flag`, async () => {
+    const done = await verificationGapCase(verificationGapPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive verification gaps/i);
+  });
+  test(`Rosary archive verification gaps keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await verificationGapCase(verificationGapPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive verification gaps stay on the website Worker/i);
+  });
+  test(`Rosary archive verification gaps refuses an empty ${label} flag on a gap row`, async () => {
+    const done = await verificationGapCase(verificationGapPayload({}, [], verificationGapRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive verification gaps/i);
+  });
+  test(`Rosary archive verification gaps keeps the overlay when a gap row ${label} flag is omitted`, async () => {
+    const done = await verificationGapCase(verificationGapPayload({}, [], verificationGapRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive verification gaps stay on the website Worker/i);
+  });
+}
+
+test('Rosary archive verification gaps keeps the overlay when the closed flags are false', async () => {
+  const done = await verificationGapCase(verificationGapPayload({
+    finding_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], verificationGapRow({
+    finding_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive verification gaps stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

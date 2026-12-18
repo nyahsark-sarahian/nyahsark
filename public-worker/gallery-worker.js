@@ -909,6 +909,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assignment': ['GET'],
       '/api/app/artisan/time': ['GET'],
       '/api/app/artisan/helps': ['GET', 'POST'],
+      '/api/app/artisan/helps/open': ['GET'],
       '/api/app/artisan/helps/recorded': ['GET'],
       '/api/app/artisan/helps/acknowledge': ['POST'],
       '/api/app/artisan/helps/acknowledge/command': ['GET'],
@@ -9199,6 +9200,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!timeEntryId || params.getAll('time_entry_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(timeEntryId)) return null;
     return `?time_entry_id=${encodeURIComponent(timeEntryId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/helps/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['REQUESTED', 'ACKNOWLEDGED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/helps/recorded') {
     if (method !== 'GET') return null;

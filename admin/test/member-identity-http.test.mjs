@@ -44628,6 +44628,23 @@ test('recorded artisan help request is read after the help POST', async () => {
   });
   assert.equal(phone.response.status, 400);
   assert.equal(await helpTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?status=REQUESTED&status=ACKNOWLEDGED', {token: login.payload.token})).response.status, 404);
+  const emptyHelpOpen = await call(env, '/api/app/artisan/helps/open', {token: login.payload.token});
+  assert.equal(emptyHelpOpen.response.status, 200);
+  assert.equal(emptyHelpOpen.payload.items.length, 0);
+  assert.equal(await helpTotal(), 0);
+  assert.equal(emptyHelpOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyHelpOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyHelpOpen.payload.faith_inferred, false);
+  assert.equal(emptyHelpOpen.payload.live_email_sent, false);
+  assert.equal(emptyHelpOpen.payload.payment_executed, false);
+  assert.equal(emptyHelpOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/helps', {
     method: 'POST',
     token: login.payload.token,
@@ -44677,6 +44694,7 @@ test('recorded artisan help request is read after the help POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await helpTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/helps/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/helps/recorded?request_id=hlp-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -44727,6 +44745,39 @@ test('recorded artisan help request is read after the help POST', async () => {
   assert.equal(commandStill.payload.emergency_guarantee, false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.summary), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const helpOpen = await call(env, '/api/app/artisan/helps/open?status=REQUESTED', {token: login.payload.token});
+  assert.equal(helpOpen.response.status, 200);
+  assert.equal(helpOpen.payload.items.length, 1);
+  assert.equal(helpOpen.payload.items[0].status, 'REQUESTED');
+  assert.equal(helpOpen.payload.items[0].channel, 'IN_APP');
+  assert.equal(helpOpen.payload.items[0].emergency_guarantee, false);
+  assert.equal(helpOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(helpOpen.payload.items[0].public, false);
+  assert.equal(helpOpen.payload.items[0].file_uploaded, false);
+  assert.equal(helpOpen.payload.items[0].faith_inferred, false);
+  assert.equal(helpOpen.payload.items[0].teaching_authority, false);
+  assert.equal(helpOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(helpOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(helpOpen.payload.items[0].kyc_live, false);
+  assert.equal(helpOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(helpOpen.payload.items[0].live_email, false);
+  assert.equal(helpOpen.payload.items[0].live_payment, false);
+  const helpOpenText = JSON.stringify(helpOpen.payload);
+  assert.equal(helpOpenText.includes('Sandbox help'), false);
+  assert.equal(helpOpenText.includes('Sandbox artisan'), false);
+  assert.equal(helpOpenText.includes('artisan-help-'), false);
+  assert.equal(helpOpenText.includes('artisan-person-'), false);
+  assert.equal(helpOpenText.includes(stored.id), false);
+  assert.equal(helpOpenText.includes(stored.participant_id), false);
+  assert.equal((await call(env, '/api/app/artisan/helps/open?status=ACKNOWLEDGED', {token: login.payload.token})).payload.items.length, 0);
+  const existingHelps = await call(env, '/api/app/artisan/helps', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingHelps.payload).includes('Sandbox help'), true);
+  assert.equal(helpOpen.payload.identity_verification.enabled, false);
+  assert.equal(helpOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(helpOpen.payload.faith_inferred, false);
+  assert.equal(helpOpen.payload.live_email_sent, false);
+  assert.equal(helpOpen.payload.payment_executed, false);
+  assert.equal(helpOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan artifact is read after the artifact POST', async () => {

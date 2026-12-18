@@ -1239,6 +1239,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Request coach help/);
   assert.match(artisan, /help-history/);
   assert.match(artisan, /help-list/);
+  assert.match(artisan, /help-open-read-form/);
   assert.match(artisan, /help-recorded-read-form/);
   assert.match(artisan, /help-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/helps/);
@@ -4081,6 +4082,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(timesPost.status, 200);
+  const helpOpen = await proxyPublicRequest(request('/api/app/artisan/helps/open?status=REQUESTED'), env);
+  assert.equal(helpOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/helps/open');
+  assert.equal(new URL(observed.url).search, '?status=REQUESTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/helps/open?status=REQUESTED&foo=1'), env)).status, 404);
   const helps = await proxyPublicRequest(request('/api/app/artisan/helps'), env);
   assert.equal(helps.status, 200);
   const artisanHelpRecord = await proxyPublicRequest(

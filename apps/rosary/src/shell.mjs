@@ -2854,9 +2854,27 @@ export function createRosaryShell({session, client} = {}) {
         if (loaded.storefront_inferred || loaded.hardware || loaded.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (loaded.storefront_inferred === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (loaded.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (loaded.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (loaded.account_id && typeof client.getAccount === 'function') {
           account = await client.getAccount(loaded.account_id);
           if (account.storefront_inferred || account.hardware || account.illuminated) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (account.storefront_inferred === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (account.hardware === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (account.illuminated === '') {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
         } else {

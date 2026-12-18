@@ -27713,6 +27713,120 @@ test('Rosary account reload refuses a non-Catholic scope', async () => {
   assert.equal(reads, 1);
 });
 
+function accountRow(overrides = {}, omit = []) {
+  const row = {
+    account_id: 'rosary-acc-aaaaaaaa',
+    storefront_inferred: false,
+    hardware: false,
+    illuminated: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function refreshCase({loaded, account, skipAccount = false} = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const client = {
+    async me() { return loaded || accountRow(); }
+  };
+  if (!skipAccount) {
+    client.getAccount = async () => {
+      reads += 1;
+      return account || accountRow();
+    };
+  }
+  const shell = createRosaryShell({session, client});
+  const done = await shell.refreshAccount();
+  return {done, reads};
+}
+
+test('Rosary account reload refuses an empty storefront flag', async () => {
+  const {done, reads} = await refreshCase({loaded: accountRow({storefront_inferred: ''}), skipAccount: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload keeps the account when the storefront flag is omitted', async () => {
+  const {done, reads} = await refreshCase({loaded: accountRow({}, ['storefront_inferred']), skipAccount: true});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload refuses an empty hardware flag', async () => {
+  const {done, reads} = await refreshCase({loaded: accountRow({hardware: ''}), skipAccount: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload keeps the account when the hardware flag is omitted', async () => {
+  const {done, reads} = await refreshCase({loaded: accountRow({}, ['hardware']), skipAccount: true});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload refuses an empty illumination flag', async () => {
+  const {done, reads} = await refreshCase({loaded: accountRow({illuminated: ''}), skipAccount: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload keeps the account when the illumination flag is omitted', async () => {
+  const {done, reads} = await refreshCase({loaded: accountRow({}, ['illuminated']), skipAccount: true});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary account reload refuses an empty storefront flag on the saved account', async () => {
+  const {done, reads} = await refreshCase({account: accountRow({storefront_inferred: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload keeps the account when the saved storefront flag is omitted', async () => {
+  const {done, reads} = await refreshCase({account: accountRow({}, ['storefront_inferred'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload refuses an empty hardware flag on the saved account', async () => {
+  const {done, reads} = await refreshCase({account: accountRow({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload keeps the account when the saved hardware flag is omitted', async () => {
+  const {done, reads} = await refreshCase({account: accountRow({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload refuses an empty illumination flag on the saved account', async () => {
+  const {done, reads} = await refreshCase({account: accountRow({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload keeps the account when the saved illumination flag is omitted', async () => {
+  const {done, reads} = await refreshCase({account: accountRow({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary account reload shows loading then error on a hardware claim', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   const pending = deferred();

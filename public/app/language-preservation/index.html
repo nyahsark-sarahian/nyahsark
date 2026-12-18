@@ -137,6 +137,12 @@
       <label>Note <textarea name="note_text" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="language-review-open-read-form" class="panel">
+      <h2>Read visible language reviews</h2>
+      <p>Owner only. Lists recorded language reviews. The note stays hidden. Nothing is sent.</p>
+      <button class="button" type="submit">Read visible language reviews</button>
+      <p id="language-review-open-status" role="status"></p>
+    </form>
     <form id="review-command-read-form" class="panel">
       <label>Review request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

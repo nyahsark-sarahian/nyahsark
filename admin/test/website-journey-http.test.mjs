@@ -52119,6 +52119,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal((await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM language_preservation_commands WHERE request_id=?'
   ).bind('http-lan-rev-000000003').first()).n, 0);
+  const reviewEmpty = await call(env, '/api/app/language-preservation/reviews/open?decision=APPROVE', {token: ownerToken});
+  assert.equal(reviewEmpty.response.status, 200);
+  assert.deepEqual(reviewEmpty.payload.items, []);
+  assert.equal(reviewEmpty.payload.identity_verification.enabled, false);
+  const reviewBad = await call(env, '/api/app/language-preservation/reviews/open?decision=PAYMENT', {token: ownerToken});
+  assert.equal(reviewBad.response.status, 400);
+  const reviewPhoto = await call(env, '/api/app/language-preservation/reviews/open?photo=1', {token: ownerToken});
+  assert.equal(reviewPhoto.response.status, 400);
+  const reviewStorefront = await call(env, '/api/app/language-preservation/reviews/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(reviewStorefront.response.status, 404);
   const languageReviewHttp = await call(env, '/api/app/language-preservation/reviews', {
     method: 'POST',
     token: ownerToken,
@@ -52315,6 +52325,38 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(readLanguageReviewCommand.payload.status === 'SUBMITTED', false);
   assert.equal(readLanguageReviewCommand.payload.action === 'SUBMIT_CONTRIBUTION', false);
   assert.equal(readLanguageReviewCommand.payload.decision === 'REJECT', false);
+  const reviewBuyer = await call(env, '/api/app/language-preservation/reviews/open?decision=APPROVE', {token: buyer.token});
+  assert.equal(reviewBuyer.response.status, 403);
+  const reviewReject = await call(env, '/api/app/language-preservation/reviews/open?decision=REJECT', {token: ownerToken});
+  assert.equal(reviewReject.response.status, 200);
+  assert.deepEqual(reviewReject.payload.items, []);
+  const reviewOpen = await call(env, '/api/app/language-preservation/reviews/open?decision=APPROVE', {token: ownerToken});
+  assert.equal(reviewOpen.response.status, 200);
+  assert.equal(reviewOpen.payload.items.length, 1);
+  assert.equal(reviewOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(reviewOpen.payload.items[0].decision, 'APPROVE');
+  assert.equal(reviewOpen.payload.items[0].rights_reviewed, true);
+  assert.equal(reviewOpen.payload.items[0].fluent_language_reviewed, true);
+  assert.equal(reviewOpen.payload.items[0].community_reviewed, true);
+  assert.equal(reviewOpen.payload.items[0].source_altered, false);
+  assert.equal(reviewOpen.payload.items[0].public_default, false);
+  assert.equal(reviewOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(reviewOpen.payload.items[0].live_email, false);
+  assert.equal(reviewOpen.payload.items[0].live_payment, false);
+  assert.equal(reviewOpen.payload.identity_verification.enabled, false);
+  assert.equal(reviewOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(reviewOpen.payload.payment_executed, false);
+  assert.equal(reviewOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const reviewText = JSON.stringify(reviewOpen.payload);
+  assert.equal(reviewText.includes('Approved for preservation'), false);
+  assert.equal(reviewText.includes('Buyer cannot review'), false);
+  assert.equal(reviewText.includes('lan-rev-'), false);
+  assert.equal(reviewText.includes('lan-ctr-'), false);
+  assert.equal(reviewText.includes('legal advice'), false);
+  const languageReviewsStill = await call(env, '/api/app/language-preservation/reviews', {token: ownerToken});
+  assert.equal(languageReviewsStill.response.status, 200);
+  assert.equal(JSON.stringify(languageReviewsStill.payload).includes('lan-rev-'), true);
+  assert.equal(JSON.stringify(languageReviewsStill.payload).includes('Approved for preservation'), false);
   const languageReviewAgain = await call(env, '/api/app/language-preservation/reviews/command?request_id=http-lan-rev-000000001', {token: ownerToken});
   assert.equal(JSON.stringify(languageReviewAgain.payload), JSON.stringify(readLanguageReviewCommand.payload));
   const languageContributionAfterReview = await call(env, '/api/app/language-preservation/contributions/command?request_id=http-lan-ctr-000000001', {token: ownerToken});

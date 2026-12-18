@@ -1804,6 +1804,7 @@ function publicRoute(pathname, method) {
       '/api/app/language-preservation/contribution': ['GET'],
       '/api/app/language-preservation/reviews': ['GET', 'POST'],
       '/api/app/language-preservation/reviews/command': ['GET'],
+      '/api/app/language-preservation/reviews/open': ['GET'],
       '/api/app/language-preservation/review': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
@@ -3570,6 +3571,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/language-preservation/reviews/open') {
+    if (method !== 'GET') return null;
+    const decision = url.searchParams.get('decision');
+    if (url.searchParams.getAll('decision').length > 1) return null;
+    if (decision && !['APPROVE', 'REJECT', 'REQUEST_CHANGES'].includes(decision)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'decision')) return null;
+    if (!decision) return '';
+    return `?decision=${encodeURIComponent(decision)}`;
   }
   if (url.pathname === '/api/app/language-preservation/reviews/command') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

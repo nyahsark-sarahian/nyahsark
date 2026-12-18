@@ -7028,6 +7028,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.relationship_changed || payload.live_email) {
       throw new Error('Native app refused website family relationships.');
     }
+    if (payload.relationship_changed === '') {
+      throw new Error('Native app refused website family relationships.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family relationships.');
+    }
+    const familyRelationshipItems = Array.isArray(payload.items) ? payload.items : [];
+    if (familyRelationshipItems.some((item) => item?.relationship_changed || item?.live_email)) {
+      throw new Error('Native app refused website family relationships.');
+    }
+    if (familyRelationshipItems.some((item) => item?.relationship_changed === '')) {
+      throw new Error('Native app refused website family relationships.');
+    }
+    if (familyRelationshipItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family relationships.');
+    }
     return {route: 'website-family-relationships', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-curial-findings') {

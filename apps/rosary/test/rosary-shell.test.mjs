@@ -3648,6 +3648,69 @@ for (const [key, label] of assistanceTriageFlags) {
   });
 }
 
+function disabilityRow(overrides = {}, omit = []) {
+  const row = {
+    request_id: 'access-aaaaaaaa',
+    accommodation_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function disabilityPayload(overrides = {}, omit = [], item = disabilityRow()) {
+  const row = {
+    items: item ? [item] : [],
+    accommodation_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function disabilityCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectDisabilityAccommodation() { return payload; }
+    }
+  });
+  return shell.openDisabilityAccommodation();
+}
+
+const disabilityFlags = [
+  ['accommodation_promised', 'accommodation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of disabilityFlags) {
+  test(`Rosary disability accommodation refuses an empty ${label} flag`, async () => {
+    const done = await disabilityCase(disabilityPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability accommodation/i);
+  });
+  test(`Rosary disability accommodation keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await disabilityCase(disabilityPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability accommodation stays on the website Worker/i);
+  });
+  test(`Rosary disability accommodation refuses an empty ${label} flag on a request row`, async () => {
+    const done = await disabilityCase(disabilityPayload({}, [], disabilityRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability accommodation/i);
+  });
+  test(`Rosary disability accommodation keeps the overlay when a request row ${label} flag is omitted`, async () => {
+    const done = await disabilityCase(disabilityPayload({}, [], disabilityRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability accommodation stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

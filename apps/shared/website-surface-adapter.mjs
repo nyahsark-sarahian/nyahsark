@@ -3831,6 +3831,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.accommodation_promised || payload.live_email) {
       throw new Error('Native app refused website disability accommodation.');
     }
+    if (payload.accommodation_promised === '') {
+      throw new Error('Native app refused website disability accommodation.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website disability accommodation.');
+    }
+    const disabilityItems = Array.isArray(payload.items) ? payload.items : [];
+    if (disabilityItems.some((item) => item?.accommodation_promised || item?.live_email)) {
+      throw new Error('Native app refused website disability accommodation.');
+    }
+    if (disabilityItems.some((item) => item?.accommodation_promised === '')) {
+      throw new Error('Native app refused website disability accommodation.');
+    }
+    if (disabilityItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website disability accommodation.');
+    }
     return {route: 'website-disability', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-support') {

@@ -330,6 +330,27 @@ document.getElementById('withdraw-form')?.addEventListener('submit', async (even
   }, 'response-result', 'Withdrawing response…', 'The response could not be withdrawn.', showResponse, 'response_id');
 });
 
+document.getElementById('synod-material-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/materials/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('material-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored material read. The slug, title, source, and body stay hidden. The consultation stays open.'
+        : (payload?.error || 'The stored material could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('material-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

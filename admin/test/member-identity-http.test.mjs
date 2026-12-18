@@ -762,6 +762,222 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded synod material is read after the material POST', async () => {
+  const {env} = await fixture();
+  const materialTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM synod_discussion_materials`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'smat-boot-0001', handle: 'smat-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smat-login-001', handle: 'smat-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smat-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const draft = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-drf-00001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body', status: 'DRAFT'}
+  });
+  assert.equal(draft.response.status, 400);
+  assert.equal(await materialTotal(), 0);
+  const confession = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-cnf-00001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'private confession note', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await materialTotal(), 0);
+  const spaced = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-spc-00001', consultation_id: 'syn-con-absent0001', public_slug: 'bad slug', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(spaced.response.status, 400);
+  assert.equal(await materialTotal(), 0);
+  const missing = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-mis-00001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await materialTotal(), 0);
+  const hebrew = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-heb-00001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await materialTotal(), 0);
+  const yiddish = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-yid-00001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await materialTotal(), 0);
+  const photo = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-photo-001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await materialTotal(), 0);
+  const autonomous = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-aut-00001', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await materialTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-buyer-001', handle: 'smat-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smat-blogin-001', handle: 'smat-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'smat-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'smat-buyer-002', consultation_id: 'syn-con-absent0001', public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await materialTotal(), 0);
+  const consultation = await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-con-00001', public_slug: 'sandbox-consult', title: 'Sandbox consultation', purpose_summary: 'Sandbox purpose', participation_mode: 'PUBLIC'}
+  });
+  assert.equal(consultation.response.status, 201);
+  const emptyTitle = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-ttl-00001', consultation_id: consultation.payload.consultation_id, public_slug: 'sandbox-material', title: ' ', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await materialTotal(), 0);
+  const created = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-art-http1', consultation_id: consultation.payload.consultation_id, public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'APPROVED');
+  assert.equal(created.payload.language_tag, 'en');
+  assert.equal(created.payload.version_number, 1);
+  assert.equal(await materialTotal(), 1);
+  const storedConsultation = await env.DB.prepare(
+    `SELECT status FROM synod_consultations WHERE id=?`
+  ).bind(consultation.payload.consultation_id).first();
+  assert.equal(storedConsultation?.status, 'OPEN');
+  const replay = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-art-http1', consultation_id: consultation.payload.consultation_id, public_slug: 'sandbox-material', title: 'Sandbox material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(replay.response.status, 409);
+  assert.equal(await materialTotal(), 1);
+  const changedTitle = await call(env, '/api/app/synodal-consultation/materials', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smat-art-http1', consultation_id: consultation.payload.consultation_id, public_slug: 'sandbox-material', title: 'Changed material', source_label: 'Sandbox source', language_tag: 'en', body_summary: 'Sandbox body'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await materialTotal(), 1);
+  const buyerRead = await call(env, '/api/app/synodal-consultation/materials/recorded?request_id=smat-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/synodal-consultation/materials/recorded?request_id=smat-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/synodal-consultation/materials/recorded?request_id=smat-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/synodal-consultation/materials/recorded?request_id=smat-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'APPROVED');
+  assert.equal(read.payload.language_tag, 'en');
+  assert.equal(read.payload.version_number, 1);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.ai_final_conclusion, false);
+  assert.equal(read.payload.human_approved, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('syn-mat-'), false);
+  assert.equal(hidden.includes('syn-con-'), false);
+  assert.equal(hidden.includes('sandbox-material'), false);
+  assert.equal(hidden.includes('Sandbox material'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  assert.equal(hidden.includes('Sandbox body'), false);
+  const command = await call(env, '/api/app/synodal-consultation/materials/command?request_id=smat-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'APPROVED');
+  assert.equal(command.payload.language_tag, 'en');
+  assert.equal(command.payload.version_number, 1);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM synod_consultation_commands WHERE request_id=? AND action='PUBLISH_MATERIAL'`
+  ).bind('smat-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.consultation_id, consultation.payload.consultation_id);
+  assert.equal(storedResult.public_slug, 'sandbox-material');
+  assert.equal(storedResult.title, 'Sandbox material');
+  assert.equal(storedResult.source_label, 'Sandbox source');
+  assert.equal(storedResult.language_tag, 'en');
+  assert.equal(storedResult.version_number, 1);
+  assert.equal(storedResult.status, 'APPROVED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.body_summary, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedMaterial = await env.DB.prepare(
+    `SELECT status, language_tag, version_number, body_summary FROM synod_discussion_materials WHERE id=?`
+  ).bind(created.payload.material_id).first();
+  assert.equal(storedMaterial?.status, 'APPROVED');
+  assert.equal(storedMaterial?.language_tag, 'en');
+  assert.equal(storedMaterial?.version_number, 1);
+  assert.equal(storedMaterial?.body_summary, 'Sandbox body');
+});
+
 test('recorded synod response is read after the response POST', async () => {
   const {env} = await fixture();
   const responseTotal = async () => Number((await env.DB.prepare(

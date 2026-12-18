@@ -2072,6 +2072,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/synodal-consultation/withdraw/command',
   '/api/app/synodal-consultation/materials',
   '/api/app/synodal-consultation/materials/command',
+  '/api/app/synodal-consultation/materials/recorded',
   '/api/app/synodal-consultation/material',
   '/api/app/synodal-consultation/progress',
   '/api/app/synodal-consultation/progress/command',
@@ -3023,6 +3024,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/synodal-consultation/responses/recorded',
   '/api/app/synodal-consultation/withdraw/command',
   '/api/app/synodal-consultation/materials/command',
+  '/api/app/synodal-consultation/materials/recorded',
   '/api/app/synodal-consultation/progress/command',
   '/api/app/synodal-consultation/synthesis/command',
   '/api/app/synodal-consultation/approve/command',
@@ -46392,6 +46394,71 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('material_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/materials/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT m.status, m.language_tag, m.version_number, m.faith_scope
+       FROM synod_discussion_materials m
+       JOIN synod_consultation_commands k
+         ON k.action='PUBLISH_MATERIAL'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.material_id')=m.id
+        AND json_extract(k.result_json, '$.consultation_id')=m.consultation_id
+        AND json_extract(k.result_json, '$.public_slug')=m.public_slug
+        AND json_extract(k.result_json, '$.title')=m.title
+        AND json_extract(k.result_json, '$.source_label')=m.source_label
+        AND json_extract(k.result_json, '$.language_tag')=m.language_tag
+        AND json_extract(k.result_json, '$.version_number')=m.version_number
+        AND json_extract(k.result_json, '$.content_hash')=m.content_hash
+        AND json_extract(k.result_json, '$.body_summary') IS NULL
+        AND IFNULL(json_extract(k.result_json, '$.faith_inferred'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.ai_final_conclusion'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.human_approved'), 0)=0
+       WHERE m.status='APPROVED'
+         AND m.language_tag='en'
+         AND m.version_number=1
+         AND m.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'APPROVED' || rows[0].language_tag !== 'en' || Number(rows[0].version_number) !== 1 || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Synod material not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'APPROVED',
+      language_tag: 'en',
+      version_number: 1,
+      faith_inferred: false,
+      ai_final_conclusion: false,
+      human_approved: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/synodal-consultation/materials/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

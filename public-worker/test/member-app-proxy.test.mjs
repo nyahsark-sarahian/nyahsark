@@ -1995,6 +1995,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /synod-response-recorded-read-form/);
   assert.match(synodPages, /response-command-read-form/);
   assert.match(synodPages, /withdraw-command-read-form/);
+  assert.match(synodPages, /synod-material-recorded-read-form/);
   assert.match(synodPages, /material-command-read-form/);
   assert.match(synodPages, /progress-command-read-form/);
   assert.match(synodPages, /synthesis-command-read-form/);
@@ -9010,6 +9011,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw/command?request_id=http-syn-wdr-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/withdraw?request_id=http-syn-wdr-000000001'), env)).status, 404);
+  const synodMaterialRecord = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/materials/recorded?request_id=smat-art-http1'),
+    env
+  );
+  assert.equal(synodMaterialRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/materials/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=smat-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/materials/recorded?request_id=smat-art-http1&foo=1'), env)).status, 404);
   const synodMaterialCommand = await proxyPublicRequest(request('/api/app/synodal-consultation/materials/command?request_id=http-syn-mat-000000001'), env);
   assert.equal(synodMaterialCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/materials/command');

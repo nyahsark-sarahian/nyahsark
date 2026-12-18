@@ -1865,6 +1865,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ecumenical, /Ranking is not allowed/);
   assert.match(ecumenical, /ecumenical-project-recorded-read-form/);
   assert.match(ecumenical, /project-command-read-form/);
+  assert.match(ecumenical, /ecumenical-source-open-read-form/);
   assert.match(ecumenical, /ecumenical-source-recorded-read-form/);
   assert.match(ecumenical, /source-command-read-form/);
   assert.match(ecumenical, /review-command-read-form/);
@@ -8023,6 +8024,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(ecumenicalSources.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/sources');
   assert.equal(new URL(observed.url).search, '');
+  const ecumenicalSourceOpen = await proxyPublicRequest(request('/api/app/ecumenical-research/sources/open?status=PUBLISHED'), env);
+  assert.equal(ecumenicalSourceOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/sources/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/sources/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const ecumenicalSourceRecord = await proxyPublicRequest(
     request('/api/app/ecumenical-research/sources/recorded?request_id=esrc-art-http1'),
     env

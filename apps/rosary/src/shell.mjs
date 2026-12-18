@@ -2691,7 +2691,13 @@ export function createRosaryShell({session, client} = {}) {
         if (created.fund_id && selectedMemorial?.fund_id && selectedMemorial.fund_id !== created.fund_id) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
+        if (created.fund_id != null && selectedMemorial?.fund_id != null && selectedMemorial.fund_id !== created.fund_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         if (created.parish_id && selectedMemorial?.parish_id && selectedMemorial.parish_id !== created.parish_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (created.parish_id != null && selectedMemorial?.parish_id != null && selectedMemorial.parish_id !== created.parish_id) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
         if (created.donor_reference && selectedMemorial?.donor_reference && selectedMemorial.donor_reference !== created.donor_reference) {

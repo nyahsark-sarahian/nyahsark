@@ -391,6 +391,27 @@ document.getElementById('enroll-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('seminary-module-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/modules/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('module-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored seminary module read. The title and the readings stay hidden. The due time stays unset.'
+        : (payload?.error || 'The stored seminary module could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('module-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

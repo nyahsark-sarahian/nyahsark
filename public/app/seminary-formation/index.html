@@ -118,6 +118,14 @@
       </label>
       <button class="button" type="submit">Publish module</button>
     </form>
+    <form id="seminary-module-recorded-read-form" class="panel">
+      <h2>Read a stored seminary module</h2>
+      <p>Owner only. Reads the stored published module. The title and the readings stay hidden. The due time stays unset.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored seminary module</button>
+    </form>
     <form id="module-command-read-form" class="panel">
       <label>Module request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

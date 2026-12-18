@@ -1921,6 +1921,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/seminary-formation/enrollment',
   '/api/app/seminary-formation/modules',
   '/api/app/seminary-formation/modules/command',
+  '/api/app/seminary-formation/modules/recorded',
   '/api/app/seminary-formation/module',
   '/api/app/seminary-formation/assignments',
   '/api/app/seminary-formation/assignments/command',
@@ -2932,6 +2933,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/seminary-formation/enrollments/command',
   '/api/app/seminary-formation/enrollments/recorded',
   '/api/app/seminary-formation/modules/command',
+  '/api/app/seminary-formation/modules/recorded',
   '/api/app/seminary-formation/assignments/command',
   '/api/app/seminary-formation/submissions/command',
   '/api/app/seminary-formation/reviews/command',
@@ -40182,6 +40184,69 @@ async function dispatchMember(request, env, url) {
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/modules/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT m.status, m.faith_scope, m.module_order
+       FROM seminary_study_modules m
+       JOIN seminary_formation_commands k
+         ON k.action='PUBLISH_MODULE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.module_id')=m.id
+        AND json_extract(k.result_json, '$.program_id')=m.program_id
+        AND json_extract(k.result_json, '$.module_order')=m.module_order
+        AND json_extract(k.result_json, '$.title')=m.title
+        AND json_extract(k.result_json, '$.readings_summary')=m.readings_summary
+        AND json_extract(k.result_json, '$.due_at') IS NULL
+       WHERE m.status='PUBLISHED'
+         AND m.due_at IS NULL
+         AND m.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    const moduleOrder = Number(rows[0]?.module_order);
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'PUBLISHED'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || !Number.isInteger(moduleOrder)
+      || moduleOrder < 1
+    ) {
+      throw new HttpError(404, 'Seminary study module not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PUBLISHED',
+      module_order: moduleOrder,
+      due_at: null,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/seminary-formation/modules/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

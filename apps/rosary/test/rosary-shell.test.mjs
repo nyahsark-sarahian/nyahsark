@@ -15797,6 +15797,284 @@ test('Rosary parish group create list refuses a membership that is not active', 
   assert.equal(reads, 0);
 });
 
+test('Rosary parish group create list refuses an empty membership id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let opens = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: '',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        opens += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createParishGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(opens, 0);
+});
+
+test('Rosary parish group create list keeps the group when the membership id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let opens = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        opens += 1;
+        return {items: []};
+      },
+      async getGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createParishGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Parish group created/i);
+  assert.equal(opens, 1);
+});
+
+test('Rosary parish group create open list refuses an empty slug', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: '',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createParishGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary parish group create open list keeps the group when the slug is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createParishGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Parish group created/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary parish group create open list refuses a different slug', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

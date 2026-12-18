@@ -245,6 +245,27 @@ document.getElementById('provision-form')?.addEventListener('submit', async (eve
   }, 'source-result', 'Adding provision…', 'The provision could not be added.', showSource, 'source_id');
 });
 
+document.getElementById('canon-search-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('canon-search-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/canon-law/search/open?status=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECORDED' && Number.isInteger(item?.result_count) && item?.result_count >= 0 && item?.is_finding === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible canon searches keep the query hidden.'
+        : (payload?.error || 'Visible canon searches could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('canon-search-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

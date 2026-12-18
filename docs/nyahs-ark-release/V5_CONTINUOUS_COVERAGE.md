@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| TV caption open list | TV caption open list | LOCAL_TESTED |
 | Technology offering open list | Technology offering open list | LOCAL_TESTED |
 | Review escalation open list | Review escalation open list | LOCAL_TESTED |
 | Order shipment open list | Order shipment open list | LOCAL_TESTED |

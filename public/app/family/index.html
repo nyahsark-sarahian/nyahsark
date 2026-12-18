@@ -246,6 +246,19 @@
       </label>
       <button class="button" type="submit">Read caption command</button>
     </form>
+    <form id="family-tv-caption-open-read-form" class="panel">
+      <h2>List visible captions</h2>
+      <p>Owner only. Lists stored caption tracks. The room, the label, and the track reference stay hidden. No caption file is stored and no email is sent.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List captions</button>
+    </form>
     <form id="family-tv-preview-form" class="panel">
       <h2>Mark a TV recording preview</h2>
       <p>Host only, while the room is open. Records a preview-only marker. Live recording stays off and no recording file is stored.</p>

@@ -53941,3 +53941,90 @@ test('recorded technology offering is listed after the offering request', async 
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('local-tech-desk'), true);
 });
+
+test('recorded TV caption is listed after the caption request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-cap-open-buyer', role: 'BUYER', prefix: 'tcap'});
+  const captionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_tv_room_caption_tracks`
+  ).first())?.n || 0);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'tcap-space-http1', display_name: 'Caption open family'}
+  });
+  assert.equal(space.response.status, 201);
+  const room = await call(env, '/api/app/family/tv/rooms', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'tcap-room-http1', family_id: space.payload.family_id, title: 'Caption open room'}
+  });
+  assert.equal(room.response.status, 201);
+  const emptyOpen = await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.media_bytes_stored, false);
+  assert.equal(emptyOpen.payload.live_recording_executed, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal(await captionTotal(), 0);
+  const created = await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'tcap-art-http1',
+      room_id: room.payload.room_id,
+      language_code: 'en',
+      label: 'Recorded English captions',
+      track_ref: 'caption-open-sandbox'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await captionTotal(), 1);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/captions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'tcap-buyer-http1',
+      room_id: room.payload.room_id,
+      language_code: 'en',
+      label: 'Buyer captions',
+      track_ref: 'caption-buyer-sandbox'
+    }
+  })).response.status, 404);
+  const open = await call(env, '/api/app/family/tv/rooms/captions/open?status=PUBLISHED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PUBLISHED');
+  assert.equal(open.payload.items[0].language_code, 'en');
+  assert.equal(open.payload.items[0].media_bytes_stored, false);
+  assert.equal(open.payload.items[0].live_recording_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('Recorded English captions'), false);
+  assert.equal(hidden.includes('caption-open-sandbox'), false);
+  assert.equal(hidden.includes('ftvcap-'), false);
+  assert.equal(hidden.includes(room.payload.room_id), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const draft = await call(env, '/api/app/family/tv/rooms/captions/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  const listed = await call(env, `/api/app/family/tv/rooms/privacy?room_id=${room.payload.room_id}`, {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded English captions'), true);
+});

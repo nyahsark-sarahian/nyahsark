@@ -949,6 +949,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-tv-caption-form/);
   assert.match(family, /family-tv-caption-recorded-read-form/);
   assert.match(family, /family-tv-caption-read-form/);
+  assert.match(family, /family-tv-caption-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/tv\/rooms\/captions\/open/);
   assert.match(family, /family-tv-preview-form/);
   assert.match(family, /family-tv-preview-recorded-read-form/);
   assert.match(family, /family-tv-preview-read-form/);
@@ -3458,6 +3460,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/captions/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=cap-fam-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/captions/recorded?request_id=cap-fam-http01&foo=1'), env)).status, 404);
+  const captionOpen = await proxyPublicRequest(request('/api/app/family/tv/rooms/captions/open?status=PUBLISHED'), env);
+  assert.equal(captionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/captions/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/tv/rooms/captions/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const captionRead = await proxyPublicRequest(request('/api/app/family/tv/rooms/captions?request_id=http-fam-tv-cap-0001'), env);
   assert.equal(captionRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/family/tv/rooms/captions');

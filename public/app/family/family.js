@@ -1521,6 +1521,28 @@ document.getElementById('family-tv-caption-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('family-tv-caption-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/captions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('space-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored captions listed. The room, the label, and the track reference stay hidden. No caption file was stored and no email was sent.'
+        : (payload?.error || 'Stored captions could not be listed.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-preview-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

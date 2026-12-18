@@ -1472,6 +1472,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(market, /listing-detail/);
   assert.match(market, /data-state="empty"/);
   assert.match(market, /storefront_key/);
+  assert.match(market, /marketplace-listing-open-read-form/);
+  assert.match(market, /marketplace-interest-open-read-form/);
   assert.match(market, /interest-command-read-form/);
   assert.match(market, /\/api\/app\/marketplace\/interest\/command\?request_id=/);
   assert.match(market, /The listing title and the interest stay hidden/);
@@ -3091,6 +3093,16 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(interest.status, 200);
   assert.equal(new URL(observed.url).search, '?interest_id=mkt-int-interest-000000001&storefront_key=HEBREW_JEWISH');
+  const marketListingOpen = await proxyPublicRequest(request('/api/app/marketplace/listings/open?status=TEST_ONLY'), env);
+  assert.equal(marketListingOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/marketplace/listings/open');
+  assert.equal(new URL(observed.url).search, '?status=TEST_ONLY');
+  assert.equal((await proxyPublicRequest(request('/api/app/marketplace/listings/open?status=TEST_ONLY&foo=1'), env)).status, 404);
+  const marketInterestOpen = await proxyPublicRequest(request('/api/app/marketplace/interests/open?status=TEST_ONLY'), env);
+  assert.equal(marketInterestOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/marketplace/interests/open');
+  assert.equal(new URL(observed.url).search, '?status=TEST_ONLY');
+  assert.equal((await proxyPublicRequest(request('/api/app/marketplace/interests/open?status=TEST_ONLY&foo=1'), env)).status, 404);
   const marketInterestCommand = await proxyPublicRequest(
     request('/api/app/marketplace/interest/command?request_id=http-market-int-00001'),
     env

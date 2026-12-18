@@ -6344,6 +6344,195 @@ test('recorded vault backup is read after the backup POST', async () => {
   assert.equal(backupOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
+test('recorded marketplace listing is read after the listing POST', async () => {
+  const {env} = await fixture();
+  const listingTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM marketplace_test_listings`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mlst-boot-001', handle: 'mlst-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mlst-login-01', handle: 'mlst-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mlst-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mlst-buyer-01', handle: 'mlst-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mlst-blogin01', handle: 'mlst-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mlst-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?status=PUBLISHED', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/listings/open?status=TEST_ONLY&status=TEST_ONLY', {token: login.payload.token})).response.status, 404);
+  const emptyListingOpen = await call(env, '/api/app/marketplace/listings/open', {token: login.payload.token});
+  assert.equal(emptyListingOpen.response.status, 200);
+  assert.equal(emptyListingOpen.payload.items.length, 0);
+  assert.equal(await listingTotal(), 0);
+  assert.equal(emptyListingOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyListingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyListingOpen.payload.faith_inferred, false);
+  assert.equal(emptyListingOpen.payload.live_email_sent, false);
+  assert.equal(emptyListingOpen.payload.payment_executed, false);
+  assert.equal(emptyListingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const created = await call(env, '/api/app/marketplace/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mlst-art-http1', title: 'Sandbox listing'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'TEST_ONLY');
+  assert.equal(await listingTotal(), 1);
+  const listingOpen = await call(env, '/api/app/marketplace/listings/open?status=TEST_ONLY', {token: login.payload.token});
+  assert.equal(listingOpen.response.status, 200);
+  assert.equal(listingOpen.payload.items.length, 1);
+  assert.equal(listingOpen.payload.items.every((item) => item.status === 'TEST_ONLY' && item.payments_enabled === false && item.live === false && item.hebrew_invented === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const listingOpenText = JSON.stringify(listingOpen.payload);
+  assert.equal(listingOpenText.includes('Sandbox listing'), false);
+  assert.equal(listingOpenText.includes('mkt-test-'), false);
+  assert.equal(listingOpenText.includes('mlst-'), false);
+  const existingListings = await call(env, '/api/app/marketplace/listings', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingListings.payload).includes('Sandbox listing'), true);
+  assert.equal(listingOpen.payload.identity_verification.enabled, false);
+  assert.equal(listingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(listingOpen.payload.faith_inferred, false);
+  assert.equal(listingOpen.payload.live_email_sent, false);
+  assert.equal(listingOpen.payload.payment_executed, false);
+  assert.equal(listingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+});
+
+test('recorded marketplace interest is read after the interest POST', async () => {
+  const {env} = await fixture();
+  const interestTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM marketplace_test_interests`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mint-boot-001', handle: 'mint-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mint-login-01', handle: 'mint-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mint-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mint-buyer-01', handle: 'mint-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mint-blogin01', handle: 'mint-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mint-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const listed = await call(env, '/api/app/marketplace/listings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mint-lst-http1', title: 'Sandbox listing'}
+  });
+  assert.equal(listed.response.status, 201);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?status=PUBLISHED', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/marketplace/interests/open?status=TEST_ONLY&status=TEST_ONLY', {token: login.payload.token})).response.status, 404);
+  const emptyInterestOpen = await call(env, '/api/app/marketplace/interests/open', {token: login.payload.token});
+  assert.equal(emptyInterestOpen.response.status, 200);
+  assert.equal(emptyInterestOpen.payload.items.length, 0);
+  assert.equal(await interestTotal(), 0);
+  assert.equal(emptyInterestOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyInterestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyInterestOpen.payload.faith_inferred, false);
+  assert.equal(emptyInterestOpen.payload.live_email_sent, false);
+  assert.equal(emptyInterestOpen.payload.payment_executed, false);
+  assert.equal(emptyInterestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const created = await call(env, '/api/app/marketplace/interest', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mint-art-http1', listing_id: listed.payload.listing_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'TEST_ONLY');
+  assert.equal(await interestTotal(), 1);
+  const interestOpen = await call(env, '/api/app/marketplace/interests/open?status=TEST_ONLY', {token: login.payload.token});
+  assert.equal(interestOpen.response.status, 200);
+  assert.equal(interestOpen.payload.items.length, 1);
+  assert.equal(interestOpen.payload.items.every((item) => item.status === 'TEST_ONLY' && item.payments_enabled === false && item.live === false && item.hebrew_invented === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const interestOpenText = JSON.stringify(interestOpen.payload);
+  assert.equal(interestOpenText.includes('Sandbox listing'), false);
+  assert.equal(interestOpenText.includes('mkt-test-'), false);
+  assert.equal(interestOpenText.includes('mkt-int-'), false);
+  assert.equal(interestOpenText.includes('mint-'), false);
+  const existingInterest = await call(env, `/api/app/marketplace/interest?interest_id=${encodeURIComponent(created.payload.interest_id)}`, {token: login.payload.token});
+  assert.equal(JSON.stringify(existingInterest.payload).includes('Sandbox listing'), true);
+  assert.equal(interestOpen.payload.identity_verification.enabled, false);
+  assert.equal(interestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(interestOpen.payload.faith_inferred, false);
+  assert.equal(interestOpen.payload.live_email_sent, false);
+  assert.equal(interestOpen.payload.payment_executed, false);
+  assert.equal(interestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+});
+
 test('recorded vault folder is read after the folder POST', async () => {
   const {env} = await fixture();
   const folderTotal = async () => Number((await env.DB.prepare(

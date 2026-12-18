@@ -1935,8 +1935,10 @@ function publicRoute(pathname, method) {
       '/api/app/language-preservation/review': ['GET'],
       '/api/app/marketplace': ['GET'],
       '/api/app/marketplace/listings': ['GET', 'POST'],
+      '/api/app/marketplace/listings/open': ['GET'],
       '/api/app/marketplace/listing': ['GET'],
       '/api/app/marketplace/interest': ['GET', 'POST'],
+      '/api/app/marketplace/interests/open': ['GET'],
       '/api/app/marketplace/interest/command': ['GET'],
       '/api/app/vault': ['GET'],
       '/api/app/vault/folders': ['GET', 'POST'],
@@ -8153,6 +8155,24 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const query = new URLSearchParams({family_id: familyId, record_type: recordType});
     if (storefrontKey) query.set('storefront_key', storefrontKey);
     return `?${query.toString()}`;
+  }
+  if (url.pathname === '/api/app/marketplace/listings/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && status !== 'TEST_ONLY') return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
+  }
+  if (url.pathname === '/api/app/marketplace/interests/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && status !== 'TEST_ONLY') return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/marketplace/listing') {
     const listingId = params.get('listing_id');

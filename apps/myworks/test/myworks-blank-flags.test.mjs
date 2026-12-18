@@ -321,3 +321,88 @@ test('MyWorks interview save stays unpublished when the draft flags stay true', 
   assert.match(done.status, /Unpublished/i);
   assert.match(done.status, /Not dispatched/i);
 });
+
+function charityHandoffRow(extra = {}) {
+  const row = {
+    charity_id: 'charity-aaaaaaaa',
+    status: 'INTENT_RECORDED',
+    visibility: 'NAMED',
+    faith_scope: 'CATHOLIC',
+    cadence: 'ONE_TIME',
+    currency_code: 'USD',
+    charity_handoff: true,
+    charged: false,
+    payment_attempted: false,
+    commerce_checkout: false,
+    live_email: false,
+    dispatch: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function charityHandoffCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async createCharityIntent() { return charityHandoffRow(extra); },
+      async listCharityIntents() {
+        return {items: [], charity_handoff: true, charged: false, live_email: false, dispatch: false};
+      },
+      async getCharityIntent() { return charityHandoffRow(); }
+    }
+  });
+  return shell.submitCharityIntent();
+}
+
+test('MyWorks charity handoff refuses an empty faith scope', async () => {
+  const done = await charityHandoffCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'donation');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks charity handoff refuses an empty visibility', async () => {
+  const done = await charityHandoffCase({visibility: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks charity handoff refuses an empty cadence', async () => {
+  const done = await charityHandoffCase({cadence: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks charity handoff refuses an empty status', async () => {
+  const done = await charityHandoffCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks charity handoff refuses an empty currency code', async () => {
+  const done = await charityHandoffCase({currency_code: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks charity handoff keeps an uncharged handoff when the fields are omitted', async () => {
+  const done = await charityHandoffCase({
+    faith_scope: 'OMIT',
+    visibility: 'OMIT',
+    cadence: 'OMIT',
+    status: 'OMIT',
+    currency_code: 'OMIT'
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No payment instrument is stored/i);
+});
+
+test('MyWorks charity handoff keeps an uncharged handoff when the fields stay closed', async () => {
+  const done = await charityHandoffCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No payment instrument is stored/i);
+});

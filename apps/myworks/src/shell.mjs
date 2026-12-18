@@ -45,16 +45,31 @@ function rejectCharityHandoff(row) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.faith_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.visibility && row.visibility !== 'NAMED') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.visibility === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.cadence && row.cadence !== 'ONE_TIME') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.cadence === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.status && row.status !== 'INTENT_RECORDED') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.status === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.currency_code === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.charity_handoff === false) {

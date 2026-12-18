@@ -2547,6 +2547,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFundId && recordedDaily?.fund_id && recordedDaily.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedFundId != null && recordedDaily?.fund_id != null && recordedDaily.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.version != null && recordedDaily?.version != null && Number(recordedDaily.version) !== Number(created.version)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

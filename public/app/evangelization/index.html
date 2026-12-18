@@ -131,6 +131,14 @@
       <label>Nonemergency warning <textarea name="nonemergency_warning" required minlength="1" maxlength="400">This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
       <button class="button" type="submit">Register contact</button>
     </form>
+    <form id="evangelization-contact-recorded-read-form" class="panel">
+      <h2>Read a stored pastoral contact</h2>
+      <p>Owner only. Reads the stored active verified contact. The name, the channel, and the warning stay hidden. Emergency services are not dispatched.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored pastoral contact</button>
+    </form>
     <form id="contact-command-read-form" class="panel">
       <label>Contact request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

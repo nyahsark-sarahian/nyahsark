@@ -273,6 +273,27 @@ document.getElementById('publish-form')?.addEventListener('submit', async (event
   'packet_id');
 });
 
+document.getElementById('evangelization-contact-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/contacts/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('contact-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored pastoral contact read. The name, the channel, and the warning stay hidden. Emergency services are not dispatched.'
+        : (payload?.error || 'The stored pastoral contact could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('contact-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

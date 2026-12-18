@@ -2168,6 +2168,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/evangelization/publish/command',
   '/api/app/evangelization/contacts',
   '/api/app/evangelization/contacts/command',
+  '/api/app/evangelization/contacts/recorded',
   '/api/app/evangelization/contact',
   '/api/app/evangelization/referrals',
   '/api/app/evangelization/referrals/command',
@@ -3008,6 +3009,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/evangelization/packets/command',
   '/api/app/evangelization/publish/command',
   '/api/app/evangelization/contacts/command',
+  '/api/app/evangelization/contacts/recorded',
   '/api/app/evangelization/referrals/command',
   '/api/app/vocation-resources/paths/command',
   '/api/app/vocation-resources/communities/command',
@@ -50282,6 +50284,61 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('contact_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/evangelization/contacts/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT c.status, c.faith_scope
+       FROM evangel_pastoral_contacts c
+       JOIN evangel_commands k
+         ON k.action='REGISTER_PASTORAL_CONTACT'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.contact_id')=c.id
+        AND json_extract(k.result_json, '$.public_slug')=c.public_slug
+        AND json_extract(k.result_json, '$.display_name')=c.display_name
+        AND json_extract(k.result_json, '$.contact_channel')=c.contact_channel
+        AND json_extract(k.result_json, '$.nonemergency_warning')=c.nonemergency_warning
+        AND json_extract(k.result_json, '$.verified')=1
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+       WHERE c.status='ACTIVE'
+         AND c.verified=1
+         AND c.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Pastoral contact not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      verified: true,
+      emergency_dispatch: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/evangelization/contacts/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

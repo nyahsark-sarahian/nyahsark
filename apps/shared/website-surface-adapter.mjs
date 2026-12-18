@@ -8050,6 +8050,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.revision_published || payload.live_email) {
       throw new Error('Native app refused website curial revisions.');
     }
+    if (payload.revision_published === '') {
+      throw new Error('Native app refused website curial revisions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website curial revisions.');
+    }
+    const curialRevisionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (curialRevisionItems.some((item) => item?.revision_published || item?.live_email)) {
+      throw new Error('Native app refused website curial revisions.');
+    }
+    if (curialRevisionItems.some((item) => item?.revision_published === '')) {
+      throw new Error('Native app refused website curial revisions.');
+    }
+    if (curialRevisionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website curial revisions.');
+    }
     return {route: 'website-curial-revisions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-evangelization-questions') {

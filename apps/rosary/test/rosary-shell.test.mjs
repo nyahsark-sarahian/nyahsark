@@ -14970,6 +14970,81 @@ test('Rosary curial precedents keeps the overlay when the closed flags are false
   assert.match(done.status, /Curial precedents stay on the website Worker/i);
 });
 
+function curialRevisionRow(overrides = {}, omit = []) {
+  const row = {
+    revision_id: 'revision-aaaaaaaa',
+    revision_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function curialRevisionPayload(overrides = {}, omit = [], item = curialRevisionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    revision_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function curialRevisionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCurialRevisions() { return payload; }
+    }
+  });
+  return shell.openCurialRevisions();
+}
+
+const curialRevisionFlags = [
+  ['revision_published', 'revision'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of curialRevisionFlags) {
+  test(`Rosary curial revisions refuses an empty ${label} flag`, async () => {
+    const done = await curialRevisionCase(curialRevisionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website curial revisions/i);
+  });
+  test(`Rosary curial revisions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await curialRevisionCase(curialRevisionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Curial revisions stay on the website Worker/i);
+  });
+  test(`Rosary curial revisions refuses an empty ${label} flag on a revision row`, async () => {
+    const done = await curialRevisionCase(curialRevisionPayload({}, [], curialRevisionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website curial revisions/i);
+  });
+  test(`Rosary curial revisions keeps the overlay when a revision row ${label} flag is omitted`, async () => {
+    const done = await curialRevisionCase(curialRevisionPayload({}, [], curialRevisionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Curial revisions stay on the website Worker/i);
+  });
+}
+
+test('Rosary curial revisions keeps the overlay when the closed flags are false', async () => {
+  const done = await curialRevisionCase(curialRevisionPayload({
+    revision_published: false,
+    live_email: false
+  }, [], curialRevisionRow({
+    revision_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Curial revisions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

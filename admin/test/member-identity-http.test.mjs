@@ -762,6 +762,220 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded seminary assignment is read after the assignment POST', async () => {
+  const {env} = await fixture();
+  const assignmentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM seminary_formation_assignments`
+  ).first())?.n || 0);
+  const enrollmentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM seminary_enrollments`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sfas-boot-0001', handle: 'sfas-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sfas-login-001', handle: 'sfas-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sfas-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const assignmentBody = {
+    formator_subject: 'formator-sandbox-1',
+    title: 'Sandbox assignment',
+    instructions_summary: 'Sandbox instructions'
+  };
+  const missing = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-mis-00001', enrollment_id: 'sfc-enr-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await assignmentTotal(), 0);
+  const hebrew = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-heb-00001', enrollment_id: 'sfc-enr-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await assignmentTotal(), 0);
+  const yiddish = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-yid-00001', enrollment_id: 'sfc-enr-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await assignmentTotal(), 0);
+  const photo = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-photo-001', enrollment_id: 'sfc-enr-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await assignmentTotal(), 0);
+  const autonomous = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-aut-00001', enrollment_id: 'sfc-enr-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await assignmentTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sfas-buyer-001', handle: 'sfas-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sfas-blogin-001', handle: 'sfas-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sfas-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-buyer-002', enrollment_id: 'sfc-enr-absent0001'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await assignmentTotal(), 0);
+  assert.equal(await enrollmentTotal(), 0);
+  const program = await call(env, '/api/app/seminary-formation/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sfas-prg-00001',
+      public_slug: 'sandbox-program',
+      title: 'Sandbox seminary program',
+      curriculum_summary: 'Sandbox curriculum'
+    }
+  });
+  assert.equal(program.response.status, 201);
+  const enrollment = await call(env, '/api/app/seminary-formation/enrollments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sfas-enr-00001',
+      program_id: program.payload.program_id,
+      learner_subject: 'learner-sandbox-1'
+    }
+  });
+  assert.equal(enrollment.response.status, 201);
+  const shortFormator = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-frm-00001', enrollment_id: enrollment.payload.enrollment_id, formator_subject: 'short'}
+  });
+  assert.equal(shortFormator.response.status, 400);
+  assert.equal(await assignmentTotal(), 0);
+  const confession = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-cnf-00001', enrollment_id: enrollment.payload.enrollment_id, title: 'A confession note'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await assignmentTotal(), 0);
+  const created = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-art-http1', enrollment_id: enrollment.payload.enrollment_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ASSIGNED');
+  assert.equal(await assignmentTotal(), 1);
+  assert.equal(await enrollmentTotal(), 1);
+  const storedEnrollment = await env.DB.prepare(
+    `SELECT status FROM seminary_enrollments WHERE id=?`
+  ).bind(enrollment.payload.enrollment_id).first();
+  assert.equal(storedEnrollment?.status, 'ACTIVE');
+  const storedAssignment = await env.DB.prepare(
+    `SELECT status, formator_subject, title, instructions_summary, faith_scope FROM seminary_formation_assignments WHERE id=?`
+  ).bind(created.payload.assignment_id).first();
+  assert.equal(storedAssignment?.status, 'ASSIGNED');
+  assert.equal(storedAssignment?.formator_subject, 'formator-sandbox-1');
+  assert.equal(storedAssignment?.title, 'Sandbox assignment');
+  assert.equal(storedAssignment?.instructions_summary, 'Sandbox instructions');
+  assert.equal(storedAssignment?.faith_scope, 'CATHOLIC');
+  const replay = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-art-http1', enrollment_id: enrollment.payload.enrollment_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await assignmentTotal(), 1);
+  const changedTitle = await call(env, '/api/app/seminary-formation/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...assignmentBody, request_id: 'sfas-art-http1', enrollment_id: enrollment.payload.enrollment_id, title: 'Changed assignment'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await assignmentTotal(), 1);
+  const buyerRead = await call(env, '/api/app/seminary-formation/assignments/recorded?request_id=sfas-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/seminary-formation/assignments/recorded?request_id=sfas-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/seminary-formation/assignments/recorded?request_id=sfas-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/seminary-formation/assignments/recorded?request_id=sfas-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ASSIGNED');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('sfc-asg-'), false);
+  assert.equal(hidden.includes('sfc-enr-'), false);
+  assert.equal(hidden.includes('formator-sandbox-1'), false);
+  assert.equal(hidden.includes('Sandbox assignment'), false);
+  assert.equal(hidden.includes('Sandbox instructions'), false);
+  const command = await call(env, '/api/app/seminary-formation/assignments/command?request_id=sfas-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ASSIGNED');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM seminary_formation_commands WHERE request_id=? AND action='ASSIGN_FORMATION'`
+  ).bind('sfas-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.enrollment_id, enrollment.payload.enrollment_id);
+  assert.equal(storedResult.formator_subject, 'formator-sandbox-1');
+  assert.equal(storedResult.title, 'Sandbox assignment');
+  assert.equal(storedResult.instructions_summary, 'Sandbox instructions');
+  assert.equal(storedResult.status, 'ASSIGNED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+});
+
 test('recorded seminary study module is read after the module POST', async () => {
   const {env} = await fixture();
   const moduleTotal = async () => Number((await env.DB.prepare(

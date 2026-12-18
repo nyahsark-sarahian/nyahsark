@@ -942,6 +942,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/vault/search/index',
   '/api/app/verified/announcement',
   '/api/app/verified/announcements/command',
+  '/api/app/verified/announcements/recorded',
   '/api/app/verified/check',
   '/api/app/verified/checks/command',
   '/api/app/verified/review',

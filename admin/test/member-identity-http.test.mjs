@@ -33764,6 +33764,16 @@ test('recorded accommodation request is read after the request POST', async () =
   });
   assert.equal(parish.response.status, 400);
   assert.equal(await requestTotal(), 0);
+  const requestEmpty = await call(env, '/api/app/accessibility/requests/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(requestEmpty.response.status, 200);
+  assert.deepEqual(requestEmpty.payload.items, []);
+  assert.equal(requestEmpty.payload.identity_verification.enabled, false);
+  const requestBad = await call(env, '/api/app/accessibility/requests/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(requestBad.response.status, 400);
+  const requestPhoto = await call(env, '/api/app/accessibility/requests/open?photo=1', {token: login.payload.token});
+  assert.equal(requestPhoto.response.status, 400);
+  const requestStorefront = await call(env, '/api/app/accessibility/requests/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(requestStorefront.response.status, 404);
   const created = await call(env, '/api/app/accessibility/requests', {
     method: 'POST',
     token: login.payload.token,
@@ -33848,6 +33858,30 @@ test('recorded accommodation request is read after the request POST', async () =
   assert.equal(command.payload.preferred_contact, 'IN_APP');
   assert.equal(command.payload.availability_promised, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const requestBuyer = await call(env, '/api/app/accessibility/requests/open?status=SUBMITTED', {token: buyerLogin.payload.token});
+  assert.equal(requestBuyer.response.status, 403);
+  const requestReview = await call(env, '/api/app/accessibility/requests/open?status=IN_REVIEW', {token: login.payload.token});
+  assert.equal(requestReview.response.status, 200);
+  assert.deepEqual(requestReview.payload.items, []);
+  const requestOpen = await call(env, '/api/app/accessibility/requests/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(requestOpen.response.status, 200);
+  assert.equal(requestOpen.payload.items.length, 1);
+  assert.equal(requestOpen.payload.items[0].status, 'SUBMITTED');
+  assert.equal(requestOpen.payload.items[0].availability_promised, false);
+  assert.equal(requestOpen.payload.items[0].file_uploaded, false);
+  assert.equal(requestOpen.payload.identity_verification.enabled, false);
+  assert.equal(requestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(requestOpen.payload.payment_executed, false);
+  assert.equal(requestOpen.payload.live_email_sent, false);
+  assert.equal(requestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const requestText = JSON.stringify(requestOpen.payload);
+  assert.equal(requestText.includes('Sandbox need'), false);
+  assert.equal(requestText.includes('IN_APP'), false);
+  assert.equal(requestText.includes('sandbox-v1'), false);
+  assert.equal(requestText.includes('acc-parish'), false);
+  const requestsStill = await call(env, '/api/app/accessibility/requests', {token: login.payload.token});
+  assert.equal(requestsStill.response.status, 200);
+  assert.equal(JSON.stringify(requestsStill.payload).includes('Sandbox need'), true);
 });
 
 test('recorded accessible media is read after the media POST', async () => {

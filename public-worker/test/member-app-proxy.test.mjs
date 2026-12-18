@@ -1524,6 +1524,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accessibility, /media-recorded-read-form/);
   assert.match(accessibility, /media-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/requests/);
+  assert.match(accessibility, /accommodation-open-read-form/);
+  assert.match(accessibility, /\/api\/app\/accessibility\/requests\/open\?status=SUBMITTED/);
   assert.match(accessibility, /accommodation-recorded-read-form/);
   assert.match(accessibility, /request-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/request/);
@@ -5754,6 +5756,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/requests/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=acr-art-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/accessibility/requests/recorded?request_id=acr-art-http01&foo=1'), env)).status, 404);
+  const accessibilityRequestOpen = await proxyPublicRequest(request('/api/app/accessibility/requests/open?status=SUBMITTED'), env);
+  assert.equal(accessibilityRequestOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/requests/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/requests/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const accessibilityRequestCommand = await proxyPublicRequest(
     request('/api/app/accessibility/requests/command?request_id=http-acc-req-00000001'),
     env

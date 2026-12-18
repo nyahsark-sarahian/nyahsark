@@ -172,6 +172,12 @@
       <input name="consent_version" type="hidden" value="sandbox-v1">
       <button class="button" type="submit" aria-describedby="accommodation-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
+    <form id="accommodation-open-read-form" class="panel">
+      <h2>Read visible accommodation requests</h2>
+      <p>Owner only. Lists accommodation requests. The need note and the contact preference stay hidden. No payment is taken and no identity check is run.</p>
+      <button class="button" type="submit">Read visible accommodation requests</button>
+      <p id="accommodation-open-status" role="status"></p>
+    </form>
     <form id="accommodation-recorded-read-form" class="panel">
       <h2>Read a stored accommodation request</h2>
       <p>Owner only. Reads the stored submitted request. The request, parish, need, consent, and account stay hidden. Contact stays in the app. Availability is not promised. No file is uploaded.</p>

@@ -1190,6 +1190,7 @@ function publicRoute(pathname, method) {
       '/api/app/disability-accommodation/profile': ['GET'],
       '/api/app/disability-accommodation/requests': ['GET', 'POST'],
       '/api/app/disability-accommodation/requests/command': ['GET'],
+      '/api/app/disability-accommodation/requests/recorded': ['GET'],
       '/api/app/disability-accommodation/request': ['GET'],
       '/api/app/disability-accommodation/plans': ['GET', 'POST'],
       '/api/app/disability-accommodation/plans/command': ['GET'],
@@ -4273,6 +4274,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/disability-accommodation/plans/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/disability-accommodation/requests/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

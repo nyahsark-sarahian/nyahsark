@@ -762,6 +762,266 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded disability accommodation request is read after the request POST', async () => {
+  const {env} = await fixture();
+  const requestTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM disability_accommodation_requests`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'dacr-boot-0001', handle: 'dacr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'dacr-login-001', handle: 'dacr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-mis-00001',
+      profile_id: 'dacr-missing1',
+      org_id: 'dacr-org-0001',
+      request_summary: 'Sandbox summary'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await requestTotal(), 0);
+  const hebrew = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-heb-00001',
+      profile_id: 'dacr-missing1',
+      org_id: 'dacr-org-0001',
+      request_summary: 'Sandbox summary',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await requestTotal(), 0);
+  const yiddish = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-yid-00001',
+      profile_id: 'dacr-missing1',
+      org_id: 'dacr-org-0001',
+      request_summary: 'Sandbox summary',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await requestTotal(), 0);
+  const photo = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-photo-001',
+      profile_id: 'dacr-missing1',
+      org_id: 'dacr-org-0001',
+      request_summary: 'Sandbox summary',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const ownerProfile = await call(env, '/api/app/disability-accommodation/profiles', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-prf-00001',
+      preferences_summary: 'Sandbox preferences',
+      barriers_summary: 'Sandbox barriers',
+      consent: true
+    }
+  });
+  assert.equal(ownerProfile.response.status, 201);
+  const diagnosis = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'dacr-dx-000001',
+      profile_id: ownerProfile.payload.profile_id,
+      org_id: 'dacr-org-0001',
+      request_summary: 'Sandbox diagnosis note'
+    }
+  });
+  assert.equal(diagnosis.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const outsider = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'dacr-out-00001', handle: 'dacr-outsider', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(outsider.response.status, 201);
+  const outsiderLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'dacr-ologin-01', handle: 'dacr-outsider', password: 'TemporaryPass-12'}
+  });
+  assert.equal(outsiderLogin.response.status, 201);
+  const outsiderChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: outsiderLogin.payload.token,
+    body: {
+      request_id: 'dacr-opw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(outsiderChanged.response.status, 200);
+  const outsiderPost = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: outsiderLogin.payload.token,
+    body: {
+      request_id: 'dacr-out-00002',
+      profile_id: ownerProfile.payload.profile_id,
+      org_id: 'dacr-org-0001',
+      request_summary: 'Outsider summary stays hidden'
+    }
+  });
+  assert.equal(outsiderPost.response.status, 403);
+  assert.equal(await requestTotal(), 0);
+  const holder = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'dacr-hold-0001', handle: 'dacr-holder', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(holder.response.status, 201);
+  const holderLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'dacr-hlogin-01', handle: 'dacr-holder', password: 'TemporaryPass-12'}
+  });
+  assert.equal(holderLogin.response.status, 201);
+  const holderChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: holderLogin.payload.token,
+    body: {
+      request_id: 'dacr-hpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(holderChanged.response.status, 200);
+  const holderProfile = await call(env, '/api/app/disability-accommodation/profiles', {
+    method: 'POST',
+    token: holderLogin.payload.token,
+    body: {
+      request_id: 'dacr-prf-00002',
+      preferences_summary: 'Holder preferences',
+      barriers_summary: 'Holder barriers',
+      consent: true
+    }
+  });
+  assert.equal(holderProfile.response.status, 201);
+  const holderPost = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: holderLogin.payload.token,
+    body: {
+      request_id: 'dacr-hold-0002',
+      profile_id: holderProfile.payload.profile_id,
+      org_id: 'dacr-org-0001',
+      request_summary: 'Holder summary stays hidden'
+    }
+  });
+  assert.equal(holderPost.response.status, 201);
+  assert.equal(await requestTotal(), 1);
+  const body = {
+    request_id: 'dacr-art-http1',
+    profile_id: ownerProfile.payload.profile_id,
+    org_id: 'dacr-org-0001',
+    request_summary: 'Sandbox summary'
+  };
+  const created = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.ai_decision, false);
+  assert.equal(created.payload.diagnosis_captured, false);
+  assert.equal(await requestTotal(), 2);
+  const ownerStatus = await env.DB.prepare(
+    `SELECT status FROM disability_accessibility_profiles WHERE id=?`
+  ).bind(ownerProfile.payload.profile_id).first();
+  const holderStatus = await env.DB.prepare(
+    `SELECT status FROM disability_accessibility_profiles WHERE id=?`
+  ).bind(holderProfile.payload.profile_id).first();
+  assert.equal(ownerStatus?.status, 'ACTIVE');
+  assert.equal(holderStatus?.status, 'ACTIVE');
+  const replay = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await requestTotal(), 2);
+  const changedSummary = await call(env, '/api/app/disability-accommodation/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_summary: 'Changed summary'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await requestTotal(), 2);
+  const outsiderRead = await call(env, '/api/app/disability-accommodation/requests/recorded?request_id=dacr-art-http1', {
+    token: outsiderLogin.payload.token
+  });
+  assert.equal(outsiderRead.response.status, 403);
+  const holderRead = await call(env, '/api/app/disability-accommodation/requests/recorded?request_id=dacr-art-http1', {
+    token: holderLogin.payload.token
+  });
+  assert.equal(holderRead.response.status, 403);
+  const absent = await call(env, '/api/app/disability-accommodation/requests/recorded?request_id=dacr-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/disability-accommodation/requests/recorded?request_id=dacr-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/disability-accommodation/requests/recorded?request_id=dacr-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.ai_decision, false);
+  assert.equal(read.payload.diagnosis_captured, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('acc-req-'), false);
+  assert.equal(hidden.includes('acc-prf-'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  const command = await call(env, '/api/app/disability-accommodation/requests/command?request_id=dacr-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.ai_decision, false);
+  assert.equal(command.payload.diagnosis_captured, false);
+  assert.equal(JSON.stringify(command.payload).includes('Sandbox summary'), false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM disability_accommodation_commands WHERE request_id=? AND action='SUBMIT_REQUEST'`
+  ).bind('dacr-art-http1').first();
+  assert.equal(JSON.parse(stored.result_json).request_summary, 'Sandbox summary');
+});
+
 test('recorded manuscript transcription is read after the transcription POST', async () => {
   const {env} = await fixture();
   const transcriptionTotal = async () => Number((await env.DB.prepare(

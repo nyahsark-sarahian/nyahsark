@@ -7334,6 +7334,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.term_published || payload.live_email) {
       throw new Error('Native app refused website translation terms.');
     }
+    if (payload.term_published === '') {
+      throw new Error('Native app refused website translation terms.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website translation terms.');
+    }
+    const translationTermItems = Array.isArray(payload.items) ? payload.items : [];
+    if (translationTermItems.some((item) => item?.term_published || item?.live_email)) {
+      throw new Error('Native app refused website translation terms.');
+    }
+    if (translationTermItems.some((item) => item?.term_published === '')) {
+      throw new Error('Native app refused website translation terms.');
+    }
+    if (translationTermItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website translation terms.');
+    }
     return {route: 'website-translation-terms', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-accessibility-captions') {

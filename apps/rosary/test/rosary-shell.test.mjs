@@ -13049,6 +13049,81 @@ test('Rosary synodal responses keeps the overlay when the closed flags are false
   assert.match(done.status, /Synodal responses stay on the website Worker/i);
 });
 
+function translationTermRow(overrides = {}, omit = []) {
+  const row = {
+    term_id: 'term-aaaaaaaa',
+    term_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function translationTermPayload(overrides = {}, omit = [], item = translationTermRow()) {
+  const row = {
+    items: item ? [item] : [],
+    term_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function translationTermCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectTranslationTerms() { return payload; }
+    }
+  });
+  return shell.openTranslationTerms();
+}
+
+const translationTermFlags = [
+  ['term_published', 'term'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of translationTermFlags) {
+  test(`Rosary translation terms refuses an empty ${label} flag`, async () => {
+    const done = await translationTermCase(translationTermPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website translation terms/i);
+  });
+  test(`Rosary translation terms keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await translationTermCase(translationTermPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Translation terms stay on the website Worker/i);
+  });
+  test(`Rosary translation terms refuses an empty ${label} flag on a term row`, async () => {
+    const done = await translationTermCase(translationTermPayload({}, [], translationTermRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website translation terms/i);
+  });
+  test(`Rosary translation terms keeps the overlay when a term row ${label} flag is omitted`, async () => {
+    const done = await translationTermCase(translationTermPayload({}, [], translationTermRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Translation terms stay on the website Worker/i);
+  });
+}
+
+test('Rosary translation terms keeps the overlay when the closed flags are false', async () => {
+  const done = await translationTermCase(translationTermPayload({
+    term_published: false,
+    live_email: false
+  }, [], translationTermRow({
+    term_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Translation terms stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

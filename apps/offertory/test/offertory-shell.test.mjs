@@ -107370,3 +107370,132 @@ test('Offertory plan keeps the plan when no payment method is attached', async (
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Scheduled charge stays disabled/i);
 });
+
+test('Offertory history label refuses an empty refunded flag on a failed gift', async () => {
+  const done = await historyLabelCase('FAILED', {refunded: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'intent');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history label keeps the failed gift when the refunded flag is omitted', async () => {
+  const done = await historyLabelCase('FAILED', {refunded: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled failed/i);
+});
+
+test('Offertory history label refuses an empty pending flag on a failed gift', async () => {
+  const done = await historyLabelCase('FAILED', {pending: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history label keeps the failed gift when the pending flag is omitted', async () => {
+  const done = await historyLabelCase('FAILED', {pending: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing extra was charged/i);
+});
+
+test('Offertory history label refuses an empty failed flag on a refunded gift', async () => {
+  const done = await historyLabelCase('REFUNDED', {failed: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history label keeps the refunded gift when the failed flag is omitted', async () => {
+  const done = await historyLabelCase('REFUNDED', {failed: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled refunded/i);
+});
+
+test('Offertory history label refuses an empty pending flag on a refunded gift', async () => {
+  const done = await historyLabelCase('REFUNDED', {pending: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history label keeps the refunded gift when the pending flag is omitted', async () => {
+  const done = await historyLabelCase('REFUNDED', {pending: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled refunded/i);
+});
+
+test('Offertory history label keeps the gift when refunded and pending stay false', async () => {
+  const failed = await historyLabelCase('FAILED', {refunded: false, pending: false});
+  const refunded = await historyLabelCase('REFUNDED', {failed: false, pending: false});
+  assert.equal(failed.phase, 'success');
+  assert.equal(refunded.phase, 'success');
+});
+
+test('Offertory pastoral save refuses an empty guidance flag', async () => {
+  const done = await pastoralSelfCase({emergency_guidance_shown: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'pastoral-request');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+});
+
+test('Offertory pastoral save keeps the request when the guidance flag is omitted', async () => {
+  const done = await pastoralSelfCase({emergency_guidance_shown: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('Offertory pastoral save keeps the request when guidance stays off', async () => {
+  const done = await pastoralSelfCase({emergency_guidance_shown: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human routing/i);
+});
+
+function unsubscribeFlagRow(extra) {
+  return Object.assign({
+    post_id: 'post-aaaaaaaa',
+    post_type: 'ANNOUNCEMENT',
+    subscribed: false,
+    live_email: false,
+    charged: false
+  }, extra);
+}
+
+async function unsubscribeFlagCase(responseExtra, loadExtra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async unsubscribePost() { return unsubscribeFlagRow(responseExtra); },
+      async getPost() { return unsubscribeFlagRow(loadExtra); }
+    }
+  });
+  return shell.unsubscribePost('post-aaaaaaaa');
+}
+
+test('Offertory post unsubscribe refuses an empty subscribed flag', async () => {
+  const done = await unsubscribeFlagCase({subscribed: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'post');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post unsubscribe keeps the announcement when the subscribed flag is omitted', async () => {
+  const done = await unsubscribeFlagCase({subscribed: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+});
+
+test('Offertory post unsubscribe reload refuses an empty subscribed flag', async () => {
+  const done = await unsubscribeFlagCase({}, {subscribed: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post unsubscribe reload keeps the announcement when the subscribed flag is omitted', async () => {
+  const done = await unsubscribeFlagCase({}, {subscribed: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Offertory post unsubscribe keeps the announcement when subscribed stays false', async () => {
+  const done = await unsubscribeFlagCase({}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+});

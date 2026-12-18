@@ -346,10 +346,22 @@ function rejectHistoryLabel(row, expected) {
   if (expected === 'FAILED' && row?.failed === '') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (expected === 'FAILED' && row?.refunded === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected === 'FAILED' && row?.pending === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (expected === 'REFUNDED' && (row?.refunded === false || row?.failed === true || row?.pending === true)) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (expected === 'REFUNDED' && row?.refunded === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected === 'REFUNDED' && row?.failed === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected === 'REFUNDED' && row?.pending === '') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return row;
@@ -473,6 +485,9 @@ function rejectPastoralClosed(row, expected = {}) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
   if (row?.emergency_guidance_shown === true) {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (row?.emergency_guidance_shown === '') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
   return row;
@@ -1456,6 +1471,9 @@ export function createOffertoryShell({client, session} = {}) {
           postId: value
         }));
         if (cleared.subscribed === true) throw new Error('Offertory app refused a charged or emailed response');
+        if (cleared.subscribed === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (cleared.post_type && cleared.post_type !== 'EVENT' && cleared.post_type !== 'ANNOUNCEMENT') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
@@ -1470,6 +1488,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedPost = rejectCharged(await client.getPost(value));
         if (selectedPost.subscribed === true) throw new Error('Offertory app refused a charged or emailed response');
+        if (selectedPost.subscribed === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedPost.post_type && selectedPost.post_type !== 'EVENT' && selectedPost.post_type !== 'ANNOUNCEMENT') {
           throw new Error('Offertory app refused a charged or emailed response');
         }

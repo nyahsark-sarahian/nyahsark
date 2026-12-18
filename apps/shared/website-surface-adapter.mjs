@@ -7167,6 +7167,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.passage_published || payload.live_email) {
       throw new Error('Native app refused website homily passages.');
     }
+    if (payload.passage_published === '') {
+      throw new Error('Native app refused website homily passages.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website homily passages.');
+    }
+    const homilyPassageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (homilyPassageItems.some((item) => item?.passage_published || item?.live_email)) {
+      throw new Error('Native app refused website homily passages.');
+    }
+    if (homilyPassageItems.some((item) => item?.passage_published === '')) {
+      throw new Error('Native app refused website homily passages.');
+    }
+    if (homilyPassageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website homily passages.');
+    }
     return {route: 'website-homily-passages', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-institute-contributions') {

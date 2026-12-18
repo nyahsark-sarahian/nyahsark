@@ -93,6 +93,26 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('upload-session-open-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const uploadForm = event.currentTarget;
+    const button = uploadForm.querySelector('button[type="submit"]');
+    const uploadStatus = document.getElementById('upload-session-open-status');
+    button.disabled = true;
+    try {
+      const selected = uploadForm.elements.status.value;
+      const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+      const {response, payload} = await authorizedJson(`/api/app/catalog/uploads/open${query}`);
+      if (!requireSession(response, payload)) return;
+      if (uploadStatus) {
+        uploadStatus.textContent = response.ok
+          ? 'Stored uploads listed. The photo stays hidden.'
+          : (payload?.error || 'Stored uploads could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.getElementById('review-decision-open-read-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const reviewForm = event.currentTarget;

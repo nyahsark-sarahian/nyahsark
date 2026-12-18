@@ -66,6 +66,7 @@ import {saveAssetObservation} from '../src/compliance.js';
 import {saveAiSuggestion} from '../src/compliance.js';
 import {saveAssessment} from '../src/compliance.js';
 import {saveHumanReview} from '../src/compliance.js';
+import {allocateUpload} from '../src/catalog.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -59699,4 +59700,70 @@ test('recorded review decision is listed after the review', async () => {
   assert.equal((await call(env, '/api/app/catalog/review-decisions/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/catalog/review-decisions/open?status=request_information&status=block', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/catalog/review-decisions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded catalog upload is listed after the upload', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'upl-buyer', role: 'BUYER', prefix: 'upl-open'});
+  const uploadTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM catalog_upload_sessions'
+  ).first())?.n || 0);
+  await env.DB.prepare(
+    `INSERT INTO catalog_artworks(id, stable_id) VALUES('bench-art-up1', 'bench-art-up-stable')`
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO catalog_artwork_revisions(id, artwork_id, revision_number, source, snapshot_json, content_hash, actor)
+     VALUES('bench-rev-up1', 'bench-art-up1', 1, 'admin', '{}', '0123abcdef456789', 'seed-actor')`
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO catalog_artwork_heads(artwork_id, working_revision_id, working_version)
+     VALUES('bench-art-up1', 'bench-rev-up1', 1)`
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO catalog_inventory(artwork_id, physical_stock, reserved_stock, version)
+     VALUES('bench-art-up1', 1, 0, 0)`
+  ).run();
+  assert.equal(await uploadTotal(), 0);
+  const empty = await call(env, '/api/app/catalog/uploads/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/catalog/uploads/open', {token: buyer.token})).response.status, 403);
+  const created = await allocateUpload(env.DB, {
+    artwork_id: 'bench-art-up1',
+    expected_version: 1,
+    idempotency_key: 'upload-open-http1'
+  });
+  assert.equal(created.state, 'allocated');
+  assert.equal(await uploadTotal(), 1);
+  const open = await call(env, '/api/app/catalog/uploads/open?status=allocated', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'allocated');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.upload_id), false);
+  assert.equal(hidden.includes('upload-open-http1'), false);
+  assert.equal(hidden.includes('bench-art-up1'), false);
+  assert.equal(hidden.includes('bench-rev-up1'), false);
+  const stored = await env.DB.prepare(
+    'SELECT artwork_id, idempotency_key, state FROM catalog_upload_sessions WHERE id=?'
+  ).bind(created.upload_id).first();
+  assert.equal(stored.artwork_id, 'bench-art-up1');
+  assert.equal(stored.idempotency_key, 'upload-open-http1');
+  assert.equal(stored.state, 'allocated');
+  const processing = await call(env, '/api/app/catalog/uploads/open?status=processing', {token: ownerToken});
+  assert.equal(processing.response.status, 200);
+  assert.equal(processing.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/catalog/uploads/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/uploads/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/uploads/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/uploads/open?status=allocated&status=processing', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/uploads/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

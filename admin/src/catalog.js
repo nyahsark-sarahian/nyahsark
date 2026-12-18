@@ -1377,5 +1377,31 @@ export async function failUpload(database, uploadId, code = 'PROCESSING_FAILED')
     WHERE id=? AND state IN ('allocated','processing')`).bind(String(code).slice(0,120), uploadId).run();
 }
 
+export async function listUploadSessions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Catalog uploads are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,idempotency_key,artwork_id,expected_head_version,replace_asset_id,state,asset_id,error_code,expires_at
+     FROM catalog_upload_sessions
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      upload_id: row.id,
+      idempotency_key: row.idempotency_key,
+      artwork_id: row.artwork_id,
+      expected_head_version: Number(row.expected_head_version),
+      replace_asset_id: row.replace_asset_id,
+      asset_id: row.asset_id,
+      error_code: row.error_code,
+      expires_at: Number(row.expires_at),
+      status: row.state
+    }))
+  };
+}
+
 export {mediaCapabilities, ADMIN_PAGE_SIZE, PUBLIC_PAGE_SIZE};
 

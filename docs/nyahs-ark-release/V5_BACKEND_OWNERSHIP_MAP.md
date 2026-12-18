@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Catalog upload open list | Catalog upload open list | Member HTTP 1/1 |
 | Review decision open list | Review decision open list | Member HTTP 1/1 |
 | Compliance assessment open list | Compliance assessment open list | Member HTTP 1/1 |
 | Parish post open list | Parish post open list | Member HTTP 1/1 |

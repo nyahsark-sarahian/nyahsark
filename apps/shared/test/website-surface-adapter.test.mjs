@@ -1935,6 +1935,7 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/verified/checks/command',
     '/api/app/verified/announcements/command',
     '/api/app/accessibility/facts/command',
+    '/api/app/accessibility/media',
     '/api/app/accessibility/media/command',
     '/api/app/accessibility/requests/command',
     '/api/app/safeguarding/reports/command',

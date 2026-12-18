@@ -2,6 +2,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/accessibility/fact',
   '/api/app/accessibility/facts/command',
   '/api/app/accessibility/facts/recorded',
+  '/api/app/accessibility/media',
   '/api/app/accessibility/media/command',
   '/api/app/accessibility/media/recorded',
   '/api/app/accessibility/request',

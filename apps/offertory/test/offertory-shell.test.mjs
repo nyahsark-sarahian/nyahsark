@@ -80418,6 +80418,72 @@ test('Offertory preference save keeps the parish name when the parish name is om
   assert.equal(reads, 1);
 });
 
+test('Offertory preference save refuses an empty directory status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async setHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async savePreferences() {
+        return {home_parish_id: 'parish-aaaaaaaa', directory_status: 'DIRECTORY_VERIFIED', privacy_visibility: 'PRIVATE', notification_channel: 'IN_APP', anonymity: true, dual_approval_required: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async getPreferences() {
+        return {home_parish_id: 'parish-aaaaaaaa', directory_status: '', privacy_visibility: 'PRIVATE', notification_channel: 'IN_APP', anonymity: true, dual_approval_required: true, charged: false, live_email: false};
+      },
+      async getHomeParish() {
+        reads += 1;
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory preference save keeps the directory status when the directory status is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+      },
+      async setHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async savePreferences() {
+        return {home_parish_id: 'parish-aaaaaaaa', directory_status: 'DIRECTORY_VERIFIED', privacy_visibility: 'PRIVATE', notification_channel: 'IN_APP', anonymity: true, dual_approval_required: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async getPreferences() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', notification_channel: 'IN_APP', anonymity: true, dual_approval_required: true, charged: false, live_email: false};
+      },
+      async getHomeParish() {
+        reads += 1;
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox-parish');
+  const done = await shell.savePreferences();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Privacy stays PRIVATE/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory preference home reload refuses an empty parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

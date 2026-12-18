@@ -42874,6 +42874,155 @@ test('Offertory plan pause list keeps the plan when the charged flag is omitted'
   assert.equal(reads, 1);
 });
 
+test('Offertory plan pause list refuses a numeric payment attempt', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: 'WEEKLY',
+          next_due_date: '2026-12-20',
+          status: 'PAUSED',
+          action: 'PAUSE',
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: 0,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-general',
+            cadence: 'WEEKLY',
+            next_due_date: '2026-12-20',
+            status: 'PAUSED',
+            action: 'PAUSE',
+            currency_code: 'USD',
+            faith_scope: 'CATHOLIC',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'PAUSED',
+          action: 'PAUSE',
+          charged: false,
+          payment_attempted: false
+        };
+      }
+    }
+  });
+  const paused = shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paused;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan pause list keeps the plan when the payment attempt is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: 'WEEKLY',
+          next_due_date: '2026-12-20',
+          status: 'PAUSED',
+          action: 'PAUSE',
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-general',
+            cadence: 'WEEKLY',
+            next_due_date: '2026-12-20',
+            status: 'PAUSED',
+            action: 'PAUSE',
+            currency_code: 'USD',
+            faith_scope: 'CATHOLIC',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'PAUSED',
+          action: 'PAUSE',
+          charged: false,
+          payment_attempted: false
+        };
+      }
+    }
+  });
+  const done = await shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan paused/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan pause reload refuses a different action', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

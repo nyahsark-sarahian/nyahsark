@@ -33969,6 +33969,22 @@ test('recorded ethics comparison is read after the comparison POST', async () =>
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?status=BLOCKED&status=RECORDED', {token: login.payload.token})).response.status, 404);
+  const emptyComparisonOpen = await call(env, '/api/app/ethics/comparisons/open', {token: login.payload.token});
+  assert.equal(emptyComparisonOpen.response.status, 200);
+  assert.equal(emptyComparisonOpen.payload.items.length, 0);
+  assert.equal(emptyComparisonOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyComparisonOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyComparisonOpen.payload.faith_inferred, false);
+  assert.equal(emptyComparisonOpen.payload.live_email_sent, false);
+  assert.equal(emptyComparisonOpen.payload.payment_executed, false);
+  assert.equal(emptyComparisonOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerProject = await call(env, '/api/app/ethics/projects', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -34044,6 +34060,31 @@ test('recorded ethics comparison is read after the comparison POST', async () =>
   assert.equal(command.payload.unresolved_conflict, true);
   assert.equal(command.payload.publication_allowed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox summary'), false);
+  const comparisonOpen = await call(env, '/api/app/ethics/comparisons/open?status=BLOCKED', {token: login.payload.token});
+  assert.equal(comparisonOpen.response.status, 200);
+  assert.equal(comparisonOpen.payload.items.length, 1);
+  assert.equal(comparisonOpen.payload.items.every((item) => item.status === 'BLOCKED' && item.unresolved_conflict === true && item.publication_allowed === false && item.moral_verdict === false && item.personalized_advice === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const comparisonOpenText = JSON.stringify(comparisonOpen.payload);
+  assert.equal(comparisonOpenText.includes('Sandbox summary'), false);
+  assert.equal(comparisonOpenText.includes('Buyer summary'), false);
+  assert.equal(comparisonOpenText.includes('Sandbox alpha'), false);
+  assert.equal(comparisonOpenText.includes('Sandbox beta'), false);
+  assert.equal(comparisonOpenText.includes('Sandbox project'), false);
+  assert.equal(comparisonOpenText.includes('Buyer project'), false);
+  assert.equal(comparisonOpenText.includes('eth-cmp-'), false);
+  assert.equal(comparisonOpenText.includes('eth-prj-'), false);
+  assert.equal(comparisonOpenText.includes('eth-doc-'), false);
+  assert.equal((await call(env, '/api/app/ethics/comparisons/open?status=RECORDED', {token: login.payload.token})).payload.items.length, 0);
+  const existingComparisons = await call(env, '/api/app/ethics/comparisons', {token: login.payload.token});
+  const existingComparisonText = JSON.stringify(existingComparisons.payload);
+  assert.equal(existingComparisonText.includes('BLOCKED'), true);
+  assert.equal(existingComparisonText.includes('eth-doc-'), true);
+  assert.equal(comparisonOpen.payload.identity_verification.enabled, false);
+  assert.equal(comparisonOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(comparisonOpen.payload.faith_inferred, false);
+  assert.equal(comparisonOpen.payload.live_email_sent, false);
+  assert.equal(comparisonOpen.payload.payment_executed, false);
+  assert.equal(comparisonOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded magisterial document is read after the document POST', async () => {

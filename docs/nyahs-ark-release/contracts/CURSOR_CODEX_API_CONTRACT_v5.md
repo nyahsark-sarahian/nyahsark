@@ -463,6 +463,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Facilities meter command read | `GET /api/app/facilities-management/meters/command?request_id=` | LOCAL_TESTED |
 | Facilities reading command read | `GET /api/app/facilities-management/readings/command?request_id=` | LOCAL_TESTED |
 | Manuscript work command read | `GET /api/app/manuscript-transcription/works/command?request_id=` | LOCAL_TESTED |
+| Ethics comparison open list | `GET /api/app/ethics/comparisons/open` | LOCAL_TESTED |
 | Sacrament offering open list | `GET /api/app/sacramental-scheduling/offerings/open` | LOCAL_TESTED |
 | Tribunal case open list | `GET /api/app/tribunal/cases/open` | LOCAL_TESTED |
 | Tribunal grant open list | `GET /api/app/tribunal/grants/open` | LOCAL_TESTED |

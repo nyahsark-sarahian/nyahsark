@@ -1486,6 +1486,7 @@ function publicRoute(pathname, method) {
       '/api/app/archive-rights/permissions': ['GET', 'POST'],
       '/api/app/archive-rights/permissions/command': ['GET'],
       '/api/app/archive-rights/permissions/recorded': ['GET'],
+      '/api/app/archive-rights/permissions/open': ['GET'],
       '/api/app/archive-rights/permission': ['GET'],
       '/api/app/archive-rights/messages': ['GET', 'POST'],
       '/api/app/archive-rights/messages/command': ['GET'],
@@ -4997,6 +4998,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/archive-rights/permissions/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'SUBMITTED', 'AUTHORITY_VERIFICATION', 'ACKNOWLEDGED', 'NEGOTIATION', 'GRANTED', 'DENIED', 'NEEDS_INFORMATION', 'WITHDRAWN', 'EXPIRED', 'CANCELLED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/archive-rights/permissions/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

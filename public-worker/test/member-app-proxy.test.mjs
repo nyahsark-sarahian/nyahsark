@@ -2056,6 +2056,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /evidence-recorded-read-form/);
   assert.match(rights, /evidence-command-read-form/);
   assert.match(rights, /review-command-read-form/);
+  assert.match(rights, /permission-open-read-form/);
+  assert.match(rights, /\/api\/app\/archive-rights\/permissions\/open\?status=SUBMITTED/);
   assert.match(rights, /permission-recorded-read-form/);
   assert.match(rights, /permission-command-read-form/);
   assert.match(rights, /message-recorded-read-form/);
@@ -9312,6 +9314,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/permissions/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=rprm-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/permissions/recorded?request_id=rprm-art-http1&foo=1'), env)).status, 404);
+  const rightsPermissionOpen = await proxyPublicRequest(request('/api/app/archive-rights/permissions/open?status=SUBMITTED'), env);
+  assert.equal(rightsPermissionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/permissions/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/permissions/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const rightsPermissionCommand = await proxyPublicRequest(request('/api/app/archive-rights/permissions/command?request_id=http-rgt-prm-000000001'), env);
   assert.equal(rightsPermissionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/permissions/command');

@@ -3525,6 +3525,16 @@ test('recorded archive permission request is read after the permission POST', as
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await permissionTotal(), 0);
+  const rightsPermissionEmpty = await call(env, '/api/app/archive-rights/permissions/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(rightsPermissionEmpty.response.status, 200);
+  assert.deepEqual(rightsPermissionEmpty.payload.items, []);
+  assert.equal(rightsPermissionEmpty.payload.identity_verification.enabled, false);
+  const rightsPermissionBad = await call(env, '/api/app/archive-rights/permissions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(rightsPermissionBad.response.status, 400);
+  const rightsPermissionPhoto = await call(env, '/api/app/archive-rights/permissions/open?photo=1', {token: login.payload.token});
+  assert.equal(rightsPermissionPhoto.response.status, 400);
+  const rightsPermissionStorefront = await call(env, '/api/app/archive-rights/permissions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(rightsPermissionStorefront.response.status, 404);
   const missing = await call(env, '/api/app/archive-rights/permissions', {
     method: 'POST',
     token: login.payload.token,
@@ -3641,6 +3651,38 @@ test('recorded archive permission request is read after the permission POST', as
     `SELECT status FROM archive_rights_works WHERE id=?`
   ).bind(work.payload.work_id).first();
   assert.equal(storedWork?.status, 'REGISTERED');
+  const rightsPermissionBuyer = await call(env, '/api/app/archive-rights/permissions/open?status=SUBMITTED', {token: buyerLogin.payload.token});
+  assert.equal(rightsPermissionBuyer.response.status, 403);
+  const rightsPermissionDraft = await call(env, '/api/app/archive-rights/permissions/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(rightsPermissionDraft.response.status, 200);
+  assert.deepEqual(rightsPermissionDraft.payload.items, []);
+  const rightsPermissionOpen = await call(env, '/api/app/archive-rights/permissions/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(rightsPermissionOpen.response.status, 200);
+  assert.equal(rightsPermissionOpen.payload.items.length, 1);
+  assert.equal(rightsPermissionOpen.payload.items[0].status, 'SUBMITTED');
+  assert.equal(rightsPermissionOpen.payload.items[0].legal_ownership_claimed, false);
+  assert.equal(rightsPermissionOpen.payload.items[0].legal_guarantee, false);
+  assert.equal(rightsPermissionOpen.payload.items[0].kyc_live, false);
+  assert.equal(rightsPermissionOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(rightsPermissionOpen.payload.items[0].live_email, false);
+  assert.equal(rightsPermissionOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(rightsPermissionOpen.payload.items[0].live_payment, false);
+  assert.equal(rightsPermissionOpen.payload.identity_verification.enabled, false);
+  assert.equal(rightsPermissionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(rightsPermissionOpen.payload.payment_executed, false);
+  assert.equal(rightsPermissionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const rightsPermissionText = JSON.stringify(rightsPermissionOpen.payload);
+  assert.equal(rightsPermissionText.includes('Sandbox intended use'), false);
+  assert.equal(rightsPermissionText.includes('Sandbox territory'), false);
+  assert.equal(rightsPermissionText.includes('Sandbox term'), false);
+  assert.equal(rightsPermissionText.includes('Sandbox media'), false);
+  assert.equal(rightsPermissionText.includes('Sandbox audience'), false);
+  assert.equal(rightsPermissionText.includes('rgt-prm-'), false);
+  assert.equal(rightsPermissionText.includes('rgt-wrk-'), false);
+  assert.equal(rightsPermissionText.includes('legal advice'), false);
+  const rightsPermissionsStill = await call(env, '/api/app/archive-rights/permissions', {token: login.payload.token});
+  assert.equal(rightsPermissionsStill.response.status, 200);
+  assert.equal(JSON.stringify(rightsPermissionsStill.payload).includes('Sandbox territory'), true);
 });
 
 test('recorded family timeline event is read after the timeline POST', async () => {

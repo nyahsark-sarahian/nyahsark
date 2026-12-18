@@ -86885,6 +86885,141 @@ test('Offertory named intent list keeps the gift when the display status is omit
   assert.equal(reads, 1);
 });
 
+function namedIntentReceipt({createExtra = {}, reads}) {
+  const row = (extra) => ({
+    intent_id: 'intent-aaaaaaaa',
+    fund_id: 'fund-aaaaaaaa',
+    amount_cents: 2500,
+    status: 'INTENT_RECORDED',
+    visibility: 'NAMED',
+    faith_scope: 'CATHOLIC',
+    cadence: 'ONE_TIME',
+    currency_code: 'USD',
+    charged: false,
+    payment_attempted: false,
+    ...extra
+  });
+  return {
+    async createNamedIntent() {
+      return row(createExtra);
+    },
+    async listIntents() {
+      return {items: [], faith_scope: 'CATHOLIC', charged: false};
+    },
+    async getIntent() {
+      reads.count += 1;
+      return {...row({}), display_status: 'PENDING'};
+    }
+  };
+}
+
+async function startNamedIntent(createExtra, reads) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: namedIntentReceipt({createExtra, reads})
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return {shell, saved: shell.submitNamedIntent()};
+}
+
+test('Offertory named intent save refuses an empty status', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startNamedIntent({status: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory named intent save keeps the gift when the status is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startNamedIntent({status: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory named intent save refuses an empty visibility', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startNamedIntent({visibility: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory named intent save keeps the gift when the visibility is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startNamedIntent({visibility: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory named intent save refuses an empty faith scope', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startNamedIntent({faith_scope: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory named intent save keeps the gift when the faith scope is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startNamedIntent({faith_scope: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory named intent save refuses an empty cadence', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startNamedIntent({cadence: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory named intent save keeps the gift when the cadence is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startNamedIntent({cadence: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory named intent save refuses an empty currency', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startNamedIntent({currency_code: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory named intent save keeps the gift when the currency is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startNamedIntent({currency_code: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory named intent list refuses an empty fund', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

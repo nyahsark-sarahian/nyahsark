@@ -257,16 +257,31 @@ function rejectNamedIntent(row, expected = {}) {
   if (row?.status && row.status !== 'INTENT_RECORDED') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.status != null && row.status !== 'INTENT_RECORDED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.visibility && row.visibility !== 'NAMED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.visibility != null && row.visibility !== 'NAMED') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.cadence && row.cadence !== 'ONE_TIME') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.cadence != null && row.cadence !== 'ONE_TIME') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.currency_code != null && row.currency_code !== 'USD') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (expected.display && row?.display_status && row.display_status !== expected.display) {

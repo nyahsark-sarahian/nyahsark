@@ -18064,6 +18064,81 @@ test('Rosary artisan skill progress keeps the overlay when the closed flags are 
   assert.match(done.status, /Artisan skill progress stays on the website Worker/i);
 });
 
+function artisanSupportMessageRow(overrides = {}, omit = []) {
+  const row = {
+    message_id: 'message-aaaaaaaa',
+    message_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanSupportMessagePayload(overrides = {}, omit = [], item = artisanSupportMessageRow()) {
+  const row = {
+    items: item ? [item] : [],
+    message_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanSupportMessageCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanSupportMessages() { return payload; }
+    }
+  });
+  return shell.openArtisanSupportMessages();
+}
+
+const artisanSupportMessageFlags = [
+  ['message_sent', 'message'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanSupportMessageFlags) {
+  test(`Rosary artisan support messages refuses an empty ${label} flag`, async () => {
+    const done = await artisanSupportMessageCase(artisanSupportMessagePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan support messages/i);
+  });
+  test(`Rosary artisan support messages keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanSupportMessageCase(artisanSupportMessagePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan support messages stay on the website Worker/i);
+  });
+  test(`Rosary artisan support messages refuses an empty ${label} flag on a message row`, async () => {
+    const done = await artisanSupportMessageCase(artisanSupportMessagePayload({}, [], artisanSupportMessageRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan support messages/i);
+  });
+  test(`Rosary artisan support messages keeps the overlay when a message row ${label} flag is omitted`, async () => {
+    const done = await artisanSupportMessageCase(artisanSupportMessagePayload({}, [], artisanSupportMessageRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan support messages stay on the website Worker/i);
+  });
+}
+
+test('Rosary artisan support messages keeps the overlay when the closed flags are false', async () => {
+  const done = await artisanSupportMessageCase(artisanSupportMessagePayload({
+    message_sent: false,
+    live_email: false
+  }, [], artisanSupportMessageRow({
+    message_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan support messages stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

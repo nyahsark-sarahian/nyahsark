@@ -7947,6 +7947,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.message_sent || payload.live_email) {
       throw new Error('Native app refused website artisan support messages.');
     }
+    if (payload.message_sent === '') {
+      throw new Error('Native app refused website artisan support messages.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan support messages.');
+    }
+    const artisanSupportMessageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanSupportMessageItems.some((item) => item?.message_sent || item?.live_email)) {
+      throw new Error('Native app refused website artisan support messages.');
+    }
+    if (artisanSupportMessageItems.some((item) => item?.message_sent === '')) {
+      throw new Error('Native app refused website artisan support messages.');
+    }
+    if (artisanSupportMessageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan support messages.');
+    }
     return {route: 'website-artisan-support-messages', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-assistance-decisions') {

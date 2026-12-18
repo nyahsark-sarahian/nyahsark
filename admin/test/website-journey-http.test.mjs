@@ -71,6 +71,7 @@ import {createRosaryMemorialCampaign} from '../src/rosary-memorial-donation-serv
 import {createMyWorksTestimony} from '../src/myworks-learn-service.js';
 import {createMyWorksParticipatingChurch} from '../src/myworks-church-service.js';
 import {recordSeminaryFormationReview} from '../src/seminary-formation-companion-service.js';
+import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -60033,4 +60034,71 @@ test('recorded formation review is listed after the review', async () => {
   assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?status=RECORDED&status=APPEALED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/seminary-formation/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded research packet is listed after the packet', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ev-buyer', role: 'BUYER', prefix: 'ev-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'cd'.repeat(32);
+  const packetTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM evangel_research_packets'
+  ).first())?.n || 0);
+  assert.equal(await packetTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO evangel_research_questions(id,public_slug,question_text,status,faith_scope,content_hash)
+     VALUES('eva-qst-pkt1','chapel-bench-ask','Chapel bench question','OPEN','CATHOLIC',?)`
+  ).bind(hash).run();
+  const empty = await call(env, '/api/app/evangelization/packets/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/evangelization/packets/open', {token: buyer.token})).response.status, 403);
+  const created = await createEvangelResearchPacket(env.DB, {
+    requestId: 'packet-open-http1',
+    questionId: 'eva-qst-pkt1',
+    citedSourceLabel: 'Local bench source',
+    competingQualification: 'Local bench competing note',
+    contextualQualification: 'Local bench context note'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'READY_FOR_REVIEW');
+  assert.equal(created.human_reviewed, false);
+  assert.equal(created.fabricated_answer, false);
+  assert.equal(await packetTotal(), 1);
+  const question = await env.DB.prepare(
+    'SELECT status FROM evangel_research_questions WHERE id=?'
+  ).bind('eva-qst-pkt1').first();
+  assert.equal(question.status, 'PACKED');
+  const open = await call(env, '/api/app/evangelization/packets/open?status=READY_FOR_REVIEW', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'READY_FOR_REVIEW');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.packet_id), false);
+  assert.equal(hidden.includes('eva-qst-pkt1'), false);
+  assert.equal(hidden.includes('Local bench source'), false);
+  assert.equal(hidden.includes('Local bench competing note'), false);
+  assert.equal(hidden.includes('Local bench context note'), false);
+  const stored = await env.DB.prepare(
+    'SELECT cited_source_label, status, human_reviewed, fabricated_answer FROM evangel_research_packets WHERE id=?'
+  ).bind(created.packet_id).first();
+  assert.equal(stored.cited_source_label, 'Local bench source');
+  assert.equal(stored.status, 'READY_FOR_REVIEW');
+  assert.equal(Number(stored.human_reviewed), 0);
+  assert.equal(Number(stored.fabricated_answer), 0);
+  const draft = await call(env, '/api/app/evangelization/packets/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/evangelization/packets/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/packets/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/evangelization/packets/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/packets/open?status=READY_FOR_REVIEW&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/evangelization/packets/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

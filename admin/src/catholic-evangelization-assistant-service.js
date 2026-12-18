@@ -402,3 +402,24 @@ export async function submitEvangelAssistanceReferral(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listEvangelResearchPackets(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Evangelization research packets are temporarily unavailable');
+  requireOwner(actor);
+  const rows = await database.prepare(
+    `SELECT id,question_id,cited_source_label,competing_qualification,contextual_qualification,status
+     FROM evangel_research_packets
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      packet_id: row.id,
+      question_id: row.question_id,
+      cited_source_label: row.cited_source_label,
+      competing_qualification: row.competing_qualification,
+      contextual_qualification: row.contextual_qualification,
+      status: row.status
+    }))
+  };
+}

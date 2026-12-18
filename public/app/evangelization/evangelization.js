@@ -268,6 +268,27 @@ document.getElementById('question-form')?.addEventListener('submit', async (even
   'question_id');
 });
 
+document.getElementById('evangel-packet-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('evangel-packet-open-status');
+  button.disabled = true;
+  try {
+    const packetStatus = form.elements.status.value;
+    const query = packetStatus ? `?status=${encodeURIComponent(packetStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/packets/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored research packets listed. The source and the qualifications stay hidden.'
+        : (payload?.error || 'Stored research packets could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('packet-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

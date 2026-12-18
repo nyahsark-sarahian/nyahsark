@@ -107,6 +107,21 @@
       <label>Contextual qualification <textarea name="contextual_qualification" required minlength="1" maxlength="800"></textarea></label>
       <button class="button" type="submit">Create packet</button>
     </form>
+    <form id="evangel-packet-open-read-form" class="panel">
+      <h2>List visible research packets</h2>
+      <p>Owner only. Lists stored packets that are ready for review. The source and the qualifications stay hidden. The packet stays unpublished. Answers are never fabricated. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="READY_FOR_REVIEW">Ready for review</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List ready packets</button>
+      <p id="evangel-packet-open-status" role="status"></p>
+    </form>
     <form id="packet-command-read-form" class="panel">
       <label>Packet request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

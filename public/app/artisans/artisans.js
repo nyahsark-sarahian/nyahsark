@@ -1591,6 +1591,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('agreement-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const agreementStatus = document.getElementById('agreement-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/agreements/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (agreementStatus) {
+      agreementStatus.textContent = response.ok
+        ? 'Stored agreements listed. The label, the person, and the rate stay hidden. Payroll stays off.'
+        : (payload?.error || 'Stored agreements could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('agreement-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan agreement open list | Artisan agreement open list | LOCAL_TESTED |
 | Family relationship open list | Family relationship open list | LOCAL_TESTED |
 | Family person open list | Family person open list | LOCAL_TESTED |
 | Organization role open list | Organization role open list | LOCAL_TESTED |

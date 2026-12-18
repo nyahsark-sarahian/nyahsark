@@ -1320,6 +1320,21 @@
       <h2>Employment agreement command</h2>
       <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
     </section>
+    <form id="agreement-open-read-form" class="panel">
+      <h2>List visible agreements</h2>
+      <p>Owner only. Lists stored artisan agreements. The label, the person, and the rate stay hidden. Payroll stays off. Payments stay off.</p>
+      <label>Agreement
+        <select name="status">
+          <option value="">Any stored agreement</option>
+          <option value="EMPLOYMENT">Employment</option>
+          <option value="INDEPENDENT_PURCHASE">Independent purchase</option>
+          <option value="CONSIGNMENT">Consignment</option>
+          <option value="LICENSE">License</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List agreements</button>
+      <p id="agreement-open-status" role="status"></p>
+    </form>
     <form id="agreement-recorded-read-form" class="panel">
       <h2>Read a stored agreement</h2>
       <p>Owner only. Reads the stored employment agreement. The agreement, participant, label, and rate stay hidden. Payroll stays off.</p>

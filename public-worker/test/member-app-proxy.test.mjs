@@ -1507,6 +1507,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-command-read-form/);
   assert.match(artisan, /support-message-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
+  assert.match(artisan, /agreement-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/agreements\/open/);
   assert.match(artisan, /agreement-recorded-read-form/);
   assert.match(artisan, /agreement-command-read-form/);
   assert.match(artisan, /earnings-list/);
@@ -5245,6 +5247,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(agreementsPost.status, 200);
+  const artisanAgreementOpen = await proxyPublicRequest(request('/api/app/artisan/agreements/open?status=EMPLOYMENT'), env);
+  assert.equal(artisanAgreementOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/agreements/open');
+  assert.equal(new URL(observed.url).search, '?status=EMPLOYMENT');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/agreements/open?foo=1'), env)).status, 404);
   const artisanAgreementRecord = await proxyPublicRequest(
     request('/api/app/artisan/agreements/recorded?request_id=agr-art-http01'),
     env

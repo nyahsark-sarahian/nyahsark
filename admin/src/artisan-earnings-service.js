@@ -86,6 +86,34 @@ export async function createArtisanAgreement(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listArtisanAgreements(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan earnings are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,participant_id,agreement_type,label,currency,rate_cents,effective_from
+     FROM artisan_agreements
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_payroll: false,
+    payment_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      agreement_id: row.id,
+      participant_id: row.participant_id,
+      agreement_type: row.agreement_type,
+      label: row.label,
+      currency: row.currency,
+      rate_cents: row.rate_cents == null ? null : Number(row.rate_cents),
+      effective_from: Number(row.effective_from),
+      live_payroll: false,
+      payment_executed: false
+    }))
+  };
+}
+
 export async function createArtisanEarningsEntry(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Artisan earnings are temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) throw new HttpError(403, 'Owner authorization required');

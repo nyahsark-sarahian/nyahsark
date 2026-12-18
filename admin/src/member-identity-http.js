@@ -1068,6 +1068,7 @@ import {approveStorefrontQuoteProof, priceStorefrontQuoteProof} from './storefro
 import {bindApprovedQuoteProofToCheckout} from './storefront-quote-proof-checkout-service.js';
 import {buildCheckoutContext, upsertCheckoutShippingOption, upsertCheckoutTaxProfile} from './storefront-checkout-context-service.js';
 import {approveArtisanEarningsEntry, listArtisanEarnings} from './artisan-earnings-service.js';
+import {listArtisanAgreements} from './artisan-earnings-service.js';
 import {listArtisanSubmissions} from './artisan-submission-service.js';
 import {reserveMtoCapacity, setMembershipStockPolicy, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
@@ -1641,6 +1642,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/support-message',
   '/api/app/artisan/agreements',
   '/api/app/artisan/agreements/recorded',
+  '/api/app/artisan/agreements/open',
   '/api/app/artisan/earnings',
   '/api/app/artisan/earnings/open',
   '/api/app/artisan/earnings/recorded',
@@ -3121,6 +3123,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/support-message',
   '/api/app/artisan/agreements',
   '/api/app/artisan/agreements/recorded',
+  '/api/app/artisan/agreements/open',
   '/api/app/artisan/earnings',
   '/api/app/artisan/earnings/open',
   '/api/app/artisan/earnings/recorded',
@@ -30170,6 +30173,56 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('earnings_id'),
       {storefrontKey: url.searchParams.get('storefront_key') || url.searchParams.get('storefront')}
     ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/agreements/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['EMPLOYMENT', 'INDEPENDENT_PURCHASE', 'CONSIGNMENT', 'LICENSE']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listArtisanAgreements(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.agreement_type === status)
+      .map((item) => ({
+        agreement_type: item.agreement_type,
+        live_payroll: false,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      live_payroll: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/agreements/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

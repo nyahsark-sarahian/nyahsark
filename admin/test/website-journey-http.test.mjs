@@ -9,6 +9,7 @@ import {createFamilyPerson} from '../src/family-people-service.js';
 import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
+import {createArtisanAgreement} from '../src/artisan-earnings-service.js';
 import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
 import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js';
 import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
@@ -56138,4 +56139,80 @@ test('recorded family relationship is listed after the relationship', async () =
   assert.equal((await call(env, '/api/app/family/relationships/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/relationships/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/relationships/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded artisan agreement is listed after the agreement', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'agr-open-buyer', role: 'BUYER', prefix: 'agr-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const agreementTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_agreements'
+  ).first())?.n || 0);
+  assert.equal(await agreementTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/agreements/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_payroll, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/agreements/open', {token: buyer.token})).response.status, 403);
+  const person = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'agr-open-person1',
+    displayName: 'Owner bench person',
+    communicationPreference: 'assisted',
+    accountSubject: ownerSubject
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await createArtisanAgreement(env.DB, {
+    requestId: 'agr-open-http1',
+    participantId: person.participant_id,
+    agreementType: 'EMPLOYMENT',
+    label: 'Owner bench agreement',
+    currency: 'USD',
+    rateCents: 2500,
+    effectiveFrom: 1700000000
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.agreement_type, 'EMPLOYMENT');
+  assert.equal(await agreementTotal(), 1);
+  const open = await call(env, '/api/app/artisan/agreements/open?status=EMPLOYMENT', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].agreement_type, 'EMPLOYMENT');
+  assert.equal(open.payload.items[0].live_payroll, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.agreement_id), false);
+  assert.equal(hidden.includes(person.participant_id), false);
+  assert.equal(hidden.includes('artisan-agr-'), false);
+  assert.equal(hidden.includes('artisan-person-'), false);
+  assert.equal(hidden.includes('Owner bench agreement'), false);
+  assert.equal(hidden.includes('Owner bench person'), false);
+  assert.equal(hidden.includes('USD'), false);
+  assert.equal(hidden.includes('2500'), false);
+  assert.equal(hidden.includes('1700000000'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT participant_id, agreement_type, label, currency, rate_cents FROM artisan_agreements WHERE id=?'
+  ).bind(created.agreement_id).first();
+  assert.equal(stored.participant_id, person.participant_id);
+  assert.equal(stored.agreement_type, 'EMPLOYMENT');
+  assert.equal(stored.label, 'Owner bench agreement');
+  assert.equal(stored.currency, 'USD');
+  assert.equal(Number(stored.rate_cents), 2500);
+  const consignment = await call(env, '/api/app/artisan/agreements/open?status=CONSIGNMENT', {token: ownerToken});
+  assert.equal(consignment.response.status, 200);
+  assert.equal(consignment.payload.items.length, 0);
+  const license = await call(env, '/api/app/artisan/agreements/open?status=LICENSE', {token: ownerToken});
+  assert.equal(license.response.status, 200);
+  assert.equal(license.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/agreements/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/agreements/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/agreements/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/agreements/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

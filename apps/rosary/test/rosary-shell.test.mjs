@@ -2091,6 +2091,117 @@ test('Rosary family media keeps the overlay when a media row public listing flag
   assert.match(done.status, /FamilyTies media is not on this native app/i);
 });
 
+function artisanSellingRow(overrides = {}, omit = []) {
+  const row = {
+    agreement_id: 'agr-aaaaaaaa',
+    classification: 'INDEPENDENT',
+    live_payment_executed: false,
+    employment_mixed: false,
+    classification_changed: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanSellingPayload(overrides = {}, omit = [], item = artisanSellingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    classification: 'INDEPENDENT',
+    live_payment_executed: false,
+    employment_mixed: false,
+    classification_changed: false,
+    website_slice: '0174',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanSellingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanSelling() { return payload; }
+    }
+  });
+  return shell.openArtisanSelling();
+}
+
+test('Rosary artisan selling refuses an empty payment flag', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({live_payment_executed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when the payment flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, ['live_payment_executed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling refuses an empty employment flag', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({employment_mixed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when the employment flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, ['employment_mixed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling refuses an empty classification-change flag', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({classification_changed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when the classification-change flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, ['classification_changed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling refuses an empty payment flag on a selling row', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({live_payment_executed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when a selling row payment flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({}, ['live_payment_executed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling refuses an empty employment flag on a selling row', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({employment_mixed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when a selling row employment flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({}, ['employment_mixed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling refuses an empty classification-change flag on a selling row', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({classification_changed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when a selling row classification-change flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({}, ['classification_changed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

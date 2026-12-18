@@ -3261,6 +3261,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_payment_executed || payload.employment_mixed || payload.classification_changed) {
       throw new Error('Native app refused artisan live selling.');
     }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    if (payload.employment_mixed === '') {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    if (payload.classification_changed === '') {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    const sellingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sellingItems.some((item) => item?.live_payment_executed || item?.employment_mixed || item?.classification_changed)) {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    if (sellingItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    if (sellingItems.some((item) => item?.employment_mixed === '')) {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    if (sellingItems.some((item) => item?.classification_changed === '')) {
+      throw new Error('Native app refused artisan live selling.');
+    }
     return {route: 'artisan-selling', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'cart-controls') {

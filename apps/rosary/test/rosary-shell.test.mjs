@@ -3582,6 +3582,72 @@ for (const [key, label] of ethicsProjectFlags) {
   });
 }
 
+function assistanceTriageRow(overrides = {}, omit = []) {
+  const row = {
+    request_id: 'triage-aaaaaaaa',
+    aid_promised: false,
+    dispatch: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function assistanceTriagePayload(overrides = {}, omit = [], item = assistanceTriageRow()) {
+  const row = {
+    items: item ? [item] : [],
+    aid_promised: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function assistanceTriageCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAssistanceTriage() { return payload; }
+    }
+  });
+  return shell.openAssistanceTriage();
+}
+
+const assistanceTriageFlags = [
+  ['aid_promised', 'aid'],
+  ['dispatch', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of assistanceTriageFlags) {
+  test(`Rosary assistance triage refuses an empty ${label} flag`, async () => {
+    const done = await assistanceTriageCase(assistanceTriagePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance triage/i);
+  });
+  test(`Rosary assistance triage keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await assistanceTriageCase(assistanceTriagePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance triage stays on the website Worker/i);
+  });
+  test(`Rosary assistance triage refuses an empty ${label} flag on a request row`, async () => {
+    const done = await assistanceTriageCase(assistanceTriagePayload({}, [], assistanceTriageRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance triage/i);
+  });
+  test(`Rosary assistance triage keeps the overlay when a request row ${label} flag is omitted`, async () => {
+    const done = await assistanceTriageCase(assistanceTriagePayload({}, [], assistanceTriageRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance triage stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -3802,6 +3802,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.aid_promised || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website assistance triage.');
     }
+    if (payload.aid_promised === '') {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    const triageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (triageItems.some((item) => item?.aid_promised || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    if (triageItems.some((item) => item?.aid_promised === '')) {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    if (triageItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website assistance triage.');
+    }
+    if (triageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website assistance triage.');
+    }
     return {route: 'website-triage', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-disability') {

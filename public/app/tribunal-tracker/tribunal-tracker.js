@@ -295,6 +295,27 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('tribunal-document-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('tribunal-document-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/tribunal/documents/open?status=RECEIVED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECEIVED' && ['PETITION', 'MANDATE', 'EVIDENCE', 'DECREE', 'CORRESPONDENCE', 'OTHER'].includes(item?.document_type) && item?.scan_status === 'QUEUED' && item?.disclosure_state === 'PRIVATE' && item?.receipt_issued === true && item?.canonical_outcome === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible documents keep the file name hidden.'
+        : (payload?.error || 'Visible documents could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('tribunal-document-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

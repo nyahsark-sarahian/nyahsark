@@ -32878,6 +32878,22 @@ test('recorded tribunal document is read after the document POST', async () => {
   });
   assert.equal(ungranted.response.status, 404);
   assert.equal(await documentTotal(), 0);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?status=RECEIVED&status=REJECTED', {token: login.payload.token})).response.status, 404);
+  const emptyDocumentOpen = await call(env, '/api/app/tribunal/documents/open', {token: login.payload.token});
+  assert.equal(emptyDocumentOpen.response.status, 200);
+  assert.equal(emptyDocumentOpen.payload.items.length, 0);
+  assert.equal(emptyDocumentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyDocumentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyDocumentOpen.payload.faith_inferred, false);
+  assert.equal(emptyDocumentOpen.payload.live_email_sent, false);
+  assert.equal(emptyDocumentOpen.payload.payment_executed, false);
+  assert.equal(emptyDocumentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const grant = await call(env, '/api/app/tribunal/grants', {
     method: 'POST',
     token: login.payload.token,
@@ -32960,6 +32976,29 @@ test('recorded tribunal document is read after the document POST', async () => {
   assert.equal(command.payload.version_label, 'v1');
   assert.equal(command.payload.file_uploaded, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox petition'), false);
+  const documentOpen = await call(env, '/api/app/tribunal/documents/open?status=RECEIVED', {token: login.payload.token});
+  assert.equal(documentOpen.response.status, 200);
+  assert.equal(documentOpen.payload.items.length, 2);
+  assert.equal(documentOpen.payload.items.every((item) => item.status === 'RECEIVED' && item.document_type === 'PETITION' && item.scan_status === 'QUEUED' && item.disclosure_state === 'PRIVATE' && item.receipt_issued === true && item.canonical_outcome === false && item.internal_notes_exposed === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const documentOpenText = JSON.stringify(documentOpen.payload);
+  assert.equal(documentOpenText.includes('Sandbox petition'), false);
+  assert.equal(documentOpenText.includes('Buyer petition'), false);
+  assert.equal(documentOpenText.includes(checksum), false);
+  assert.equal(documentOpenText.includes('v1'), false);
+  assert.equal(documentOpenText.includes('tri-doc-'), false);
+  assert.equal(documentOpenText.includes('tri-case-'), false);
+  assert.equal(documentOpenText.includes(buyer.payload.account_subject), false);
+  assert.equal((await call(env, '/api/app/tribunal/documents/open?status=REJECTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingDocuments = await call(env, '/api/app/tribunal/documents', {token: login.payload.token});
+  const existingDocumentText = JSON.stringify(existingDocuments.payload);
+  assert.equal(existingDocumentText.includes('PETITION'), true);
+  assert.equal(existingDocumentText.includes('v1'), true);
+  assert.equal(documentOpen.payload.identity_verification.enabled, false);
+  assert.equal(documentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(documentOpen.payload.faith_inferred, false);
+  assert.equal(documentOpen.payload.live_email_sent, false);
+  assert.equal(documentOpen.payload.payment_executed, false);
+  assert.equal(documentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded tribunal grant is read after the grant POST', async () => {

@@ -27909,6 +27909,22 @@ test('recorded archive collection is read after the collection POST', async () =
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await collectionTotal(), 0);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?status=ACTIVE&status=CLOSED', {token: login.payload.token})).response.status, 404);
+  const emptyCollectionOpen = await call(env, '/api/app/institute-knowledge/collections/open', {token: login.payload.token});
+  assert.equal(emptyCollectionOpen.response.status, 200);
+  assert.equal(emptyCollectionOpen.payload.items.length, 0);
+  assert.equal(emptyCollectionOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCollectionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCollectionOpen.payload.faith_inferred, false);
+  assert.equal(emptyCollectionOpen.payload.live_email_sent, false);
+  assert.equal(emptyCollectionOpen.payload.payment_executed, false);
+  assert.equal(emptyCollectionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/institute-knowledge/collections', {
     method: 'POST',
     token: login.payload.token,
@@ -27965,6 +27981,25 @@ test('recorded archive collection is read after the collection POST', async () =
   assert.equal(command.payload.status, 'ACTIVE');
   assert.equal(command.payload.access_class, 'MEMBER');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox collection'), false);
+  const collectionOpen = await call(env, '/api/app/institute-knowledge/collections/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(collectionOpen.response.status, 200);
+  assert.equal(collectionOpen.payload.items.length, 1);
+  assert.equal(collectionOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.access_class === 'MEMBER' && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const collectionOpenText = JSON.stringify(collectionOpen.payload);
+  assert.equal(collectionOpenText.includes('Sandbox collection'), false);
+  assert.equal(collectionOpenText.includes('Sandbox scope'), false);
+  assert.equal(collectionOpenText.includes('rik-col-'), false);
+  assert.equal(collectionOpenText.includes('rik-ins-'), false);
+  assert.equal(collectionOpenText.includes(instituteRow.id), false);
+  assert.equal((await call(env, '/api/app/institute-knowledge/collections/open?status=CLOSED', {token: login.payload.token})).payload.items.length, 0);
+  const existingCollections = await call(env, '/api/app/institute-knowledge/collections', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingCollections.payload).includes('Sandbox collection'), true);
+  assert.equal(collectionOpen.payload.identity_verification.enabled, false);
+  assert.equal(collectionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(collectionOpen.payload.faith_inferred, false);
+  assert.equal(collectionOpen.payload.live_email_sent, false);
+  assert.equal(collectionOpen.payload.payment_executed, false);
+  assert.equal(collectionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded religious institute is read after the institute POST', async () => {

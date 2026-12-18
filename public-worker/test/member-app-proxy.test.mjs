@@ -1893,6 +1893,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /\/api\/app\/institute-knowledge\/institutes/);
   assert.match(institute, /religious-institute-recorded-read-form/);
   assert.match(institute, /institute-command-read-form/);
+  assert.match(institute, /archive-collection-open-read-form/);
   assert.match(institute, /archive-collection-recorded-read-form/);
   assert.match(institute, /collection-command-read-form/);
   assert.match(institute, /archive-record-open-read-form/);
@@ -8234,6 +8235,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(collections.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/collections');
   assert.equal(new URL(observed.url).search, '');
+  const collectionOpen = await proxyPublicRequest(request('/api/app/institute-knowledge/collections/open?status=ACTIVE'), env);
+  assert.equal(collectionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/collections/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/collections/open?status=ACTIVE&foo=1'), env)).status, 404);
   const collectionRecord = await proxyPublicRequest(
     request('/api/app/institute-knowledge/collections/recorded?request_id=rcol-art-http1'),
     env

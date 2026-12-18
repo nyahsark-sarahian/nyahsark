@@ -326,6 +326,27 @@ document.getElementById('check-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('review-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/verified/reviews/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['OPEN', 'CLOSED'].includes(item?.status) && item?.status === 'OPEN' && ['IMPERSONATION', 'DEEPFAKE', 'UNCLEAR', 'CLEARED'].includes(item?.suspicion_class) && item?.live === false && item?.payments_enabled === false && item?.kyc_live === false && item?.public === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible reviews keep the note hidden.'
+        : (payload?.error || 'Visible reviews could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

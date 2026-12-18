@@ -4845,6 +4845,23 @@ test('recorded verified review is read after the review POST', async () => {
   });
   assert.equal(buyerPost.response.status, 404);
   assert.equal(await reviewTotal(), 0);
+  assert.equal((await call(env, '/api/app/verified/reviews/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?status=OPEN&status=CLOSED', {token: login.payload.token})).response.status, 404);
+  const emptyReviewOpen = await call(env, '/api/app/verified/reviews/open', {token: login.payload.token});
+  assert.equal(emptyReviewOpen.response.status, 200);
+  assert.equal(emptyReviewOpen.payload.items.length, 0);
+  assert.equal(emptyReviewOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyReviewOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyReviewOpen.payload.faith_inferred, false);
+  assert.equal(emptyReviewOpen.payload.live_email_sent, false);
+  assert.equal(emptyReviewOpen.payload.payment_executed, false);
+  assert.equal(emptyReviewOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/verified/reviews', {
     method: 'POST',
     token: login.payload.token,
@@ -4930,6 +4947,24 @@ test('recorded verified review is read after the review POST', async () => {
   ).bind(checkId).first();
   assert.equal(storedCheck?.result, 'UNKNOWN');
   assert.equal(storedCheck?.announcement_id, null);
+  const reviewOpen = await call(env, '/api/app/verified/reviews/open?status=OPEN', {token: login.payload.token});
+  assert.equal(reviewOpen.response.status, 200);
+  assert.equal(reviewOpen.payload.items.length, 1);
+  assert.equal(reviewOpen.payload.items.every((item) => item.status === 'OPEN' && item.suspicion_class === 'UNCLEAR' && item.live === false && item.payments_enabled === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const reviewOpenText = JSON.stringify(reviewOpen.payload);
+  assert.equal(reviewOpenText.includes('Sandbox review note'), false);
+  assert.equal(reviewOpenText.includes('vcc-rev-'), false);
+  assert.equal(reviewOpenText.includes('vcc-chk-'), false);
+  assert.equal((await call(env, '/api/app/verified/reviews/open?status=CLOSED', {token: login.payload.token})).payload.items.length, 0);
+  const existingReviews = await call(env, '/api/app/verified/reviews', {token: login.payload.token});
+  const existingReviewText = JSON.stringify(existingReviews.payload);
+  assert.equal(existingReviewText.includes('Sandbox review note'), true);
+  assert.equal(reviewOpen.payload.identity_verification.enabled, false);
+  assert.equal(reviewOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(reviewOpen.payload.faith_inferred, false);
+  assert.equal(reviewOpen.payload.live_email_sent, false);
+  assert.equal(reviewOpen.payload.payment_executed, false);
+  assert.equal(reviewOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded verified check is read after the check POST', async () => {

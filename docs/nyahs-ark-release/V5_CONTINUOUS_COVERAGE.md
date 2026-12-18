@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Impersonation review open list | Impersonation review open list | LOCAL_TESTED |
 | Verified announcement open list | Verified announcement open list | LOCAL_TESTED |
 | Accessible media open list | Accessible media open list | LOCAL_TESTED |
 | Sacramental record request open list | Sacramental record request open list | LOCAL_TESTED |

@@ -1504,6 +1504,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(verified, /check-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/check/);
   assert.match(verified, /\/api\/app\/verified\/reviews/);
+  assert.match(verified, /review-open-read-form/);
   assert.match(verified, /review-recorded-read-form/);
   assert.match(verified, /review-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/review/);
@@ -5775,6 +5776,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(verifiedReviewPost.status, 200);
+  const verifiedReviewOpen = await proxyPublicRequest(request('/api/app/verified/reviews/open?status=OPEN'), env);
+  assert.equal(verifiedReviewOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/reviews/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/reviews/open?status=OPEN&foo=1'), env)).status, 404);
   const verifiedReviewRecord = await proxyPublicRequest(
     request('/api/app/verified/reviews/recorded?request_id=vrev-art-http1'),
     env

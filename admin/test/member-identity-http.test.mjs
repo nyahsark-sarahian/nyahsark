@@ -30758,6 +30758,22 @@ test('recorded ministry profile is read after the ministry POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await ministryTotal(), 0);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyMinistryOpen = await call(env, '/api/app/assistance-triage/ministries/open', {token: login.payload.token});
+  assert.equal(emptyMinistryOpen.response.status, 200);
+  assert.equal(emptyMinistryOpen.payload.items.length, 0);
+  assert.equal(emptyMinistryOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyMinistryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyMinistryOpen.payload.faith_inferred, false);
+  assert.equal(emptyMinistryOpen.payload.live_email_sent, false);
+  assert.equal(emptyMinistryOpen.payload.payment_executed, false);
+  assert.equal(emptyMinistryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/assistance-triage/ministries', {
     method: 'POST',
     token: login.payload.token,
@@ -30822,6 +30838,27 @@ test('recorded ministry profile is read after the ministry POST', async () => {
   assert.equal(command.payload.status, 'PUBLISHED');
   assert.equal(command.payload.aid_promised, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox ministry'), false);
+  const ministryOpen = await call(env, '/api/app/assistance-triage/ministries/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(ministryOpen.response.status, 200);
+  assert.equal(ministryOpen.payload.items.length, 1);
+  assert.equal(ministryOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.aid_promised === false && item.dispatch_promised === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const ministryOpenText = JSON.stringify(ministryOpen.payload);
+  assert.equal(ministryOpenText.includes('Sandbox ministry'), false);
+  assert.equal(ministryOpenText.includes('sandbox-ministry'), false);
+  assert.equal(ministryOpenText.includes('Sandbox area'), false);
+  assert.equal(ministryOpenText.includes('Sandbox capacity'), false);
+  assert.equal(ministryOpenText.includes('parish-sandbox-01'), false);
+  assert.equal(ministryOpenText.includes('1700000000'), false);
+  assert.equal(ministryOpenText.includes('triage-min-'), false);
+  assert.equal((await call(env, '/api/app/assistance-triage/ministries/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingMinistries = await call(env, '/api/app/assistance-triage/ministries', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingMinistries.payload).includes('Sandbox ministry'), true);
+  assert.equal(ministryOpen.payload.identity_verification.enabled, false);
+  assert.equal(ministryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(ministryOpen.payload.faith_inferred, false);
+  assert.equal(ministryOpen.payload.live_email_sent, false);
+  assert.equal(ministryOpen.payload.payment_executed, false);
+  assert.equal(ministryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded assistance triage request is read after the request POST', async () => {

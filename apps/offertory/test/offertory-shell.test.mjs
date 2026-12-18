@@ -12603,6 +12603,87 @@ test('Offertory daily set-aside reload keeps the budget when the faith scope is 
   assert.equal(reads, 1);
 });
 
+test('Offertory daily set-aside reload refuses a zero charged flag', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async saveDailySetAside() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-pat',
+          charged: 0,
+          settled_cents: 0,
+          budget_year: 2026,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          money_held: false
+        };
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      }
+    }
+  });
+  const saved = shell.saveDailySetAside();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged budget/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory daily set-aside reload keeps the budget when the charged flag is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async saveDailySetAside() {
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-pat',
+          settled_cents: 0,
+          budget_year: 2026,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          money_held: false
+        };
+      },
+      async getBudgetRecord() {
+        reads += 1;
+        return {
+          budget_id: 'budget-aaaaaaaa',
+          donor_subject: 'donor-pat',
+          charged: false,
+          settled_cents: 0,
+          budget_year: 2026,
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          basis: 'RECORDED_PLANS_AND_PLEDGES_NOT_PAYMENTS'
+        };
+      }
+    }
+  });
+  const done = await shell.saveDailySetAside();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Daily set-aside saved/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory daily set-aside reload refuses a different donor', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -21,6 +21,27 @@ document.getElementById('category-open-read-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('verified-responder-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const responderStatus = document.getElementById('verified-responder-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/verified-responders/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (responderStatus) {
+      responderStatus.textContent = response.ok
+        ? 'Stored verified responders listed. The role and the organization stay hidden. Automatic assignment stays off.'
+        : (payload?.error || 'Stored verified responders could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('credential-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

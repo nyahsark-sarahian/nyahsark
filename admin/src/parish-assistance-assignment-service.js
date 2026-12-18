@@ -252,3 +252,29 @@ export async function listParishAssignmentsForRequest(database, assistanceReques
     }))
   };
 }
+
+export async function listParishVerifiedResponders(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish assistance routing is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,account_subject,role,organization_label,status,faith_scope
+     FROM parish_verified_responders
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    automatic_assignment: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      responder_id: row.id,
+      account_subject: row.account_subject,
+      role: row.role,
+      organization_label: row.organization_label,
+      status: row.status,
+      faith_scope: row.faith_scope,
+      automatic_assignment: false
+    }))
+  };
+}

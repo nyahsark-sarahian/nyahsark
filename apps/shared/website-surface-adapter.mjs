@@ -7549,6 +7549,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.flag_published || payload.live_email) {
       throw new Error('Native app refused website canon law flags.');
     }
+    if (payload.flag_published === '') {
+      throw new Error('Native app refused website canon law flags.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website canon law flags.');
+    }
+    const canonFlagItems = Array.isArray(payload.items) ? payload.items : [];
+    if (canonFlagItems.some((item) => item?.flag_published || item?.live_email)) {
+      throw new Error('Native app refused website canon law flags.');
+    }
+    if (canonFlagItems.some((item) => item?.flag_published === '')) {
+      throw new Error('Native app refused website canon law flags.');
+    }
+    if (canonFlagItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website canon law flags.');
+    }
     return {route: 'website-canon-flags', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-clergy-offers') {

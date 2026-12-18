@@ -13619,6 +13619,81 @@ test('Rosary assistance ministries keeps the overlay when the closed flags are f
   assert.match(done.status, /Assistance ministries stay on the website Worker/i);
 });
 
+function canonFlagRow(overrides = {}, omit = []) {
+  const row = {
+    flag_id: 'flag-aaaaaaaa',
+    flag_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function canonFlagPayload(overrides = {}, omit = [], item = canonFlagRow()) {
+  const row = {
+    items: item ? [item] : [],
+    flag_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function canonFlagCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCanonFlags() { return payload; }
+    }
+  });
+  return shell.openCanonFlags();
+}
+
+const canonFlagFlags = [
+  ['flag_published', 'flag'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of canonFlagFlags) {
+  test(`Rosary canon law flags refuses an empty ${label} flag`, async () => {
+    const done = await canonFlagCase(canonFlagPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website canon law flags/i);
+  });
+  test(`Rosary canon law flags keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await canonFlagCase(canonFlagPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Canon law flags stay on the website Worker/i);
+  });
+  test(`Rosary canon law flags refuses an empty ${label} flag on a flag row`, async () => {
+    const done = await canonFlagCase(canonFlagPayload({}, [], canonFlagRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website canon law flags/i);
+  });
+  test(`Rosary canon law flags keeps the overlay when a flag row ${label} flag is omitted`, async () => {
+    const done = await canonFlagCase(canonFlagPayload({}, [], canonFlagRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Canon law flags stay on the website Worker/i);
+  });
+}
+
+test('Rosary canon law flags keeps the overlay when the closed flags are false', async () => {
+  const done = await canonFlagCase(canonFlagPayload({
+    flag_published: false,
+    live_email: false
+  }, [], canonFlagRow({
+    flag_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Canon law flags stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

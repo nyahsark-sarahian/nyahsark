@@ -2553,7 +2553,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/homily-research/editions/recorded',
     '/api/app/homily-research/passages/recorded',
     '/api/app/homily-research/works/recorded',
-    '/api/app/homily-research/patristic-passages/recorded'
+    '/api/app/homily-research/patristic-passages/recorded',
+    '/api/app/homily-research/context/recorded'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

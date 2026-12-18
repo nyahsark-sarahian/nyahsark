@@ -8515,6 +8515,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.passage_published || payload.live_email) {
       throw new Error('Native app refused website patristic passages.');
     }
+    if (payload.passage_published === '') {
+      throw new Error('Native app refused website patristic passages.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website patristic passages.');
+    }
+    const patristicPassageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (patristicPassageItems.some((item) => item?.passage_published || item?.live_email)) {
+      throw new Error('Native app refused website patristic passages.');
+    }
+    if (patristicPassageItems.some((item) => item?.passage_published === '')) {
+      throw new Error('Native app refused website patristic passages.');
+    }
+    if (patristicPassageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website patristic passages.');
+    }
     return {route: 'website-patristic-passages', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-institute-lists') {

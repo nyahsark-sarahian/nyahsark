@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Tribunal case open list | Tribunal case open list | LOCAL_TESTED |
 | Tribunal grant open list | Tribunal grant open list | LOCAL_TESTED |
 | Tribunal document open list | Tribunal document open list | LOCAL_TESTED |
 | Translation source document open list | Translation source document open list | LOCAL_TESTED |

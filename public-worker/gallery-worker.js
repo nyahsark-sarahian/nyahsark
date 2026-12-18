@@ -1181,6 +1181,7 @@ function publicRoute(pathname, method) {
       '/api/app/sacramental-scheduling/accept': ['POST'],
       '/api/app/sacramental-scheduling/accept/command': ['GET'],
       '/api/app/tribunal/cases': ['GET', 'POST'],
+      '/api/app/tribunal/cases/open': ['GET'],
       '/api/app/tribunal/cases/command': ['GET'],
       '/api/app/tribunal/cases/recorded': ['GET'],
       '/api/app/tribunal/case': ['GET'],
@@ -6483,6 +6484,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/tribunal/cases/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['OPEN', 'CLOSED', 'ARCHIVED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/tribunal/cases/recorded') {
     if (!params.has('request_id')) return null;

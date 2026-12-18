@@ -153,6 +153,29 @@ async function loadTribunal() {
   if (query.get('event_id')) await showEvent(query.get('event_id'));
 }
 
+document.getElementById('tribunal-case-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('tribunal-case-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/tribunal/cases/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const types = ['NULLITY', 'DISPENSATION', 'ADMINISTRATIVE', 'OTHER'];
+    const steps = ['INTAKE', 'PENDING', 'IN_PROGRESS', 'AWAITING_PARTY', 'DECIDED', 'CLOSED', 'WITHDRAWN'];
+    const safe = items?.every((item) => item?.status === 'OPEN' && types.includes(item?.case_type) && steps.includes(item?.procedural_status) && item?.canonical_outcome === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible cases keep the public reference hidden.'
+        : (payload?.error || 'Visible cases could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('tribunal-case-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

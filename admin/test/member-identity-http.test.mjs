@@ -33313,6 +33313,22 @@ test('recorded tribunal case is read after the case POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await caseTotal(), 0);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?status=OPEN&status=CLOSED', {token: login.payload.token})).response.status, 404);
+  const emptyCaseOpen = await call(env, '/api/app/tribunal/cases/open', {token: login.payload.token});
+  assert.equal(emptyCaseOpen.response.status, 200);
+  assert.equal(emptyCaseOpen.payload.items.length, 0);
+  assert.equal(emptyCaseOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCaseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCaseOpen.payload.faith_inferred, false);
+  assert.equal(emptyCaseOpen.payload.live_email_sent, false);
+  assert.equal(emptyCaseOpen.payload.payment_executed, false);
+  assert.equal(emptyCaseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/tribunal/cases', {
     method: 'POST',
     token: login.payload.token,
@@ -33378,6 +33394,27 @@ test('recorded tribunal case is read after the case POST', async () => {
   assert.equal(command.payload.case_type, 'NULLITY');
   assert.equal(command.payload.canonical_outcome, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox ref'), false);
+  const caseOpen = await call(env, '/api/app/tribunal/cases/open?status=OPEN', {token: login.payload.token});
+  assert.equal(caseOpen.response.status, 200);
+  assert.equal(caseOpen.payload.items.length, 1);
+  assert.equal(caseOpen.payload.items.every((item) => item.status === 'OPEN' && item.case_type === 'NULLITY' && item.procedural_status === 'INTAKE' && item.canonical_outcome === false && item.internal_notes_exposed === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const caseOpenText = JSON.stringify(caseOpen.payload);
+  assert.equal(caseOpenText.includes('Sandbox ref'), false);
+  assert.equal(caseOpenText.includes('Sandbox intake'), false);
+  assert.equal(caseOpenText.includes('Buyer reference'), false);
+  assert.equal(caseOpenText.includes('tri-case-'), false);
+  assert.equal(caseOpenText.includes('tcas-tri-'), false);
+  assert.equal((await call(env, '/api/app/tribunal/cases/open?status=CLOSED', {token: login.payload.token})).payload.items.length, 0);
+  const existingCases = await call(env, '/api/app/tribunal/cases', {token: login.payload.token});
+  const existingCaseText = JSON.stringify(existingCases.payload);
+  assert.equal(existingCaseText.includes('NULLITY'), true);
+  assert.equal(existingCaseText.includes('Sandbox ref'), true);
+  assert.equal(caseOpen.payload.identity_verification.enabled, false);
+  assert.equal(caseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(caseOpen.payload.faith_inferred, false);
+  assert.equal(caseOpen.payload.live_email_sent, false);
+  assert.equal(caseOpen.payload.payment_executed, false);
+  assert.equal(caseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded sacrament offering is read after the offering POST', async () => {

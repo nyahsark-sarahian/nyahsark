@@ -762,6 +762,246 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded appointment dossier is read after the dossier POST', async () => {
+  const {env} = await fixture();
+  const dossierTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM appt_dossiers`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'doss-boot-0001', handle: 'doss-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'doss-login-001', handle: 'doss-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const scored = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-sco-00001', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority', suitability_scored: true
+    }
+  });
+  assert.equal(scored.response.status, 400);
+  assert.equal(await dossierTotal(), 0);
+  const confession = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-cnf-00001', opaque_reference: 'dos-ref-00000001', purpose_summary: 'private confession note',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await dossierTotal(), 0);
+  const spaced = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-spc-00001', opaque_reference: 'bad refxx', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(spaced.response.status, 400);
+  assert.equal(await dossierTotal(), 0);
+  const hebrew = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-heb-00001', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority', storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await dossierTotal(), 0);
+  const yiddish = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-yid-00001', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority', storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await dossierTotal(), 0);
+  const photo = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-photo-001', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority', photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await dossierTotal(), 0);
+  const autonomous = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-aut-00001', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority', autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await dossierTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'doss-buyer-001', handle: 'doss-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'doss-blogin-001', handle: 'doss-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'doss-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'doss-buyer-002', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await dossierTotal(), 0);
+  const emptyPurpose = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-emp-00001', opaque_reference: 'dos-ref-00000001', purpose_summary: ' ',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(emptyPurpose.response.status, 400);
+  assert.equal(await dossierTotal(), 0);
+  const created = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-art-http1', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'DRAFT');
+  assert.equal(created.payload.suitability_scored, false);
+  assert.equal(await dossierTotal(), 1);
+  const replay = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-art-http1', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Sandbox purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await dossierTotal(), 1);
+  const changedPurpose = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'doss-art-http1', opaque_reference: 'dos-ref-00000001', purpose_summary: 'Changed purpose',
+      process_type_label: 'Sandbox process', classification_label: 'Sandbox class',
+      competent_authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(changedPurpose.response.status, 409);
+  assert.equal(await dossierTotal(), 1);
+  const buyerRead = await call(env, '/api/app/appointment-dossiers/dossiers/recorded?request_id=doss-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/appointment-dossiers/dossiers/recorded?request_id=doss-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/appointment-dossiers/dossiers/recorded?request_id=doss-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/appointment-dossiers/dossiers/recorded?request_id=doss-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.suitability_scored, false);
+  assert.equal(read.payload.suitability_inferred, false);
+  assert.equal(read.payload.conclusion_exposed, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('dos-doss-'), false);
+  assert.equal(hidden.includes('dos-ref-'), false);
+  assert.equal(hidden.includes('Sandbox purpose'), false);
+  assert.equal(hidden.includes('Sandbox process'), false);
+  assert.equal(hidden.includes('Sandbox class'), false);
+  assert.equal(hidden.includes('Sandbox authority'), false);
+  const command = await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=doss-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  assert.equal(command.payload.suitability_scored, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM appt_dossier_commands WHERE request_id=? AND action='OPEN_DOSSIER'`
+  ).bind('doss-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.opaque_reference, 'dos-ref-00000001');
+  assert.equal(storedResult.purpose_summary, 'Sandbox purpose');
+  assert.equal(storedResult.process_type_label, 'Sandbox process');
+  assert.equal(storedResult.classification_label, 'Sandbox class');
+  assert.equal(storedResult.competent_authority_label, 'Sandbox authority');
+  assert.equal(storedResult.status, 'DRAFT');
+  assert.equal(storedResult.suitability_scored, false);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedDossier = await env.DB.prepare(
+    `SELECT status, suitability_scored FROM appt_dossiers WHERE id=?`
+  ).bind(created.payload.dossier_id).first();
+  assert.equal(storedDossier?.status, 'DRAFT');
+  assert.equal(storedDossier?.suitability_scored, 0);
+});
+
 test('recorded archive use check is read after the check POST', async () => {
   const {env} = await fixture();
   const checkTotal = async () => Number((await env.DB.prepare(

@@ -50,6 +50,14 @@
       </label>
       <button class="button" type="submit">Open dossier</button>
     </form>
+    <form id="appointment-dossier-recorded-read-form" class="panel">
+      <h2>Read a stored dossier</h2>
+      <p>Owner only. Reads the stored draft dossier. The reference, purpose, and labels stay hidden. No suitability score is recorded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored dossier</button>
+    </form>
     <form id="dossier-command-read-form" class="panel">
       <label>Dossier request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

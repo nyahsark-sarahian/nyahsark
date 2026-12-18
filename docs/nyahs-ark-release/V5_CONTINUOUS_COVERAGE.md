@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Appointment dossier read | Appointment dossier read | LOCAL_TESTED |
 | Archive use check read | Archive use check read | LOCAL_TESTED |
 | Archive license term read | Archive license term read | LOCAL_TESTED |
 | Archive license read | Archive license read | LOCAL_TESTED |

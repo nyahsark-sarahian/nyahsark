@@ -1966,6 +1966,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(rights), false);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/dossiers/);
+  assert.match(dossiers, /appointment-dossier-recorded-read-form/);
   assert.match(dossiers, /dossier-command-read-form/);
   assert.match(dossiers, /document-command-read-form/);
   assert.match(dossiers, /grant-command-read-form/);
@@ -8795,6 +8796,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?work_id=rgt-wrk-work-00000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/work?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works?foo=1', {method: 'POST'}), env)).status, 404);
+  const dossierRecord = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/dossiers/recorded?request_id=doss-art-http1'),
+    env
+  );
+  assert.equal(dossierRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/dossiers/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=doss-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers/recorded?request_id=doss-art-http1&foo=1'), env)).status, 404);
   const dossierCommand = await proxyPublicRequest(request('/api/app/appointment-dossiers/dossiers/command?request_id=http-dos-doss-000000001'), env);
   assert.equal(dossierCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/dossiers/command');

@@ -245,6 +245,33 @@ export async function ingestOffertoryProviderEvent(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOffertoryProviderEvents(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory transaction integrity is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,provider_event_id,parish_id,event_type,amount_cents,currency_code,provider_account_ref,occurred_at,status,live_applied
+     FROM offertory_provider_events
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      event_id: row.id,
+      provider_event_id: row.provider_event_id,
+      parish_id: row.parish_id,
+      event_type: row.event_type,
+      amount_cents: Number(row.amount_cents),
+      currency_code: row.currency_code,
+      provider_account_ref: row.provider_account_ref,
+      occurred_at: Number(row.occurred_at),
+      status: row.status,
+      live_applied: Number(row.live_applied) === 1
+    }))
+  };
+}
+
 export async function reconcileOffertorySettlement(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Offertory transaction integrity is temporarily unavailable');

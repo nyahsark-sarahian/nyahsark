@@ -84,6 +84,27 @@ document.getElementById('memorial-gift-open-read-form')?.addEventListener('submi
   }
 });
 
+document.getElementById('provider-event-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const eventForm = event.currentTarget;
+  const button = eventForm.querySelector('button[type="submit"]');
+  const eventStatus = document.getElementById('provider-event-open-status');
+  button.disabled = true;
+  try {
+    const selected = eventForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/provider-events/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (eventStatus) {
+      eventStatus.textContent = response.ok
+        ? 'Stored provider events listed. The parish and the amount stay hidden. Nothing was applied.'
+        : (payload?.error || 'Stored provider events could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('settlement-run-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const runForm = event.currentTarget;

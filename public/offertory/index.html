@@ -84,6 +84,22 @@
       <button class="button" type="submit">List memorial gifts</button>
       <p id="memorial-gift-open-status" role="status"></p>
     </form>
+    <form id="provider-event-open-read-form" class="panel">
+      <h2>List visible provider events</h2>
+      <p>Owner only. Lists local provider-event reviews. The parish, the provider reference, the event type, and the amount stay hidden. Nothing is applied. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="REJECTED_DUPLICATE">Duplicate</option>
+          <option value="REJECTED_CURRENCY">Currency</option>
+          <option value="REJECTED_ORDER">Order</option>
+          <option value="EXCEPTION">Exception</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List provider events</button>
+      <p id="provider-event-open-status" role="status"></p>
+    </form>
     <form id="settlement-run-open-read-form" class="panel">
       <h2>List visible settlement runs</h2>
       <p>Owner only. Lists local settlement comparisons. The parish, the provider reference, and the amounts stay hidden. Nothing is settled. Live email stays off. Payments stay off.</p>

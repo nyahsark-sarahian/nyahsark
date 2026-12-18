@@ -65,6 +65,7 @@ import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
 import {requestOffertoryDonationRefund} from '../src/offertory-transaction-integrity-service.js';
 import {reconcileOffertorySettlement} from '../src/offertory-transaction-integrity-service.js';
+import {ingestOffertoryProviderEvent} from '../src/offertory-transaction-integrity-service.js';
 import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
 import {createOffertoryRecurringPlan} from '../src/offertory-recurring-plan-service.js';
 import {createOffertoryPolicyRecord} from '../src/offertory-policy-oversight-service.js';
@@ -59012,4 +59013,87 @@ test('recorded settlement run is listed after the run', async () => {
   assert.equal((await call(env, '/api/app/offertory/settlement-runs/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/settlement-runs/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/settlement-runs/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded provider event is listed after the event', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'event-buyer', role: 'BUYER', prefix: 'pevt-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const eventTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_provider_events'
+  ).first())?.n || 0);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'pevt-par-http1',
+    publicSlug: 'recorded-provider',
+    displayName: 'Recorded provider parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, ownerActor);
+  assert.equal(await eventTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/provider-events/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/provider-events/open', {token: buyer.token})).response.status, 403);
+  const created = await ingestOffertoryProviderEvent(env.DB, {
+    requestId: 'pevt-open-http1',
+    parishId: parish.parish_id,
+    eventType: 'FAILED',
+    providerEventId: 'prov-event-http1',
+    providerAccountRef: 'local-bench',
+    amountCents: 1,
+    occurredAt: 1734480000
+  }, ownerActor);
+  assert.equal(created.status, 'ACCEPTED');
+  assert.equal(created.live_applied, false);
+  assert.equal(created.event_type, 'FAILED');
+  assert.equal(await eventTotal(), 1);
+  const open = await call(env, '/api/app/offertory/provider-events/open?status=ACCEPTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACCEPTED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.event_id), false);
+  assert.equal(hidden.includes('offprov-'), false);
+  assert.equal(hidden.includes('prov-event-http1'), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('local-bench'), false);
+  assert.equal(hidden.includes('FAILED'), false);
+  assert.equal(hidden.includes('USD'), false);
+  assert.equal(hidden.includes('1734480000'), false);
+  assert.equal(hidden.includes('recorded-provider'), false);
+  assert.equal(hidden.includes('Recorded provider parish'), false);
+  const stored = await env.DB.prepare(
+    'SELECT status, event_type, live_applied, amount_cents, provider_account_ref, occurred_at FROM offertory_provider_events WHERE id=?'
+  ).bind(created.event_id).first();
+  assert.equal(stored.status, 'ACCEPTED');
+  assert.equal(stored.event_type, 'FAILED');
+  assert.equal(Number(stored.live_applied), 0);
+  assert.equal(Number(stored.amount_cents), 1);
+  assert.equal(stored.provider_account_ref, 'local-bench');
+  assert.equal(Number(stored.occurred_at), 1734480000);
+  const exception = await call(env, '/api/app/offertory/provider-events/open?status=EXCEPTION', {token: ownerToken});
+  assert.equal(exception.response.status, 200);
+  assert.equal(exception.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/provider-events/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/provider-events/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/provider-events/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/provider-events/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

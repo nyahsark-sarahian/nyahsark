@@ -3312,6 +3312,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.content_hash && selectedPastoral?.content_hash && selectedPastoral.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (created.content_hash != null && selectedPastoral?.content_hash != null && selectedPastoral.content_hash !== created.content_hash) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         if (created.content_version != null && selectedPastoral?.content_version != null && Number(selectedPastoral.content_version) !== Number(created.content_version)) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }

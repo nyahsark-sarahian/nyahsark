@@ -188,7 +188,13 @@ function rejectInviteIdentity(row, groupId, inviteId) {
   if (row?.invite_id && row.invite_id !== inviteId) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (row?.invite_id != null && row.invite_id !== inviteId) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   if (row?.group_id && row.group_id !== groupId) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.group_id != null && row.group_id !== groupId) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
   const items = Array.isArray(row?.items) ? row.items : [];

@@ -13769,6 +13769,101 @@ test('Rosary clergy offers keeps the overlay when the closed flags are false', a
   assert.match(done.status, /Clergy offers stay on the website Worker/i);
 });
 
+function contractorCustomizationRow(overrides = {}, omit = []) {
+  const row = {
+    customization_id: 'customization-aaaaaaaa',
+    customization_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function contractorCustomizationPayload(overrides = {}, omit = [], item = contractorCustomizationRow()) {
+  const row = {
+    items: item ? [item] : [],
+    customization_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function contractorCustomizationCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectContractorCustomizations() { return payload; }
+    }
+  });
+  return shell.openContractorCustomizations();
+}
+
+const contractorCustomizationFlags = [
+  ['customization_published', 'customization'],
+  ['kyc_executed', 'kyc'],
+  ['live_payment_executed', 'payment'],
+  ['native_apps_listed', 'apps'],
+  ['hebrew_goods_invented', 'goods'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of contractorCustomizationFlags) {
+  test(`Rosary contractor customizations refuses an empty ${label} flag`, async () => {
+    const done = await contractorCustomizationCase(contractorCustomizationPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor customizations/i);
+  });
+  test(`Rosary contractor customizations keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await contractorCustomizationCase(contractorCustomizationPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor customizations stay on the website Worker/i);
+  });
+  test(`Rosary contractor customizations refuses an empty ${label} flag on a customization row`, async () => {
+    const done = await contractorCustomizationCase(contractorCustomizationPayload({}, [], contractorCustomizationRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor customizations/i);
+  });
+  test(`Rosary contractor customizations keeps the overlay when a customization row ${label} flag is omitted`, async () => {
+    const done = await contractorCustomizationCase(contractorCustomizationPayload({}, [], contractorCustomizationRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor customizations stay on the website Worker/i);
+  });
+}
+
+test('Rosary contractor customizations keeps the overlay when the closed flags are false', async () => {
+  const done = await contractorCustomizationCase(contractorCustomizationPayload({
+    customization_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  }, [], contractorCustomizationRow({
+    customization_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Contractor customizations stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

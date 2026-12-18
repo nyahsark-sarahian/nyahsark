@@ -93,6 +93,26 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('review-decision-open-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const reviewForm = event.currentTarget;
+    const button = reviewForm.querySelector('button[type="submit"]');
+    const reviewStatus = document.getElementById('review-decision-open-status');
+    button.disabled = true;
+    try {
+      const selected = reviewForm.elements.status.value;
+      const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+      const {response, payload} = await authorizedJson(`/api/app/catalog/review-decisions/open${query}`);
+      if (!requireSession(response, payload)) return;
+      if (reviewStatus) {
+        reviewStatus.textContent = response.ok
+          ? 'Stored review decisions listed. The note stays hidden.'
+          : (payload?.error || 'Stored review decisions could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.getElementById('compliance-assessment-open-read-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const assessmentForm = event.currentTarget;

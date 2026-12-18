@@ -592,6 +592,29 @@ export async function saveHumanReview(database, input, actor) {
   return getAssessment(database, assessment.revision_id, assessment.policy_version);
 }
 
+export async function listReviewDecisions(database, actor) {
+  const subject = typeof actor === 'string' ? actor : actor?.subject;
+  const owner = typeof actor === 'string' ? actor : actor?.ownerSubject;
+  if (!database?.prepare) throw new HttpError(503, 'Listing compliance is temporarily unavailable');
+  if (!subject || subject !== owner) throw new HttpError(403, 'Owner authorization required');
+  const rows = await database.prepare(
+    `SELECT id,assessment_id,decision,note,actor
+     FROM catalog_review_decisions
+     WHERE actor=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      review_id: row.id,
+      assessment_id: row.assessment_id,
+      note: row.note,
+      actor: row.actor,
+      status: row.decision
+    }))
+  };
+}
+
 export async function runDeterministicAssessment(database, input, actor) {
   const disclosures = validateDisclosures(input?.disclosures);
   const revision = await database.prepare(`SELECT title,description,category,offered_for_sale

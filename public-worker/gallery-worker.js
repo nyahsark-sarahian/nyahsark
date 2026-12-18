@@ -567,6 +567,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/search-scope': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
+      '/api/app/catalog/review-decisions/open': ['GET'],
       '/api/app/catalog/compliance-assessments/open': ['GET'],
       '/api/app/catalog/suggestions/open': ['GET'],
       '/api/app/catalog/observations/open': ['GET'],
@@ -8802,6 +8803,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?interest_id=${encodeURIComponent(interestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?interest_id=${encodeURIComponent(interestId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/review-decisions/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['approve', 'block', 'request_information'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/catalog/compliance-assessments/open') {
     if (method !== 'GET') return null;

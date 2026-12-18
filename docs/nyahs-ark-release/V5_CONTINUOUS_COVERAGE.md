@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Review decision open list | Review decision open list | LOCAL_TESTED |
 | Compliance assessment open list | Compliance assessment open list | LOCAL_TESTED |
 | Parish post open list | Parish post open list | LOCAL_TESTED |
 | Suggestion open list | Suggestion open list | LOCAL_TESTED |

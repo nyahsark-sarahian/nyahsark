@@ -65,6 +65,7 @@ import {createParishPost} from '../src/offertory-parish-content-service.js';
 import {saveAssetObservation} from '../src/compliance.js';
 import {saveAiSuggestion} from '../src/compliance.js';
 import {saveAssessment} from '../src/compliance.js';
+import {saveHumanReview} from '../src/compliance.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -59615,4 +59616,87 @@ test('recorded compliance assessment is listed after the assessment', async () =
   assert.equal((await call(env, '/api/app/catalog/compliance-assessments/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/catalog/compliance-assessments/open?status=allow&status=block', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/catalog/compliance-assessments/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded review decision is listed after the review', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'rev-buyer', role: 'BUYER', prefix: 'rev-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM catalog_review_decisions'
+  ).first())?.n || 0);
+  await env.DB.prepare(
+    `INSERT INTO catalog_artworks(id, stable_id) VALUES('bench-art-rev1', 'bench-art-rev-stable')`
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO catalog_artwork_revisions(id, artwork_id, revision_number, source, snapshot_json, content_hash, actor)
+     VALUES('bench-rev-rev1', 'bench-art-rev1', 1, 'admin', '{}', 'abc123def4567890', 'seed-actor')`
+  ).run();
+  const assessment = await saveAssessment(env.DB, {
+    id: 'assess-rev-owner1',
+    artwork_id: 'bench-art-rev1',
+    revision_id: 'bench-rev-rev1',
+    decision: 'allow',
+    source: 'deterministic',
+    reason_codes: ['seller_disclosures_clear'],
+    messages: ['Allowed on the local bench.'],
+    citations: []
+  }, ownerSubject);
+  assert.equal(assessment.decision, 'allow');
+  assert.equal(await reviewTotal(), 0);
+  const empty = await call(env, '/api/app/catalog/review-decisions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/catalog/review-decisions/open', {token: buyer.token})).response.status, 403);
+  await saveHumanReview(env.DB, {
+    id: 'review-open-owner1',
+    assessment_id: 'assess-rev-owner1',
+    decision: 'request_information',
+    note: 'Local bench review note'
+  }, ownerSubject);
+  await saveHumanReview(env.DB, {
+    id: 'review-open-buyer1',
+    assessment_id: 'assess-rev-owner1',
+    decision: 'request_information',
+    note: 'Buyer bench review note'
+  }, buyerSubject);
+  assert.equal(await reviewTotal(), 2);
+  const open = await call(env, '/api/app/catalog/review-decisions/open?status=request_information', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'request_information');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('review-open-owner1'), false);
+  assert.equal(hidden.includes('review-open-buyer1'), false);
+  assert.equal(hidden.includes('assess-rev-owner1'), false);
+  assert.equal(hidden.includes('bench-art-rev'), false);
+  assert.equal(hidden.includes('bench-rev-rev1'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Local bench review note'), false);
+  assert.equal(hidden.includes('Buyer bench review note'), false);
+  const stored = await env.DB.prepare(
+    'SELECT assessment_id, decision, note, actor FROM catalog_review_decisions WHERE id=?'
+  ).bind('review-open-owner1').first();
+  assert.equal(stored.assessment_id, 'assess-rev-owner1');
+  assert.equal(stored.decision, 'request_information');
+  assert.equal(stored.note, 'Local bench review note');
+  assert.equal(stored.actor, ownerSubject);
+  const blocked = await call(env, '/api/app/catalog/review-decisions/open?status=block', {token: ownerToken});
+  assert.equal(blocked.response.status, 200);
+  assert.equal(blocked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/catalog/review-decisions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/review-decisions/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/review-decisions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/review-decisions/open?status=request_information&status=block', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/review-decisions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

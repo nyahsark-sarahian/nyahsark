@@ -1770,6 +1770,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (posted.donor_subject && budget?.donor_subject && budget.donor_subject !== posted.donor_subject) {
           throw new Error('Offertory app refused a charged budget.');
         }
+        if (posted.donor_subject != null && budget?.donor_subject != null && budget.donor_subject !== posted.donor_subject) {
+          throw new Error('Offertory app refused a charged budget.');
+        }
         if (posted.version != null && budget?.version != null && Number(budget.version) !== Number(posted.version)) {
           throw new Error('Offertory app refused a charged budget.');
         }

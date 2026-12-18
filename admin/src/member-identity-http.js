@@ -2130,6 +2130,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacred-music/ensemble',
   '/api/app/sacred-music/rehearsals',
   '/api/app/sacred-music/rehearsals/command',
+  '/api/app/sacred-music/rehearsals/recorded',
   '/api/app/sacred-music/rehearsal',
   '/api/app/formation-journal/entries',
   '/api/app/formation-journal/entries/command',
@@ -2986,6 +2987,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/sacred-music/ensembles/command',
   '/api/app/sacred-music/ensembles/recorded',
   '/api/app/sacred-music/rehearsals/command',
+  '/api/app/sacred-music/rehearsals/recorded',
   '/api/app/formation-journal/entries/command',
   '/api/app/formation-journal/seal/command',
   '/api/app/formation-journal/reading/command',
@@ -48415,6 +48417,74 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('rehearsal_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/rehearsals/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT h.status, h.faith_scope, h.readiness_status
+       FROM sacred_music_rehearsals h
+       JOIN sacred_music_ensembles e
+         ON e.id=h.ensemble_id
+        AND e.status='ACTIVE'
+        AND e.public_roster=0
+       JOIN sacred_music_plans p
+         ON p.id=h.plan_id
+        AND p.status='APPROVED'
+       JOIN sacred_music_commands k
+         ON k.action='SCHEDULE_REHEARSAL'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.rehearsal_id')=h.id
+        AND json_extract(k.result_json, '$.ensemble_id')=e.id
+        AND json_extract(k.result_json, '$.plan_id')=p.id
+        AND json_extract(k.result_json, '$.schedule_label')=h.schedule_label
+        AND json_extract(k.result_json, '$.assigned_part_label')=h.assigned_part_label
+        AND json_extract(k.result_json, '$.readiness_status')='SCHEDULED'
+        AND json_extract(k.result_json, '$.performance_scored')=0
+        AND json_extract(k.result_json, '$.public_roster')=0
+        AND IFNULL(json_extract(k.result_json, '$.voice_biometrics'), 0)=0
+       WHERE h.status='OPEN'
+         AND h.readiness_status='SCHEDULED'
+         AND h.performance_scored=0
+         AND h.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'OPEN' || rows[0].readiness_status !== 'SCHEDULED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Sacred music rehearsal not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'OPEN',
+      readiness_status: 'SCHEDULED',
+      performance_scored: false,
+      public_roster: false,
+      voice_biometrics: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/sacred-music/rehearsals/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -8073,6 +8073,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.question_sent || payload.live_email) {
       throw new Error('Native app refused website evangelization questions.');
     }
+    if (payload.question_sent === '') {
+      throw new Error('Native app refused website evangelization questions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website evangelization questions.');
+    }
+    const evangelizationQuestionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (evangelizationQuestionItems.some((item) => item?.question_sent || item?.live_email)) {
+      throw new Error('Native app refused website evangelization questions.');
+    }
+    if (evangelizationQuestionItems.some((item) => item?.question_sent === '')) {
+      throw new Error('Native app refused website evangelization questions.');
+    }
+    if (evangelizationQuestionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website evangelization questions.');
+    }
     return {route: 'website-evangelization-questions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-facilities-transitions') {

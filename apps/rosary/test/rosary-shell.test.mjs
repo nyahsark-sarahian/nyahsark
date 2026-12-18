@@ -15045,6 +15045,81 @@ test('Rosary curial revisions keeps the overlay when the closed flags are false'
   assert.match(done.status, /Curial revisions stay on the website Worker/i);
 });
 
+function evangelizationQuestionRow(overrides = {}, omit = []) {
+  const row = {
+    question_id: 'question-aaaaaaaa',
+    question_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function evangelizationQuestionPayload(overrides = {}, omit = [], item = evangelizationQuestionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    question_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function evangelizationQuestionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEvangelizationQuestions() { return payload; }
+    }
+  });
+  return shell.openEvangelizationQuestions();
+}
+
+const evangelizationQuestionFlags = [
+  ['question_sent', 'question'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of evangelizationQuestionFlags) {
+  test(`Rosary evangelization questions refuses an empty ${label} flag`, async () => {
+    const done = await evangelizationQuestionCase(evangelizationQuestionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website evangelization questions/i);
+  });
+  test(`Rosary evangelization questions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await evangelizationQuestionCase(evangelizationQuestionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Evangelization questions stay on the website Worker/i);
+  });
+  test(`Rosary evangelization questions refuses an empty ${label} flag on a question row`, async () => {
+    const done = await evangelizationQuestionCase(evangelizationQuestionPayload({}, [], evangelizationQuestionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website evangelization questions/i);
+  });
+  test(`Rosary evangelization questions keeps the overlay when a question row ${label} flag is omitted`, async () => {
+    const done = await evangelizationQuestionCase(evangelizationQuestionPayload({}, [], evangelizationQuestionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Evangelization questions stay on the website Worker/i);
+  });
+}
+
+test('Rosary evangelization questions keeps the overlay when the closed flags are false', async () => {
+  const done = await evangelizationQuestionCase(evangelizationQuestionPayload({
+    question_sent: false,
+    live_email: false
+  }, [], evangelizationQuestionRow({
+    question_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Evangelization questions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -60,6 +60,9 @@ function rejectCharityHandoff(row) {
   if (row?.charity_handoff === false) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.charity_handoff === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   return row;
 }
 
@@ -68,6 +71,9 @@ function rejectCancelledSignup(row) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.human_confirmed === true) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.human_confirmed === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
@@ -81,6 +87,9 @@ function rejectConfirmedSignup(row) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.human_confirmed === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.human_confirmed === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
@@ -102,6 +111,15 @@ function rejectLaySettings(row) {
   if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.large_text === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.high_contrast === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.reduce_motion === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   return row;
 }
 
@@ -110,6 +128,12 @@ function rejectQuestionShape(row, expected = {}) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.theological_question === false || row?.safety_review === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.theological_question === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.safety_review === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.privacy_scope && row.privacy_scope !== 'PARISH_MODERATED') {
@@ -124,10 +148,16 @@ function rejectQuestionShape(row, expected = {}) {
   if (row?.consent_recorded === false) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.consent_recorded === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (expected.delivered === false && row?.delivered === true) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (expected.delivered === true && row?.delivered === false) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.delivered === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   return row;
@@ -145,6 +175,9 @@ function rejectIntentionClosed(row) {
     throw new Error('MyWorks app refused a public prayer intention.');
   }
   if (row?.consent_recorded === false) {
+    throw new Error('MyWorks app refused a public prayer intention.');
+  }
+  if (row?.consent_recorded === '') {
     throw new Error('MyWorks app refused a public prayer intention.');
   }
   return row;

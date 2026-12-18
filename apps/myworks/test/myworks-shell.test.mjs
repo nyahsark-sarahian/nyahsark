@@ -20311,3 +20311,350 @@ test('MyWorks signup reload keeps the signup when the storefront inferred flag i
   assert.match(done.status, /Volunteer signup requested/i);
   assert.equal(reads, 1);
 });
+
+
+function myworksCharityRow(handoff) {
+  const row = {
+    charity_id: 'charity-aaaaaaaa',
+    status: 'INTENT_RECORDED',
+    visibility: 'NAMED',
+    faith_scope: 'CATHOLIC',
+    cadence: 'ONE_TIME',
+    currency_code: 'USD',
+    charity_handoff: true,
+    charged: false,
+    payment_attempted: false,
+    commerce_checkout: false,
+    live_email: false,
+    dispatch: false
+  };
+  if (handoff === undefined) delete row.charity_handoff;
+  else row.charity_handoff = handoff;
+  return row;
+}
+
+async function myworksCharityCase(handoff) {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createCharityIntent() { return myworksCharityRow(handoff); },
+      async listCharityIntents() {
+        return {items: [], charity_handoff: true, charged: false, live_email: false, dispatch: false};
+      },
+      async getCharityIntent() { return myworksCharityRow(true); }
+    }
+  });
+  return shell.submitCharityIntent();
+}
+
+function myworksSignupRow(status, confirmed) {
+  const row = {
+    signup_id: 'signup-aaaaaaaa',
+    dispatch: false,
+    live_email: false,
+    served: false,
+    status,
+    faith_scope: 'CATHOLIC'
+  };
+  if (confirmed !== undefined) row.human_confirmed = confirmed;
+  return row;
+}
+
+async function myworksCancelCase(confirmed) {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async cancelSignup() { return myworksSignupRow('CANCELLED', confirmed); },
+      async getSignup() { return myworksSignupRow('CANCELLED', false); }
+    }
+  });
+  return shell.cancelSignup('signup-aaaaaaaa');
+}
+
+async function myworksConfirmCase(confirmed) {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async confirmSignup() { return myworksSignupRow('CONFIRMED', confirmed); },
+      async getSignup() { return myworksSignupRow('CONFIRMED', true); }
+    }
+  });
+  return shell.confirmSignup('signup-aaaaaaaa');
+}
+
+function myworksSettingsRow(blankKey, blankValue) {
+  const row = {
+    profile_id: 'profile-aaaaaaaa',
+    preferred_language: 'en',
+    faith_scope: 'CATHOLIC',
+    status: 'ACTIVE',
+    privacy_level: 'PRIVATE',
+    large_text: true,
+    high_contrast: true,
+    reduce_motion: true,
+    live_email: false,
+    dispatch: false,
+    hebrew_yiddish_approved: false,
+    pwa_installed: false,
+    clergy_profile_inferred: false,
+    shopping_grant: false
+  };
+  if (blankKey && blankValue === undefined) delete row[blankKey];
+  else if (blankKey) row[blankKey] = blankValue;
+  return row;
+}
+
+async function myworksSettingsCase(blankKey, blankValue) {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async saveSettings() { return myworksSettingsRow(blankKey, blankValue); },
+      async getSettings() { return myworksSettingsRow(); }
+    }
+  });
+  return shell.saveSettings();
+}
+
+function myworksQuestionRow(blankKey, blankValue) {
+  const row = {
+    question_id: 'question-aaaaaaaa',
+    autonomous_answer: false,
+    dispatch: false,
+    live_email: false,
+    human_review: true,
+    faith_scope: 'CATHOLIC',
+    theological_question: true,
+    safety_review: true,
+    privacy_scope: 'PARISH_MODERATED',
+    moderation_state: 'PENDING_REVIEW',
+    review_state: 'SUBMITTED',
+    delivered: false,
+    consent_recorded: true
+  };
+  if (blankKey && blankValue === undefined) delete row[blankKey];
+  else if (blankKey) row[blankKey] = blankValue;
+  return row;
+}
+
+async function myworksQuestionCase(blankKey, blankValue) {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createQuestion() { return myworksQuestionRow(blankKey, blankValue); },
+      async listQuestions() {
+        return {autonomous_answer: false, dispatch: false, live_email: false, human_review: true, items: []};
+      },
+      async getQuestion() { return myworksQuestionRow(); }
+    }
+  });
+  shell.setQuestionText('A parish question.');
+  return shell.submitQuestion();
+}
+
+function myworksIntentionRow(consent) {
+  const row = {
+    intention_id: 'intention-aaaaaaaa',
+    intention_text: 'For the parish.',
+    privacy_scope: 'PRIVATE',
+    faith_scope: 'CATHOLIC',
+    moderation_state: 'PRIVATE_ONLY',
+    dispatch: false,
+    live_email: false,
+    consent_recorded: true
+  };
+  if (consent === undefined) delete row.consent_recorded;
+  else row.consent_recorded = consent;
+  return row;
+}
+
+async function myworksIntentionCase(consent) {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  const shell = createMyWorksShell({
+    session,
+    client: {
+      async createIntention() { return myworksIntentionRow(consent); },
+      async listIntentions() { return {items: [], dispatch: false, live_email: false}; },
+      async getIntention() { return myworksIntentionRow(true); }
+    }
+  });
+  shell.setIntentionText('For the parish.');
+  return shell.submitIntention();
+}
+
+test('MyWorks charity save refuses an empty handoff flag', async () => {
+  const done = await myworksCharityCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'donation');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks charity save keeps an uncharged handoff when the flag is omitted', async () => {
+  const done = await myworksCharityCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No payment instrument is stored/i);
+});
+
+test('MyWorks charity save keeps an uncharged handoff when the flag stays true', async () => {
+  const done = await myworksCharityCase(true);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No payment instrument is stored/i);
+});
+
+test('MyWorks signup cancel refuses an empty confirmation flag', async () => {
+  const done = await myworksCancelCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks signup cancel keeps the signup cancelled when confirmation is omitted', async () => {
+  const done = await myworksCancelCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /cancelled/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks signup cancel keeps the signup cancelled when confirmation stays false', async () => {
+  const done = await myworksCancelCase(false);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /cancelled/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks signup confirm refuses an empty confirmation flag', async () => {
+  const done = await myworksConfirmCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks signup confirm keeps the human confirmation when the flag is omitted', async () => {
+  const done = await myworksConfirmCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not served\. Not dispatched/i);
+});
+
+test('MyWorks signup confirm keeps the human confirmation when the flag stays true', async () => {
+  const done = await myworksConfirmCase(true);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /confirmed by a human/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks settings save refuses an empty large text flag', async () => {
+  const done = await myworksSettingsCase('large_text', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks settings save keeps delivery off when large text is omitted', async () => {
+  const done = await myworksSettingsCase('large_text', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks settings save refuses an empty high contrast flag', async () => {
+  const done = await myworksSettingsCase('high_contrast', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks settings save keeps delivery off when high contrast is omitted', async () => {
+  const done = await myworksSettingsCase('high_contrast', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks settings save refuses an empty reduce motion flag', async () => {
+  const done = await myworksSettingsCase('reduce_motion', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks settings save keeps delivery off when reduce motion is omitted', async () => {
+  const done = await myworksSettingsCase('reduce_motion', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks settings save keeps delivery off when the display flags stay on', async () => {
+  const done = await myworksSettingsCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks question save refuses an empty theological flag', async () => {
+  const done = await myworksQuestionCase('theological_question', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question save keeps human review when the theological flag is omitted', async () => {
+  const done = await myworksQuestionCase('theological_question', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No autonomous answer/i);
+});
+
+test('MyWorks question save refuses an empty safety review flag', async () => {
+  const done = await myworksQuestionCase('safety_review', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question save keeps human review when the safety flag is omitted', async () => {
+  const done = await myworksQuestionCase('safety_review', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No autonomous answer/i);
+});
+
+test('MyWorks question save refuses an empty consent flag', async () => {
+  const done = await myworksQuestionCase('consent_recorded', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question save keeps human review when consent is omitted', async () => {
+  const done = await myworksQuestionCase('consent_recorded', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No autonomous answer/i);
+});
+
+test('MyWorks question save refuses an empty delivered flag', async () => {
+  const done = await myworksQuestionCase('delivered', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question save keeps the question undelivered when the flag stays false', async () => {
+  const done = await myworksQuestionCase('delivered', false);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /queued for human review/i);
+  assert.match(done.status, /No autonomous answer/i);
+});
+
+test('MyWorks intention save refuses an empty consent flag', async () => {
+  const done = await myworksIntentionCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public prayer intention/i);
+});
+
+test('MyWorks intention save keeps the intention private when consent is omitted', async () => {
+  const done = await myworksIntentionCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks intention save keeps the intention private when consent stays true', async () => {
+  const done = await myworksIntentionCase(true);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});

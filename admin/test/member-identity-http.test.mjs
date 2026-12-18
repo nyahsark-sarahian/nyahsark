@@ -7553,6 +7553,16 @@ test('recorded formation check-in is read after the check-in POST', async () => 
   });
   assert.equal(buyerPost.response.status, 404);
   assert.equal(await checkinTotal(), 0);
+  const checkinEmpty = await call(env, '/api/app/formation-journal/checkins/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(checkinEmpty.response.status, 200);
+  assert.deepEqual(checkinEmpty.payload.items, []);
+  assert.equal(checkinEmpty.payload.identity_verification.enabled, false);
+  const checkinBad = await call(env, '/api/app/formation-journal/checkins/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(checkinBad.response.status, 400);
+  const checkinPhoto = await call(env, '/api/app/formation-journal/checkins/open?photo=1', {token: login.payload.token});
+  assert.equal(checkinPhoto.response.status, 400);
+  const checkinStorefront = await call(env, '/api/app/formation-journal/checkins/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(checkinStorefront.response.status, 404);
   const created = await call(env, '/api/app/formation-journal/checkins', {
     method: 'POST',
     token: login.payload.token,
@@ -7636,6 +7646,37 @@ test('recorded formation check-in is read after the check-in POST', async () => 
   ).bind(created.payload.checkin_id).first();
   assert.equal(storedCheckin?.status, 'RECORDED');
   assert.equal(storedCheckin?.checkin_summary, 'Sandbox check-in');
+  const checkinBuyer = await call(env, '/api/app/formation-journal/checkins/open?status=RECORDED', {token: buyerLogin.payload.token});
+  assert.equal(checkinBuyer.response.status, 403);
+  const checkinOpen = await call(env, '/api/app/formation-journal/checkins/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(checkinOpen.response.status, 200);
+  assert.equal(checkinOpen.payload.items.length, 1);
+  assert.equal(checkinOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(checkinOpen.payload.items[0].self, true);
+  assert.equal(checkinOpen.payload.items[0].plaintext_retained, false);
+  assert.equal(checkinOpen.payload.items[0].server_can_read_plaintext, false);
+  assert.equal(checkinOpen.payload.items[0].public_metadata_leaked, false);
+  assert.equal(checkinOpen.payload.items[0].punitive_streak, false);
+  assert.equal(checkinOpen.payload.items[0].spiritual_state_inferred, false);
+  assert.equal(checkinOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(checkinOpen.payload.items[0].live_email, false);
+  assert.equal(checkinOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(checkinOpen.payload.items[0].live_payment, false);
+  assert.equal(checkinOpen.payload.identity_verification.enabled, false);
+  assert.equal(checkinOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(checkinOpen.payload.payment_executed, false);
+  assert.equal(checkinOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const checkinText = JSON.stringify(checkinOpen.payload);
+  assert.equal(checkinText.includes('Sandbox check-in'), false);
+  assert.equal(checkinText.includes('Sandbox goal'), false);
+  assert.equal(checkinText.includes('Sandbox summary'), false);
+  assert.equal(checkinText.includes('frm-chk-'), false);
+  assert.equal(checkinText.includes('frm-gol-'), false);
+  assert.equal(checkinText.includes('legal advice'), false);
+  const checkinsStill = await call(env, '/api/app/formation-journal/checkins', {token: login.payload.token});
+  assert.equal(checkinsStill.response.status, 200);
+  assert.equal(JSON.stringify(checkinsStill.payload).includes('frm-chk-'), true);
+  assert.equal(JSON.stringify(checkinsStill.payload).includes('Sandbox check-in'), false);
 });
 
 test('recorded liturgy item is read after the item POST', async () => {

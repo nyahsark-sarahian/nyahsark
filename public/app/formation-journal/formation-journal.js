@@ -385,6 +385,27 @@ document.getElementById('goal-form')?.addEventListener('submit', async (event) =
   }, 'goal-result', 'Creating goal…', 'The goal could not be created.', showGoal, 'goal_id');
 });
 
+document.getElementById('formation-checkin-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('formation-checkin-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/formation-journal/checkins/open?status=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECORDED' && item?.self === true && item?.spiritual_state_inferred === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible goal check-ins keep the summary hidden.'
+        : (payload?.error || 'Visible goal check-ins could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('formation-checkin-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

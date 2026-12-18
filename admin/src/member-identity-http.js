@@ -2302,6 +2302,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/formation-journal/checkins',
   '/api/app/formation-journal/checkins/command',
   '/api/app/formation-journal/checkins/recorded',
+  '/api/app/formation-journal/checkins/open',
   '/api/app/formation-journal/checkin',
   '/api/app/formation-journal/status',
   '/api/app/formation-journal/status/command',
@@ -3302,6 +3303,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/formation-journal/goals/recorded',
   '/api/app/formation-journal/checkins/command',
   '/api/app/formation-journal/checkins/recorded',
+  '/api/app/formation-journal/checkins/open',
   '/api/app/formation-journal/status/command',
   '/api/app/evangelization/resources/command',
   '/api/app/evangelization/resources/recorded',
@@ -56466,6 +56468,50 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('checkin_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/checkins/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const statuses = new Set(['RECORDED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !statuses.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberJournalCheckins(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        self: true,
+        plaintext_retained: false,
+        server_can_read_plaintext: false,
+        public_metadata_leaked: false,
+        punitive_streak: false,
+        spiritual_state_inferred: false,
+        emergency_dispatch: false,
+        live_email: false,
+        autonomous_theology: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/checkins/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

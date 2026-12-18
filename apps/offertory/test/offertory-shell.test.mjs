@@ -96765,6 +96765,55 @@ test('Offertory refund reload allows an omitted parish', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory refund reload refuses an empty fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'REFUNDED',
+          failed: false,
+          refunded: true,
+          pending: false,
+          fund_id: 'fund-aaaaaaaa',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'REFUNDED',
+          failed: false,
+          refunded: true,
+          pending: false,
+          fund_id: '',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const labeled = shell.markHistoryRefunded('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await labeled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory refund reload refuses a different fund', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

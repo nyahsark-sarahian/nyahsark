@@ -266,6 +266,9 @@ function rejectMemorialClosed(row) {
   if (row?.visibility && row.visibility !== 'NAMED') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }
+  if (row?.visibility != null && row.visibility !== 'NAMED') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
   return row;
 }
 

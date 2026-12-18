@@ -87,6 +87,14 @@
       </label>
       <button class="button" type="submit">Add provision</button>
     </form>
+    <form id="canon-provision-recorded-read-form" class="panel">
+      <h2>Read a stored provision</h2>
+      <p>Owner only. Reads the stored active provision. The citation, topic, and snippet stay hidden. The source stays verified. This is not a finding and is not legal advice.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored provision</button>
+    </form>
     <form id="provision-command-read-form" class="panel">
       <label>Provision request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

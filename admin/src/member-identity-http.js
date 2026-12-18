@@ -2088,6 +2088,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/canon-law/source',
   '/api/app/canon-law/provisions',
   '/api/app/canon-law/provisions/command',
+  '/api/app/canon-law/provisions/recorded',
   '/api/app/canon-law/provision',
   '/api/app/canon-law/search',
   '/api/app/canon-law/search/command',
@@ -3032,6 +3033,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/canon-law/sources/command',
   '/api/app/canon-law/sources/recorded',
   '/api/app/canon-law/provisions/command',
+  '/api/app/canon-law/provisions/recorded',
   '/api/app/canon-law/search/command',
   '/api/app/canon-law/jurisprudence/command',
   '/api/app/canon-law/matters/command',
@@ -47112,6 +47114,66 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('provision_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/provisions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.status, p.faith_scope
+       FROM canon_provisions p
+       JOIN canon_law_commands k
+         ON k.action='ADD_PROVISION'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.provision_id')=p.id
+        AND json_extract(k.result_json, '$.source_id')=p.source_id
+        AND json_extract(k.result_json, '$.citation_label')=p.citation_label
+        AND json_extract(k.result_json, '$.topic_label')=p.topic_label
+        AND json_extract(k.result_json, '$.snippet_summary')=p.snippet_summary
+        AND json_extract(k.result_json, '$.content_hash')=p.content_hash
+        AND IFNULL(json_extract(k.result_json, '$.is_finding'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.legal_advice'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.outcome_predicted'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.faith_inferred'), 0)=0
+       WHERE p.status='ACTIVE'
+         AND p.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Canon provision not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      is_finding: false,
+      legal_advice: false,
+      outcome_predicted: false,
+      faith_inferred: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/canon-law/provisions/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

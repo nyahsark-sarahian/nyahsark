@@ -191,6 +191,27 @@ document.getElementById('source-form')?.addEventListener('submit', async (event)
   }, 'source-result', 'Publishing source…', 'The source could not be published.', showSource, 'source_id');
 });
 
+document.getElementById('canon-provision-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/provisions/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('source-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored provision read. The citation, topic, and snippet stay hidden. The source stays verified.'
+        : (payload?.error || 'The stored provision could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('provision-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

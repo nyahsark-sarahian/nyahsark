@@ -2976,6 +2976,27 @@ export function createRosaryShell({session, client} = {}) {
         if (payload.hardware || payload.lighting || payload.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (payload.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (capabilities.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (capabilities.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (capabilities.some((item) => item?.lighting === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (capabilities.some((item) => item?.illuminated === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         phase = capabilities.length ? 'success' : 'empty';
         status = capabilities.length
           ? 'Supported hardware matrix. Lighting stays unavailable.'

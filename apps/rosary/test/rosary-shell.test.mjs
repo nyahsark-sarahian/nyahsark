@@ -1477,6 +1477,114 @@ test('Rosary capabilities screen shows loading then success', async () => {
   assert.match(done.emptyLabel, /lighting-off capability/i);
 });
 
+function capabilityItem(overrides = {}, omit = []) {
+  const row = {
+    capability_id: 'ros-cap-aaaaaaaa',
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function capabilityEnvelope(overrides = {}, omit = [], item = capabilityItem()) {
+  const row = {
+    items: item ? [item] : [],
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function capabilitiesCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listCapabilities() { return payload; }
+    }
+  });
+  return shell.openCapabilities();
+}
+
+test('Rosary capabilities list refuses an empty hardware flag', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capabilities list keeps the matrix when the hardware flag is omitted', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary capabilities list refuses an empty lighting flag', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({lighting: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capabilities list keeps the matrix when the lighting flag is omitted', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, ['lighting']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary capabilities list refuses an empty illumination flag', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capabilities list keeps the matrix when the illumination flag is omitted', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, ['illuminated']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary capabilities list refuses an empty hardware flag on a capability row', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, [], capabilityItem({hardware: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capabilities list keeps the matrix when a capability row hardware flag is omitted', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, [], capabilityItem({}, ['hardware'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary capabilities list refuses an empty lighting flag on a capability row', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, [], capabilityItem({lighting: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capabilities list keeps the matrix when a capability row lighting flag is omitted', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, [], capabilityItem({}, ['lighting'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary capabilities list refuses an empty illumination flag on a capability row', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, [], capabilityItem({illuminated: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capabilities list keeps the matrix when a capability row illumination flag is omitted', async () => {
+  const done = await capabilitiesCase(capabilityEnvelope({}, [], capabilityItem({}, ['illuminated'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
 test('Rosary capabilities list shows loading then error on a hardware claim', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

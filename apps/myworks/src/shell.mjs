@@ -1619,6 +1619,12 @@ export function createMyWorksShell({
         if ((created.status && created.status !== 'REQUESTED') || (created.faith_scope && created.faith_scope !== 'CATHOLIC')) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.status === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.faith_scope === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (opportunityId && created.opportunity_id != null && created.opportunity_id !== opportunityId) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -1646,6 +1652,12 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if ((selectedSignup.status && selectedSignup.status !== 'REQUESTED') || (selectedSignup.faith_scope && selectedSignup.faith_scope !== 'CATHOLIC')) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedSignup.status === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedSignup.faith_scope === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (created.signup_id && selectedSignup?.signup_id && selectedSignup.signup_id !== created.signup_id) {

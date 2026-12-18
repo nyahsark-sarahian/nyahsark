@@ -1071,3 +1071,72 @@ test('MyWorks on behalf save keeps human routing when the category stays closed'
   assert.match(done.status, /on behalf of another person/i);
   assert.match(done.status, /Not dispatched/i);
 });
+
+function opportunitySignupRow(extra = {}) {
+  const row = {
+    signup_id: 'signup-aaaaaaaa',
+    status: 'REQUESTED',
+    faith_scope: 'CATHOLIC',
+    served: false,
+    human_confirmed: false,
+    dispatch: false,
+    live_email: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function opportunitySignupCase(createdExtra, loadedExtra = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async signupOpportunity() { return opportunitySignupRow(createdExtra); },
+      async listOpportunities() { return {items: [], dispatch: false, live_email: false, served: false, human_confirmed: false}; },
+      async getOpportunity() { return {dispatch: false, live_email: false}; },
+      async getSignup() { return opportunitySignupRow(loadedExtra); }
+    }
+  });
+  return shell.signupOpportunity('opp-aaaaaaaa');
+}
+
+test('MyWorks opportunity signup refuses an empty created status', async () => {
+  const done = await opportunitySignupCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks opportunity signup refuses an empty created faith scope', async () => {
+  const done = await opportunitySignupCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks opportunity signup refuses an empty reloaded status', async () => {
+  const done = await opportunitySignupCase({}, {status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks opportunity signup refuses an empty reloaded faith scope', async () => {
+  const done = await opportunitySignupCase({}, {faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks opportunity signup keeps the request unconfirmed when the fields are omitted', async () => {
+  const omitted = {status: 'OMIT', faith_scope: 'OMIT'};
+  const done = await opportunitySignupCase(omitted, omitted);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /signup requested/i);
+  assert.match(done.status, /human still reviews/i);
+});
+
+test('MyWorks opportunity signup keeps the request unconfirmed when the fields stay closed', async () => {
+  const done = await opportunitySignupCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /signup requested/i);
+  assert.match(done.status, /human still reviews/i);
+});

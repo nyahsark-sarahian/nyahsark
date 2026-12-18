@@ -4523,6 +4523,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.relationship_changed || payload.live_email) {
       throw new Error('Native app refused website family tree.');
     }
+    if (payload.relationship_changed === '') {
+      throw new Error('Native app refused website family tree.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family tree.');
+    }
+    const treeItems = Array.isArray(payload.items) ? payload.items : [];
+    if (treeItems.some((item) => item?.relationship_changed || item?.live_email)) {
+      throw new Error('Native app refused website family tree.');
+    }
+    if (treeItems.some((item) => item?.relationship_changed === '')) {
+      throw new Error('Native app refused website family tree.');
+    }
+    if (treeItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family tree.');
+    }
     return {route: 'website-family-tree', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-people') {

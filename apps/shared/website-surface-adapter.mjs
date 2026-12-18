@@ -7740,6 +7740,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.transition_recorded || payload.live_email) {
       throw new Error('Native app refused website appointment transitions.');
     }
+    if (payload.transition_recorded === '') {
+      throw new Error('Native app refused website appointment transitions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website appointment transitions.');
+    }
+    const appointmentTransitionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (appointmentTransitionItems.some((item) => item?.transition_recorded || item?.live_email)) {
+      throw new Error('Native app refused website appointment transitions.');
+    }
+    if (appointmentTransitionItems.some((item) => item?.transition_recorded === '')) {
+      throw new Error('Native app refused website appointment transitions.');
+    }
+    if (appointmentTransitionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website appointment transitions.');
+    }
     return {route: 'website-appointment-transitions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-checks') {

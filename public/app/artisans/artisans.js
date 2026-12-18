@@ -1133,6 +1133,27 @@ document.getElementById('video-grant-recorded-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('video-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const videoStatus = document.getElementById('video-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/videos/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (videoStatus) {
+      videoStatus.textContent = response.ok
+        ? 'Stored instructional videos listed. The title and the object key stay hidden. The object stays private.'
+        : (payload?.error || 'Stored instructional videos could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('video-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

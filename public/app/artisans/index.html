@@ -1122,6 +1122,20 @@
       <button class="button" type="submit">Read recorded grant</button>
       <p id="video-grant-recorded-status" role="status"></p>
     </form>
+    <form id="video-open-read-form" class="panel">
+      <h2>List visible instructional videos</h2>
+      <p>Owner only. Lists stored instructional videos. The title, the caption, the ability label, and the object key stay hidden. The object stays private. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List instructional videos</button>
+      <p id="video-open-status" role="status"></p>
+    </form>
     <form id="video-recorded-read-form" class="panel">
       <h2>Read a recorded instructional video</h2>
       <p>Owner only. Reads a published sandbox video. The title, the caption, and the object key stay hidden. The object stays private. Payments stay off.</p>

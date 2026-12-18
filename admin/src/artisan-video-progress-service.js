@@ -261,3 +261,30 @@ export async function getArtisanWorkProgress(database, progressId, actor, input 
   }
   return progressRow(row);
 }
+
+export async function listArtisanInstructionalVideos(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Instructional videos are temporarily unavailable');
+  requireOwner(actor);
+  const rows = await database.prepare(
+    `SELECT id,assignment_id,title,object_key,accessibility_caption,ability_match_label,status
+     FROM artisan_instructional_videos
+     WHERE faith_scope='CATHOLIC'
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    private_object: true,
+    public_ranking: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      video_id: row.id,
+      assignment_id: row.assignment_id,
+      title: row.title,
+      object_key: row.object_key,
+      accessibility_caption: row.accessibility_caption,
+      ability_match_label: row.ability_match_label,
+      status: row.status,
+      private_object: true,
+      public_ranking: false
+    }))
+  };
+}

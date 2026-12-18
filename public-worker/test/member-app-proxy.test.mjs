@@ -1466,6 +1466,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /benefits-list/);
   assert.match(artisan, /benefits-open-read-form/);
   assert.match(artisan, /benefits-recorded-read-form/);
+  assert.match(artisan, /video-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/videos\/open/);
   assert.match(artisan, /video-recorded-read-form/);
   assert.match(artisan, /video-grant-recorded-read-form/);
   assert.match(artisan, /benefits-command-read-form/);
@@ -4948,6 +4950,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(artisanGrantRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/videos/grants/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=avgr-http01');
+  const videoOpen = await proxyPublicRequest(request('/api/app/artisan/videos/open?status=PUBLISHED'), env);
+  assert.equal(videoOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/videos/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/videos/open?foo=1'), env)).status, 404);
   const artisanVideoRecord = await proxyPublicRequest(
     request('/api/app/artisan/videos/recorded?request_id=avid-http01'),
     env

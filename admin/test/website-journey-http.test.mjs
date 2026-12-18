@@ -6,6 +6,8 @@ import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
+import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
+import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
 import {recordRollbackSmoke} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
@@ -55486,4 +55488,83 @@ test('recorded rollback smoke is listed after the smoke', async () => {
   assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded instructional video is listed after the video', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'video-open-buyer', role: 'BUYER', prefix: 'video-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const videoTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_instructional_videos'
+  ).first())?.n || 0);
+  assert.equal(await videoTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/videos/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.private_object, true);
+  assert.equal(empty.payload.public_ranking, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/videos/open', {token: buyer.token})).response.status, 403);
+  const person = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'video-open-person1',
+    displayName: 'Guided bench person',
+    communicationPreference: 'assisted'
+  }, actor);
+  const assignment = await createArtisanAssignment(env.DB, {
+    requestId: 'video-open-assign1',
+    participantId: person.participant_id,
+    title: 'Guided bench assignment'
+  }, actor);
+  const created = await publishArtisanInstructionalVideo(env.DB, {
+    requestId: 'avid-open-http1',
+    assignmentId: assignment.assignment_id,
+    title: 'Guided bench video',
+    objectKey: 'private/video-open-object-key',
+    accessibilityCaption: 'Hands stay on the bench.',
+    abilityMatchLabel: 'Guided hands'
+  }, actor);
+  assert.equal(created.status, 'PUBLISHED');
+  assert.equal(created.private_object, true);
+  assert.equal(await videoTotal(), 1);
+  const open = await call(env, '/api/app/artisan/videos/open?status=PUBLISHED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PUBLISHED');
+  assert.equal(open.payload.items[0].private_object, true);
+  assert.equal(open.payload.items[0].public_ranking, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.video_id), false);
+  assert.equal(hidden.includes('artisan-vid-'), false);
+  assert.equal(hidden.includes(assignment.assignment_id), false);
+  assert.equal(hidden.includes('Guided bench video'), false);
+  assert.equal(hidden.includes('Hands stay on the bench'), false);
+  assert.equal(hidden.includes('Guided hands'), false);
+  assert.equal(hidden.includes('private/video-open-object-key'), false);
+  assert.equal(hidden.includes('Guided bench person'), false);
+  const stored = await env.DB.prepare(
+    'SELECT title, object_key, status FROM artisan_instructional_videos WHERE id=?'
+  ).bind(created.video_id).first();
+  assert.equal(stored.title, 'Guided bench video');
+  assert.equal(stored.object_key, 'private/video-open-object-key');
+  assert.equal(stored.status, 'PUBLISHED');
+  const draft = await call(env, '/api/app/artisan/videos/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  const retired = await call(env, '/api/app/artisan/videos/open?status=RETIRED', {token: ownerToken});
+  assert.equal(retired.response.status, 200);
+  assert.equal(retired.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/videos/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/videos/open?object_key=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/videos/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/videos/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

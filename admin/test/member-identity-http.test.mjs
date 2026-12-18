@@ -41054,6 +41054,25 @@ test('recorded artisan earnings entry is read after the earnings POST', async ()
     }
   });
   assert.equal(agreement.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?status=PENDING&status=APPROVED', {token: login.payload.token})).response.status, 404);
+  const emptyEarningsOpen = await call(env, '/api/app/artisan/earnings/open', {token: login.payload.token});
+  assert.equal(emptyEarningsOpen.response.status, 200);
+  assert.equal(emptyEarningsOpen.payload.items.length, 0);
+  assert.equal(await earningsTotal(), 0);
+  assert.equal(emptyEarningsOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyEarningsOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyEarningsOpen.payload.faith_inferred, false);
+  assert.equal(emptyEarningsOpen.payload.live_email_sent, false);
+  assert.equal(emptyEarningsOpen.payload.payment_executed, false);
+  assert.equal(emptyEarningsOpen.payload.verified_paid, false);
+  assert.equal(emptyEarningsOpen.payload.live_payroll_executed, false);
+  assert.equal(emptyEarningsOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/earnings', {
     method: 'POST',
     token: login.payload.token,
@@ -41139,6 +41158,7 @@ test('recorded artisan earnings entry is read after the earnings POST', async ()
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await earningsTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/earnings/recorded?request_id=ern-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -41207,6 +41227,49 @@ test('recorded artisan earnings entry is read after the earnings POST', async ()
   assert.equal(commandText.includes(stored.participant_id), false);
   assert.equal(commandText.includes(stored.agreement_id), false);
   assert.equal(commandText.includes(stored.source_id), false);
+  const earningsOpen = await call(env, '/api/app/artisan/earnings/open?status=PENDING', {token: login.payload.token});
+  assert.equal(earningsOpen.response.status, 200);
+  assert.equal(earningsOpen.payload.items.length, 1);
+  assert.equal(earningsOpen.payload.items[0].status, 'PENDING');
+  assert.equal(earningsOpen.payload.items[0].agreement_type, 'EMPLOYMENT');
+  assert.equal(earningsOpen.payload.items[0].currency, 'USD');
+  assert.equal(earningsOpen.payload.items[0].verified_paid, false);
+  assert.equal(earningsOpen.payload.items[0].live_payroll_executed, false);
+  assert.equal(earningsOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(earningsOpen.payload.items[0].public, false);
+  assert.equal(earningsOpen.payload.items[0].file_uploaded, false);
+  assert.equal(earningsOpen.payload.items[0].faith_inferred, false);
+  assert.equal(earningsOpen.payload.items[0].teaching_authority, false);
+  assert.equal(earningsOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(earningsOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(earningsOpen.payload.items[0].kyc_live, false);
+  assert.equal(earningsOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(earningsOpen.payload.items[0].live_email, false);
+  assert.equal(earningsOpen.payload.items[0].live_payment, false);
+  const earningsOpenText = JSON.stringify(earningsOpen.payload);
+  assert.equal(earningsOpenText.includes('2500'), false);
+  assert.equal(earningsOpenText.includes('Sandbox pending'), false);
+  assert.equal(earningsOpenText.includes('earn-src-0001'), false);
+  assert.equal(earningsOpenText.includes('Sandbox artisan'), false);
+  assert.equal(earningsOpenText.includes('Sandbox agreement'), false);
+  assert.equal(earningsOpenText.includes('artisan-earn-'), false);
+  assert.equal(earningsOpenText.includes('artisan-agr-'), false);
+  assert.equal(earningsOpenText.includes('artisan-person-'), false);
+  assert.equal(earningsOpenText.includes(stored.id), false);
+  assert.equal(earningsOpenText.includes(stored.participant_id), false);
+  assert.equal(earningsOpenText.includes(stored.agreement_id), false);
+  assert.equal((await call(env, '/api/app/artisan/earnings/open?status=APPROVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingEarnings = await call(env, '/api/app/artisan/earnings', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingEarnings.payload).includes('2500'), true);
+  assert.equal(JSON.stringify(existingEarnings.payload).includes('Sandbox pending'), true);
+  assert.equal(earningsOpen.payload.identity_verification.enabled, false);
+  assert.equal(earningsOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(earningsOpen.payload.faith_inferred, false);
+  assert.equal(earningsOpen.payload.live_email_sent, false);
+  assert.equal(earningsOpen.payload.payment_executed, false);
+  assert.equal(earningsOpen.payload.verified_paid, false);
+  assert.equal(earningsOpen.payload.live_payroll_executed, false);
+  assert.equal(earningsOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan agreement is read after the agreement POST', async () => {

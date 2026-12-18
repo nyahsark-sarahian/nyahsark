@@ -1523,6 +1523,27 @@ async function openSupportMessage(messageId) {
   );
 }
 
+document.getElementById('earnings-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('earnings-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/earnings/open?status=PENDING');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PENDING' && item?.verified_paid === false && item?.live_payroll_executed === false && item?.live_payment === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && typeof item?.currency === 'string');
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.verified_paid === false && payload.live_payroll_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible earnings keep the amount hidden.'
+        : (payload?.error || 'Visible earnings could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('earnings-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

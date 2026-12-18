@@ -9642,6 +9642,81 @@ for (const [key, label] of adorationReminderFlags) {
   });
 }
 
+function archiveLicenseRow(overrides = {}, omit = []) {
+  const row = {
+    license_id: 'license-aaaaaaaa',
+    license_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function archiveLicensePayload(overrides = {}, omit = [], item = archiveLicenseRow()) {
+  const row = {
+    items: item ? [item] : [],
+    license_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function archiveLicenseCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArchiveRightsLicenses() { return payload; }
+    }
+  });
+  return shell.openArchiveRightsLicenses();
+}
+
+const archiveLicenseFlags = [
+  ['license_granted', 'license'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of archiveLicenseFlags) {
+  test(`Rosary archive-rights licenses refuses an empty ${label} flag`, async () => {
+    const done = await archiveLicenseCase(archiveLicensePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights licenses/i);
+  });
+  test(`Rosary archive-rights licenses keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await archiveLicenseCase(archiveLicensePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights licenses stay on the website Worker/i);
+  });
+  test(`Rosary archive-rights licenses refuses an empty ${label} flag on a license row`, async () => {
+    const done = await archiveLicenseCase(archiveLicensePayload({}, [], archiveLicenseRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights licenses/i);
+  });
+  test(`Rosary archive-rights licenses keeps the overlay when a license row ${label} flag is omitted`, async () => {
+    const done = await archiveLicenseCase(archiveLicensePayload({}, [], archiveLicenseRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights licenses stay on the website Worker/i);
+  });
+}
+
+test('Rosary archive-rights licenses keeps the overlay when stored bytes are zero', async () => {
+  const done = await archiveLicenseCase(archiveLicensePayload({file_bytes_stored: 0}, [], archiveLicenseRow({file_bytes_stored: 0})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights licenses stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

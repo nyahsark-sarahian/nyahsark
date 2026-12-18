@@ -766,7 +766,13 @@ export function createRosaryShell({session, client} = {}) {
         if (started?.session_id && prayer?.session_id && prayer.session_id !== started.session_id) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (started?.session_id != null && prayer?.session_id != null && prayer.session_id !== started.session_id) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (started.account_id && prayer?.account_id && prayer.account_id !== started.account_id) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (started.account_id != null && prayer?.account_id != null && prayer.account_id !== started.account_id) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (started.created_at != null && prayer?.created_at != null && Number(prayer.created_at) !== Number(started.created_at)) {

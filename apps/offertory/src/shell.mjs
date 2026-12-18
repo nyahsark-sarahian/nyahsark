@@ -4035,6 +4035,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedParish.region && selectedSavedParish?.region && selectedSavedParish.region !== selectedParish.region) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (selectedParish.region != null && selectedSavedParish?.region != null && selectedSavedParish.region !== selectedParish.region) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         if (selectedParish.country_code && selectedSavedParish?.country_code && selectedSavedParish.country_code !== selectedParish.country_code) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }

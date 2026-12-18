@@ -78,6 +78,14 @@
       </label>
       <button class="button" type="submit">Request appointment</button>
     </form>
+    <form id="clergy-appointment-recorded-read-form" class="panel">
+      <h2>Read a stored clergy appointment</h2>
+      <p>Owner only. Reads the stored requested appointment. The window stays hidden. Eligibility is not implied.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored clergy appointment</button>
+    </form>
     <form id="appointment-command-read-form" class="panel">
       <label>Requested appointment
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

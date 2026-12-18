@@ -762,6 +762,212 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded clergy appointment is read after the appointment POST', async () => {
+  const {env} = await fixture();
+  const appointmentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_appointment_requests`
+  ).first())?.n || 0);
+  const officeTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_offices`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'caap-boot-0001', handle: 'caap-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'caap-login-001', handle: 'caap-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'caap-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const appointmentBody = {
+    request_id: 'caap-art-http1',
+    request_type: 'Parish meeting',
+    preferred_window_summary: 'Sandbox window'
+  };
+  const missing = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-mis-00001', office_id: 'caa-off-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await appointmentTotal(), 0);
+  const emailed = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-eml-00001', office_id: 'caa-off-absent0001', email: 'office@example.test'}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await appointmentTotal(), 0);
+  const hebrew = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-heb-00001', office_id: 'caa-off-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await appointmentTotal(), 0);
+  const yiddish = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-yid-00001', office_id: 'caa-off-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await appointmentTotal(), 0);
+  const photo = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-photo-001', office_id: 'caa-off-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await appointmentTotal(), 0);
+  const autonomous = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-aut-00001', office_id: 'caa-off-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await appointmentTotal(), 0);
+  const office = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'caap-off-00001', public_slug: 'sandbox-office', name: 'Sandbox clergy office'}
+  });
+  assert.equal(office.response.status, 201);
+  assert.equal(await officeTotal(), 1);
+  const confession = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...appointmentBody, request_id: 'caap-cnf-00001', office_id: office.payload.office_id, preferred_window_summary: 'Sandbox confession window'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await appointmentTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'caap-buyer-001', handle: 'caap-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'caap-blogin-001', handle: 'caap-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'caap-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...appointmentBody, office_id: office.payload.office_id}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(buyerPost.payload.status, 'REQUESTED');
+  assert.equal(buyerPost.payload.eligibility_implied, false);
+  assert.equal(await appointmentTotal(), 1);
+  const ownerPost = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      ...appointmentBody,
+      request_id: 'caap-own-00001',
+      office_id: office.payload.office_id,
+      preferred_window_summary: 'Owner window'
+    }
+  });
+  assert.equal(ownerPost.response.status, 201);
+  assert.equal(await appointmentTotal(), 2);
+  assert.equal(await officeTotal(), 1);
+  const storedOffice = await env.DB.prepare(
+    `SELECT status FROM clergy_offices WHERE id=?`
+  ).bind(office.payload.office_id).first();
+  assert.equal(storedOffice?.status, 'ACTIVE');
+  const requested = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_appointment_requests WHERE status='REQUESTED' AND version=1 AND eligibility_implied=0 AND office_id=?`
+  ).bind(office.payload.office_id).first();
+  assert.equal(Number(requested?.n), 2);
+  const replay = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...appointmentBody, office_id: office.payload.office_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await appointmentTotal(), 2);
+  const changedWindow = await call(env, '/api/app/clergy-office/appointments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...appointmentBody, office_id: office.payload.office_id, preferred_window_summary: 'Changed window'}
+  });
+  assert.equal(changedWindow.response.status, 409);
+  assert.equal(await appointmentTotal(), 2);
+  const buyerRead = await call(env, '/api/app/clergy-office/appointments/recorded?request_id=caap-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/clergy-office/appointments/recorded?request_id=caap-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/clergy-office/appointments/recorded?request_id=caap-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/clergy-office/appointments/recorded?request_id=caap-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REQUESTED');
+  assert.equal(read.payload.version, 1);
+  assert.equal(read.payload.eligibility_implied, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('caa-apr-'), false);
+  assert.equal(hidden.includes('caa-off-'), false);
+  assert.equal(hidden.includes('Sandbox window'), false);
+  assert.equal(hidden.includes('Parish meeting'), false);
+  const command = await call(env, '/api/app/clergy-office/appointments/command?request_id=caap-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'REQUESTED');
+  assert.equal(command.payload.request_type, 'Parish meeting');
+  assert.equal(command.payload.version, 1);
+  assert.equal(command.payload.eligibility_implied, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM clergy_admin_commands WHERE request_id=? AND action='REQUEST_APPOINTMENT'`
+  ).bind('caap-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.office_id, office.payload.office_id);
+  assert.equal(storedResult.request_type, 'Parish meeting');
+  assert.equal(storedResult.preferred_window_summary, 'Sandbox window');
+  assert.equal(storedResult.version, 1);
+  assert.equal(storedResult.eligibility_implied, false);
+  assert.equal(typeof storedResult.requester_subject, 'string');
+  assert.equal(hidden.includes(storedResult.requester_subject), false);
+});
+
 test('recorded clergy office is read after the office POST', async () => {
   const {env} = await fixture();
   const officeTotal = async () => Number((await env.DB.prepare(

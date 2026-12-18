@@ -1820,6 +1820,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(clergy, /\/api\/app\/clergy-office\/offices/);
   assert.match(clergy, /clergy-office-recorded-read-form/);
   assert.match(clergy, /office-command-read-form/);
+  assert.match(clergy, /clergy-appointment-recorded-read-form/);
   assert.match(clergy, /appointment-command-read-form/);
   assert.match(clergy, /offer-recorded-read-form/);
   assert.match(clergy, /offer-command-read-form/);
@@ -7830,6 +7831,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(appointments.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/appointments');
   assert.equal(new URL(observed.url).search, '');
+  const clergyAppointmentRecord = await proxyPublicRequest(
+    request('/api/app/clergy-office/appointments/recorded?request_id=caap-art-http1'),
+    env
+  );
+  assert.equal(clergyAppointmentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/appointments/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=caap-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/clergy-office/appointments/recorded?request_id=caap-art-http1&foo=1'), env)).status, 404);
   const clergyAppointmentCommand = await proxyPublicRequest(request('/api/app/clergy-office/appointments/command?request_id=http-caa-apr-000000001'), env);
   assert.equal(clergyAppointmentCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/clergy-office/appointments/command');

@@ -1892,6 +1892,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/clergy-office/office',
   '/api/app/clergy-office/appointments',
   '/api/app/clergy-office/appointments/command',
+  '/api/app/clergy-office/appointments/recorded',
   '/api/app/clergy-office/appointment',
   '/api/app/clergy-office/offers',
   '/api/app/clergy-office/offers/command',
@@ -2913,6 +2914,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/clergy-office/offices/command',
   '/api/app/clergy-office/offices/recorded',
   '/api/app/clergy-office/appointments/command',
+  '/api/app/clergy-office/appointments/recorded',
   '/api/app/clergy-office/offers/command',
   '/api/app/clergy-office/offers/recorded',
   '/api/app/clergy-office/accept/command',
@@ -38921,6 +38923,65 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/appointments/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT a.status, a.faith_scope
+       FROM clergy_appointment_requests a
+       JOIN clergy_admin_commands k
+         ON k.action='REQUEST_APPOINTMENT'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.appointment_request_id')=a.id
+        AND json_extract(k.result_json, '$.office_id')=a.office_id
+        AND json_extract(k.result_json, '$.requester_subject')=a.requester_subject
+        AND json_extract(k.result_json, '$.request_type')=a.request_type
+        AND json_extract(k.result_json, '$.preferred_window_summary')=a.preferred_window_summary
+        AND json_extract(k.result_json, '$.version')=1
+        AND json_extract(k.result_json, '$.eligibility_implied')=0
+       WHERE a.status='REQUESTED'
+         AND a.version=1
+         AND a.eligibility_implied=0
+         AND a.request_type='Parish meeting'
+         AND a.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'REQUESTED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Clergy appointment not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'REQUESTED',
+      version: 1,
+      eligibility_implied: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/clergy-office/appointments/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

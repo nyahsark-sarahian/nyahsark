@@ -947,6 +947,7 @@ import {
   listPrivateMyWorksPrayerIntentions
 } from './myworks-prayer-intention-service.js';
 import {getPublicMyWorksChurch, listPublicMyWorksChurches} from './myworks-church-service.js';
+import {createMyWorksParticipatingChurch} from './myworks-church-service.js';
 import {
   getMyWorksOpportunityPublic,
   listMyWorksOpportunityPublic
@@ -1130,6 +1131,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/resources/command',
   '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches',
+  '/api/app/myworks/participating-churches',
+  '/api/app/myworks/participating-churches/recorded',
+  '/api/app/myworks/participating-churches/command',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
   '/api/app/myworks/opportunity',
@@ -2391,6 +2395,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/resources/command',
   '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches',
+  '/api/app/myworks/participating-churches',
+  '/api/app/myworks/participating-churches/recorded',
+  '/api/app/myworks/participating-churches/command',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
   '/api/app/myworks/opportunity',
@@ -6768,6 +6775,129 @@ async function dispatchMember(request, env, url) {
       principal.subject,
       {subject: principal.subject}
     )));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/participating-churches/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT c.directory_status, c.country_code, c.source_as_of
+       FROM myworks_participating_churches c
+       JOIN myworks_participating_church_commands k ON k.request_id=? AND k.action='CREATE'
+        AND json_extract(k.result_json,'$.church_id')=c.id
+        AND json_extract(k.result_json,'$.public_slug')=c.public_slug
+        AND json_extract(k.result_json,'$.display_name')=c.display_name
+        AND json_extract(k.result_json,'$.city')=c.city
+        AND json_extract(k.result_json,'$.region')=c.region
+        AND json_extract(k.result_json,'$.country_code')=c.country_code
+        AND json_extract(k.result_json,'$.directory_status')=c.directory_status
+        AND json_extract(k.result_json,'$.source_label')=c.source_label
+        AND json_extract(k.result_json,'$.source_as_of')=c.source_as_of
+        AND json_extract(k.result_json,'$.faith_scope')=c.faith_scope
+        AND json_extract(k.result_json,'$.content_hash')=c.content_hash
+       WHERE c.directory_status='UNVERIFIED' AND c.faith_scope='CATHOLIC' AND c.country_code='US'`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Participating church not found');
+    return publicJson({
+      directory_status: 'UNVERIFIED',
+      country_code: 'US',
+      source_as_of: Number(row.source_as_of),
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/participating-churches/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM myworks_participating_church_commands WHERE request_id=? AND action='CREATE'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || prior?.action !== 'CREATE'
+      || saved.directory_status !== 'UNVERIFIED'
+      || saved.faith_scope !== 'CATHOLIC'
+      || saved.country_code !== 'US'
+      || typeof saved.display_name !== 'string'
+      || saved.display_name.length < 1
+    ) {
+      throw new HttpError(404, 'Participating church command not found');
+    }
+    return publicJson({
+      found: true,
+      directory_status: 'UNVERIFIED',
+      country_code: 'US',
+      source_as_of: saved.source_as_of,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/participating-churches') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), [
+      'request_id', 'public_slug', 'display_name', 'city', 'region', 'country_code',
+      'directory_status', 'source_label', 'source_as_of'
+    ]);
+    const result = await createMyWorksParticipatingChurch(env.DB, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      displayName: body.display_name,
+      city: body.city,
+      region: body.region,
+      countryCode: body.country_code,
+      directoryStatus: body.directory_status,
+      sourceLabel: body.source_label,
+      sourceAsOf: body.source_as_of
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      church_id: result.church_id,
+      directory_status: result.directory_status,
+      country_code: result.country_code,
+      source_as_of: result.source_as_of,
+      faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/churches') {
     await verifyMemberRequest(env.DB, credentials(request), env);

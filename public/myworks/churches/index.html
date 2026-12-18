@@ -32,7 +32,17 @@
       <li>Catholic faith scope fixed</li>
       <li>Separate from Offertory giving eligibility</li>
     </ul>
+    <form id="church-recorded-read-form" class="panel">
+      <h2>Read a recorded participating church</h2>
+      <p>Owner only. Reads an unverified sandbox church. The name, the city, and the source stay hidden. The public directory stays off this row. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recorded church</button>
+      <p id="church-recorded-status" role="status"></p>
+    </form>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
+    <script type="module" src="/myworks/churches/churches.js"></script>
     <noscript>
       <p>This page remains available without JavaScript. Directory results load from the Worker API when available.</p>
     </noscript>

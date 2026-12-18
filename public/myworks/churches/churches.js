@@ -1,0 +1,21 @@
+import {authorizedJson, requireSession} from '../../app/journey.js';
+
+document.getElementById('church-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('church-recorded-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/myworks/participating-churches/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Recorded church read. The name and the city stay hidden. The public directory stays off this row.'
+        : (payload?.error || 'The participating church could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});

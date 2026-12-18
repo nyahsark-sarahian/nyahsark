@@ -974,6 +974,223 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded participating church is read after the church POST', async () => {
+  const {env} = await fixture();
+  const churchTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_participating_churches`
+  ).first())?.n || 0);
+  const churchBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'mwch-sandbox',
+    display_name: 'Sandbox church',
+    city: 'Sandbox City',
+    region: 'Sandbox Region',
+    country_code: 'US',
+    directory_status: 'UNVERIFIED',
+    source_label: 'Sandbox source',
+    source_as_of: 1766016000,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mwch-boot-001', handle: 'mwch-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mwch-login-01', handle: 'mwch-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mwch-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const query = await call(env, '/api/app/myworks/participating-churches?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-qry-0001')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await churchTotal(), 0);
+  const shortRequest = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const emptyName = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-nam-0001', {display_name: '   '})
+  });
+  assert.equal(emptyName.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const badSlug = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-slg-0001', {public_slug: 'BAD SLUG'})
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const badStatus = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-sta-0001', {directory_status: 'PAYMENT'})
+  });
+  assert.equal(badStatus.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const badDate = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-dat-0001', {source_as_of: -1})
+  });
+  assert.equal(badDate.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const photo = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-pic-0001', {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const storefront = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-str-0001', {storefront: 'HEBREW_JEWISH'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await churchTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mwch-buyer-01', handle: 'mwch-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mwch-blogin01', handle: 'mwch-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mwch-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: churchBody('mwch-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await churchTotal(), 0);
+  const created = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-chr-0001')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.directory_status, 'UNVERIFIED');
+  assert.equal(created.payload.country_code, 'US');
+  assert.equal(created.payload.source_as_of, 1766016000);
+  assert.equal(await churchTotal(), 1);
+  const replay = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-chr-0001')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await churchTotal(), 1);
+  const changedName = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-chr-0001', {display_name: 'Changed church'})
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await churchTotal(), 1);
+  const sameSlug = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: login.payload.token,
+    body: churchBody('mwch-chr-0002')
+  });
+  assert.equal(sameSlug.response.status, 409);
+  assert.equal(await churchTotal(), 1);
+  const buyerRead = await call(env, '/api/app/myworks/participating-churches/recorded?request_id=mwch-chr-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/myworks/participating-churches/recorded?request_id=mwch-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/myworks/participating-churches/recorded?request_id=mwch-chr-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const directory = await call(env, '/api/app/myworks/churches', {token: login.payload.token});
+  assert.equal(directory.response.status, 200);
+  assert.equal(JSON.stringify(directory.payload).includes('mwch-sandbox'), false);
+  const publicChurch = await call(env, '/api/app/myworks/church?slug=mwch-sandbox', {token: login.payload.token});
+  assert.equal(publicChurch.response.status, 404);
+  const read = await call(env, '/api/app/myworks/participating-churches/recorded?request_id=mwch-chr-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.directory_status, 'UNVERIFIED');
+  assert.equal(read.payload.country_code, 'US');
+  assert.equal(read.payload.source_as_of, 1766016000);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('myworks-church-'), false);
+  assert.equal(hidden.includes('mwch-sandbox'), false);
+  assert.equal(hidden.includes('Sandbox church'), false);
+  assert.equal(hidden.includes('Sandbox City'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  const command = await call(env, '/api/app/myworks/participating-churches/command?request_id=mwch-chr-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.directory_status, 'UNVERIFIED');
+  assert.equal(command.payload.country_code, 'US');
+  assert.equal(command.payload.source_as_of, 1766016000);
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json FROM myworks_participating_church_commands WHERE request_id=?`
+  ).bind('mwch-chr-0001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'CREATE');
+  assert.equal(storedResult.directory_status, 'UNVERIFIED');
+  assert.equal(storedResult.public_slug, 'mwch-sandbox');
+  assert.equal(storedResult.display_name, 'Sandbox church');
+  assert.equal(storedResult.city, 'Sandbox City');
+  assert.equal(storedResult.source_label, 'Sandbox source');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedChurch = await env.DB.prepare(
+    `SELECT directory_status, public_slug, display_name, city, country_code, faith_scope, source_as_of
+     FROM myworks_participating_churches WHERE id=?`
+  ).bind(created.payload.church_id).first();
+  assert.equal(storedChurch?.directory_status, 'UNVERIFIED');
+  assert.equal(storedChurch?.public_slug, 'mwch-sandbox');
+  assert.equal(storedChurch?.display_name, 'Sandbox church');
+  assert.equal(storedChurch?.city, 'Sandbox City');
+  assert.equal(storedChurch?.country_code, 'US');
+  assert.equal(storedChurch?.faith_scope, 'CATHOLIC');
+  assert.equal(Number(storedChurch?.source_as_of), 1766016000);
+});
+
 test('recorded video access grant is read after the grant POST', async () => {
   const {env} = await fixture();
   const grantTotal = async () => Number((await env.DB.prepare(

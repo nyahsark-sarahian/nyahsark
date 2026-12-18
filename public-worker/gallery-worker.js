@@ -826,6 +826,9 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/resources/recorded': ['GET'],
       '/api/app/myworks/intention': ['GET'],
       '/api/app/myworks/churches': ['GET'],
+      '/api/app/myworks/participating-churches': ['POST'],
+      '/api/app/myworks/participating-churches/recorded': ['GET'],
+      '/api/app/myworks/participating-churches/command': ['GET'],
       '/api/app/myworks/church': ['GET'],
       '/api/app/myworks/opportunities': ['GET'],
       '/api/app/myworks/opportunity': ['GET'],
@@ -2511,6 +2514,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['intention_id']));
     const intentionId = values?.size === 1 ? identifier(values.get('intention_id')) : null;
     return intentionId ? `?intention_id=${encodeURIComponent(intentionId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/participating-churches') {
+    return entries.length === 0 ? '' : null;
+  }
+  if (pathname === '/api/app/myworks/participating-churches/recorded' || pathname === '/api/app/myworks/participating-churches/command') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
   }
   if (pathname === '/api/app/myworks/churches') {
     const values = singleValues(new Set(['city', 'region', 'country']));

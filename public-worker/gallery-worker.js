@@ -1400,6 +1400,7 @@ function publicRoute(pathname, method) {
       '/api/app/curial-drafting/precedent': ['GET'],
       '/api/app/curial-drafting/findings': ['GET', 'POST'],
       '/api/app/curial-drafting/findings/command': ['GET'],
+      '/api/app/curial-drafting/findings/recorded': ['GET'],
       '/api/app/curial-drafting/finding': ['GET'],
       '/api/app/curial-drafting/resolve': ['POST'],
       '/api/app/curial-drafting/resolve/command': ['GET'],
@@ -4235,6 +4236,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/curial-drafting/resolve/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/curial-drafting/findings/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

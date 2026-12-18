@@ -974,6 +974,247 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded curial finding is read after the finding POST', async () => {
+  const {env} = await fixture();
+  const findingTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM curial_check_findings`
+  ).first())?.n || 0);
+  const findingBody = (requestId, draftId, extra = {}) => ({
+    request_id: requestId,
+    draft_id: draftId,
+    finding_type: 'CITATION',
+    finding_summary: 'Sandbox finding summary',
+    evidence_summary: 'Sandbox evidence summary',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cfnd-boot-001', handle: 'cfnd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cfnd-login-01', handle: 'cfnd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cfnd-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortRequest = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('short', 'cfnd-miss-0001')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const shortDraft = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-dft-0001', 'short')
+  });
+  assert.equal(shortDraft.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const unknownType = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-typ-0001', 'cfnd-miss-0001', {finding_type: 'PAYMENT'})
+  });
+  assert.equal(unknownType.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const hebrew = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-heb-0001', 'cfnd-miss-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await findingTotal(), 0);
+  const yiddish = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-yid-0001', 'cfnd-miss-0001', {storefront_key: 'YIDDISH'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await findingTotal(), 0);
+  const photo = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-pht-0001', 'cfnd-miss-0001', {photo: 'image'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const autonomous = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-aut-0001', 'cfnd-miss-0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cfnd-buyer-01', handle: 'cfnd-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cfnd-blogin01', handle: 'cfnd-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cfnd-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: findingBody('cfnd-buyer-02', 'cfnd-miss-0001')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await findingTotal(), 0);
+  const matter = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cfnd-mat-0001',
+      public_slug: 'sandbox-finding-matter',
+      title: 'Sandbox finding matter',
+      jurisdiction_label: 'Sandbox jurisdiction'
+    }
+  });
+  assert.equal(matter.response.status, 201);
+  const draft = await call(env, '/api/app/curial-drafting/drafts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cfnd-drf-0001',
+      matter_id: matter.payload.matter_id,
+      title: 'Sandbox finding draft',
+      body_summary: 'Sandbox finding draft body'
+    }
+  });
+  assert.equal(draft.response.status, 201);
+  assert.equal(draft.payload.status, 'DRAFT');
+  assert.equal(await findingTotal(), 0);
+  const missing = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-mis-0001', 'cfnd-miss-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await findingTotal(), 0);
+  const emptySummary = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-sum-0001', draft.payload.draft_id, {finding_summary: '   '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const emptyEvidence = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-evd-0001', draft.payload.draft_id, {evidence_summary: '   '})
+  });
+  assert.equal(emptyEvidence.response.status, 400);
+  assert.equal(await findingTotal(), 0);
+  const created = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-art-http1', draft.payload.draft_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(created.payload.finding_type, 'CITATION');
+  assert.equal(created.payload.represented_as_issued, false);
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(await findingTotal(), 1);
+  const replay = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-art-http1', draft.payload.draft_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await findingTotal(), 1);
+  const changedSummary = await call(env, '/api/app/curial-drafting/findings', {
+    method: 'POST',
+    token: login.payload.token,
+    body: findingBody('cfnd-art-http1', draft.payload.draft_id, {finding_summary: 'Changed finding summary'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await findingTotal(), 1);
+  const buyerRead = await call(env, '/api/app/curial-drafting/findings/recorded?request_id=cfnd-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/curial-drafting/findings/recorded?request_id=cfnd-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/curial-drafting/findings/recorded?request_id=cfnd-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/curial-drafting/findings/recorded?request_id=cfnd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.finding_type, 'CITATION');
+  assert.equal(read.payload.represented_as_issued, false);
+  assert.equal(read.payload.binding_determination, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('cdw-fnd-'), false);
+  assert.equal(hidden.includes('cdw-dft-'), false);
+  assert.equal(hidden.includes('Sandbox finding summary'), false);
+  assert.equal(hidden.includes('Sandbox evidence summary'), false);
+  const command = await call(env, '/api/app/curial-drafting/findings/command?request_id=cfnd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.finding_type, 'CITATION');
+  assert.equal(command.payload.binding_determination, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM curial_drafting_commands WHERE request_id=? AND action='CREATE_FINDING'`
+  ).bind('cfnd-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'OPEN');
+  assert.equal(storedResult.finding_type, 'CITATION');
+  assert.equal(storedResult.finding_summary, 'Sandbox finding summary');
+  assert.equal(storedResult.evidence_summary, 'Sandbox evidence summary');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.draft_id, draft.payload.draft_id);
+  const storedFinding = await env.DB.prepare(
+    `SELECT status, finding_type, finding_summary, evidence_summary, draft_id, faith_scope FROM curial_check_findings WHERE id=?`
+  ).bind(created.payload.finding_id).first();
+  assert.equal(storedFinding?.status, 'OPEN');
+  assert.equal(storedFinding?.finding_type, 'CITATION');
+  assert.equal(storedFinding?.finding_summary, 'Sandbox finding summary');
+  assert.equal(storedFinding?.evidence_summary, 'Sandbox evidence summary');
+  assert.equal(storedFinding?.draft_id, draft.payload.draft_id);
+  assert.equal(storedFinding?.faith_scope, 'CATHOLIC');
+  const storedDraft = await env.DB.prepare(
+    `SELECT status FROM curial_document_drafts WHERE id=?`
+  ).bind(draft.payload.draft_id).first();
+  assert.equal(storedDraft?.status, 'DRAFT');
+});
+
 test('recorded household memory is read after the memory POST', async () => {
   const {env} = await fixture();
   const memoryTotal = async () => Number((await env.DB.prepare(

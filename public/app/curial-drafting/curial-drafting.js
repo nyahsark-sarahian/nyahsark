@@ -450,6 +450,27 @@ document.getElementById('precedent-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('finding-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/findings/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('finding-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored finding read. The finding, draft, and summaries stay hidden. Payments stay off.'
+        : (payload?.error || 'The stored finding could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('finding-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

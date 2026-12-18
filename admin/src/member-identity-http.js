@@ -2009,6 +2009,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/curial-drafting/precedent',
   '/api/app/curial-drafting/findings',
   '/api/app/curial-drafting/findings/command',
+  '/api/app/curial-drafting/findings/recorded',
   '/api/app/curial-drafting/finding',
   '/api/app/curial-drafting/resolve',
   '/api/app/curial-drafting/resolve/command',
@@ -3035,6 +3036,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/curial-drafting/precedents/command',
   '/api/app/curial-drafting/precedents/recorded',
   '/api/app/curial-drafting/findings/command',
+  '/api/app/curial-drafting/findings/recorded',
   '/api/app/curial-drafting/resolve/command',
   '/api/app/archive-rights/works/command',
   '/api/app/archive-rights/works/recorded',
@@ -44136,6 +44138,69 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/findings/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT f.status, f.finding_type, f.faith_scope
+       FROM curial_check_findings f
+       JOIN curial_drafting_commands k
+         ON k.action='CREATE_FINDING'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.finding_id')=f.id
+        AND json_extract(k.result_json, '$.draft_id')=f.draft_id
+        AND json_extract(k.result_json, '$.finding_type')=f.finding_type
+        AND json_extract(k.result_json, '$.finding_summary')=f.finding_summary
+        AND json_extract(k.result_json, '$.evidence_summary')=f.evidence_summary
+        AND json_extract(k.result_json, '$.status')=f.status
+        AND json_extract(k.result_json, '$.faith_scope')=f.faith_scope
+        AND json_extract(k.result_json, '$.content_hash')=f.content_hash
+       WHERE f.status='OPEN'
+         AND f.faith_scope='CATHOLIC'
+         AND f.finding_type IN ('CITATION','TERMINOLOGY')`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'OPEN'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || !['CITATION', 'TERMINOLOGY'].includes(rows[0].finding_type)
+    ) {
+      throw new HttpError(404, 'Curial finding not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'OPEN',
+      finding_type: rows[0].finding_type,
+      binding_determination: false,
+      represented_as_issued: false,
+      file_uploaded: false,
+      live_storage: false,
+      emergency_dispatch: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/findings/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

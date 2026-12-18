@@ -193,6 +193,14 @@
       </label>
       <button class="button" type="submit">Record finding</button>
     </form>
+    <form id="finding-recorded-read-form" class="panel">
+      <h2>Read a stored finding</h2>
+      <p>Owner only. Reads the stored finding. The finding, draft, and summaries stay hidden. Payments stay off.</p>
+      <label>Finding request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read stored finding</button>
+    </form>
     <form id="finding-command-read-form" class="panel">
       <label>Finding request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

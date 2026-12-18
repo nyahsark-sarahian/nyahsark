@@ -47,6 +47,14 @@
       </label>
       <button class="button" type="submit">Publish source</button>
     </form>
+    <form id="canon-source-recorded-read-form" class="panel">
+      <h2>Read a stored source</h2>
+      <p>Owner only. Reads the stored verified source. The slug, title, jurisdiction, and version stay hidden. This is not a finding and is not legal advice.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored source</button>
+    </form>
     <form id="source-command-read-form" class="panel">
       <label>Source request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

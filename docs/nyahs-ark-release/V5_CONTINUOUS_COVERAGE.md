@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Knowledge contribution open list | Knowledge contribution open list | LOCAL_TESTED |
 | Crisis report open list | Crisis report open list | LOCAL_TESTED |
 | Crisis alert open list | Crisis alert open list | LOCAL_TESTED |
 | Crisis task open list | Crisis task open list | LOCAL_TESTED |

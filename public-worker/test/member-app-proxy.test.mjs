@@ -1898,6 +1898,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /archive-record-recorded-read-form/);
   assert.match(institute, /record-command-read-form/);
   assert.match(institute, /restricted-record-command-read-form/);
+  assert.match(institute, /knowledge-contribution-open-read-form/);
   assert.match(institute, /knowledge-contribution-recorded-read-form/);
   assert.match(institute, /contribution-command-read-form/);
   assert.match(institute, /preservation-recorded-read-form/);
@@ -8300,6 +8301,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(contributions.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/contributions');
   assert.equal(new URL(observed.url).search, '');
+  const contributionOpen = await proxyPublicRequest(request('/api/app/institute-knowledge/contributions/open?status=QUARANTINED'), env);
+  assert.equal(contributionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/contributions/open');
+  assert.equal(new URL(observed.url).search, '?status=QUARANTINED');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/contributions/open?status=QUARANTINED&foo=1'), env)).status, 404);
   const contributionRecord = await proxyPublicRequest(
     request('/api/app/institute-knowledge/contributions/recorded?request_id=kcon-art-http1'),
     env

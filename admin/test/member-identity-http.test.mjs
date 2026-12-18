@@ -27213,6 +27213,21 @@ test('recorded knowledge contribution is read after the contribution POST', asyn
   });
   assert.equal(blankConsent.response.status, 400);
   assert.equal(await contributionTotal(), 0);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?status=QUARANTINED&status=PRESERVED', {token: login.payload.token})).response.status, 404);
+  const emptyContributionOpen = await call(env, '/api/app/institute-knowledge/contributions/open', {token: login.payload.token});
+  assert.equal(emptyContributionOpen.response.status, 200);
+  assert.equal(emptyContributionOpen.payload.items.length, 0);
+  assert.equal(emptyContributionOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyContributionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyContributionOpen.payload.faith_inferred, false);
+  assert.equal(emptyContributionOpen.payload.live_email_sent, false);
+  assert.equal(emptyContributionOpen.payload.payment_executed, false);
+  assert.equal(emptyContributionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const body = {
     request_id: 'kcon-art-http1',
     institute_id: instituteRow.id,
@@ -27262,6 +27277,7 @@ test('recorded knowledge contribution is read after the contribution POST', asyn
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerPost = await call(env, '/api/app/institute-knowledge/contributions', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -27306,6 +27322,28 @@ test('recorded knowledge contribution is read after the contribution POST', asyn
   assert.equal(command.payload.self_published, false);
   assert.equal(command.payload.consent_version, 'v1');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox contribution'), false);
+  const contributionOpen = await call(env, '/api/app/institute-knowledge/contributions/open?status=QUARANTINED', {token: login.payload.token});
+  assert.equal(contributionOpen.response.status, 200);
+  assert.equal(contributionOpen.payload.items.length, 2);
+  assert.equal(contributionOpen.payload.items.every((item) => item.status === 'QUARANTINED' && item.self_published === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const contributionOpenText = JSON.stringify(contributionOpen.payload);
+  assert.equal(contributionOpenText.includes('Sandbox contribution'), false);
+  assert.equal(contributionOpenText.includes('Buyer contribution stays hidden'), false);
+  assert.equal(contributionOpenText.includes('Sandbox summary'), false);
+  assert.equal(contributionOpenText.includes('Buyer summary stays hidden'), false);
+  assert.equal(contributionOpenText.includes('v1'), false);
+  assert.equal(contributionOpenText.includes('rik-dep-'), false);
+  assert.equal(contributionOpenText.includes('rik-ins-'), false);
+  assert.equal(contributionOpenText.includes(instituteRow.id), false);
+  assert.equal((await call(env, '/api/app/institute-knowledge/contributions/open?status=PRESERVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingContributions = await call(env, '/api/app/institute-knowledge/contributions', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingContributions.payload).includes('Sandbox contribution'), true);
+  assert.equal(contributionOpen.payload.identity_verification.enabled, false);
+  assert.equal(contributionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(contributionOpen.payload.faith_inferred, false);
+  assert.equal(contributionOpen.payload.live_email_sent, false);
+  assert.equal(contributionOpen.payload.payment_executed, false);
+  assert.equal(contributionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded archive record is read after the record POST', async () => {

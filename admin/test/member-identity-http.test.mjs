@@ -15095,6 +15095,16 @@ test('recorded curial matter is read after the matter POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await matterTotal(), 0);
+  const curialMatterEmpty = await call(env, '/api/app/curial-drafting/matters/open?status=OPEN', {token: login.payload.token});
+  assert.equal(curialMatterEmpty.response.status, 200);
+  assert.deepEqual(curialMatterEmpty.payload.items, []);
+  assert.equal(curialMatterEmpty.payload.identity_verification.enabled, false);
+  const curialMatterBad = await call(env, '/api/app/curial-drafting/matters/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(curialMatterBad.response.status, 400);
+  const curialMatterPhoto = await call(env, '/api/app/curial-drafting/matters/open?photo=1', {token: login.payload.token});
+  assert.equal(curialMatterPhoto.response.status, 400);
+  const curialMatterStorefront = await call(env, '/api/app/curial-drafting/matters/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(curialMatterStorefront.response.status, 404);
   const created = await call(env, '/api/app/curial-drafting/matters', {
     method: 'POST',
     token: login.payload.token,
@@ -15166,6 +15176,35 @@ test('recorded curial matter is read after the matter POST', async () => {
   assert.equal(typeof storedResult.content_hash, 'string');
   assert.equal(storedResult.represented_as_issued, undefined);
   assert.equal(storedResult.binding_determination, undefined);
+  const curialMatterBuyer = await call(env, '/api/app/curial-drafting/matters/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(curialMatterBuyer.response.status, 403);
+  const curialMatterReview = await call(env, '/api/app/curial-drafting/matters/open?status=IN_REVIEW', {token: login.payload.token});
+  assert.equal(curialMatterReview.response.status, 200);
+  assert.deepEqual(curialMatterReview.payload.items, []);
+  const curialMatterOpen = await call(env, '/api/app/curial-drafting/matters/open?status=OPEN', {token: login.payload.token});
+  assert.equal(curialMatterOpen.response.status, 200);
+  assert.equal(curialMatterOpen.payload.items.length, 1);
+  assert.equal(curialMatterOpen.payload.items[0].status, 'OPEN');
+  assert.equal(curialMatterOpen.payload.items[0].represented_as_issued, false);
+  assert.equal(curialMatterOpen.payload.items[0].binding_determination, false);
+  assert.equal(curialMatterOpen.payload.items[0].kyc_live, false);
+  assert.equal(curialMatterOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(curialMatterOpen.payload.items[0].live_email, false);
+  assert.equal(curialMatterOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(curialMatterOpen.payload.items[0].live_payment, false);
+  assert.equal(curialMatterOpen.payload.identity_verification.enabled, false);
+  assert.equal(curialMatterOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(curialMatterOpen.payload.payment_executed, false);
+  assert.equal(curialMatterOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const curialMatterText = JSON.stringify(curialMatterOpen.payload);
+  assert.equal(curialMatterText.includes('Sandbox curial matter'), false);
+  assert.equal(curialMatterText.includes('sandbox-matter'), false);
+  assert.equal(curialMatterText.includes('Sandbox jurisdiction'), false);
+  assert.equal(curialMatterText.includes('cdw-mat-'), false);
+  assert.equal(curialMatterText.includes('legal advice'), false);
+  const curialMattersStill = await call(env, '/api/app/curial-drafting/matters', {token: login.payload.token});
+  assert.equal(curialMattersStill.response.status, 200);
+  assert.equal(JSON.stringify(curialMattersStill.payload).includes('Sandbox curial matter'), true);
 });
 
 test('recorded heritage inventory entry is read after the entry POST', async () => {

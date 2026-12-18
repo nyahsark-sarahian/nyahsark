@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Curial matter open list | Curial matter open list | Member HTTP 1/1 |
 | Curial draft open list | Curial draft open list | Member HTTP 1/1 |
 | Curial revision open list | Curial revision open list | Member HTTP 1/1 |
 | Curial precedent open list | Curial precedent open list | Member HTTP 1/1 |

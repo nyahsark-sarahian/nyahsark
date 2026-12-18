@@ -2038,6 +2038,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(heritage), false);
   assert.match(curia, /\/api\/app\/curial-drafting\/matters/);
+  assert.match(curia, /curial-matter-open-read-form/);
+  assert.match(curia, /\/api\/app\/curial-drafting\/matters\/open\?status=OPEN/);
   assert.match(curia, /curial-matter-recorded-read-form/);
   assert.match(curia, /matter-command-read-form/);
   assert.match(curia, /curial-draft-open-read-form/);
@@ -9168,6 +9170,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/matters/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=cmat-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters/recorded?request_id=cmat-art-http1&foo=1'), env)).status, 404);
+  const curialMatterOpen = await proxyPublicRequest(request('/api/app/curial-drafting/matters/open?status=OPEN'), env);
+  assert.equal(curialMatterOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/matters/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/matters/open?status=OPEN&foo=1'), env)).status, 404);
   const curialMatterCommand = await proxyPublicRequest(request('/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001'), env);
   assert.equal(curialMatterCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/matters/command');

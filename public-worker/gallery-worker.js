@@ -783,6 +783,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/forum/open': ['GET'],
       '/api/app/family/comments': ['GET', 'POST'],
       '/api/app/family/comments/recorded': ['GET'],
+      '/api/app/family/comments/open': ['GET'],
       '/api/app/family/rsvp': ['GET', 'POST'],
       '/api/app/family/rsvp/recorded': ['GET'],
       '/api/app/family/reunions': ['GET', 'POST'],
@@ -6245,6 +6246,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       '/api/app/language-preservation/review'
     ].includes(url.pathname)) {
     return null;
+  }
+  if (url.pathname === '/api/app/family/comments/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const moderationState = params.get('moderation_state');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('moderation_state').length > 1) return null;
+    if (moderationState && !['VISIBLE', 'HIDDEN'].includes(moderationState)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'moderation_state')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (moderationState) query.set('moderation_state', moderationState);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/comments/recorded') {
     if (method !== 'GET') return null;

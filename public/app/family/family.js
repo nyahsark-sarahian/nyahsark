@@ -3726,6 +3726,28 @@ timelineForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-comment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-comment-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/comments/open?family_id=${encodeURIComponent(familyId)}&moderation_state=VISIBLE`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.moderation_state === 'VISIBLE' && item.faith_inferred === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'Visible family comments keep the comment and the author hidden.'
+        : (payload?.error || 'Visible family comments could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-comment-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

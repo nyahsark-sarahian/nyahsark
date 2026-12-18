@@ -40411,6 +40411,18 @@ test('recorded family comment is read after the comment POST', async () => {
     }
   });
   assert.equal(post.response.status, 201);
+  const emptyOpen = await call(env, `/api/app/family/comments/open?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.items, []);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  const shortFamily = await call(env, '/api/app/family/comments/open?family_id=short', {token: login.payload.token});
+  assert.equal(shortFamily.response.status, 404);
+  const badState = await call(env, `/api/app/family/comments/open?family_id=${familyId}&moderation_state=PAYMENT`, {token: login.payload.token});
+  assert.equal(badState.response.status, 400);
+  const openPhoto = await call(env, `/api/app/family/comments/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/family/comments/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const body = {
     request_id: 'cmt-fam-http01',
     family_id: familyId,
@@ -40545,6 +40557,30 @@ test('recorded family comment is read after the comment POST', async () => {
   assert.equal(commandStill.payload.moderation_state, 'VISIBLE');
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.body_text), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.post_id), false);
+  const buyerOpen = await call(env, `/api/app/family/comments/open?family_id=${familyId}&moderation_state=VISIBLE`, {token: buyerLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const missingOpen = await call(env, '/api/app/family/comments/open?family_id=cmt-fam-miss01', {token: login.payload.token});
+  assert.equal(missingOpen.response.status, 200);
+  assert.deepEqual(missingOpen.payload.items, []);
+  const hiddenList = await call(env, `/api/app/family/comments/open?family_id=${familyId}&moderation_state=HIDDEN`, {token: login.payload.token});
+  assert.equal(hiddenList.response.status, 200);
+  assert.deepEqual(hiddenList.payload.items, []);
+  const openList = await call(env, `/api/app/family/comments/open?family_id=${familyId}&moderation_state=VISIBLE`, {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.equal(openList.payload.items[0].moderation_state, 'VISIBLE');
+  assert.equal(openList.payload.items[0].faith_inferred, false);
+  assert.equal(openList.payload.live_email_sent, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openText = JSON.stringify(openList.payload);
+  assert.equal(openText.includes(stored.body_text), false);
+  assert.equal(openText.includes(stored.author_subject), false);
+  assert.equal(openText.includes(stored.post_id), false);
+  assert.equal(openText.includes('Sandbox thread'), false);
+  assert.equal(openText.includes('Sandbox body'), false);
+  const forumStill = await call(env, `/api/app/family/forum?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(forumStill.response.status, 200);
+  assert.equal(JSON.stringify(forumStill.payload).includes(stored.body_text), true);
 });
 
 test('recorded family post is read after the forum POST', async () => {

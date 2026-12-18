@@ -47,6 +47,14 @@
       </label>
       <button class="button" type="submit">Register announcement</button>
     </form>
+    <form id="announcement-recorded-read-form" class="panel">
+      <h2>Read a stored announcement</h2>
+      <p>Owner only. Reads the stored announcement. The announcement, public code, title, body, and channel stay hidden. Live KYC stays off. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored announcement</button>
+    </form>
     <form id="announcement-command-read-form" class="panel">
       <h2>Read an announcement command</h2>
       <p>Owner only. Reads a sandbox announcement that was already recorded. A review and a verification check stay off this read. The announcement list stays a list. The announcement, public code, title, body, channel, issuer, body hash, and content hash stay hidden. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

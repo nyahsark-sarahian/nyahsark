@@ -974,6 +974,198 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded verified announcement is read after the announcement POST', async () => {
+  const {env} = await fixture();
+  const announcementTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM verified_announcements`
+  ).first())?.n || 0);
+  const announcementBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_code: 'vann-code-0001',
+    title: 'Sandbox announcement',
+    body_text: 'Sandbox body text',
+    channel_label: 'Sandbox channel',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vann-boot-001', handle: 'vann-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vann-login-01', handle: 'vann-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vann-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortRequest = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await announcementTotal(), 0);
+  const shortCode = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-cod-0001', {public_code: 'short'})
+  });
+  assert.equal(shortCode.response.status, 400);
+  assert.equal(await announcementTotal(), 0);
+  const hebrew = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await announcementTotal(), 0);
+  const yiddish = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-yid-0001', {storefront_key: 'YIDDISH'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await announcementTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-ttl-0001', {title: '   '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await announcementTotal(), 0);
+  const emptyBody = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-bdy-0001', {body_text: '   '})
+  });
+  assert.equal(emptyBody.response.status, 400);
+  assert.equal(await announcementTotal(), 0);
+  const emptyChannel = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-chn-0001', {channel_label: '   '})
+  });
+  assert.equal(emptyChannel.response.status, 400);
+  assert.equal(await announcementTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vann-buyer-01', handle: 'vann-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vann-blogin01', handle: 'vann-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vann-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: announcementBody('vann-buyer-02', {public_code: 'vann-code-buy1'})
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await announcementTotal(), 0);
+  const created = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.live, false);
+  assert.equal(created.payload.faith_scope, 'CATHOLIC');
+  assert.equal(await announcementTotal(), 1);
+  const replay = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await announcementTotal(), 1);
+  const changedTitle = await call(env, '/api/app/verified/announcements', {
+    method: 'POST',
+    token: login.payload.token,
+    body: announcementBody('vann-art-http1', {title: 'Changed announcement'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await announcementTotal(), 1);
+  const buyerRead = await call(env, '/api/app/verified/announcements/recorded?request_id=vann-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/verified/announcements/recorded?request_id=vann-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/verified/announcements/recorded?request_id=vann-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/verified/announcements/recorded?request_id=vann-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.live, false);
+  assert.equal(read.payload.kyc_live, false);
+  assert.equal(read.payload.payments_enabled, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vcc-ann-'), false);
+  assert.equal(hidden.includes('vann-code-0001'), false);
+  assert.equal(hidden.includes('Sandbox announcement'), false);
+  assert.equal(hidden.includes('Sandbox body text'), false);
+  assert.equal(hidden.includes('Sandbox channel'), false);
+  const command = await call(env, '/api/app/verified/announcements/command?request_id=vann-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.kyc_live, false);
+  assert.equal(command.payload.payments_enabled, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM verified_comms_commands WHERE request_cmd_id=? AND action='REGISTER_ANNOUNCEMENT'`
+  ).bind('vann-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.public_code, 'vann-code-0001');
+  assert.equal(storedResult.title, 'Sandbox announcement');
+  assert.equal(storedResult.channel_label, 'Sandbox channel');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.body_hash, 'string');
+  assert.equal(storedResult.body_hash.includes('Sandbox body text'), false);
+  const storedAnnouncement = await env.DB.prepare(
+    `SELECT status, public_code, title, body_hash, faith_scope FROM verified_announcements WHERE id=?`
+  ).bind(created.payload.announcement_id).first();
+  assert.equal(storedAnnouncement?.status, 'ACTIVE');
+  assert.equal(storedAnnouncement?.public_code, 'vann-code-0001');
+  assert.equal(storedAnnouncement?.title, 'Sandbox announcement');
+  assert.equal(storedAnnouncement?.faith_scope, 'CATHOLIC');
+  assert.equal(storedAnnouncement?.body_hash, storedResult.body_hash);
+});
+
 test('recorded educational resource is read after the resource POST', async () => {
   const {env} = await fixture();
   const resourceTotal = async () => Number((await env.DB.prepare(

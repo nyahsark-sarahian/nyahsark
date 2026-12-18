@@ -30964,6 +30964,22 @@ test('recorded assistance triage request is read after the request POST', async 
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?status=SUBMITTED&status=TRIAGED', {token: login.payload.token})).response.status, 404);
+  const emptyRequestOpen = await call(env, '/api/app/assistance-triage/requests/open', {token: login.payload.token});
+  assert.equal(emptyRequestOpen.response.status, 200);
+  assert.equal(emptyRequestOpen.payload.items.length, 0);
+  assert.equal(emptyRequestOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyRequestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyRequestOpen.payload.faith_inferred, false);
+  assert.equal(emptyRequestOpen.payload.live_email_sent, false);
+  assert.equal(emptyRequestOpen.payload.payment_executed, false);
+  assert.equal(emptyRequestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/assistance-triage/requests', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -31029,6 +31045,25 @@ test('recorded assistance triage request is read after the request POST', async 
   assert.equal(command.payload.risk_screen, 'CLEAR');
   assert.equal(command.payload.aid_promised, false);
   assert.equal(JSON.stringify(command.payload).includes('A parish food need'), false);
+  const requestOpen = await call(env, '/api/app/assistance-triage/requests/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(requestOpen.response.status, 200);
+  assert.equal(requestOpen.payload.items.length, 2);
+  assert.equal(requestOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.risk_screen === 'CLEAR' && item.aid_promised === false && item.dispatch_promised === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const requestOpenText = JSON.stringify(requestOpen.payload);
+  assert.equal(requestOpenText.includes('A parish food need stays hidden'), false);
+  assert.equal(requestOpenText.includes('Buyer need stays hidden'), false);
+  assert.equal(requestOpenText.includes('Sandbox contact'), false);
+  assert.equal(requestOpenText.includes('parish-sandbox-01'), false);
+  assert.equal(requestOpenText.includes('triage-req-'), false);
+  assert.equal((await call(env, '/api/app/assistance-triage/requests/open?status=TRIAGED', {token: login.payload.token})).payload.items.length, 0);
+  const existingRequests = await call(env, '/api/app/assistance-triage/requests', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingRequests.payload).includes('triage-req-'), true);
+  assert.equal(requestOpen.payload.identity_verification.enabled, false);
+  assert.equal(requestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(requestOpen.payload.faith_inferred, false);
+  assert.equal(requestOpen.payload.live_email_sent, false);
+  assert.equal(requestOpen.payload.payment_executed, false);
+  assert.equal(requestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded OCIA inquiry is read after the inquiry POST', async () => {

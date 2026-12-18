@@ -1803,6 +1803,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(ocia), false);
   assert.match(triage, /\/api\/app\/assistance-triage\/requests/);
+  assert.match(triage, /triage-request-open-read-form/);
   assert.match(triage, /triage-request-recorded-read-form/);
   assert.match(triage, /request-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/request/);
@@ -7634,6 +7635,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const triageRequests = await proxyPublicRequest(request('/api/app/assistance-triage/requests'), env);
   assert.equal(triageRequests.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests?request_id=http-triage-req-0000001'), env)).status, 404);
+  const triageRequestOpen = await proxyPublicRequest(request('/api/app/assistance-triage/requests/open?status=SUBMITTED'), env);
+  assert.equal(triageRequestOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/requests/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/requests/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const triageRequestRecord = await proxyPublicRequest(
     request('/api/app/assistance-triage/requests/recorded?request_id=treq-art-http1'),
     env

@@ -9129,6 +9129,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website vocation directors.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website vocation directors.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website vocation directors.');
+    }
+    const vocationDirectorItems = Array.isArray(payload.items) ? payload.items : [];
+    if (vocationDirectorItems.some((item) => item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website vocation directors.');
+    }
+    if (vocationDirectorItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website vocation directors.');
+    }
+    if (vocationDirectorItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website vocation directors.');
+    }
     return {route: 'website-vocation-directors', payload, empty: !(payload.items && payload.items.length)};
   }
   throw new Error('Website surface is unknown.');

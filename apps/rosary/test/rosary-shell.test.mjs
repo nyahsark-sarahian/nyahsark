@@ -17759,6 +17759,81 @@ test('Rosary vocation communities keeps the overlay when the closed flags are fa
   assert.match(done.status, /Vocation communities stay on the website Worker/i);
 });
 
+function vocationDirectorRow(overrides = {}, omit = []) {
+  const row = {
+    director_id: 'director-aaaaaaaa',
+    inquiry_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function vocationDirectorPayload(overrides = {}, omit = [], item = vocationDirectorRow()) {
+  const row = {
+    items: item ? [item] : [],
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function vocationDirectorCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVocationDirectors() { return payload; }
+    }
+  });
+  return shell.openVocationDirectors();
+}
+
+const vocationDirectorFlags = [
+  ['inquiry_sent', 'inquiry'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of vocationDirectorFlags) {
+  test(`Rosary vocation directors refuses an empty ${label} flag`, async () => {
+    const done = await vocationDirectorCase(vocationDirectorPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vocation directors/i);
+  });
+  test(`Rosary vocation directors keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await vocationDirectorCase(vocationDirectorPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vocation directors stay on the website Worker/i);
+  });
+  test(`Rosary vocation directors refuses an empty ${label} flag on a director row`, async () => {
+    const done = await vocationDirectorCase(vocationDirectorPayload({}, [], vocationDirectorRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vocation directors/i);
+  });
+  test(`Rosary vocation directors keeps the overlay when a director row ${label} flag is omitted`, async () => {
+    const done = await vocationDirectorCase(vocationDirectorPayload({}, [], vocationDirectorRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vocation directors stay on the website Worker/i);
+  });
+}
+
+test('Rosary vocation directors keeps the overlay when the closed flags are false', async () => {
+  const done = await vocationDirectorCase(vocationDirectorPayload({
+    inquiry_sent: false,
+    live_email: false
+  }, [], vocationDirectorRow({
+    inquiry_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Vocation directors stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

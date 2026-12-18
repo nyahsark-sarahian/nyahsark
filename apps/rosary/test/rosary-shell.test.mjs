@@ -2202,6 +2202,36 @@ test('Rosary artisan selling keeps the overlay when a selling row classification
   assert.match(done.status, /Independent artisan selling is not on this native app/i);
 });
 
+test('Rosary artisan selling refuses an empty classification flag', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({classification: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when the classification flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, ['classification']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling refuses an empty classification flag on a selling row', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({classification: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan live selling/i);
+});
+
+test('Rosary artisan selling keeps the overlay when a selling row classification flag is omitted', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({}, [], artisanSellingRow({}, ['classification'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
+test('Rosary artisan selling keeps the overlay when classification stays independent', async () => {
+  const done = await artisanSellingCase(artisanSellingPayload({classification: 'INDEPENDENT'}, [], artisanSellingRow({classification: 'INDEPENDENT'})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Independent artisan selling is not on this native app/i);
+});
+
 function cartControlRow(overrides = {}, omit = []) {
   const row = {
     cart_id: 'cart-aaaaaaaa',
@@ -2309,6 +2339,36 @@ test('Rosary cart controls refuse an empty Hebrew-goods flag on a cart row', asy
 
 test('Rosary cart controls keep the overlay when a cart row Hebrew-goods flag is omitted', async () => {
   const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({}, ['hebrew_goods_invented'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty units flag', async () => {
+  const done = await cartControlCase(cartControlPayload({reserved_units: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when the units flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, ['reserved_units']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty units flag on a cart row', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({reserved_units: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when a cart row units flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({}, ['reserved_units'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls keep the overlay when reserved units stay zero', async () => {
+  const done = await cartControlCase(cartControlPayload({reserved_units: 0}, [], cartControlRow({reserved_units: 0})));
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
 });
@@ -2907,14 +2967,32 @@ for (const [key, label] of privacyHealthFlags) {
   });
 }
 
-test('Rosary privacy health keeps the overlay when directory stays blank', async () => {
+test('Rosary privacy health refuses an empty directory flag', async () => {
   const done = await privacyHealthCase(privacyHealthPayload({directory_on: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website privacy health/i);
+});
+
+test('Rosary privacy health keeps the overlay when the directory flag is omitted', async () => {
+  const done = await privacyHealthCase(privacyHealthPayload({}, ['directory_on']));
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
 });
 
-test('Rosary privacy health keeps the overlay when a health row directory stays blank', async () => {
+test('Rosary privacy health refuses an empty directory flag on a health row', async () => {
   const done = await privacyHealthCase(privacyHealthPayload({}, [], privacyHealthRow({directory_on: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website privacy health/i);
+});
+
+test('Rosary privacy health keeps the overlay when a health row directory flag is omitted', async () => {
+  const done = await privacyHealthCase(privacyHealthPayload({}, [], privacyHealthRow({}, ['directory_on'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
+});
+
+test('Rosary privacy health keeps the overlay when directory stays off', async () => {
+  const done = await privacyHealthCase(privacyHealthPayload({directory_on: false}, [], privacyHealthRow({directory_on: false})));
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
 });

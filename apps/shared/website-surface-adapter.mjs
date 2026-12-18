@@ -3270,6 +3270,9 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.classification_changed === '') {
       throw new Error('Native app refused artisan live selling.');
     }
+    if (payload.classification === '') {
+      throw new Error('Native app refused artisan live selling.');
+    }
     const sellingItems = Array.isArray(payload.items) ? payload.items : [];
     if (sellingItems.some((item) => item?.live_payment_executed || item?.employment_mixed || item?.classification_changed)) {
       throw new Error('Native app refused artisan live selling.');
@@ -3281,6 +3284,9 @@ export async function openClosedWebsiteSurface(kind, client) {
       throw new Error('Native app refused artisan live selling.');
     }
     if (sellingItems.some((item) => item?.classification_changed === '')) {
+      throw new Error('Native app refused artisan live selling.');
+    }
+    if (sellingItems.some((item) => item?.classification === '')) {
       throw new Error('Native app refused artisan live selling.');
     }
     return {route: 'artisan-selling', payload, empty: !(payload.items && payload.items.length)};
@@ -3299,6 +3305,9 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.hebrew_goods_invented === '') {
       throw new Error('Native app refused website cart stock.');
     }
+    if (payload.reserved_units === '') {
+      throw new Error('Native app refused website cart stock.');
+    }
     const cartItems = Array.isArray(payload.items) ? payload.items : [];
     if (cartItems.some((item) => item?.live_payment_executed || item?.merge_performed || item?.hebrew_goods_invented)) {
       throw new Error('Native app refused website cart stock.');
@@ -3310,6 +3319,9 @@ export async function openClosedWebsiteSurface(kind, client) {
       throw new Error('Native app refused website cart stock.');
     }
     if (cartItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website cart stock.');
+    }
+    if (cartItems.some((item) => item?.reserved_units === '')) {
       throw new Error('Native app refused website cart stock.');
     }
     return {route: 'cart-controls', payload, empty: !(payload.items && payload.items.length)};
@@ -3474,6 +3486,9 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_wcag_claimed === '') {
       throw new Error('Native app refused website privacy health.');
     }
+    if (payload.directory_on === '') {
+      throw new Error('Native app refused website privacy health.');
+    }
     const healthItems = Array.isArray(payload.items) ? payload.items : [];
     if (healthItems.some((item) => item?.marketing_on || item?.skip_selector || item?.religious_profiling || item?.live_email || item?.live_deploy || item?.live_payment_executed || item?.live_wcag_claimed)) {
       throw new Error('Native app refused website privacy health.');
@@ -3497,6 +3512,9 @@ export async function openClosedWebsiteSurface(kind, client) {
       throw new Error('Native app refused website privacy health.');
     }
     if (healthItems.some((item) => item?.live_wcag_claimed === '')) {
+      throw new Error('Native app refused website privacy health.');
+    }
+    if (healthItems.some((item) => item?.directory_on === '')) {
       throw new Error('Native app refused website privacy health.');
     }
     return {route: 'privacy-health', payload, empty: !(payload.items && payload.items.length)};

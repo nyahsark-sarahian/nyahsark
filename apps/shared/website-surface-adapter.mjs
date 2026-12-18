@@ -6023,6 +6023,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.assignment_dispatched || payload.live_email) {
       throw new Error('Native app refused website seminary assignments.');
     }
+    if (payload.assignment_dispatched === '') {
+      throw new Error('Native app refused website seminary assignments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary assignments.');
+    }
+    const seminaryAssignmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminaryAssignmentItems.some((item) => item?.assignment_dispatched || item?.live_email)) {
+      throw new Error('Native app refused website seminary assignments.');
+    }
+    if (seminaryAssignmentItems.some((item) => item?.assignment_dispatched === '')) {
+      throw new Error('Native app refused website seminary assignments.');
+    }
+    if (seminaryAssignmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary assignments.');
+    }
     return {route: 'website-seminary-assignments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vocation-paths') {

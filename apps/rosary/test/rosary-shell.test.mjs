@@ -9378,6 +9378,81 @@ for (const [key, label] of safeguardingReferralFlags) {
   });
 }
 
+function seminaryAssignmentRow(overrides = {}, omit = []) {
+  const row = {
+    assignment_id: 'seminary-aaaaaaaa',
+    assignment_dispatched: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function seminaryAssignmentPayload(overrides = {}, omit = [], item = seminaryAssignmentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    assignment_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function seminaryAssignmentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSeminaryAssignments() { return payload; }
+    }
+  });
+  return shell.openSeminaryAssignments();
+}
+
+const seminaryAssignmentFlags = [
+  ['assignment_dispatched', 'assignment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of seminaryAssignmentFlags) {
+  test(`Rosary seminary assignments refuses an empty ${label} flag`, async () => {
+    const done = await seminaryAssignmentCase(seminaryAssignmentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary assignments/i);
+  });
+  test(`Rosary seminary assignments keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await seminaryAssignmentCase(seminaryAssignmentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary assignments stay on the website Worker/i);
+  });
+  test(`Rosary seminary assignments refuses an empty ${label} flag on an assignment row`, async () => {
+    const done = await seminaryAssignmentCase(seminaryAssignmentPayload({}, [], seminaryAssignmentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary assignments/i);
+  });
+  test(`Rosary seminary assignments keeps the overlay when an assignment row ${label} flag is omitted`, async () => {
+    const done = await seminaryAssignmentCase(seminaryAssignmentPayload({}, [], seminaryAssignmentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary assignments stay on the website Worker/i);
+  });
+}
+
+test('Rosary seminary assignments keeps the overlay when the closed flags are false', async () => {
+  const done = await seminaryAssignmentCase(seminaryAssignmentPayload({
+    assignment_dispatched: false,
+    live_email: false
+  }, [], seminaryAssignmentRow({
+    assignment_dispatched: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Seminary assignments stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

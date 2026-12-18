@@ -28712,6 +28712,22 @@ test('recorded literacy exercise is read after the exercise POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await exerciseTotal(), 0);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyExerciseOpen = await call(env, '/api/app/ai-literacy/exercises/open', {token: login.payload.token});
+  assert.equal(emptyExerciseOpen.response.status, 200);
+  assert.equal(emptyExerciseOpen.payload.items.length, 0);
+  assert.equal(emptyExerciseOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyExerciseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyExerciseOpen.payload.faith_inferred, false);
+  assert.equal(emptyExerciseOpen.payload.live_email_sent, false);
+  assert.equal(emptyExerciseOpen.payload.payment_executed, false);
+  assert.equal(emptyExerciseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/ai-literacy/exercises', {
     method: 'POST',
     token: login.payload.token,
@@ -28768,6 +28784,25 @@ test('recorded literacy exercise is read after the exercise POST', async () => {
   assert.equal(command.payload.status, 'PUBLISHED');
   assert.equal(command.payload.synthetic_only, true);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox exercise'), false);
+  const exerciseOpen = await call(env, '/api/app/ai-literacy/exercises/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(exerciseOpen.response.status, 200);
+  assert.equal(exerciseOpen.payload.items.length, 1);
+  assert.equal(exerciseOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.synthetic_only === true && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const exerciseOpenText = JSON.stringify(exerciseOpen.payload);
+  assert.equal(exerciseOpenText.includes('Sandbox exercise'), false);
+  assert.equal(exerciseOpenText.includes('Sandbox scenario'), false);
+  assert.equal(exerciseOpenText.includes('ail-ex-'), false);
+  assert.equal(exerciseOpenText.includes('ail-lsn-'), false);
+  assert.equal(exerciseOpenText.includes(lessonRow.id), false);
+  assert.equal((await call(env, '/api/app/ai-literacy/exercises/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingExercises = await call(env, '/api/app/ai-literacy/exercises', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingExercises.payload).includes('Sandbox exercise'), true);
+  assert.equal(exerciseOpen.payload.identity_verification.enabled, false);
+  assert.equal(exerciseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(exerciseOpen.payload.faith_inferred, false);
+  assert.equal(exerciseOpen.payload.live_email_sent, false);
+  assert.equal(exerciseOpen.payload.payment_executed, false);
+  assert.equal(exerciseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded literacy lesson is read after the lesson POST', async () => {

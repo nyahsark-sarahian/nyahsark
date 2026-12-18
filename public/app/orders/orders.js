@@ -3665,6 +3665,27 @@ document.getElementById('shipment-command-read-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('shipment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/orders/shipments/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('shipment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible shipments read. The order and the tracking number stay hidden. No carrier is called.'
+        : (payload?.error || 'The visible shipments could not be read.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('shipment-list-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

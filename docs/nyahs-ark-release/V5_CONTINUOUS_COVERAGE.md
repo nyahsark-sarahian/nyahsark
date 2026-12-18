@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Order shipment open list | Order shipment open list | LOCAL_TESTED |
 | Return review open list | Return review open list | LOCAL_TESTED |
 | Adoration reminder open list | Adoration reminder open list | LOCAL_TESTED |
 | Vocation director open list | Vocation director open list | LOCAL_TESTED |

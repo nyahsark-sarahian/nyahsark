@@ -687,6 +687,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/shipment-status/);
   assert.match(orders, /\/api\/app\/orders\/shipment-records/);
   assert.match(orders, /shipment-command-read-form/);
+  assert.match(orders, /shipment-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/shipments\/open\?status=/);
   assert.match(orders, /shipment-list-form/);
   assert.match(orders, /\/api\/app\/orders\/shipments\/command\?request_id=/);
   assert.match(orders, /\/api\/app\/orders\/shipments\?order_ref=/);
@@ -13836,6 +13838,14 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/shipments/command');
   assert.equal(new URL(observed.url).search, '?request_id=http-ship-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/orders/shipments/command?request_id=http-ship-0001&foo=1', {headers}), env)).status, 404);
+  const shipmentOpen = await proxyPublicRequest(
+    request('/api/app/orders/shipments/open?status=CREATED', {headers}),
+    env
+  );
+  assert.equal(shipmentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/shipments/open');
+  assert.equal(new URL(observed.url).search, '?status=CREATED');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/shipments/open?status=CREATED&foo=1', {headers}), env)).status, 404);
   const shipmentList = await proxyPublicRequest(request('/api/app/orders/shipments?order_ref=HTTP-ORDER-0001', {headers}), env);
   assert.equal(shipmentList.status, 200);
   assert.equal(new URL(observed.url).search, '?order_ref=HTTP-ORDER-0001');

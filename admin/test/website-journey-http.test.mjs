@@ -53678,3 +53678,97 @@ test('recorded return review is listed after the review request', async () => {
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('HTTP-RREV-0001'), true);
 });
+
+test('recorded order shipment is listed after the shipment request', async () => {
+  const {env, sqlite} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-rshp-buyer', role: 'BUYER', prefix: 'rshp'});
+  const ownerSubject = sqlite.prepare(`SELECT account_subject FROM member_accounts WHERE handle='sandbox-owner'`).get().account_subject;
+  const buyerSubject = sqlite.prepare(`SELECT account_subject FROM member_accounts WHERE handle='http-rshp-buyer'`).get().account_subject;
+  const shipmentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_order_shipments`
+  ).first())?.n || 0);
+  const emptyOpen = await call(env, '/api/app/orders/shipments/open?status=CREATED', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.carrier_api_called, false);
+  assert.equal(emptyOpen.payload.live_carrier_tracking, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/orders/shipments/open?status=CREATED', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/shipments/open?status=CREATED&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/open?status=CREATED&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/shipments/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/open?status=CREATED&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/shipments/open?status=CREATED&status=IN_TRANSIT', {token: ownerToken})).response.status, 404);
+  assert.equal(await shipmentTotal(), 0);
+  await seedCatholicCustomerOrder(env.DB, {
+    requestId: 'rshp-seed-0000001',
+    orderRef: 'HTTP-RSHP-0001',
+    customerSubject: buyerSubject,
+    currency: 'USD',
+    financialState: 'PENDING',
+    fulfillmentState: 'PROCESSING',
+    merchandiseSubtotalCents: 1000,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 1000,
+    lines: [{title: 'HTTP print', configuration_label: 'Plain', seller_display_name: 'Studio', quantity: 1, line_total_cents: 1000}]
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'rshp-art-http1',
+      order_ref: 'HTTP-RSHP-0001',
+      carrier_code: 'UPS',
+      tracking_reference: 'RREVSHIP7841'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await shipmentTotal(), 1);
+  assert.equal((await call(env, '/api/app/orders/shipments', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'rshp-buyer-http1',
+      order_ref: 'HTTP-RSHP-0001',
+      carrier_code: 'UPS',
+      tracking_reference: 'RREVBUYER7841'
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/orders/shipments/open?status=CREATED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'CREATED');
+  assert.equal(open.payload.items[0].carrier_code, 'UPS');
+  assert.equal(open.payload.items[0].carrier_api_called, false);
+  assert.equal(open.payload.items[0].live_carrier_tracking, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('HTTP-RSHP-0001'), false);
+  assert.equal(hidden.includes('RREVSHIP7841'), false);
+  assert.equal(hidden.includes('7841'), false);
+  assert.equal(hidden.includes('sship-'), false);
+  assert.equal(hidden.includes('shipment_id'), false);
+  assert.equal(hidden.includes('order_reference'), false);
+  assert.equal(hidden.includes('tracking_reference'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const inTransit = await call(env, '/api/app/orders/shipments/open?status=IN_TRANSIT', {token: ownerToken});
+  assert.equal(inTransit.response.status, 200);
+  assert.equal(inTransit.payload.items.length, 0);
+  const listed = await call(env, '/api/app/orders/shipments?order_ref=HTTP-RSHP-0001', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  const listedText = JSON.stringify(listed.payload);
+  assert.equal(listedText.includes('HTTP-RSHP-0001'), true);
+  assert.equal(listedText.includes('sship-'), true);
+  assert.equal(listedText.includes('••••7841'), true);
+});

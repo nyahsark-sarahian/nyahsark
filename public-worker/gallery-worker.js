@@ -606,6 +606,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/confirmations': ['GET', 'POST'],
       '/api/app/orders/confirmations/retry': ['GET', 'POST'],
       '/api/app/orders/shipment': ['GET'],
+      '/api/app/orders/shipments/open': ['GET'],
       '/api/app/orders/shipments': ['GET', 'POST'],
       '/api/app/orders/shipments/command': ['GET'],
       '/api/app/orders/shipment-records': ['GET', 'POST'],
@@ -9145,6 +9146,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/shipment-status') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/shipments/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['CREATED', 'IN_TRANSIT', 'DELIVERED', 'EXCEPTION'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/shipments/command') {
     if (method !== 'GET') return null;

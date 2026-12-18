@@ -147,6 +147,19 @@
       </label>
       <button class="button" type="submit">Read shipment</button>
     </form>
+    <form id="shipment-open-read-form" class="panel">
+      <h2>Read visible shipments</h2>
+      <p>Owner only. Lists stored Catholic shipments. The order and the tracking number stay hidden. No carrier is called.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="CREATED">CREATED</option>
+          <option value="IN_TRANSIT">IN_TRANSIT</option>
+          <option value="DELIVERED">DELIVERED</option>
+          <option value="EXCEPTION">EXCEPTION</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible shipments</button>
+    </form>
     <form id="shipment-list-form" class="panel">
       <h2>Read recorded Catholic shipments</h2>
       <p>Owner only. Shows the last four characters of a tracking number that was already recorded. No carrier is called and no price is shown.</p>

@@ -8995,6 +8995,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.resource_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website seminary resources.');
     }
+    if (payload.resource_published === '') {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    const seminaryFormationResourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminaryFormationResourceItems.some((item) => item?.resource_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (seminaryFormationResourceItems.some((item) => item?.resource_published === '')) {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (seminaryFormationResourceItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (seminaryFormationResourceItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (seminaryFormationResourceItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website seminary resources.');
+    }
+    if (seminaryFormationResourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary resources.');
+    }
     return {route: 'website-seminary-resources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary-reviews') {

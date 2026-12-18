@@ -18519,6 +18519,96 @@ test('Rosary sacramental offers keeps the overlay when the closed flags are fals
   assert.match(done.status, /Sacramental offers stay on the website Worker/i);
 });
 
+function seminaryFormationResourceRow(overrides = {}, omit = []) {
+  const row = {
+    resource_id: 'resource-aaaaaaaa',
+    resource_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function seminaryFormationResourcePayload(overrides = {}, omit = [], item = seminaryFormationResourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    resource_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function seminaryFormationResourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSeminaryFormationResources() { return payload; }
+    }
+  });
+  return shell.openSeminaryFormationResources();
+}
+
+const seminaryFormationResourceFlags = [
+  ['resource_published', 'resource'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of seminaryFormationResourceFlags) {
+  test(`Rosary seminary resources refuses an empty ${label} flag`, async () => {
+    const done = await seminaryFormationResourceCase(seminaryFormationResourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary resources/i);
+  });
+  test(`Rosary seminary resources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await seminaryFormationResourceCase(seminaryFormationResourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary resources stay on the website Worker/i);
+  });
+  test(`Rosary seminary resources refuses an empty ${label} flag on a resource row`, async () => {
+    const done = await seminaryFormationResourceCase(seminaryFormationResourcePayload({}, [], seminaryFormationResourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary resources/i);
+  });
+  test(`Rosary seminary resources keeps the overlay when a resource row ${label} flag is omitted`, async () => {
+    const done = await seminaryFormationResourceCase(seminaryFormationResourcePayload({}, [], seminaryFormationResourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary resources stay on the website Worker/i);
+  });
+}
+
+test('Rosary seminary resources keeps the overlay when the closed flags are false', async () => {
+  const done = await seminaryFormationResourceCase(seminaryFormationResourcePayload({
+    resource_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], seminaryFormationResourceRow({
+    resource_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Seminary resources stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

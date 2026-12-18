@@ -145,6 +145,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('homily-edition-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('homily-edition-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/homily-research/editions/open?status=AUTHORIZED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'AUTHORIZED' && item?.invented_or_conflated === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible scripture editions keep the title hidden.'
+        : (payload?.error || 'Visible scripture editions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('homily-edition-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

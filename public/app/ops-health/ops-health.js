@@ -135,6 +135,29 @@ if (snapshotForm) {
   });
 }
 
+const alertOpenForm = document.getElementById('ops-alert-open-read-form');
+if (alertOpenForm) {
+  alertOpenForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = alertOpenForm.querySelector('button[type="submit"]');
+    const status = document.getElementById('ops-alert-open-status');
+    button.disabled = true;
+    try {
+      const {response, payload} = await authorizedJson('/api/app/ops-health/alerts/open');
+      if (!requireSession(response, payload)) return;
+      const items = Array.isArray(payload?.items) ? payload.items : null;
+      const safe = items?.every((item) => item?.religious_profiling === false && item.live_email_sent === false && typeof item.kind === 'string');
+      if (status) {
+        status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+          ? 'Open health alerts keep summaries hidden.'
+          : (payload?.error || 'Open health alerts could not be read.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const alertRecordedForm = document.getElementById('ops-alert-recorded-read-form');
 if (alertRecordedForm) {
   alertRecordedForm.addEventListener('submit', async (event) => {

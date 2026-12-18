@@ -6536,6 +6536,14 @@ test('recorded health alert is read after the alert POST', async () => {
     }
   });
   assert.equal(changed.response.status, 200);
+  const emptyOpen = await call(env, '/api/app/ops-health/alerts/open', {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.payload.state, 'empty');
+  assert.deepEqual(emptyOpen.payload.items, []);
+  const openPhoto = await call(env, '/api/app/ops-health/alerts/open?photo=1', {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, '/api/app/ops-health/alerts/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const liveEmail = await call(env, '/api/app/ops-health/alerts', {
     method: 'POST',
     token: login.payload.token,
@@ -6702,6 +6710,25 @@ test('recorded health alert is read after the alert POST', async () => {
   ).bind(created.payload.alert_id).first();
   assert.equal(storedAlert?.kind, 'ISOLATION');
   assert.equal(Number(storedAlert?.live_email_sent), 0);
+  const buyerOpen = await call(env, '/api/app/ops-health/alerts/open', {token: buyerLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const openExtra = await call(env, '/api/app/ops-health/alerts/open?foo=1', {token: login.payload.token});
+  assert.equal(openExtra.response.status, 404);
+  const openList = await call(env, '/api/app/ops-health/alerts/open', {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.state, 'ready');
+  assert.equal(openList.payload.items.length, 2);
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.payload.live_email_sent, false);
+  assert.equal(openList.payload.faith_inferred, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const kinds = openList.payload.items.map((item) => item.kind).sort();
+  assert.deepEqual(kinds, ['ACCESS', 'ISOLATION']);
+  const openBody = JSON.stringify(openList.payload);
+  assert.equal(openBody.includes('Sandbox alert'), false);
+  assert.equal(openBody.includes('Sandbox access'), false);
+  assert.equal(openBody.includes('chalert-'), false);
+  assert.equal(openBody.includes(created.payload.alert_id), false);
 });
 
 test('recorded health snapshot is read after the snapshot POST', async () => {

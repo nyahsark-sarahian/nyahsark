@@ -4545,6 +4545,69 @@ for (const [key, label] of translationProjectFlags) {
   });
 }
 
+function formationJournalRow(overrides = {}, omit = []) {
+  const row = {
+    entry_id: 'formation-aaaaaaaa',
+    entry_sealed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function formationJournalPayload(overrides = {}, omit = [], item = formationJournalRow()) {
+  const row = {
+    items: item ? [item] : [],
+    entry_sealed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function formationJournalCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFormationJournal() { return payload; }
+    }
+  });
+  return shell.openFormationJournal();
+}
+
+const formationJournalFlags = [
+  ['entry_sealed', 'seal'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of formationJournalFlags) {
+  test(`Rosary formation journal refuses an empty ${label} flag`, async () => {
+    const done = await formationJournalCase(formationJournalPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website formation journal/i);
+  });
+  test(`Rosary formation journal keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await formationJournalCase(formationJournalPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Formation journal stays on the website Worker/i);
+  });
+  test(`Rosary formation journal refuses an empty ${label} flag on an entry row`, async () => {
+    const done = await formationJournalCase(formationJournalPayload({}, [], formationJournalRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website formation journal/i);
+  });
+  test(`Rosary formation journal keeps the overlay when an entry row ${label} flag is omitted`, async () => {
+    const done = await formationJournalCase(formationJournalPayload({}, [], formationJournalRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Formation journal stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

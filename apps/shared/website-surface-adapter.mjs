@@ -4183,6 +4183,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.entry_sealed || payload.live_email) {
       throw new Error('Native app refused website formation journal.');
     }
+    if (payload.entry_sealed === '') {
+      throw new Error('Native app refused website formation journal.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website formation journal.');
+    }
+    const formationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (formationItems.some((item) => item?.entry_sealed || item?.live_email)) {
+      throw new Error('Native app refused website formation journal.');
+    }
+    if (formationItems.some((item) => item?.entry_sealed === '')) {
+      throw new Error('Native app refused website formation journal.');
+    }
+    if (formationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website formation journal.');
+    }
     return {route: 'website-formation', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ai-literacy') {

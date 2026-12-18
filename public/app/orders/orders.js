@@ -3295,6 +3295,27 @@ document.getElementById('confirmation-retry-read-form')?.addEventListener('submi
   }
 });
 
+document.getElementById('refund-request-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const refundStatus = document.getElementById('refund-request-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/refunds/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (refundStatus) {
+      refundStatus.textContent = response.ok
+        ? 'Stored refund requests listed. The reason and the amounts stay hidden. No refund was taken.'
+        : (payload?.error || 'Stored refund requests could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('support-case-record-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

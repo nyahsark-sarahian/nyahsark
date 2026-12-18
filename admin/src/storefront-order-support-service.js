@@ -335,6 +335,35 @@ export async function requestOrderRefund(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOrderRefundRequests(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Refunds are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,order_ref,captured_total_cents,requested_cents,approved_cents,status,reason_summary,provider_action
+     FROM commerce_refund_requests
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_refund_executed: false,
+    payment_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      refund_id: row.id,
+      order_ref: row.order_ref,
+      captured_total_cents: Number(row.captured_total_cents),
+      requested_cents: Number(row.requested_cents),
+      approved_cents: row.approved_cents == null ? null : Number(row.approved_cents),
+      status: row.status,
+      reason_summary: row.reason_summary,
+      provider_action: row.provider_action,
+      live_refund_executed: false,
+      payment_executed: false
+    }))
+  };
+}
+
 export async function approveOrderRefund(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Refunds are temporarily unavailable');
   requireOwner(actor);

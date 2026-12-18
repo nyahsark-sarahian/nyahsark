@@ -657,6 +657,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-fulfillment-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/fulfillment/);
   assert.match(orders, /Fulfillment recorded/);
+  assert.match(orders, /refund-request-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/refunds\/open/);
   assert.match(orders, /support-case-record-open-read-form/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/records\/open/);
   assert.match(orders, /support-message-open-read-form/);
@@ -14028,6 +14030,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const refundOpen = await proxyPublicRequest(request('/api/app/orders/refunds/open?status=REQUESTED'), env);
+  assert.equal(refundOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/refunds/open');
+  assert.equal(new URL(observed.url).search, '?status=REQUESTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/refunds/open?foo=1'), env)).status, 404);
   const supportCaseOpen = await proxyPublicRequest(request('/api/app/orders/support-cases/records/open?status=OPEN'), env);
   assert.equal(supportCaseOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/support-cases/records/open');

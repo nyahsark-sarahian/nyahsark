@@ -71,6 +71,7 @@ import {
 } from '../src/storefront-checkout-context-service.js';
 import {queueOrderConfirmation} from '../src/storefront-order-support-service.js';
 import {addSupportCaseMessage, openSupportCase} from '../src/storefront-order-support-service.js';
+import {requestOrderRefund} from '../src/storefront-order-support-service.js';
 import {quoteCatholicConfiguration, seedCatholicSharedSku} from '../src/storefront-cart-control-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
@@ -58513,4 +58514,75 @@ test('recorded support case is listed after the case', async () => {
   assert.equal((await call(env, '/api/app/orders/support-cases/records/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/support-cases/records/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/support-cases/records/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded refund request is listed after the request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'refund-buyer', role: 'BUYER', prefix: 'refund-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const refundTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_refund_requests'
+  ).first())?.n || 0);
+  assert.equal(await refundTotal(), 0);
+  const empty = await call(env, '/api/app/orders/refunds/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal(empty.payload.live_refund_executed, false);
+  assert.equal((await call(env, '/api/app/orders/refunds/open', {token: buyer.token})).response.status, 403);
+  const orderRef = 'bench-order-5005';
+  const reason = 'Local bench reason';
+  const created = await requestOrderRefund(env.DB, {
+    requestId: 'refund-open-http1',
+    orderRef,
+    capturedTotalCents: 1,
+    requestedCents: 1,
+    reasonSummary: reason
+  }, ownerActor);
+  assert.equal(created.status, 'REQUESTED');
+  assert.equal(created.provider_action, 'NONE');
+  assert.equal(created.live_refund_executed, false);
+  assert.equal(await refundTotal(), 1);
+  const open = await call(env, '/api/app/orders/refunds/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'REQUESTED');
+  assert.equal(open.payload.items[0].paid, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_refund_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_refund_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(orderRef), false);
+  assert.equal(hidden.includes(reason), false);
+  assert.equal(hidden.includes(created.refund_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('crefund-'), false);
+  assert.equal(hidden.includes('NONE'), false);
+  const stored = await env.DB.prepare(
+    'SELECT order_ref, status, reason_summary, requested_cents, approved_cents, provider_action FROM commerce_refund_requests WHERE id=?'
+  ).bind(created.refund_id).first();
+  assert.equal(stored.order_ref, orderRef);
+  assert.equal(stored.status, 'REQUESTED');
+  assert.equal(stored.reason_summary, reason);
+  assert.equal(Number(stored.requested_cents), 1);
+  assert.equal(stored.approved_cents, null);
+  assert.equal(stored.provider_action, 'NONE');
+  const approved = await call(env, '/api/app/orders/refunds/open?status=APPROVED', {token: ownerToken});
+  assert.equal(approved.response.status, 200);
+  assert.equal(approved.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/refunds/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/refunds/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/refunds/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/refunds/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

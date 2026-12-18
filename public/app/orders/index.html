@@ -1359,6 +1359,20 @@
       </label>
       <button class="button" type="submit">Read pending order</button>
     </form>
+    <form id="refund-request-open-read-form" class="panel">
+      <h2>List visible refund requests</h2>
+      <p>Owner only. Lists refund requests that are still only requests. The reason, the order, and the amounts stay hidden. No refund is taken.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="REQUESTED">Requested</option>
+          <option value="APPROVED">Approved</option>
+          <option value="DENIED">Denied</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List refund requests</button>
+      <p id="refund-request-open-status" role="status"></p>
+    </form>
     <form id="support-case-record-open-read-form" class="panel">
       <h2>List visible support cases</h2>
       <p>Owner only. Lists open support cases. The subject and the order stay hidden. No email is sent.</p>

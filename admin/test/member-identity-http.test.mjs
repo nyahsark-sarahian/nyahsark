@@ -4059,6 +4059,16 @@ test('recorded curial finding is read after the finding POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await findingTotal(), 0);
+  const curialFindingEmpty = await call(env, '/api/app/curial-drafting/findings/open?status=OPEN', {token: login.payload.token});
+  assert.equal(curialFindingEmpty.response.status, 200);
+  assert.deepEqual(curialFindingEmpty.payload.items, []);
+  assert.equal(curialFindingEmpty.payload.identity_verification.enabled, false);
+  const curialFindingBad = await call(env, '/api/app/curial-drafting/findings/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(curialFindingBad.response.status, 400);
+  const curialFindingPhoto = await call(env, '/api/app/curial-drafting/findings/open?photo=1', {token: login.payload.token});
+  assert.equal(curialFindingPhoto.response.status, 400);
+  const curialFindingStorefront = await call(env, '/api/app/curial-drafting/findings/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(curialFindingStorefront.response.status, 404);
   const matter = await call(env, '/api/app/curial-drafting/matters', {
     method: 'POST',
     token: login.payload.token,
@@ -4187,6 +4197,36 @@ test('recorded curial finding is read after the finding POST', async () => {
     `SELECT status FROM curial_document_drafts WHERE id=?`
   ).bind(draft.payload.draft_id).first();
   assert.equal(storedDraft?.status, 'DRAFT');
+  const curialFindingBuyer = await call(env, '/api/app/curial-drafting/findings/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(curialFindingBuyer.response.status, 403);
+  const curialFindingAccepted = await call(env, '/api/app/curial-drafting/findings/open?status=ACCEPTED', {token: login.payload.token});
+  assert.equal(curialFindingAccepted.response.status, 200);
+  assert.deepEqual(curialFindingAccepted.payload.items, []);
+  const curialFindingOpen = await call(env, '/api/app/curial-drafting/findings/open?status=OPEN', {token: login.payload.token});
+  assert.equal(curialFindingOpen.response.status, 200);
+  assert.equal(curialFindingOpen.payload.items.length, 1);
+  assert.equal(curialFindingOpen.payload.items[0].status, 'OPEN');
+  assert.equal(curialFindingOpen.payload.items[0].finding_type, 'CITATION');
+  assert.equal(curialFindingOpen.payload.items[0].represented_as_issued, false);
+  assert.equal(curialFindingOpen.payload.items[0].binding_determination, false);
+  assert.equal(curialFindingOpen.payload.items[0].kyc_live, false);
+  assert.equal(curialFindingOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(curialFindingOpen.payload.items[0].live_email, false);
+  assert.equal(curialFindingOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(curialFindingOpen.payload.items[0].live_payment, false);
+  assert.equal(curialFindingOpen.payload.identity_verification.enabled, false);
+  assert.equal(curialFindingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(curialFindingOpen.payload.payment_executed, false);
+  assert.equal(curialFindingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const curialFindingText = JSON.stringify(curialFindingOpen.payload);
+  assert.equal(curialFindingText.includes('Sandbox finding summary'), false);
+  assert.equal(curialFindingText.includes('Sandbox evidence summary'), false);
+  assert.equal(curialFindingText.includes('cdw-fnd-'), false);
+  assert.equal(curialFindingText.includes('cdw-dft-'), false);
+  assert.equal(curialFindingText.includes('legal advice'), false);
+  const curialFindingsStill = await call(env, '/api/app/curial-drafting/findings', {token: login.payload.token});
+  assert.equal(curialFindingsStill.response.status, 200);
+  assert.equal(JSON.stringify(curialFindingsStill.payload).includes('cdw-fnd-'), true);
 });
 
 test('recorded household memory is read after the memory POST', async () => {

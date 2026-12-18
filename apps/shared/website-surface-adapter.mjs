@@ -8885,6 +8885,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.offer_accepted || payload.live_email) {
       throw new Error('Native app refused website sacramental offers.');
     }
+    if (payload.offer_accepted === '') {
+      throw new Error('Native app refused website sacramental offers.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacramental offers.');
+    }
+    const sacramentalOfferItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacramentalOfferItems.some((item) => item?.offer_accepted || item?.live_email)) {
+      throw new Error('Native app refused website sacramental offers.');
+    }
+    if (sacramentalOfferItems.some((item) => item?.offer_accepted === '')) {
+      throw new Error('Native app refused website sacramental offers.');
+    }
+    if (sacramentalOfferItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacramental offers.');
+    }
     return {route: 'website-sacramental-offers', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacred-rehearsals') {

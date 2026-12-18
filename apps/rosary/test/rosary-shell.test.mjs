@@ -18444,6 +18444,81 @@ test('Rosary liturgical passages keeps the overlay when the closed flags are fal
   assert.match(done.status, /Liturgical passages stay on the website Worker/i);
 });
 
+function sacramentalOfferRow(overrides = {}, omit = []) {
+  const row = {
+    offer_id: 'offer-aaaaaaaa',
+    offer_accepted: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacramentalOfferPayload(overrides = {}, omit = [], item = sacramentalOfferRow()) {
+  const row = {
+    items: item ? [item] : [],
+    offer_accepted: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacramentalOfferCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacramentalOffers() { return payload; }
+    }
+  });
+  return shell.openSacramentalOffers();
+}
+
+const sacramentalOfferFlags = [
+  ['offer_accepted', 'offer'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacramentalOfferFlags) {
+  test(`Rosary sacramental offers refuses an empty ${label} flag`, async () => {
+    const done = await sacramentalOfferCase(sacramentalOfferPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacramental offers/i);
+  });
+  test(`Rosary sacramental offers keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacramentalOfferCase(sacramentalOfferPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacramental offers stay on the website Worker/i);
+  });
+  test(`Rosary sacramental offers refuses an empty ${label} flag on an offer row`, async () => {
+    const done = await sacramentalOfferCase(sacramentalOfferPayload({}, [], sacramentalOfferRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacramental offers/i);
+  });
+  test(`Rosary sacramental offers keeps the overlay when an offer row ${label} flag is omitted`, async () => {
+    const done = await sacramentalOfferCase(sacramentalOfferPayload({}, [], sacramentalOfferRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacramental offers stay on the website Worker/i);
+  });
+}
+
+test('Rosary sacramental offers keeps the overlay when the closed flags are false', async () => {
+  const done = await sacramentalOfferCase(sacramentalOfferPayload({
+    offer_accepted: false,
+    live_email: false
+  }, [], sacramentalOfferRow({
+    offer_accepted: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Sacramental offers stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Translation source document open list | Translation source document open list | LOCAL_TESTED |
 | Terminology entry open list | Terminology entry open list | LOCAL_TESTED |
 | Healthcare ethics project open list | Healthcare ethics project open list | LOCAL_TESTED |
 | Healthcare directive open list | Healthcare directive open list | LOCAL_TESTED |

@@ -2018,6 +2018,15 @@ export function createRosaryShell({session, client} = {}) {
         if ((found.status && found.status !== 'QUEUED') || (found.kind && found.kind !== 'MAINTENANCE') || (found.channel && found.channel !== 'IN_APP_QUEUED')) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (found.status != null && found.status !== 'QUEUED') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (found.kind != null && found.kind !== 'MAINTENANCE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (found.channel != null && found.channel !== 'IN_APP_QUEUED') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         selectedDeviceNotice = closedNotice(found);
         route = 'device-notice';
         phase = 'success';

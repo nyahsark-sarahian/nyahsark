@@ -15441,6 +15441,84 @@ test('Rosary financial anomalies keeps the overlay when the closed flags are fal
   assert.match(done.status, /Financial anomalies stay on the website Worker/i);
 });
 
+function financialFundRow(overrides = {}, omit = []) {
+  const row = {
+    fund_id: 'fund-aaaaaaaa',
+    fund_changed: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function financialFundPayload(overrides = {}, omit = [], item = financialFundRow()) {
+  const row = {
+    items: item ? [item] : [],
+    fund_changed: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function financialFundCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFinancialFunds() { return payload; }
+    }
+  });
+  return shell.openFinancialFunds();
+}
+
+const financialFundFlags = [
+  ['fund_changed', 'fund'],
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of financialFundFlags) {
+  test(`Rosary financial funds refuses an empty ${label} flag`, async () => {
+    const done = await financialFundCase(financialFundPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website financial funds/i);
+  });
+  test(`Rosary financial funds keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await financialFundCase(financialFundPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Financial funds stay on the website Worker/i);
+  });
+  test(`Rosary financial funds refuses an empty ${label} flag on a fund row`, async () => {
+    const done = await financialFundCase(financialFundPayload({}, [], financialFundRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website financial funds/i);
+  });
+  test(`Rosary financial funds keeps the overlay when a fund row ${label} flag is omitted`, async () => {
+    const done = await financialFundCase(financialFundPayload({}, [], financialFundRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Financial funds stay on the website Worker/i);
+  });
+}
+
+test('Rosary financial funds keeps the overlay when the closed flags are false', async () => {
+  const done = await financialFundCase(financialFundPayload({
+    fund_changed: false,
+    live_payment_executed: false
+  }, [], financialFundRow({
+    fund_changed: false,
+    live_payment_executed: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Financial funds stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

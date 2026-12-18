@@ -8225,6 +8225,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.fund_changed || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website financial funds.');
     }
+    if (payload.fund_changed === '') {
+      throw new Error('Native app refused website financial funds.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website financial funds.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website financial funds.');
+    }
+    const financialFundItems = Array.isArray(payload.items) ? payload.items : [];
+    if (financialFundItems.some((item) => item?.fund_changed || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website financial funds.');
+    }
+    if (financialFundItems.some((item) => item?.fund_changed === '')) {
+      throw new Error('Native app refused website financial funds.');
+    }
+    if (financialFundItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website financial funds.');
+    }
+    if (financialFundItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website financial funds.');
+    }
     return {route: 'website-financial-funds', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-formation-status') {

@@ -18449,6 +18449,180 @@ test('Rosary group leave reload keeps the group when the group id is omitted', a
   assert.equal(reads, 1);
 });
 
+test('Rosary group leave reload refuses an empty membership id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'local-circle',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: '',
+          public_slug: 'local-circle',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const left = shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await left;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group leave reload keeps the group when the membership id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'local-circle',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          public_slug: 'local-circle',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Left this prayer group/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group leave reload refuses an empty slug', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'local-circle',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: '',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const left = shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await left;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group leave reload keeps the group when the slug is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async leaveGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'local-circle',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          membership_status: 'LEFT',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.leaveGroup('rosary-grp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Left this prayer group/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group leave refuses a different group', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

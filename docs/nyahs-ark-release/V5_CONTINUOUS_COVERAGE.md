@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Vocation path open list | Vocation path open list | LOCAL_TESTED |
 | Accessibility fact open list | Accessibility fact open list | LOCAL_TESTED |
 | Accessible caption open list | Accessible caption open list | LOCAL_TESTED |
 | Accommodation request open list | Accommodation request open list | LOCAL_TESTED |

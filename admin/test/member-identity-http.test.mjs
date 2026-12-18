@@ -18134,6 +18134,16 @@ test('recorded vocation path is read after the path POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await pathTotal(), 0);
+  const pathEmpty = await call(env, '/api/app/vocation-resources/paths/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(pathEmpty.response.status, 200);
+  assert.deepEqual(pathEmpty.payload.items, []);
+  assert.equal(pathEmpty.payload.identity_verification.enabled, false);
+  const pathBad = await call(env, '/api/app/vocation-resources/paths/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(pathBad.response.status, 400);
+  const pathPhoto = await call(env, '/api/app/vocation-resources/paths/open?photo=1', {token: login.payload.token});
+  assert.equal(pathPhoto.response.status, 400);
+  const pathStorefront = await call(env, '/api/app/vocation-resources/paths/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(pathStorefront.response.status, 404);
   const created = await call(env, '/api/app/vocation-resources/paths', {
     method: 'POST',
     token: login.payload.token,
@@ -18214,6 +18224,32 @@ test('recorded vocation path is read after the path POST', async () => {
   assert.equal(storedResult.accessibility_label, 'Sandbox access');
   assert.equal(storedResult.human_reviewed, true);
   assert.equal(storedResult.suitability_recommendation, false);
+  const pathBuyer = await call(env, '/api/app/vocation-resources/paths/open?status=APPROVED', {token: buyerLogin.payload.token});
+  assert.equal(pathBuyer.response.status, 403);
+  const pathDraft = await call(env, '/api/app/vocation-resources/paths/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(pathDraft.response.status, 200);
+  assert.deepEqual(pathDraft.payload.items, []);
+  const pathOpen = await call(env, '/api/app/vocation-resources/paths/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(pathOpen.response.status, 200);
+  assert.equal(pathOpen.payload.items.length, 1);
+  assert.equal(pathOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(pathOpen.payload.items[0].human_reviewed, true);
+  assert.equal(pathOpen.payload.items[0].suitability_recommendation, false);
+  assert.equal(pathOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(pathOpen.payload.items[0].live_email, false);
+  assert.equal(pathOpen.payload.items[0].live_payment, false);
+  assert.equal(pathOpen.payload.identity_verification.enabled, false);
+  assert.equal(pathOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(pathOpen.payload.payment_executed, false);
+  assert.equal(pathOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const pathText = JSON.stringify(pathOpen.payload);
+  assert.equal(pathText.includes('Sandbox vocation path'), false);
+  assert.equal(pathText.includes('sandbox-path'), false);
+  assert.equal(pathText.includes('Sandbox source'), false);
+  assert.equal(pathText.includes('legal advice'), false);
+  const pathsStill = await call(env, '/api/app/vocation-resources/paths', {token: login.payload.token});
+  assert.equal(pathsStill.response.status, 200);
+  assert.equal(JSON.stringify(pathsStill.payload).includes('Sandbox vocation path'), true);
 });
 
 test('recorded assistance referral is read after the referral POST', async () => {

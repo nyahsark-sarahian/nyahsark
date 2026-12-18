@@ -8624,6 +8624,101 @@ for (const [key, label] of volunteerNoticeFlags) {
   });
 }
 
+function contractorListingRow(overrides = {}, omit = []) {
+  const row = {
+    listing_id: 'contractor-aaaaaaaa',
+    listing_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function contractorListingPayload(overrides = {}, omit = [], item = contractorListingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    listing_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function contractorListingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectContractorListings() { return payload; }
+    }
+  });
+  return shell.openContractorListings();
+}
+
+const contractorListingFlags = [
+  ['listing_published', 'listing'],
+  ['kyc_executed', 'identity'],
+  ['live_payment_executed', 'payment'],
+  ['native_apps_listed', 'apps'],
+  ['hebrew_goods_invented', 'goods'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of contractorListingFlags) {
+  test(`Rosary contractor listings refuses an empty ${label} flag`, async () => {
+    const done = await contractorListingCase(contractorListingPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor listings/i);
+  });
+  test(`Rosary contractor listings keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await contractorListingCase(contractorListingPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor listings stay on the website Worker/i);
+  });
+  test(`Rosary contractor listings refuses an empty ${label} flag on a listing row`, async () => {
+    const done = await contractorListingCase(contractorListingPayload({}, [], contractorListingRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor listings/i);
+  });
+  test(`Rosary contractor listings keeps the overlay when a listing row ${label} flag is omitted`, async () => {
+    const done = await contractorListingCase(contractorListingPayload({}, [], contractorListingRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor listings stay on the website Worker/i);
+  });
+}
+
+test('Rosary contractor listings keeps the overlay when the closed flags are false', async () => {
+  const done = await contractorListingCase(contractorListingPayload({
+    listing_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  }, [], contractorListingRow({
+    listing_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Contractor listings stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

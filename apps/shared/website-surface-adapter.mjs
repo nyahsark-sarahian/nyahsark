@@ -5740,6 +5740,46 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.listing_published || payload.kyc_executed || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented || payload.live_email) {
       throw new Error('Native app refused website contractor listings.');
     }
+    if (payload.listing_published === '') {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (payload.kyc_executed === '') {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    const contractorListingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (contractorListingItems.some((item) => item?.listing_published || item?.kyc_executed || item?.live_payment_executed || item?.native_apps_listed || item?.hebrew_goods_invented || item?.live_email)) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (contractorListingItems.some((item) => item?.listing_published === '')) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (contractorListingItems.some((item) => item?.kyc_executed === '')) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (contractorListingItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (contractorListingItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (contractorListingItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website contractor listings.');
+    }
+    if (contractorListingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website contractor listings.');
+    }
     return {route: 'website-contractor-listings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-adoration-commitments') {

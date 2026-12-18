@@ -1592,6 +1592,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (recorded.account_subject && saved?.account_subject && saved.account_subject !== recorded.account_subject) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (recorded.account_subject != null && saved?.account_subject != null && saved.account_subject !== recorded.account_subject) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         if (recordedHome?.account_subject && saved?.account_subject && saved.account_subject !== recordedHome.account_subject) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }

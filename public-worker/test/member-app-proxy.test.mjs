@@ -1592,6 +1592,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /comparison-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/comparison/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiries/);
+  assert.match(charities, /charity-inquiry-open-read-form/);
   assert.match(charities, /charity-inquiry-recorded-read-form/);
   assert.match(charities, /inquiry-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/inquiry/);
@@ -6345,6 +6346,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const charityInquiries = await proxyPublicRequest(request('/api/app/catholic-charities/inquiries'), env);
   assert.equal(charityInquiries.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries?request_id=http-chn-inq-0000001'), env)).status, 404);
+  const charityInquiryOpen = await proxyPublicRequest(request('/api/app/catholic-charities/inquiries/open?status=SUBMITTED'), env);
+  assert.equal(charityInquiryOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/inquiries/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/inquiries/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const charityInquiryRecord = await proxyPublicRequest(
     request('/api/app/catholic-charities/inquiries/recorded?request_id=cinq-art-http1'),
     env

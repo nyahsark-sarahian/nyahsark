@@ -36999,6 +36999,23 @@ test('recorded charity inquiry is read after the inquiry POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?status=SUBMITTED&status=ROUTED', {token: login.payload.token})).response.status, 404);
+  const emptyInquiryOpen = await call(env, '/api/app/catholic-charities/inquiries/open', {token: login.payload.token});
+  assert.equal(emptyInquiryOpen.response.status, 200);
+  assert.equal(emptyInquiryOpen.payload.items.length, 0);
+  assert.equal(emptyInquiryOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyInquiryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyInquiryOpen.payload.faith_inferred, false);
+  assert.equal(emptyInquiryOpen.payload.live_email_sent, false);
+  assert.equal(emptyInquiryOpen.payload.payment_executed, false);
+  assert.equal(emptyInquiryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/catholic-charities/inquiries', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -37063,6 +37080,28 @@ test('recorded charity inquiry is read after the inquiry POST', async () => {
   assert.equal(command.payload.eligibility_guaranteed, false);
   assert.equal(command.payload.donation_processed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox need'), false);
+  const inquiryOpen = await call(env, '/api/app/catholic-charities/inquiries/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(inquiryOpen.response.status, 200);
+  assert.equal(inquiryOpen.payload.items.length, 1);
+  assert.equal(inquiryOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.aid_promised === false && item.eligibility_guaranteed === false && item.donation_processed === false && item.payments_enabled === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const inquiryOpenText = JSON.stringify(inquiryOpen.payload);
+  assert.equal(inquiryOpenText.includes('Sandbox need'), false);
+  assert.equal(inquiryOpenText.includes('Buyer need'), false);
+  assert.equal(inquiryOpenText.includes('"IN_APP"'), false);
+  assert.equal(inquiryOpenText.includes('chn-inq-'), false);
+  assert.equal((await call(env, '/api/app/catholic-charities/inquiries/open?status=ROUTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingInquiries = await call(env, '/api/app/catholic-charities/inquiries', {token: login.payload.token});
+  const existingInquiryText = JSON.stringify(existingInquiries.payload);
+  assert.equal(existingInquiryText.includes('Sandbox need'), true);
+  assert.equal(existingInquiryText.includes('Buyer need'), false);
+  assert.equal(existingInquiryText.includes('"IN_APP"'), true);
+  assert.equal(existingInquiryText.includes('chn-inq-'), true);
+  assert.equal(inquiryOpen.payload.identity_verification.enabled, false);
+  assert.equal(inquiryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(inquiryOpen.payload.faith_inferred, false);
+  assert.equal(inquiryOpen.payload.live_email_sent, false);
+  assert.equal(inquiryOpen.payload.payment_executed, false);
+  assert.equal(inquiryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded charity comparison is read after the comparison POST', async () => {

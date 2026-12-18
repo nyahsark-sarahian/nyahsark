@@ -35467,6 +35467,24 @@ test('recorded volunteer application is read after the application POST', async 
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?status=SUBMITTED&status=ACCEPTED', {token: login.payload.token})).response.status, 404);
+  const emptyApplicationOpen = await call(env, '/api/app/volunteer/applications/open', {token: login.payload.token});
+  assert.equal(emptyApplicationOpen.response.status, 200);
+  assert.equal(emptyApplicationOpen.payload.items.length, 0);
+  assert.equal(emptyApplicationOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyApplicationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyApplicationOpen.payload.faith_inferred, false);
+  assert.equal(emptyApplicationOpen.payload.live_email_sent, false);
+  assert.equal(emptyApplicationOpen.payload.payment_executed, false);
+  assert.equal(emptyApplicationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(await applicationTotal(), 0);
   const buyerPost = await call(env, '/api/app/volunteer/applications', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -35530,6 +35548,27 @@ test('recorded volunteer application is read after the application POST', async 
   assert.equal(command.payload.safeguarding_guaranteed, false);
   assert.equal(command.payload.employment_decision, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox parish'), false);
+  const applicationOpen = await call(env, '/api/app/volunteer/applications/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(applicationOpen.response.status, 200);
+  assert.equal(applicationOpen.payload.items.length, 1);
+  assert.equal(applicationOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.safeguarding_guaranteed === false && item.employment_decision === false && item.background_check_adjudicated === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const applicationOpenText = JSON.stringify(applicationOpen.payload);
+  assert.equal(applicationOpenText.includes('Sandbox parish'), false);
+  assert.equal(applicationOpenText.includes('Sandbox role'), false);
+  assert.equal(applicationOpenText.includes('Buyer role'), false);
+  assert.equal(applicationOpenText.includes('vol-app-'), false);
+  assert.equal((await call(env, '/api/app/volunteer/applications/open?status=ACCEPTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingApplications = await call(env, '/api/app/volunteer/applications', {token: login.payload.token});
+  const existingApplicationText = JSON.stringify(existingApplications.payload);
+  assert.equal(existingApplicationText.includes('Sandbox parish'), true);
+  assert.equal(existingApplicationText.includes('Buyer role'), false);
+  assert.equal(existingApplicationText.includes('vol-app-'), true);
+  assert.equal(applicationOpen.payload.identity_verification.enabled, false);
+  assert.equal(applicationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(applicationOpen.payload.faith_inferred, false);
+  assert.equal(applicationOpen.payload.live_email_sent, false);
+  assert.equal(applicationOpen.payload.payment_executed, false);
+  assert.equal(applicationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded volunteer training is read after the training POST', async () => {

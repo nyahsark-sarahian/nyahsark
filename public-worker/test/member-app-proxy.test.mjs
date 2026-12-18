@@ -1639,6 +1639,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(toolkit), false);
   assert.match(volunteer, /\/api\/app\/volunteer\/applications/);
+  assert.match(volunteer, /volunteer-application-open-read-form/);
   assert.match(volunteer, /volunteer-application-recorded-read-form/);
   assert.match(volunteer, /application-command-read-form/);
   assert.match(volunteer, /volunteer-training-open-read-form/);
@@ -6613,6 +6614,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const volunteerApplications = await proxyPublicRequest(request('/api/app/volunteer/applications'), env);
   assert.equal(volunteerApplications.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications?request_id=http-vol-app-0000001'), env)).status, 404);
+  const volunteerApplicationOpen = await proxyPublicRequest(request('/api/app/volunteer/applications/open?status=SUBMITTED'), env);
+  assert.equal(volunteerApplicationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/applications/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/applications/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const volunteerApplicationRecord = await proxyPublicRequest(
     request('/api/app/volunteer/applications/recorded?request_id=vapp-art-http1'),
     env

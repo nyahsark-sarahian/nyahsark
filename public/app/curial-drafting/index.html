@@ -107,6 +107,14 @@
       </label>
       <button class="button" type="submit">Add revision</button>
     </form>
+    <form id="curial-revision-recorded-read-form" class="panel">
+      <h2>Read a stored revision</h2>
+      <p>Owner only. Reads the stored revision. The body, draft, and author stay hidden. The revision stays unissued.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored revision</button>
+    </form>
     <form id="revision-command-read-form" class="panel">
       <label>Revision request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

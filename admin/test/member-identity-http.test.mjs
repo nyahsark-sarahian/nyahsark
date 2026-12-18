@@ -762,6 +762,232 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded curial revision is read after the revision POST', async () => {
+  const {env} = await fixture();
+  const revisionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM curial_draft_revisions`
+  ).first())?.n || 0);
+  const revisionBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    draft_id: 'crev-miss-0001',
+    body_summary: 'Sandbox revision',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'crev-boot-001', handle: 'crev-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'crev-login-01', handle: 'crev-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crev-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-cnf-0001', {body_summary: 'A confession stays off'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await revisionTotal(), 0);
+  const issued = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-iss-0001', {represented_as_issued: true})
+  });
+  assert.equal(issued.response.status, 400);
+  assert.equal(await revisionTotal(), 0);
+  const autonomous = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-aut-0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await revisionTotal(), 0);
+  const photo = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-pht-0001', {photo: 'snap.jpg'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await revisionTotal(), 0);
+  const shortDraft = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-dft-0001', {draft_id: 'short'})
+  });
+  assert.equal(shortDraft.response.status, 400);
+  assert.equal(await revisionTotal(), 0);
+  const hebrew = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await revisionTotal(), 0);
+  const yiddish = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-yid-0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await revisionTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'crev-buyer-01', handle: 'crev-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'crev-blogin01', handle: 'crev-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'crev-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: revisionBody('crev-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await revisionTotal(), 0);
+  const matter = await call(env, '/api/app/curial-drafting/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crev-mat-0001',
+      public_slug: 'sandbox-rev-matter',
+      title: 'Sandbox curial matter',
+      jurisdiction_label: 'Sandbox jurisdiction'
+    }
+  });
+  assert.equal(matter.response.status, 201);
+  const draft = await call(env, '/api/app/curial-drafting/drafts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'crev-drf-0001',
+      matter_id: matter.payload.matter_id,
+      title: 'Sandbox draft',
+      body_summary: 'Sandbox draft body'
+    }
+  });
+  assert.equal(draft.response.status, 201);
+  assert.equal(draft.payload.status, 'DRAFT');
+  assert.equal(await revisionTotal(), 1);
+  const missing = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-mis-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await revisionTotal(), 1);
+  const emptyBody = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-bdy-0001', {draft_id: draft.payload.draft_id, body_summary: ' '})
+  });
+  assert.equal(emptyBody.response.status, 400);
+  assert.equal(await revisionTotal(), 1);
+  const created = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-art-http1', {draft_id: draft.payload.draft_id})
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'RECORDED');
+  assert.equal(created.payload.represented_as_issued, false);
+  assert.equal(created.payload.revision_number, 2);
+  assert.equal(await revisionTotal(), 2);
+  const replay = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-art-http1', {draft_id: draft.payload.draft_id})
+  });
+  assert.equal(replay.response.status, 409);
+  assert.equal(await revisionTotal(), 2);
+  const changedBody = await call(env, '/api/app/curial-drafting/revisions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: revisionBody('crev-art-http1', {draft_id: draft.payload.draft_id, body_summary: 'Changed revision'})
+  });
+  assert.equal(changedBody.response.status, 409);
+  assert.equal(await revisionTotal(), 2);
+  const storedDraft = await env.DB.prepare(
+    `SELECT status FROM curial_document_drafts WHERE id=?`
+  ).bind(draft.payload.draft_id).first();
+  assert.equal(storedDraft?.status, 'DRAFT');
+  const buyerRead = await call(env, '/api/app/curial-drafting/revisions/recorded?request_id=crev-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/curial-drafting/revisions/recorded?request_id=crev-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/curial-drafting/revisions/recorded?request_id=crev-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/curial-drafting/revisions/recorded?request_id=crev-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.represented_as_issued, false);
+  assert.equal(read.payload.revision_number, 2);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('cdw-rev-'), false);
+  assert.equal(hidden.includes('cdw-dft-'), false);
+  assert.equal(hidden.includes('Sandbox revision'), false);
+  const command = await call(env, '/api/app/curial-drafting/revisions/command?request_id=crev-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RECORDED');
+  assert.equal(command.payload.represented_as_issued, false);
+  assert.equal(command.payload.revision_number, 2);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM curial_drafting_commands WHERE request_id=? AND action='ADD_REVISION'`
+  ).bind('crev-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'RECORDED');
+  assert.equal(storedResult.body_summary, 'Sandbox revision');
+  assert.equal(storedResult.revision_number, 2);
+  assert.equal(storedResult.represented_as_issued, false);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.author_subject, 'string');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const setupCommand = await call(env, '/api/app/curial-drafting/drafts/command?request_id=crev-drf-0001', {
+    token: login.payload.token
+  });
+  assert.equal(setupCommand.response.status, 200);
+  assert.equal(setupCommand.payload.action, 'CREATE_DRAFT');
+});
+
 test('recorded rollback smoke is read after the smoke POST', async () => {
   const {env} = await fixture();
   const smokeTotal = async () => Number((await env.DB.prepare(

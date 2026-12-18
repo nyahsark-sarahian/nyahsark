@@ -306,6 +306,27 @@ document.getElementById('draft-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('curial-revision-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/revisions/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('revision-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored revision read. The body, draft, and author stay hidden. The revision stays unissued.'
+        : (payload?.error || 'The stored revision could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('revision-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

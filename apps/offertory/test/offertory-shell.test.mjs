@@ -18949,6 +18949,78 @@ test('Offertory home parish reload keeps the parish when the canonical registrat
   assert.equal(reads, 1);
 });
 
+test('Offertory home parish save refuses an empty parish', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let homeWrites = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: '', saved: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        homeWrites += 1;
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false};
+      },
+      async listSavedParishes() {
+        return {items: [], faith_scope: 'CATHOLIC', grants_staff_access: false, canonical_registration: false};
+      },
+      async getSavedParish() {
+        return {parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveCurrentParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(homeWrites, 0);
+});
+
+test('Offertory home parish save keeps the parish when the parish is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let homeWrites = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async saveParish() {
+        return {saved: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        homeWrites += 1;
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false};
+      },
+      async listSavedParishes() {
+        return {items: [], faith_scope: 'CATHOLIC', grants_staff_access: false, canonical_registration: false};
+      },
+      async getSavedParish() {
+        return {parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const done = await shell.saveCurrentParish();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+  assert.equal(homeWrites, 1);
+});
+
 test('Offertory home parish save refuses a different parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

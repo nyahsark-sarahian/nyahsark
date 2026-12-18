@@ -88,6 +88,15 @@ function rejectPrayerHardware(row) {
   if (row?.illuminated || row?.hardware || row?.live_email) {
     throw new Error('Rosary app refused a hardware lighting claim.');
   }
+  if (row?.illuminated === '') {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  if (row?.hardware === '') {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  if (row?.live_email === '') {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
   return row;
 }
 
@@ -136,7 +145,13 @@ function rejectGroupWrite(row) {
   if (row?.hardware || items.some((item) => item?.hardware)) {
     throw new Error('Rosary app refused a hardware pairing claim.');
   }
+  if (row?.hardware === '' || items.some((item) => item?.hardware === '')) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
   if (row?.live_email || items.some((item) => item?.live_email)) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.live_email === '' || items.some((item) => item?.live_email === '')) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
   if ((row?.status && row.status !== 'ACTIVE') || items.some((item) => item?.status && item.status !== 'ACTIVE')) {
@@ -236,6 +251,29 @@ function rejectLiveWrite(row) {
   const items = Array.isArray(row?.items) ? row.items : [];
   const claimed = (item) => item?.individual_enumeration || item?.hardware || item?.lighting || item?.crucifix_counts || item?.live_email || item?.participants || item?.participant_names;
   if (claimed(row) || items.some(claimed)) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  const blank = (item, field) => item?.[field] === '';
+  const anyBlank = (field) => blank(row, field) || items.some((item) => blank(item, field));
+  if (anyBlank('individual_enumeration')) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (anyBlank('hardware')) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (anyBlank('lighting')) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (anyBlank('crucifix_counts')) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (anyBlank('live_email')) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (anyBlank('participants')) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (anyBlank('participant_names')) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
   return row;

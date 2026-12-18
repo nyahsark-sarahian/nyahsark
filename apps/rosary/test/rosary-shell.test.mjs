@@ -25163,6 +25163,223 @@ test('Rosary prayer start refuses an empty status', async () => {
   assert.equal(reads, 0);
 });
 
+function prayerStartRow(overrides = {}) {
+  return {
+    session_id: 'rosary-pry-aaaaaaaa',
+    status: 'ACTIVE',
+    mystery_set: 'JOYFUL',
+    bead_index: 0,
+    offline_checkpoint: true,
+    content_version: 1,
+    illuminated: false,
+    hardware: false,
+    live_email: false,
+    ...overrides
+  };
+}
+
+async function startPrayCase(started) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return started;
+      },
+      async getPrayer() {
+        reads += 1;
+        return prayerStartRow();
+      }
+    }
+  });
+  const done = await shell.startPray();
+  return {done, reads};
+}
+
+test('Rosary prayer start refuses an empty illuminated flag', async () => {
+  const {done, reads} = await startPrayCase(prayerStartRow({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary prayer start keeps the session when the illuminated flag is omitted', async () => {
+  const started = prayerStartRow();
+  delete started.illuminated;
+  const {done, reads} = await startPrayCase(started);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joyful/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer start refuses an empty hardware flag', async () => {
+  const {done, reads} = await startPrayCase(prayerStartRow({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary prayer start keeps the session when the hardware flag is omitted', async () => {
+  const started = prayerStartRow();
+  delete started.hardware;
+  const {done, reads} = await startPrayCase(started);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joyful/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer start refuses an empty email flag', async () => {
+  const {done, reads} = await startPrayCase(prayerStartRow({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary prayer start keeps the session when the email flag is omitted', async () => {
+  const started = prayerStartRow();
+  delete started.live_email;
+  const {done, reads} = await startPrayCase(started);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joyful/i);
+  assert.equal(reads, 1);
+});
+
+function privateGroupRow(overrides = {}) {
+  return {
+    group_id: 'group-aaaaaaaa',
+    membership_id: 'mem-aaaaaaaa',
+    display_name: 'Local prayer circle',
+    public_slug: 'local-prayer-circle',
+    group_kind: 'PRIVATE',
+    status: 'ACTIVE',
+    faith_scope: 'CATHOLIC',
+    role: 'OWNER',
+    membership_status: 'ACTIVE',
+    hardware: false,
+    live_email: false,
+    ...overrides
+  };
+}
+
+async function createGroupCase(created) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return created;
+      },
+      async listGroups() {
+        reads += 1;
+        return {items: [privateGroupRow()]};
+      },
+      async getGroup() {
+        reads += 1;
+        return privateGroupRow();
+      }
+    }
+  });
+  const done = await shell.createGroup();
+  return {done, reads};
+}
+
+test('Rosary private group save refuses an empty hardware flag', async () => {
+  const {done, reads} = await createGroupCase(privateGroupRow({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary private group save keeps the group when the hardware flag is omitted', async () => {
+  const created = privateGroupRow();
+  delete created.hardware;
+  const {done, reads} = await createGroupCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private group created/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary private group save refuses an empty email flag', async () => {
+  const {done, reads} = await createGroupCase(privateGroupRow({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary private group save keeps the group when the email flag is omitted', async () => {
+  const created = privateGroupRow();
+  delete created.live_email;
+  const {done, reads} = await createGroupCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private group created/i);
+  assert.equal(reads, 2);
+});
+
+function liveSessionRow(overrides = {}) {
+  return {
+    session_id: 'live-aaaaaaaa',
+    status: 'LIVE',
+    mystery_set: 'JOYFUL',
+    faith_scope: 'CATHOLIC',
+    title: 'Local coordinated prayer',
+    participation_status: 'NONE',
+    ...overrides
+  };
+}
+
+async function createLiveCase(created) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createLiveSession() {
+        return created;
+      },
+      async listLiveSessions() {
+        reads += 1;
+        return {items: [liveSessionRow()]};
+      },
+      async getLiveSession() {
+        reads += 1;
+        return liveSessionRow();
+      }
+    }
+  });
+  const done = await shell.createLiveSession();
+  return {done, reads};
+}
+
+function liveBlankTests(field, label) {
+  test(`Rosary coordinated prayer save refuses an empty ${label}`, async () => {
+    const {done, reads} = await createLiveCase(liveSessionRow({[field]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /enumeration/i);
+    assert.equal(reads, 0);
+  });
+  test(`Rosary coordinated prayer save keeps the session when the ${label} is omitted`, async () => {
+    const created = liveSessionRow();
+    delete created[field];
+    const {done, reads} = await createLiveCase(created);
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Coordinated prayer recorded/i);
+    assert.equal(reads, 2);
+  });
+}
+
+liveBlankTests('individual_enumeration', 'enumeration flag');
+liveBlankTests('hardware', 'live hardware flag');
+liveBlankTests('lighting', 'lighting flag');
+liveBlankTests('crucifix_counts', 'crucifix count flag');
+liveBlankTests('live_email', 'live email flag');
+liveBlankTests('participants', 'participants flag');
+liveBlankTests('participant_names', 'participant names flag');
+
 test('Rosary prayer start keeps the session when the status is omitted', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

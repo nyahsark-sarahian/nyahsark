@@ -742,6 +742,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/lines/);
   assert.match(cart, /\/api\/app\/cart\/lines\/quantity/);
   assert.match(cart, /\/api\/app\/cart\/lines\/remove/);
+  assert.match(cart, /checkout-context-open-read-form/);
+  assert.match(cart, /\/api\/app\/orders\/checkout-contexts\/open/);
   assert.match(cart, /checkout-open-read-form/);
   assert.match(cart, /checkout-history/);
   assert.match(cart, /checkout-receipt/);
@@ -13819,6 +13821,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const checkoutContextOpen = await proxyPublicRequest(request('/api/app/orders/checkout-contexts/open?status=OPEN'), env);
+  assert.equal(checkoutContextOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/checkout-contexts/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/checkout-contexts/open?foo=1'), env)).status, 404);
   const checkoutContextRead = await proxyPublicRequest(request('/api/app/orders/checkout-contexts?request_id=http-cctx-0001', {headers}), env);
   assert.equal(checkoutContextRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/checkout-contexts');

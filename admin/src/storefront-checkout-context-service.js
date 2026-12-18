@@ -284,3 +284,32 @@ export async function assertCartSwitchPreservation(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listCheckoutContexts(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Checkout context is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,cart_capability_digest,shipping_option_id,tax_profile_id,
+            merchandise_cents,shipping_cents,tax_cents,grand_total_cents,status
+     FROM commerce_checkout_contexts
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    payment_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      checkout_context_id: row.id,
+      cart_capability_digest: row.cart_capability_digest,
+      shipping_option_id: row.shipping_option_id,
+      tax_profile_id: row.tax_profile_id,
+      merchandise_cents: Number(row.merchandise_cents),
+      shipping_cents: Number(row.shipping_cents),
+      tax_cents: Number(row.tax_cents),
+      grand_total_cents: Number(row.grand_total_cents),
+      status: row.status,
+      payment_executed: false
+    }))
+  };
+}

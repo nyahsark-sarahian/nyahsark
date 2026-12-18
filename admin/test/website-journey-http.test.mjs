@@ -57801,3 +57801,95 @@ test('recorded pastoral role grant is listed after the grant', async () => {
   assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });
+
+test('recorded checkout context is listed after the context', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'context-buyer', role: 'BUYER', prefix: 'context-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const contextTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_checkout_contexts'
+  ).first())?.n || 0);
+  assert.equal(await contextTotal(), 0);
+  const empty = await call(env, '/api/app/orders/checkout-contexts/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts/open', {token: buyer.token})).response.status, 403);
+  const shipping = await upsertCheckoutShippingOption(env.DB, {
+    requestId: 'context-open-ship1',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    optionCode: 'benchship',
+    label: 'Bench ground',
+    amountCents: 111
+  }, ownerActor);
+  const tax = await upsertCheckoutTaxProfile(env.DB, {
+    requestId: 'context-open-tax1',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    regionCode: 'NJ-BENCH',
+    rateBps: 0
+  }, ownerActor);
+  const digest = 'b'.repeat(64);
+  const created = await buildCheckoutContext(env.DB, {
+    requestId: 'context-open-http1',
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    cartCapabilityDigest: digest,
+    shippingOptionId: shipping.shipping_option_id,
+    taxProfileId: tax.tax_profile_id,
+    merchandiseCents: 2345
+  }, ownerActor);
+  assert.equal(created.status, 'OPEN');
+  assert.equal(created.merchandise_cents, 2345);
+  assert.equal(created.shipping_cents, 111);
+  assert.equal(created.tax_cents, 0);
+  assert.equal(created.grand_total_cents, 2456);
+  assert.equal(await contextTotal(), 1);
+  const open = await call(env, '/api/app/orders/checkout-contexts/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.checkout_context_id), false);
+  assert.equal(hidden.includes(shipping.shipping_option_id), false);
+  assert.equal(hidden.includes(tax.tax_profile_id), false);
+  assert.equal(hidden.includes('cctx-'), false);
+  assert.equal(hidden.includes('cshipopt-'), false);
+  assert.equal(hidden.includes('ctax-'), false);
+  assert.equal(hidden.includes(digest), false);
+  assert.equal(hidden.includes('2345'), false);
+  assert.equal(hidden.includes('2456'), false);
+  assert.equal(hidden.includes('111'), false);
+  assert.equal(hidden.includes('Bench ground'), false);
+  assert.equal(hidden.includes('benchship'), false);
+  assert.equal(hidden.includes('NJ-BENCH'), false);
+  const stored = await env.DB.prepare(
+    'SELECT merchandise_cents, shipping_cents, tax_cents, grand_total_cents, status, cart_capability_digest FROM commerce_checkout_contexts WHERE id=?'
+  ).bind(created.checkout_context_id).first();
+  assert.equal(Number(stored.merchandise_cents), 2345);
+  assert.equal(Number(stored.shipping_cents), 111);
+  assert.equal(Number(stored.tax_cents), 0);
+  assert.equal(Number(stored.grand_total_cents), 2456);
+  assert.equal(stored.status, 'OPEN');
+  assert.equal(stored.cart_capability_digest, digest);
+  const expired = await call(env, '/api/app/orders/checkout-contexts/open?status=EXPIRED', {token: ownerToken});
+  assert.equal(expired.response.status, 200);
+  assert.equal(expired.payload.items.length, 0);
+  const consumed = await call(env, '/api/app/orders/checkout-contexts/open?status=CONSUMED', {token: ownerToken});
+  assert.equal(consumed.response.status, 200);
+  assert.equal(consumed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

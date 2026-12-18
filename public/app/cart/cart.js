@@ -232,6 +232,27 @@ async function loadSidePanels() {
     if (notice) notice.textContent = switched.payload.notice;
   }
   await loadControls();
+document.getElementById('checkout-context-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const contextStatus = document.getElementById('checkout-context-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/checkout-contexts/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (contextStatus) {
+      contextStatus.textContent = response.ok
+        ? 'Stored checkout contexts listed. The amounts stay hidden. Nothing is charged.'
+        : (payload?.error || 'Stored checkout contexts could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('checkout-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

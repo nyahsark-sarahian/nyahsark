@@ -454,6 +454,20 @@
       <h2>Catholic catalog order</h2>
       <p id="catalog-order-list-copy" data-surface-copy>No Catholic catalog order is open. Titles stay in their saved order. No payment is taken and Hebrew/Jewish goods are not invented.</p>
     </section>
+    <form id="checkout-context-open-read-form" class="panel">
+      <h2>List visible checkout contexts</h2>
+      <p>Owner only. Lists stored checkout contexts. The amounts and the cart digest stay hidden. Nothing is charged.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OPEN">Open</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="CONSUMED">Consumed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List checkout contexts</button>
+      <p id="checkout-context-open-status" role="status"></p>
+    </form>
     <form id="checkout-open-read-form" class="panel">
       <h2>List visible sandbox checkouts</h2>
       <p>Owner only. Lists the owner’s recorded sandbox checkouts. Titles stay hidden. Nothing is charged and no live payment is taken.</p>

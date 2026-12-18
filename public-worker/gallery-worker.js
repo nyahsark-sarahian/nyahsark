@@ -672,6 +672,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/shipping-options': ['GET', 'POST'],
       '/api/app/orders/tax-profiles': ['GET', 'POST'],
       '/api/app/orders/checkout-contexts': ['GET', 'POST'],
+      '/api/app/orders/checkout-contexts/open': ['GET'],
       '/api/app/orders/proof': ['GET'],
       '/api/app/orders/queue': ['GET'],
       '/api/app/orders/queue/item': ['GET'],
@@ -2139,6 +2140,7 @@ function publicRoute(pathname, method) {
           || pathname === '/api/app/orders/shipping-options'
           || pathname === '/api/app/orders/tax-profiles'
           || pathname === '/api/app/orders/checkout-contexts'
+          || pathname === '/api/app/orders/checkout-contexts/open'
           || pathname === '/api/app/orders/queue/release'
           || pathname === '/api/app/orders/queue/expire'
           || pathname === '/api/app/orders/materials'
@@ -9053,6 +9055,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/checkout-contexts/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['OPEN', 'EXPIRED', 'CONSUMED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/checkout-contexts') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

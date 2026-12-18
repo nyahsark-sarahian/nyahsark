@@ -1359,6 +1359,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /\/api\/app\/contractor\/customization/);
   assert.match(contractor, /customization-result/);
   assert.match(contractor, /customization-command-read-form/);
+  assert.match(contractor, /customization-open-read-form/);
   assert.match(contractor, /customization-recorded-read-form/);
   assert.match(contractor, /\/api\/app\/contractor\/customizations\/recorded\?request_id=/);
   assert.match(contractor, /Save sandbox customization/);
@@ -5584,6 +5585,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-contractor-cst-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/customizations/command?request_id=http-contractor-cst-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/customizations/command'), env)).status, 404);
+  const contractorCustomizationOpen = await proxyPublicRequest(request('/api/app/contractor/customizations/open?status=DRAFT'), env);
+  assert.equal(contractorCustomizationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/contractor/customizations/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/customizations/open?status=DRAFT&foo=1'), env)).status, 404);
   const contractorCustomizationRecord = await proxyPublicRequest(
     request('/api/app/contractor/customizations/recorded?request_id=ctr-cst-http-000001'),
     env

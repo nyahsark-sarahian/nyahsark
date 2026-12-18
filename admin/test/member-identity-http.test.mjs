@@ -55936,6 +55936,22 @@ test('recorded contractor customization is read after the customization POST', a
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await customizationCount('ctr-cst-missing-001'), 0);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?status=PUBLISHED', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open?status=DRAFT&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyCustomizationOpen = await call(env, '/api/app/contractor/customizations/open', {token: login.payload.token});
+  assert.equal(emptyCustomizationOpen.response.status, 200);
+  assert.equal(emptyCustomizationOpen.payload.items.length, 0);
+  assert.equal(emptyCustomizationOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCustomizationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCustomizationOpen.payload.faith_inferred, false);
+  assert.equal(emptyCustomizationOpen.payload.live_email_sent, false);
+  assert.equal(emptyCustomizationOpen.payload.payment_executed, false);
+  assert.equal(emptyCustomizationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/contractor/customizations', {
     method: 'POST',
     token: login.payload.token,
@@ -55998,6 +56014,7 @@ test('recorded contractor customization is read after the customization POST', a
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/contractor/customizations/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/contractor/customizations/recorded?request_id=ctr-cst-http-000001', {
     token: buyerLogin.payload.token
   });
@@ -56066,6 +56083,29 @@ test('recorded contractor customization is read after the customization POST', a
   assert.equal(stored.summary, 'Sandbox customization');
   assert.equal(Number(stored.photo_uploaded), 0);
   assert.equal(Number(stored.price_set), 0);
+  const customizationOpen = await call(env, '/api/app/contractor/customizations/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(customizationOpen.response.status, 200);
+  assert.equal(customizationOpen.payload.items.length, 1);
+  assert.equal(customizationOpen.payload.items.every((item) => item.status === 'DRAFT' && item.lead_time_days === 14 && item.published === false && item.photo_uploaded === false && item.price_set === false && item.payments_enabled === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const customizationOpenText = JSON.stringify(customizationOpen.payload);
+  assert.equal(customizationOpenText.includes('Sandbox customization'), false);
+  assert.equal(customizationOpenText.includes('Draft listing'), false);
+  assert.equal(customizationOpenText.includes('Sandbox description'), false);
+  assert.equal(customizationOpenText.includes('Draft stall'), false);
+  assert.equal(customizationOpenText.includes('Sandbox merchant'), false);
+  assert.equal(customizationOpenText.includes('sandbox-custom'), false);
+  assert.equal(customizationOpenText.includes('ctr-cst-'), false);
+  assert.equal(customizationOpenText.includes('member-acct-'), false);
+  assert.equal(customizationOpenText.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(customizationOpenText.includes('does not constitute legal advice'), false);
+  const existingCustomizations = await call(env, '/api/app/contractor/customizations', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingCustomizations.payload).includes('Sandbox customization'), true);
+  assert.equal(customizationOpen.payload.identity_verification.enabled, false);
+  assert.equal(customizationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(customizationOpen.payload.faith_inferred, false);
+  assert.equal(customizationOpen.payload.live_email_sent, false);
+  assert.equal(customizationOpen.payload.payment_executed, false);
+  assert.equal(customizationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded contractor listing is read after the listing POST', async () => {

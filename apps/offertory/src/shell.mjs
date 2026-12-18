@@ -1195,6 +1195,7 @@ export function createOffertoryShell({client, session} = {}) {
               }
               const row = await client.getServiceTime(serviceTimeId);
               if (row?.parish_confirmed) throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+              if (row?.parish_confirmed === '') throw new Error('Offertory app refused a parish-confirmed schedule claim.');
               hydrated.push(row);
             }
             times = hydrated;
@@ -1248,6 +1249,7 @@ export function createOffertoryShell({client, session} = {}) {
             }
             const row = await client.getServiceTime(serviceTimeId);
             if (row?.parish_confirmed) throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+            if (row?.parish_confirmed === '') throw new Error('Offertory app refused a parish-confirmed schedule claim.');
             hydrated.push(row);
           }
           items = hydrated;
@@ -1273,6 +1275,7 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedService = await client.getServiceTime(value);
         if (selectedService.parish_confirmed) throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+        if (selectedService.parish_confirmed === '') throw new Error('Offertory app refused a parish-confirmed schedule claim.');
         route = 'service';
         phase = selectedService?.service_time_id ? 'success' : 'empty';
         status = selectedService?.service_time_id

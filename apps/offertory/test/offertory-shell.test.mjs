@@ -105988,3 +105988,108 @@ test('Offertory resources keep the list when the closed legal flags stay allowed
   assert.equal(done.route, 'resources');
   assert.match(done.status, /No informational parish notice/i);
 });
+
+function serviceTimeRow(confirmed) {
+  const row = {service_time_id: 'time-aaaaaaaa', parish_confirmed: false};
+  if (confirmed === undefined) delete row.parish_confirmed;
+  else row.parish_confirmed = confirmed;
+  return row;
+}
+
+async function parishScheduleCase(confirmed) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async getSchedule() {
+        return {items: [{service_time_id: 'time-aaaaaaaa'}], freshness: 'UNKNOWN'};
+      },
+      async getServiceTime() { return serviceTimeRow(confirmed); }
+    }
+  });
+  return shell.openParishWithCampaigns('local-sandbox');
+}
+
+async function scheduleCase(confirmed) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async getSchedule() {
+        return {items: [{service_time_id: 'time-aaaaaaaa'}], freshness: 'UNKNOWN'};
+      },
+      async getServiceTime() { return serviceTimeRow(confirmed); }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  return shell.openSchedule();
+}
+
+async function serviceCase(confirmed) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getServiceTime() { return serviceTimeRow(confirmed); }
+    }
+  });
+  return shell.openService('time-aaaaaaaa');
+}
+
+test('Offertory parish schedule refuses an empty confirmation flag', async () => {
+  const done = await parishScheduleCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'parish');
+  assert.match(done.error, /parish-confirmed/i);
+});
+
+test('Offertory parish schedule keeps the parish when the confirmation flag is omitted', async () => {
+  const done = await parishScheduleCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /not giving-eligible/i);
+});
+
+test('Offertory schedule refuses an empty confirmation flag', async () => {
+  const done = await scheduleCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'schedule');
+  assert.match(done.error, /parish-confirmed/i);
+});
+
+test('Offertory schedule keeps the times when the confirmation flag is omitted', async () => {
+  const done = await scheduleCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'schedule');
+  assert.match(done.status, /not parish-confirmed/i);
+});
+
+test('Offertory service refuses an empty confirmation flag', async () => {
+  const done = await serviceCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'service');
+  assert.match(done.error, /parish-confirmed/i);
+});
+
+test('Offertory service keeps the time when the confirmation flag is omitted', async () => {
+  const done = await serviceCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'service');
+  assert.match(done.status, /Not parish-confirmed/i);
+});
+
+test('Offertory service keeps the time when confirmation stays false', async () => {
+  const done = await serviceCase(false);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'service');
+  assert.match(done.status, /Not parish-confirmed/i);
+});

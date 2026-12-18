@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('prayer-session-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('prayer-session-open-status');
+  button.disabled = true;
+  try {
+    const sessionStatus = form.elements.status.value;
+    const query = sessionStatus ? `?status=${encodeURIComponent(sessionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/prayer-sessions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored prayer sessions listed. The session id and the clock stay hidden. Illuminated progress stays off.'
+        : (payload?.error || 'Stored prayer sessions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('prayer-start-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

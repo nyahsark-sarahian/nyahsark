@@ -54295,3 +54295,88 @@ test('recorded reunion vote is listed after the vote request', async () => {
   assert.equal(JSON.stringify(listed.payload).includes(created.payload.vote_id), true);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded vote hall'), true);
 });
+
+test('recorded rosary prayer session is listed after the session request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const ownerSession = await call(env, '/api/app/session', {token: ownerToken});
+  const buyer = await readyMember(env, ownerToken, {handle: 'pray-buyer', role: 'BUYER', prefix: 'pray-buyer'});
+  const buyerSession = await call(env, '/api/app/session', {token: buyer.token});
+  const account = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'pray-acct-http1',
+      account_subject: ownerSession.payload.account_subject,
+      display_name: 'Recorded rosary desk',
+      preferred_language: 'en'
+    }
+  });
+  assert.equal(account.response.status, 201);
+  const sessionTotal = async () => Number((await env.DB.prepare('SELECT COUNT(*) AS n FROM rosary_prayer_sessions').first()).n);
+  assert.equal(await sessionTotal(), 0);
+  const empty = await call(env, '/api/app/rosary/prayer-sessions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/open', {token: buyer.token})).response.status, 403);
+  const created = await call(env, '/api/app/rosary/prayer-sessions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'pray-art-http1', mystery_set: 'JOYFUL'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.mystery_set, 'JOYFUL');
+  assert.equal(await sessionTotal(), 1);
+  const buyerAccount = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'pray-buyer-acct1',
+      account_subject: buyerSession.payload.account_subject,
+      display_name: 'Buyer rosary desk',
+      preferred_language: 'en'
+    }
+  });
+  assert.equal(buyerAccount.response.status, 201);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'pray-buyer-art1', mystery_set: 'SORROWFUL'}
+  })).response.status, 201);
+  const open = await call(env, '/api/app/rosary/prayer-sessions/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].mystery_set, 'JOYFUL');
+  assert.equal(open.payload.items[0].bead_index, 0);
+  assert.equal(open.payload.items[0].privacy_scope, 'PRIVATE');
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].hardware_control, false);
+  assert.equal(open.payload.items[0].shared, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.payload.session_id), false);
+  assert.equal(hidden.includes('rosary-pray-'), false);
+  assert.equal(hidden.includes('Recorded rosary desk'), false);
+  assert.equal(hidden.includes('SORROWFUL'), false);
+  assert.equal(hidden.includes('Buyer rosary desk'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const paused = await call(env, '/api/app/rosary/prayer-sessions/open?status=PAUSED', {token: ownerToken});
+  assert.equal(paused.response.status, 200);
+  assert.equal(paused.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/prayer-sessions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  const listed = await call(env, '/api/app/rosary/prayer-sessions', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes(created.payload.session_id), true);
+});

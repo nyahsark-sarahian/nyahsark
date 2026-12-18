@@ -44,6 +44,21 @@
       <button class="button" type="submit">Read prayer start</button>
       <p id="prayer-start-command-status" role="status"></p>
     </form>
+    <form id="prayer-session-open-read-form" class="panel">
+      <h2>List visible prayer sessions</h2>
+      <p>Owner only. Lists this account's stored private sessions. The session id and the clock stay hidden. Illuminated progress stays off this list. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="PAUSED">Paused</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="ABANDONED">Abandoned</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List prayer sessions</button>
+      <p id="prayer-session-open-status" role="status"></p>
+    </form>
     <noscript>
       <p>Mystery labels remain readable without JavaScript. Live bead advance requires a signed-in session.</p>
     </noscript>

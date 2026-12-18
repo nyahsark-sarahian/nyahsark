@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Rosary prayer session open list | Rosary prayer session open list | LOCAL_TESTED |
 | Reunion vote open list | Reunion vote open list | LOCAL_TESTED |
 | Reunion location open list | Reunion location open list | LOCAL_TESTED |
 | Family RSVP open list | Family RSVP open list | LOCAL_TESTED |

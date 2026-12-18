@@ -1015,6 +1015,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(assistanceRequest, /\/api\/app\/parish-assistance\/requests\/command\?request_id=/);
   const prayer = readFileSync(new URL('../../public/rosary/pray/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/rosary/pray/pray.js', import.meta.url), 'utf8');
+  assert.match(prayer, /id="prayer-session-open-read-form"/);
+  assert.match(prayer, /\/api\/app\/rosary\/prayer-sessions\/open/);
   assert.match(prayer, /id="prayer-start-command-read-form"/);
   assert.match(prayer, /\/api\/app\/rosary\/prayer-sessions\/command\?request_id=/);
   const rosaryGroups = readFileSync(new URL('../../public/rosary/groups/index.html', import.meta.url), 'utf8')
@@ -3780,6 +3782,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-edu-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources/command?request_id=myworks-edu-0001&foo=1'), env)).status, 404);
+  const prayerOpen = await proxyPublicRequest(request('/api/app/rosary/prayer-sessions/open?status=ACTIVE'), env);
+  assert.equal(prayerOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/rosary/prayer-sessions/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/rosary/prayer-sessions/open?foo=1'), env)).status, 404);
   const prayerStartCommand = await proxyPublicRequest(request('/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001'), env);
   assert.equal(prayerStartCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/rosary/prayer-sessions/command');

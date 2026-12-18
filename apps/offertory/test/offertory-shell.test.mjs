@@ -61345,6 +61345,147 @@ test('Offertory plan pause reload refuses a different next due date', async () =
   assert.equal(reads, 1);
 });
 
+test('Offertory plan pause reload refuses an empty next due date', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          next_due_date: '',
+          status: 'PAUSED',
+          action: 'PAUSE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            next_due_date: '',
+            status: 'PAUSED',
+            action: 'PAUSE',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          next_due_date: '2026-12-27',
+          status: 'PAUSED',
+          action: 'PAUSE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      }
+    }
+  });
+  const paused = shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paused;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory plan pause reload keeps the plan when the next due date is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          status: 'PAUSED',
+          action: 'PAUSE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            next_due_date: '2026-12-27',
+            status: 'PAUSED',
+            action: 'PAUSE',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          next_due_date: '2026-12-27',
+          status: 'PAUSED',
+          action: 'PAUSE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      }
+    }
+  });
+  const paused = shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paused;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan paused/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan pause list refuses a different status', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

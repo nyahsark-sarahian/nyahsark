@@ -352,7 +352,13 @@ function rejectPastoralClosed(row, expected = {}) {
   if (row?.status && row.status !== 'SUBMITTED') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
+  if (row?.status != null && row.status !== 'SUBMITTED') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
   if (expected.forSelf === true && row?.for_self === false) {
@@ -370,6 +376,9 @@ function rejectPastoralClosed(row, expected = {}) {
   if (row?.urgency && row.urgency !== 'ROUTINE') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
+  if (row?.urgency != null && row.urgency !== 'ROUTINE') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
   if (row?.emergency_guidance_shown === true) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
@@ -382,6 +391,9 @@ function rejectSupportAutomation(payload) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (payload?.state && payload.state !== 'OPEN') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.state != null && payload.state !== 'OPEN') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return payload;

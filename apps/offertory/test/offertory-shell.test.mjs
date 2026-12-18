@@ -91690,6 +91690,87 @@ function assertPastoralSummary({behalf = false, createExtra, listExtra = null, l
   });
 }
 
+test('Offertory pastoral save refuses an empty status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({createExtra: {status: ''}, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads.list, 0);
+  assert.equal(reads.get, 0);
+});
+
+test('Offertory pastoral save keeps the request when the status is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {status: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses an empty faith scope', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({createExtra: {faith_scope: ''}, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads.list, 0);
+  assert.equal(reads.get, 0);
+});
+
+test('Offertory pastoral save keeps the request when the faith scope is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {faith_scope: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses an empty urgency', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({createExtra: {urgency: ''}, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads.list, 0);
+  assert.equal(reads.get, 0);
+});
+
+test('Offertory pastoral save keeps the request when the urgency is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {urgency: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
 test('Offertory pastoral save refuses an empty routing', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -96372,6 +96453,61 @@ test('Offertory support reload refuses a different receipt version', async () =>
   assert.equal(done.phase, 'error');
   assert.match(done.error, /charged or emailed/i);
   assert.equal(reads, 1);
+});
+
+function supportStateClient({createExtra = {}, reads}) {
+  return {
+    async createSupport() {
+      return {
+        case_id: 'support-aaaaaaaa',
+        category: 'RECEIPT',
+        state: 'OPEN',
+        charged: false,
+        live_email: false,
+        automated_resolution: false,
+        human_handling: true,
+        ...createExtra
+      };
+    },
+    async listSupport() {
+      reads.count += 1;
+      return {items: [], charged: false, live_email: false, human_handling: true};
+    },
+    async getSupport() {
+      reads.count += 1;
+      return {case_id: 'support-aaaaaaaa', category: 'RECEIPT', state: 'OPEN', charged: false, human_handling: true};
+    }
+  };
+}
+
+async function startSupportState(createExtra, reads) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: supportStateClient({createExtra, reads})
+  });
+  shell.setSupportNotes('Need a receipt copy.');
+  return {shell, saved: shell.submitSupport()};
+}
+
+test('Offertory support save refuses an empty state', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startSupportState({state: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory support save keeps the case when the state is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startSupportState({state: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Donor support case/i);
+  assert.equal(reads.count, 2);
 });
 
 test('Offertory support save refuses a case that is already closed', async () => {

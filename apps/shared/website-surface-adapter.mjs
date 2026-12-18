@@ -8993,6 +8993,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.issue_published || payload.live_email) {
       throw new Error('Native app refused website translation issues.');
     }
+    if (payload.issue_published === '') {
+      throw new Error('Native app refused website translation issues.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website translation issues.');
+    }
+    const translationIssueItems = Array.isArray(payload.items) ? payload.items : [];
+    if (translationIssueItems.some((item) => item?.issue_published || item?.live_email)) {
+      throw new Error('Native app refused website translation issues.');
+    }
+    if (translationIssueItems.some((item) => item?.issue_published === '')) {
+      throw new Error('Native app refused website translation issues.');
+    }
+    if (translationIssueItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website translation issues.');
+    }
     return {route: 'website-translation-issues', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-translation-sources') {

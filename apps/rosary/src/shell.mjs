@@ -35,6 +35,9 @@ function rejectRosarySettings(row) {
   if (row?.preferred_language && row.preferred_language !== 'en') {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (row?.preferred_language != null && row.preferred_language !== 'en') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Rosary app refused a live reminder channel.');
   }

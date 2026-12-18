@@ -7900,6 +7900,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.decision_issued || payload.aid_promised || payload.live_email) {
       throw new Error('Native app refused website assistance decisions.');
     }
+    if (payload.decision_issued === '') {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    if (payload.aid_promised === '') {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    const assistanceDecisionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (assistanceDecisionItems.some((item) => item?.decision_issued || item?.aid_promised || item?.live_email)) {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    if (assistanceDecisionItems.some((item) => item?.decision_issued === '')) {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    if (assistanceDecisionItems.some((item) => item?.aid_promised === '')) {
+      throw new Error('Native app refused website assistance decisions.');
+    }
+    if (assistanceDecisionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website assistance decisions.');
+    }
     return {route: 'website-assistance-decisions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-disability-profiles') {

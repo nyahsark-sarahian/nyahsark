@@ -14514,6 +14514,84 @@ test('Rosary archive verification gaps keeps the overlay when the closed flags a
   assert.match(done.status, /Archive verification gaps stay on the website Worker/i);
 });
 
+function assistanceDecisionRow(overrides = {}, omit = []) {
+  const row = {
+    decision_id: 'decision-aaaaaaaa',
+    decision_issued: false,
+    aid_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function assistanceDecisionPayload(overrides = {}, omit = [], item = assistanceDecisionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    decision_issued: false,
+    aid_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function assistanceDecisionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAssistanceDecisions() { return payload; }
+    }
+  });
+  return shell.openAssistanceDecisions();
+}
+
+const assistanceDecisionFlags = [
+  ['decision_issued', 'decision'],
+  ['aid_promised', 'aid'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of assistanceDecisionFlags) {
+  test(`Rosary assistance decisions refuses an empty ${label} flag`, async () => {
+    const done = await assistanceDecisionCase(assistanceDecisionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance decisions/i);
+  });
+  test(`Rosary assistance decisions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await assistanceDecisionCase(assistanceDecisionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance decisions stay on the website Worker/i);
+  });
+  test(`Rosary assistance decisions refuses an empty ${label} flag on a decision row`, async () => {
+    const done = await assistanceDecisionCase(assistanceDecisionPayload({}, [], assistanceDecisionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance decisions/i);
+  });
+  test(`Rosary assistance decisions keeps the overlay when a decision row ${label} flag is omitted`, async () => {
+    const done = await assistanceDecisionCase(assistanceDecisionPayload({}, [], assistanceDecisionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance decisions stay on the website Worker/i);
+  });
+}
+
+test('Rosary assistance decisions keeps the overlay when the closed flags are false', async () => {
+  const done = await assistanceDecisionCase(assistanceDecisionPayload({
+    decision_issued: false,
+    aid_promised: false
+  }, [], assistanceDecisionRow({
+    decision_issued: false,
+    aid_promised: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Assistance decisions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -136,6 +136,7 @@ function rejectPlanList(listed) {
 }
 
 function planStatusMatches(row, expected) {
+  if (row?.status === '') return false;
   if (!expected || !row?.status) return true;
   if (expected === 'OPEN') return row.status === 'ACTIVE' || row.status === 'PAUSED';
   return row.status === expected;

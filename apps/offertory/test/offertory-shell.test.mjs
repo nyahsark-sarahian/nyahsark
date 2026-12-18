@@ -72837,7 +72837,7 @@ test('Offertory plan pause reload refuses an empty status', async () => {
           effective_from: '2026-12-15',
           last_payment_status: 'NONE',
           version: 4,
-          status: '',
+          status: 'PAUSED',
           action: 'PAUSE',
           charged: false,
           payment_attempted: false,
@@ -72854,7 +72854,7 @@ test('Offertory plan pause reload refuses an empty status', async () => {
             effective_from: '2026-12-15',
             last_payment_status: 'NONE',
             version: 4,
-            status: '',
+            status: 'PAUSED',
             action: 'PAUSE',
             charged: false,
             payment_attempted: false,
@@ -72872,7 +72872,7 @@ test('Offertory plan pause reload refuses an empty status', async () => {
           effective_from: '2026-12-15',
           last_payment_status: 'NONE',
           version: 4,
-          status: 'PAUSED',
+          status: '',
           action: 'PAUSE',
           charged: false,
           payment_attempted: false,
@@ -107577,4 +107577,57 @@ test('Offertory campaign gift reload keeps the campaign when the status is omitt
   const done = await campaignAcceptCase({}, {status: undefined});
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Nothing was charged/i);
+});
+
+async function planStatusCase(createdStatus, listStatus) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const created = planMoneyRow(false);
+  const listed = planMoneyRow(false);
+  created.status = createdStatus;
+  listed.status = listStatus;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() { return created; },
+      async listRecurringPlans() {
+        return {faith_scope: 'CATHOLIC', charged: false, items: [listed]};
+      },
+      async getRecurringPlan() { return planMoneyRow(false); }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell.createRecurringPlan();
+}
+
+test('Offertory plan refuses a blank status', async () => {
+  const done = await planStatusCase('', 'ACTIVE');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'directory');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory plan keeps the plan when the status is omitted', async () => {
+  const done = await planStatusCase(undefined, 'ACTIVE');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduled charge stays disabled/i);
+});
+
+test('Offertory plan list refuses a blank status', async () => {
+  const done = await planStatusCase('ACTIVE', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory plan list keeps the plan when the status is omitted', async () => {
+  const done = await planStatusCase('ACTIVE', undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduled charge stays disabled/i);
+});
+
+test('Offertory plan keeps an active plan', async () => {
+  const done = await planStatusCase('ACTIVE', 'ACTIVE');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduled charge stays disabled/i);
 });

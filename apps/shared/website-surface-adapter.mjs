@@ -4823,6 +4823,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.site_published || payload.live_email) {
       throw new Error('Native app refused website heritage preservation.');
     }
+    if (payload.site_published === '') {
+      throw new Error('Native app refused website heritage preservation.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website heritage preservation.');
+    }
+    const heritageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (heritageItems.some((item) => item?.site_published || item?.live_email)) {
+      throw new Error('Native app refused website heritage preservation.');
+    }
+    if (heritageItems.some((item) => item?.site_published === '')) {
+      throw new Error('Native app refused website heritage preservation.');
+    }
+    if (heritageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website heritage preservation.');
+    }
     return {route: 'website-heritage', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-adoration') {

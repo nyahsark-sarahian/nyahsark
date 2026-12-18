@@ -5682,6 +5682,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.license_granted || payload.file_bytes_stored || payload.upload_accepted || payload.live_email) {
       throw new Error('Native app refused website archive-rights works.');
     }
+    if (payload.license_granted === '') {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    const archiveRightsItems = Array.isArray(payload.items) ? payload.items : [];
+    if (archiveRightsItems.some((item) => item?.license_granted || item?.file_bytes_stored || item?.upload_accepted || item?.live_email)) {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (archiveRightsItems.some((item) => item?.license_granted === '')) {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (archiveRightsItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (archiveRightsItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website archive-rights works.');
+    }
+    if (archiveRightsItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website archive-rights works.');
+    }
     return {route: 'website-archive-rights', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-volunteer-notices') {

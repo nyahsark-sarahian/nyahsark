@@ -3733,6 +3733,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.offering_booked || payload.live_email) {
       throw new Error('Native app refused website sacramental scheduling.');
     }
+    if (payload.offering_booked === '') {
+      throw new Error('Native app refused website sacramental scheduling.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacramental scheduling.');
+    }
+    const schedulingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (schedulingItems.some((item) => item?.offering_booked || item?.live_email)) {
+      throw new Error('Native app refused website sacramental scheduling.');
+    }
+    if (schedulingItems.some((item) => item?.offering_booked === '')) {
+      throw new Error('Native app refused website sacramental scheduling.');
+    }
+    if (schedulingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacramental scheduling.');
+    }
     return {route: 'website-scheduling', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-fact-checker') {

@@ -1303,6 +1303,9 @@ export function createOffertoryShell({client, session} = {}) {
           if (posts.some((item) => item?.post_id === value && canceled.body && item.body && item.body !== canceled.body)) {
             throw new Error('Offertory app refused a charged or emailed response');
           }
+          if (posts.some((item) => item?.post_id === value && canceled.body != null && item.body != null && item.body !== canceled.body)) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
         }
         route = 'post';
         phase = 'success';

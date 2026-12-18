@@ -75200,6 +75200,80 @@ test('Offertory cancel list keeps the event when the title is omitted', async ()
   assert.equal(reads, 2);
 });
 
+test('Offertory cancel list refuses an empty body', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, body: '', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, body: '', live_email: false, charged: false};
+      },
+      async getPosts() {
+        reads += 1;
+        return {
+          items: [{post_id: 'post-aaaaaaaa', body: 'Bring a dish.', canceled: true, live_email: false, charged: false}],
+          live_email: false,
+          charged: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  reads = 0;
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 2);
+});
+
+test('Offertory cancel list keeps the event when the body is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async cancelPost() {
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', post_type: 'EVENT', canceled: true, live_email: false, charged: false};
+      },
+      async getPosts() {
+        reads += 1;
+        return {
+          items: [{post_id: 'post-aaaaaaaa', body: 'Bring a dish.', canceled: true, live_email: false, charged: false}],
+          live_email: false,
+          charged: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  reads = 0;
+  const canceled = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await canceled;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory cancel refuses a different post', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

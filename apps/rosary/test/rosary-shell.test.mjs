@@ -2313,6 +2313,167 @@ test('Rosary cart controls keep the overlay when a cart row Hebrew-goods flag is
   assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
 });
 
+function websiteOrderRow(overrides = {}, omit = []) {
+  const row = {
+    order_id: 'order-aaaaaaaa',
+    live_email: false,
+    live_refund: false,
+    tracking_invented: false,
+    confirmation_sent: false,
+    return_review_processed: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function websiteOrderPayload(overrides = {}, omit = [], item = websiteOrderRow()) {
+  const row = {
+    items: item ? [item] : [],
+    live_email: false,
+    live_refund: false,
+    tracking_invented: false,
+    confirmation_sent: false,
+    return_review_processed: false,
+    website_slice: '0168-0172',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function websiteOrderCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectWebsiteOrders() { return payload; }
+    }
+  });
+  return shell.openWebsiteOrders();
+}
+
+test('Rosary website orders refuse an empty email flag', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when the email flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty refund flag', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({live_refund: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when the refund flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, ['live_refund']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty tracking flag', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({tracking_invented: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when the tracking flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, ['tracking_invented']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty confirmation flag', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({confirmation_sent: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when the confirmation flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, ['confirmation_sent']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty return-review flag', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({return_review_processed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when the return-review flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, ['return_review_processed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty email flag on an order row', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({live_email: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when an order row email flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({}, ['live_email'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty refund flag on an order row', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({live_refund: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when an order row refund flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({}, ['live_refund'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty tracking flag on an order row', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({tracking_invented: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when an order row tracking flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({}, ['tracking_invented'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty confirmation flag on an order row', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({confirmation_sent: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when an order row confirmation flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({}, ['confirmation_sent'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
+test('Rosary website orders refuse an empty return-review flag on an order row', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({return_review_processed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website order care/i);
+});
+
+test('Rosary website orders keep the overlay when an order row return-review flag is omitted', async () => {
+  const done = await websiteOrderCase(websiteOrderPayload({}, [], websiteOrderRow({}, ['return_review_processed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website order care stays on the Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

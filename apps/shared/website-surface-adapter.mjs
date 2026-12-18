@@ -3319,6 +3319,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_email || payload.live_refund || payload.tracking_invented || payload.confirmation_sent || payload.return_review_processed) {
       throw new Error('Native app refused website order care.');
     }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website order care.');
+    }
+    if (payload.live_refund === '') {
+      throw new Error('Native app refused website order care.');
+    }
+    if (payload.tracking_invented === '') {
+      throw new Error('Native app refused website order care.');
+    }
+    if (payload.confirmation_sent === '') {
+      throw new Error('Native app refused website order care.');
+    }
+    if (payload.return_review_processed === '') {
+      throw new Error('Native app refused website order care.');
+    }
+    const orderItems = Array.isArray(payload.items) ? payload.items : [];
+    if (orderItems.some((item) => item?.live_email || item?.live_refund || item?.tracking_invented || item?.confirmation_sent || item?.return_review_processed)) {
+      throw new Error('Native app refused website order care.');
+    }
+    if (orderItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website order care.');
+    }
+    if (orderItems.some((item) => item?.live_refund === '')) {
+      throw new Error('Native app refused website order care.');
+    }
+    if (orderItems.some((item) => item?.tracking_invented === '')) {
+      throw new Error('Native app refused website order care.');
+    }
+    if (orderItems.some((item) => item?.confirmation_sent === '')) {
+      throw new Error('Native app refused website order care.');
+    }
+    if (orderItems.some((item) => item?.return_review_processed === '')) {
+      throw new Error('Native app refused website order care.');
+    }
     return {route: 'website-orders', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'technology-offerings') {

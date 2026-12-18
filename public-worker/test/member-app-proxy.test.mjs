@@ -2225,6 +2225,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(journalPages, /formation-journal-entry-recorded-read-form/);
   assert.match(journalPages, /entry-command-read-form/);
   assert.match(journalPages, /seal-command-read-form/);
+  assert.match(journalPages, /formation-reading-open-read-form/);
+  assert.match(journalPages, /\/api\/app\/formation-journal\/reading\/open\?status=IN_PROGRESS/);
   assert.match(journalPages, /formation-journal-reading-recorded-read-form/);
   assert.match(journalPages, /reading-command-read-form/);
   assert.match(journalPages, /formation-progress-open-read-form/);
@@ -10262,6 +10264,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/reading/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=fjrd-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/reading/recorded?request_id=fjrd-art-http1&foo=1'), env)).status, 404);
+  const journalReadingOpen = await proxyPublicRequest(request('/api/app/formation-journal/reading/open?status=IN_PROGRESS'), env);
+  assert.equal(journalReadingOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/reading/open');
+  assert.equal(new URL(observed.url).search, '?status=IN_PROGRESS');
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/reading/open?status=IN_PROGRESS&foo=1'), env)).status, 404);
   const journalReadingCommand = await proxyPublicRequest(request('/api/app/formation-journal/reading/command?request_id=http-frm-rdg-000000001'), env);
   assert.equal(journalReadingCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/reading/command');

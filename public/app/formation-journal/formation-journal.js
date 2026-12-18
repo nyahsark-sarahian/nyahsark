@@ -249,6 +249,27 @@ document.getElementById('seal-form')?.addEventListener('submit', async (event) =
   }, 'entry-result', 'Sealing entry…', 'The entry could not be sealed.', showEntry, 'entry_id');
 });
 
+document.getElementById('formation-reading-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('formation-reading-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/formation-journal/reading/open?status=IN_PROGRESS');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'IN_PROGRESS' && item?.self === true && item?.public_metadata_leaked === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible reading items keep the title hidden.'
+        : (payload?.error || 'Visible reading items could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('formation-journal-reading-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

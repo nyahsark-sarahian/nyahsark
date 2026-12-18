@@ -19356,6 +19356,16 @@ test('recorded formation reading item is read after the reading POST', async () 
   });
   assert.equal(buyerPost.response.status, 201);
   assert.equal(await readingTotal(), 1);
+  const readingEmpty = await call(env, '/api/app/formation-journal/reading/open?status=IN_PROGRESS', {token: login.payload.token});
+  assert.equal(readingEmpty.response.status, 200);
+  assert.deepEqual(readingEmpty.payload.items, []);
+  assert.equal(readingEmpty.payload.identity_verification.enabled, false);
+  const readingBad = await call(env, '/api/app/formation-journal/reading/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(readingBad.response.status, 400);
+  const readingPhoto = await call(env, '/api/app/formation-journal/reading/open?photo=1', {token: login.payload.token});
+  assert.equal(readingPhoto.response.status, 400);
+  const readingStorefront = await call(env, '/api/app/formation-journal/reading/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(readingStorefront.response.status, 404);
   const created = await call(env, '/api/app/formation-journal/reading', {
     method: 'POST',
     token: login.payload.token,
@@ -19491,6 +19501,40 @@ test('recorded formation reading item is read after the reading POST', async () 
   assert.equal(progressStill.response.status, 200);
   assert.equal(JSON.stringify(progressStill.payload).includes('frm-prg-'), true);
   assert.equal(JSON.stringify(progressStill.payload).includes('IN_PROGRESS'), true);
+  const readingBuyer = await call(env, '/api/app/formation-journal/reading/open?status=IN_PROGRESS', {token: buyerLogin.payload.token});
+  assert.equal(readingBuyer.response.status, 403);
+  const readingQueued = await call(env, '/api/app/formation-journal/reading/open?status=QUEUED', {token: login.payload.token});
+  assert.equal(readingQueued.response.status, 200);
+  assert.deepEqual(readingQueued.payload.items, []);
+  const readingOpen = await call(env, '/api/app/formation-journal/reading/open?status=IN_PROGRESS', {token: login.payload.token});
+  assert.equal(readingOpen.response.status, 200);
+  assert.equal(readingOpen.payload.items.length, 1);
+  assert.equal(readingOpen.payload.items[0].status, 'IN_PROGRESS');
+  assert.equal(readingOpen.payload.items[0].self, true);
+  assert.equal(readingOpen.payload.items[0].public_metadata_leaked, false);
+  assert.equal(readingOpen.payload.items[0].plaintext_retained, false);
+  assert.equal(readingOpen.payload.items[0].server_can_read_plaintext, false);
+  assert.equal(readingOpen.payload.items[0].punitive_streak, false);
+  assert.equal(readingOpen.payload.items[0].spiritual_state_inferred, false);
+  assert.equal(readingOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(readingOpen.payload.items[0].live_email, false);
+  assert.equal(readingOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(readingOpen.payload.items[0].live_payment, false);
+  assert.equal(readingOpen.payload.identity_verification.enabled, false);
+  assert.equal(readingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(readingOpen.payload.payment_executed, false);
+  assert.equal(readingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const readingText = JSON.stringify(readingOpen.payload);
+  assert.equal(readingText.includes('Sandbox reading'), false);
+  assert.equal(readingText.includes('Buyer reading'), false);
+  assert.equal(readingText.includes('Sandbox source'), false);
+  assert.equal(readingText.includes('Sandbox private note'), false);
+  assert.equal(readingText.includes('frm-rdg-'), false);
+  assert.equal(readingText.includes('legal advice'), false);
+  const readingStill = await call(env, '/api/app/formation-journal/reading', {token: login.payload.token});
+  assert.equal(readingStill.response.status, 200);
+  assert.equal(JSON.stringify(readingStill.payload).includes('Sandbox reading'), true);
+  assert.equal(JSON.stringify(readingStill.payload).includes('Buyer reading'), false);
 });
 
 test('recorded formation journal entry is read after the entry POST', async () => {

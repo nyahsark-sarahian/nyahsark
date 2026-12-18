@@ -53772,3 +53772,92 @@ test('recorded order shipment is listed after the shipment request', async () =>
   assert.equal(listedText.includes('sship-'), true);
   assert.equal(listedText.includes('••••7841'), true);
 });
+
+test('recorded listing consultation is listed after the consultation request', async () => {
+  const {env, sqlite} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-resc-buyer', role: 'BUYER', prefix: 'resc'});
+  const consultationTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM catalog_review_escalations`
+  ).first())?.n || 0);
+  sqlite.prepare('INSERT INTO catalog_artworks(id,stable_id) VALUES(?,?)').run('http-art-resc', 'hart-resc');
+  sqlite.prepare(`INSERT INTO catalog_artwork_revisions(
+    id,artwork_id,revision_number,title,snapshot_json,content_hash,actor
+  ) VALUES(?,?,1,'Recorded consultation print','{}',?,'test')`).run('http-rev-resc0001', 'http-art-resc', 'a'.repeat(64));
+  sqlite.prepare(`INSERT INTO catalog_compliance_assessments(
+    id,artwork_id,revision_id,policy_version,decision,source,reason_codes_json,messages_json,citations_json,actor
+  ) VALUES(?,?,?,'canonical-listing-v1','review','manual','[]','[]','[]','test')`).run(
+    'resc-assess-0001', 'http-art-resc', 'http-rev-resc0001'
+  );
+  const emptyOpen = await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.catalog_published, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/review-escalations/open?stage=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification&stage=local_priest', {token: ownerToken})).response.status, 404);
+  assert.equal(await consultationTotal(), 0);
+  const note = 'Please clarify the recorded listing facts.';
+  const created = await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'resc-art-http1',
+      assessment_id: 'resc-assess-0001',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Sandbox reviewer',
+      note
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await consultationTotal(), 1);
+  assert.equal((await call(env, '/api/app/orders/review-escalations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'resc-buyer-http1',
+      assessment_id: 'resc-assess-0001',
+      stage: 'seller_clarification',
+      outcome: 'requested',
+      reviewer_role: 'Sandbox reviewer',
+      note
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/orders/review-escalations/open?stage=seller_clarification', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].stage, 'seller_clarification');
+  assert.equal(open.payload.items[0].outcome, 'requested');
+  assert.equal(open.payload.items[0].catalog_published, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('resc-assess-0001'), false);
+  assert.equal(hidden.includes('Sandbox reviewer'), false);
+  assert.equal(hidden.includes(note), false);
+  assert.equal(hidden.includes('escalation_id'), false);
+  assert.equal(hidden.includes('assessment_id'), false);
+  assert.equal(hidden.includes('reviewer_role'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const localPriest = await call(env, '/api/app/orders/review-escalations/open?stage=local_priest', {token: ownerToken});
+  assert.equal(localPriest.response.status, 200);
+  assert.equal(localPriest.payload.items.length, 0);
+  const listed = await call(env, '/api/app/orders/review-escalations?assessment_id=resc-assess-0001', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  const listedText = JSON.stringify(listed.payload);
+  assert.equal(listedText.includes('resc-assess-0001'), true);
+  assert.equal(listedText.includes('Sandbox reviewer'), true);
+});

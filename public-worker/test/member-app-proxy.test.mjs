@@ -492,6 +492,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/engraving\/validate\/command\?request_id=/);
   assert.match(orders, /The inscription stays hidden/);
   assert.match(orders, /engraving-validate-form/);
+  assert.match(orders, /review-escalation-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/review-escalations\/open\?stage=/);
   assert.match(orders, /review-escalation-form/);
   assert.match(orders, /review-escalation-read-form/);
   assert.match(orders, /\/api\/app\/orders\/review-escalations/);
@@ -13056,6 +13058,14 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     body: '{}'
   }), env)).status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/review-escalations?foo=1', {headers}), env)).status, 404);
+  const escalationOpen = await proxyPublicRequest(
+    request('/api/app/orders/review-escalations/open?stage=seller_clarification', {headers}),
+    env
+  );
+  assert.equal(escalationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/review-escalations/open');
+  assert.equal(new URL(observed.url).search, '?stage=seller_clarification');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/review-escalations/open?stage=seller_clarification&foo=1', {headers}), env)).status, 404);
   const escalationList = await proxyPublicRequest(
     request('/api/app/orders/review-escalations?assessment_id=http-assess-escal1', {headers}),
     env

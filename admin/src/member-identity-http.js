@@ -1292,6 +1292,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/engraving/preview',
   '/api/app/orders/engraving/validate',
   '/api/app/orders/engraving/validate/command',
+  '/api/app/orders/review-escalations/open',
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
   '/api/app/orders/assessments/active',
@@ -2834,6 +2835,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/engraving',
   '/api/app/orders/engraving/profile',
   '/api/app/orders/engraving/validate/command',
+  '/api/app/orders/review-escalations/open',
   '/api/app/orders/review-escalations',
   '/api/app/orders/assessments',
   '/api/app/orders/assessments/active',
@@ -10619,6 +10621,68 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/review-escalations/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['stage', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const stages = new Set(['seller_clarification', 'local_priest', 'diocesan_chancery']);
+    const outcomes = new Set(['requested', 'cleared', 'blocked', 'escalated', 'unable_to_resolve']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const stage = url.searchParams.get('stage');
+    if (url.searchParams.getAll('stage').length > 1) throw new HttpError(404, 'Not found');
+    if (stage && !stages.has(stage)) throw new HttpError(400, 'Stage is invalid');
+    const refs = await env.DB.prepare(
+      `SELECT DISTINCT assessment_id AS assessment_id
+       FROM catalog_review_escalations
+       ORDER BY assessment_id ASC`
+    ).all();
+    const items = [];
+    for (const row of refs?.results ?? refs ?? []) {
+      const listed = await listReviewEscalations(env.DB, row.assessment_id);
+      for (const item of listed || []) {
+        if (!stages.has(item.stage) || !outcomes.has(item.outcome) || (stage && item.stage !== stage)) continue;
+        items.push({
+          stage: item.stage,
+          outcome: item.outcome,
+          catalog_published: false,
+          emergency_dispatch: false,
+          autonomous: false,
+          public: false,
+          file_uploaded: false,
+          faith_scope: 'CATHOLIC',
+          faith_inferred: false,
+          teaching_authority: false,
+          autonomous_theology: false,
+          hebrew_invented: false,
+          live_email: false,
+          live_email_sent: false,
+          live_payment: false,
+          payment_executed: false,
+          kyc_live: false
+        });
+      }
+    }
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (url.pathname === '/api/app/orders/review-escalations' && (request.method === 'GET' || request.method === 'POST')) {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

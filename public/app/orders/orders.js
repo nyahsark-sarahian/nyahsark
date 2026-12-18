@@ -749,6 +749,27 @@ document.getElementById('engraving-validate-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('review-escalation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const stage = form.elements.namedItem('stage').value;
+    const {response, payload} = await authorizedJson(`/api/app/orders/review-escalations/open?stage=${encodeURIComponent(stage)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-escalation-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible consultations read. The assessment and the note stay hidden. No listing is published.'
+        : (payload?.error || 'The visible consultations could not be read.')
+    );
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('review-escalation-list-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

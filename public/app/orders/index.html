@@ -266,6 +266,18 @@
       <h2>Listing consultations</h2>
       <p id="review-escalation-copy" data-surface-copy>No consultation is recorded. This does not publish a listing, take payment, or decide a theological question.</p>
     </section>
+    <form id="review-escalation-open-read-form" class="panel">
+      <h2>Read visible listing consultations</h2>
+      <p>Owner only. Lists stored consultations. The assessment, the reviewer, and the note stay hidden. No listing is published.</p>
+      <label>Stage
+        <select name="stage" required>
+          <option value="seller_clarification">seller_clarification</option>
+          <option value="local_priest">local_priest</option>
+          <option value="diocesan_chancery">diocesan_chancery</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible consultations</button>
+    </form>
     <form id="review-escalation-list-form" class="panel">
       <h2>Open listing consultations</h2>
       <p>Owner only. Reads human consultations for one ambiguous Catholic listing.</p>

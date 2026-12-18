@@ -617,6 +617,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/engraving/preview': ['POST'],
       '/api/app/orders/engraving/validate': ['POST'],
       '/api/app/orders/engraving/validate/command': ['GET'],
+      '/api/app/orders/review-escalations/open': ['GET'],
       '/api/app/orders/review-escalations': ['GET', 'POST'],
       '/api/app/orders/assessments': ['GET'],
       '/api/app/orders/assessments/active': ['GET'],
@@ -8897,6 +8898,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(optionCode)
       ? `?option_code=${encodeURIComponent(optionCode)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/review-escalations/open') {
+    if (method !== 'GET') return null;
+    const stage = params.get('stage');
+    if (params.getAll('stage').length > 1) return null;
+    if (stage && !['seller_clarification', 'local_priest', 'diocesan_chancery'].includes(stage)) return null;
+    if ([...params.keys()].some((key) => key !== 'stage')) return null;
+    if (!stage) return '';
+    return `?stage=${encodeURIComponent(stage)}`;
   }
   if (url.pathname === '/api/app/orders/review-escalations') {
     if ([...params].length === 0) return '';

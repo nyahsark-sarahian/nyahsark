@@ -8144,6 +8144,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.expense_recorded || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website reunion expenses.');
     }
+    if (payload.expense_recorded === '') {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    const reunionExpenseItems = Array.isArray(payload.items) ? payload.items : [];
+    if (reunionExpenseItems.some((item) => item?.expense_recorded || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    if (reunionExpenseItems.some((item) => item?.expense_recorded === '')) {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    if (reunionExpenseItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website reunion expenses.');
+    }
+    if (reunionExpenseItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website reunion expenses.');
+    }
     return {route: 'website-reunion-expenses', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-reunion-locations') {

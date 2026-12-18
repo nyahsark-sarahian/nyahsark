@@ -56487,6 +56487,22 @@ test('recorded contractor storefront is read after the storefront POST', async (
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await storefrontCount('ctr-sft-missing-001'), 0);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?status=PUBLISHED', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open?status=DRAFT&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyStorefrontOpen = await call(env, '/api/app/contractor/storefronts/open', {token: login.payload.token});
+  assert.equal(emptyStorefrontOpen.response.status, 200);
+  assert.equal(emptyStorefrontOpen.payload.items.length, 0);
+  assert.equal(emptyStorefrontOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyStorefrontOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyStorefrontOpen.payload.faith_inferred, false);
+  assert.equal(emptyStorefrontOpen.payload.live_email_sent, false);
+  assert.equal(emptyStorefrontOpen.payload.payment_executed, false);
+  assert.equal(emptyStorefrontOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/contractor/storefronts', {
     method: 'POST',
     token: login.payload.token,
@@ -56549,6 +56565,7 @@ test('recorded contractor storefront is read after the storefront POST', async (
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/contractor/storefronts/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/contractor/storefronts/recorded?request_id=ctr-sft-http-000001', {
     token: buyerLogin.payload.token
   });
@@ -56611,6 +56628,28 @@ test('recorded contractor storefront is read after the storefront POST', async (
   assert.equal(stored.status, 'DRAFT');
   assert.equal(Number(stored.published), 0);
   assert.equal(stored.slug, 'sandbox-merchant');
+  const storefrontOpen = await call(env, '/api/app/contractor/storefronts/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(storefrontOpen.response.status, 200);
+  assert.equal(storefrontOpen.payload.items.length, 1);
+  assert.equal(storefrontOpen.payload.items.every((item) => item.status === 'DRAFT' && item.published === false && item.payments_enabled === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const storefrontOpenText = JSON.stringify(storefrontOpen.payload);
+  assert.equal(storefrontOpenText.includes('Draft stall'), false);
+  assert.equal(storefrontOpenText.includes('sandbox-merchant'), false);
+  assert.equal(storefrontOpenText.includes('Sandbox merchant'), false);
+  assert.equal(storefrontOpenText.includes('ctr-sft-'), false);
+  assert.equal(storefrontOpenText.includes('member-acct-'), false);
+  assert.equal(storefrontOpenText.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(storefrontOpenText.includes('does not constitute legal advice'), false);
+  const existingStorefronts = await call(env, '/api/app/contractor/storefronts', {token: login.payload.token});
+  const existingStorefrontText = JSON.stringify(existingStorefronts.payload);
+  assert.equal(existingStorefrontText.includes('Draft stall'), true);
+  assert.equal(existingStorefrontText.includes('sandbox-merchant'), true);
+  assert.equal(storefrontOpen.payload.identity_verification.enabled, false);
+  assert.equal(storefrontOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(storefrontOpen.payload.faith_inferred, false);
+  assert.equal(storefrontOpen.payload.live_email_sent, false);
+  assert.equal(storefrontOpen.payload.payment_executed, false);
+  assert.equal(storefrontOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded contractor application is read after the application POST', async () => {

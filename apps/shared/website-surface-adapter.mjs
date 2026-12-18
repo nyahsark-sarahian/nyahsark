@@ -5856,6 +5856,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.alert_sent || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website crisis alerts.');
     }
+    if (payload.alert_sent === '') {
+      throw new Error('Native app refused website crisis alerts.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website crisis alerts.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website crisis alerts.');
+    }
+    const crisisAlertItems = Array.isArray(payload.items) ? payload.items : [];
+    if (crisisAlertItems.some((item) => item?.alert_sent || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website crisis alerts.');
+    }
+    if (crisisAlertItems.some((item) => item?.alert_sent === '')) {
+      throw new Error('Native app refused website crisis alerts.');
+    }
+    if (crisisAlertItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website crisis alerts.');
+    }
+    if (crisisAlertItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website crisis alerts.');
+    }
     return {route: 'website-crisis-alerts', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-cyber-checks') {

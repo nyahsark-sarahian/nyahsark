@@ -8908,6 +8908,86 @@ for (const [key, label] of clergyAppointmentFlags) {
   });
 }
 
+function crisisAlertRow(overrides = {}, omit = []) {
+  const row = {
+    alert_id: 'alert-aaaaaaaa',
+    alert_sent: false,
+    dispatch: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function crisisAlertPayload(overrides = {}, omit = [], item = crisisAlertRow()) {
+  const row = {
+    items: item ? [item] : [],
+    alert_sent: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function crisisAlertCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCrisisAlerts() { return payload; }
+    }
+  });
+  return shell.openCrisisAlerts();
+}
+
+const crisisAlertFlags = [
+  ['alert_sent', 'alert'],
+  ['dispatch', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of crisisAlertFlags) {
+  test(`Rosary crisis alerts refuses an empty ${label} flag`, async () => {
+    const done = await crisisAlertCase(crisisAlertPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website crisis alerts/i);
+  });
+  test(`Rosary crisis alerts keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await crisisAlertCase(crisisAlertPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Crisis alerts stay on the website Worker/i);
+  });
+  test(`Rosary crisis alerts refuses an empty ${label} flag on an alert row`, async () => {
+    const done = await crisisAlertCase(crisisAlertPayload({}, [], crisisAlertRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website crisis alerts/i);
+  });
+  test(`Rosary crisis alerts keeps the overlay when an alert row ${label} flag is omitted`, async () => {
+    const done = await crisisAlertCase(crisisAlertPayload({}, [], crisisAlertRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Crisis alerts stay on the website Worker/i);
+  });
+}
+
+test('Rosary crisis alerts keeps the overlay when the closed flags are false', async () => {
+  const done = await crisisAlertCase(crisisAlertPayload({
+    alert_sent: false,
+    dispatch: false,
+    live_email: false
+  }, [], crisisAlertRow({
+    alert_sent: false,
+    dispatch: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Crisis alerts stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

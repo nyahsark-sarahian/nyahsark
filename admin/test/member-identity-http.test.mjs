@@ -8064,6 +8064,16 @@ test('recorded liturgy plan is read after the plan POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await planTotal(), 0);
+  const liturgyPlanEmpty = await call(env, '/api/app/liturgical-rubrics/plans/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(liturgyPlanEmpty.response.status, 200);
+  assert.deepEqual(liturgyPlanEmpty.payload.items, []);
+  assert.equal(liturgyPlanEmpty.payload.identity_verification.enabled, false);
+  const liturgyPlanBad = await call(env, '/api/app/liturgical-rubrics/plans/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(liturgyPlanBad.response.status, 400);
+  const liturgyPlanPhoto = await call(env, '/api/app/liturgical-rubrics/plans/open?photo=1', {token: login.payload.token});
+  assert.equal(liturgyPlanPhoto.response.status, 400);
+  const liturgyPlanStorefront = await call(env, '/api/app/liturgical-rubrics/plans/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(liturgyPlanStorefront.response.status, 404);
   const created = await call(env, '/api/app/liturgical-rubrics/plans', {
     method: 'POST',
     token: login.payload.token,
@@ -8145,6 +8155,36 @@ test('recorded liturgy plan is read after the plan POST', async () => {
   assert.equal(storedPlan?.status, 'DRAFT');
   assert.equal(Number(storedPlan?.validity_guaranteed), 0);
   assert.equal(Number(storedPlan?.version_number), 1);
+  const liturgyPlanBuyer = await call(env, '/api/app/liturgical-rubrics/plans/open?status=DRAFT', {token: buyerLogin.payload.token});
+  assert.equal(liturgyPlanBuyer.response.status, 403);
+  const liturgyPlanReview = await call(env, '/api/app/liturgical-rubrics/plans/open?status=IN_REVIEW', {token: login.payload.token});
+  assert.equal(liturgyPlanReview.response.status, 200);
+  assert.deepEqual(liturgyPlanReview.payload.items, []);
+  const liturgyPlanOpen = await call(env, '/api/app/liturgical-rubrics/plans/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(liturgyPlanOpen.response.status, 200);
+  assert.equal(liturgyPlanOpen.payload.items.length, 1);
+  assert.equal(liturgyPlanOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(liturgyPlanOpen.payload.items[0].version_number, 1);
+  assert.equal(liturgyPlanOpen.payload.items[0].validity_guaranteed, false);
+  assert.equal(liturgyPlanOpen.payload.items[0].silent_jurisdiction, false);
+  assert.equal(liturgyPlanOpen.payload.items[0].sacrament_validity, false);
+  assert.equal(liturgyPlanOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(liturgyPlanOpen.payload.items[0].live_email, false);
+  assert.equal(liturgyPlanOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(liturgyPlanOpen.payload.items[0].live_payment, false);
+  assert.equal(liturgyPlanOpen.payload.identity_verification.enabled, false);
+  assert.equal(liturgyPlanOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(liturgyPlanOpen.payload.payment_executed, false);
+  assert.equal(liturgyPlanOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const liturgyPlanText = JSON.stringify(liturgyPlanOpen.payload);
+  assert.equal(liturgyPlanText.includes('Sandbox plan'), false);
+  assert.equal(liturgyPlanText.includes('sandbox-plan'), false);
+  assert.equal(liturgyPlanText.includes('Sandbox celebration'), false);
+  assert.equal(liturgyPlanText.includes('lit-pln-'), false);
+  assert.equal(liturgyPlanText.includes('legal advice'), false);
+  const liturgyPlansStill = await call(env, '/api/app/liturgical-rubrics/plans', {token: login.payload.token});
+  assert.equal(liturgyPlansStill.response.status, 200);
+  assert.equal(JSON.stringify(liturgyPlansStill.payload).includes('Sandbox plan'), true);
 });
 
 test('recorded liturgy applicability is read after the applicability POST', async () => {

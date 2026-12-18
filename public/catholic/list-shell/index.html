@@ -28,6 +28,19 @@
     <p>Loads the published list-shell projection for <code>catholic-christian</code>.</p>
     <p><button class="button" type="button" id="refresh-button" aria-controls="shell-status">Refresh shell</button></p>
     <pre id="shell-status" class="availability" role="status" aria-live="polite" aria-atomic="true" aria-busy="true" data-state="loading">Loading…</pre>
+    <form id="ai-suggestion-open-read-form" class="panel">
+      <h2>List visible suggestions</h2>
+      <p>Owner only. Lists stored suggestions for this account. The artwork, the model, and the suggestion stay hidden. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="completed">Completed</option>
+          <option value="error">Error</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List suggestions</button>
+      <p id="ai-suggestion-open-status" role="status"></p>
+    </form>
     <form id="asset-observation-open-read-form" class="panel">
       <h2>List visible asset observations</h2>
       <p>Owner only. Lists stored observations for this account. The asset, the model, and the note stay hidden. Live email stays off. Payments stay off.</p>

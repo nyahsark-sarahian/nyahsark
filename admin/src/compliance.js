@@ -653,3 +653,31 @@ export async function saveAiSuggestion(database, input, actor) {
   ).run();
   return getLatestAiSuggestion(database, revisionId);
 }
+
+export async function listAiSuggestions(database, actor) {
+  const subject = typeof actor === 'string' ? actor : actor?.subject;
+  const owner = typeof actor === 'string' ? actor : actor?.ownerSubject;
+  if (!database?.prepare) throw new HttpError(503, 'Listing compliance is temporarily unavailable');
+  if (!subject || subject !== owner) throw new HttpError(403, 'Owner authorization required');
+  const rows = await database.prepare(
+    `SELECT id,artwork_id,revision_id,content_hash,state,model_id,prompt_version,suggestion_json,evidence_json,actor
+     FROM catalog_ai_suggestions
+     WHERE actor=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      suggestion_id: row.id,
+      artwork_id: row.artwork_id,
+      revision_id: row.revision_id,
+      content_hash: row.content_hash,
+      model_id: row.model_id,
+      prompt_version: row.prompt_version,
+      suggestion_json: row.suggestion_json,
+      evidence_json: row.evidence_json,
+      actor: row.actor,
+      status: row.state
+    }))
+  };
+}

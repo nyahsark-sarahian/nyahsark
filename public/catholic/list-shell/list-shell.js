@@ -93,6 +93,26 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('ai-suggestion-open-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const suggestionForm = event.currentTarget;
+    const button = suggestionForm.querySelector('button[type="submit"]');
+    const suggestionStatus = document.getElementById('ai-suggestion-open-status');
+    button.disabled = true;
+    try {
+      const selected = suggestionForm.elements.status.value;
+      const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+      const {response, payload} = await authorizedJson(`/api/app/catalog/suggestions/open${query}`);
+      if (!requireSession(response, payload)) return;
+      if (suggestionStatus) {
+        suggestionStatus.textContent = response.ok
+          ? 'Stored suggestions listed. The artwork and the suggestion stay hidden.'
+          : (payload?.error || 'Stored suggestions could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.getElementById('asset-observation-open-read-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const observationForm = event.currentTarget;

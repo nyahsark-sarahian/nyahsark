@@ -112,6 +112,14 @@
       </label>
       <button class="button" type="submit">Record grant</button>
     </form>
+    <form id="appointment-grant-recorded-read-form" class="panel">
+      <h2>Read a stored grant</h2>
+      <p>Owner only. Reads the stored reviewer grant. The grantee stays hidden. The dossier stays draft.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored grant</button>
+    </form>
     <form id="grant-command-read-form" class="panel">
       <label>Grant request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

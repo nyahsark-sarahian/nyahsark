@@ -2040,6 +2040,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/appointment-dossiers/document',
   '/api/app/appointment-dossiers/grants',
   '/api/app/appointment-dossiers/grants/command',
+  '/api/app/appointment-dossiers/grants/recorded',
   '/api/app/appointment-dossiers/grant',
   '/api/app/appointment-dossiers/requirement-sets',
   '/api/app/appointment-dossiers/requirement-sets/command',
@@ -3004,6 +3005,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/appointment-dossiers/dossiers/recorded',
   '/api/app/appointment-dossiers/documents/command',
   '/api/app/appointment-dossiers/grants/command',
+  '/api/app/appointment-dossiers/grants/recorded',
   '/api/app/appointment-dossiers/requirement-sets/command',
   '/api/app/appointment-dossiers/findings/command',
   '/api/app/appointment-dossiers/stages/command',
@@ -45019,6 +45021,63 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('grant_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/grants/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT g.status, g.grant_scope, g.faith_scope
+       FROM appt_dossier_grants g
+       JOIN appt_dossier_commands k
+         ON k.action='GRANT_ACCESS'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.grant_id')=g.id
+        AND json_extract(k.result_json, '$.dossier_id')=g.dossier_id
+        AND json_extract(k.result_json, '$.grantee_subject')=g.grantee_subject
+        AND json_extract(k.result_json, '$.grant_scope')=g.grant_scope
+        AND json_extract(k.result_json, '$.content_hash')=g.content_hash
+       WHERE g.status='ACTIVE'
+         AND g.grant_scope='REVIEWER'
+         AND g.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || rows[0].grant_scope !== 'REVIEWER' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Appointment grant not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      grant_scope: 'REVIEWER',
+      suitability_scored: false,
+      suitability_inferred: false,
+      conclusion_exposed: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/appointment-dossiers/grants/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

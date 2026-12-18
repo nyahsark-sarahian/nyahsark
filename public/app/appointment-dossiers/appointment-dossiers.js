@@ -210,6 +210,27 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }, 'dossier-result', 'Recording document…', 'The document could not be recorded.', showDossier, 'dossier_id');
 });
 
+document.getElementById('appointment-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/grants/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('dossier-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored grant read. The grantee stays hidden. The dossier stays draft.'
+        : (payload?.error || 'The stored grant could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('grant-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

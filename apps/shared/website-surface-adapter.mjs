@@ -8775,6 +8775,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.resource_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website sacred music resources.');
     }
+    if (payload.resource_published === '') {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    const sacredMusicResourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacredMusicResourceItems.some((item) => item?.resource_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (sacredMusicResourceItems.some((item) => item?.resource_published === '')) {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (sacredMusicResourceItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (sacredMusicResourceItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (sacredMusicResourceItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website sacred music resources.');
+    }
+    if (sacredMusicResourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacred music resources.');
+    }
     return {route: 'website-sacred-resources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary-enrollments') {

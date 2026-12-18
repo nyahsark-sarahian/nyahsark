@@ -4125,6 +4125,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.content_hash && listed?.content_hash && listed.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.content_hash != null && listed?.content_hash != null && listed.content_hash !== created.content_hash) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         memorials = Array.isArray(listed.items) ? listed.items : [];
         if (memorials.some((item) => (item?.dedication_visibility && item.dedication_visibility !== 'PRIVATE') || item?.dedication_consent_recorded === false)) {
           throw new Error('Offertory app refused a public memorial dedication.');

@@ -1444,6 +1444,7 @@ function publicRoute(pathname, method) {
       '/api/app/heritage-preservation/inventories': ['GET', 'POST'],
       '/api/app/heritage-preservation/inventories/command': ['GET'],
       '/api/app/heritage-preservation/inventories/recorded': ['GET'],
+      '/api/app/heritage-preservation/inventories/open': ['GET'],
       '/api/app/heritage-preservation/inventory': ['GET'],
       '/api/app/heritage-preservation/entries': ['GET', 'POST'],
       '/api/app/heritage-preservation/entries/command': ['GET'],
@@ -5157,6 +5158,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/inventories/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['OPEN', 'ATTESTED', 'CLOSED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/heritage-preservation/inventories/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

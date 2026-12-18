@@ -15431,6 +15431,16 @@ test('recorded heritage inventory is read after the inventory POST', async () =>
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await runTotal(), 0);
+  const heritageInventoryEmpty = await call(env, '/api/app/heritage-preservation/inventories/open?status=OPEN', {token: login.payload.token});
+  assert.equal(heritageInventoryEmpty.response.status, 200);
+  assert.deepEqual(heritageInventoryEmpty.payload.items, []);
+  assert.equal(heritageInventoryEmpty.payload.identity_verification.enabled, false);
+  const heritageInventoryBad = await call(env, '/api/app/heritage-preservation/inventories/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(heritageInventoryBad.response.status, 400);
+  const heritageInventoryPhoto = await call(env, '/api/app/heritage-preservation/inventories/open?photo=1', {token: login.payload.token});
+  assert.equal(heritageInventoryPhoto.response.status, 400);
+  const heritageInventoryStorefront = await call(env, '/api/app/heritage-preservation/inventories/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(heritageInventoryStorefront.response.status, 404);
   const created = await call(env, '/api/app/heritage-preservation/inventories', {
     method: 'POST',
     token: login.payload.token,
@@ -15514,6 +15524,34 @@ test('recorded heritage inventory is read after the inventory POST', async () =>
   assert.equal(storedRun?.status, 'OPEN');
   assert.equal(storedRun?.rewritten, 0);
   assert.equal(storedRun?.snapshot_at, 1700000001);
+  const heritageInventoryBuyer = await call(env, '/api/app/heritage-preservation/inventories/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(heritageInventoryBuyer.response.status, 403);
+  const heritageInventoryAttested = await call(env, '/api/app/heritage-preservation/inventories/open?status=ATTESTED', {token: login.payload.token});
+  assert.equal(heritageInventoryAttested.response.status, 200);
+  assert.deepEqual(heritageInventoryAttested.payload.items, []);
+  const heritageInventoryOpen = await call(env, '/api/app/heritage-preservation/inventories/open?status=OPEN', {token: login.payload.token});
+  assert.equal(heritageInventoryOpen.response.status, 200);
+  assert.equal(heritageInventoryOpen.payload.items.length, 1);
+  assert.equal(heritageInventoryOpen.payload.items[0].status, 'OPEN');
+  assert.equal(heritageInventoryOpen.payload.items[0].rewritten, false);
+  assert.equal(heritageInventoryOpen.payload.items[0].kyc_live, false);
+  assert.equal(heritageInventoryOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(heritageInventoryOpen.payload.items[0].live_email, false);
+  assert.equal(heritageInventoryOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(heritageInventoryOpen.payload.items[0].live_payment, false);
+  assert.equal(heritageInventoryOpen.payload.identity_verification.enabled, false);
+  assert.equal(heritageInventoryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(heritageInventoryOpen.payload.payment_executed, false);
+  assert.equal(heritageInventoryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const heritageInventoryText = JSON.stringify(heritageInventoryOpen.payload);
+  assert.equal(heritageInventoryText.includes('Sandbox inventory'), false);
+  assert.equal(heritageInventoryText.includes('1700000001'), false);
+  assert.equal(heritageInventoryText.includes('her-inv-'), false);
+  assert.equal(heritageInventoryText.includes('her-sit-'), false);
+  assert.equal(heritageInventoryText.includes('legal advice'), false);
+  const heritageInventoriesStill = await call(env, '/api/app/heritage-preservation/inventories', {token: login.payload.token});
+  assert.equal(heritageInventoriesStill.response.status, 200);
+  assert.equal(JSON.stringify(heritageInventoriesStill.payload).includes('Sandbox inventory'), true);
 });
 
 test('recorded preservation need is read after the need POST', async () => {

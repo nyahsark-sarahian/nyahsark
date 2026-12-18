@@ -6616,6 +6616,42 @@ test('Offertory budget-record screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /uncharged budget first/i);
 });
 
+test('Offertory travel gift refuses an empty country', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async refuseTravelGift() {
+        return {country: '', provider_supported: false, giving_eligible: false, charged: false, payment_attempted: false, hosted_charge: false};
+      }
+    }
+  });
+  shell.setCountry('fr');
+  const blocked = shell.refuseTravelGive();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await blocked;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory travel gift keeps the country when the country is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async refuseTravelGift() {
+        return {provider_supported: true, giving_eligible: false, charged: false, payment_attempted: false, hosted_charge: false};
+      }
+    }
+  });
+  shell.setCountry('fr');
+  const done = await shell.refuseTravelGive();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /uncharged give screen/i);
+});
+
 test('Offertory travel gift refuses a different country', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

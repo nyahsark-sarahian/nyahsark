@@ -4357,6 +4357,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (travelGift?.country && travelGift.country !== countryCode) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (travelGift?.country != null && travelGift.country !== countryCode) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'travel';
         phase = 'success';
         status = travelGift.blocked

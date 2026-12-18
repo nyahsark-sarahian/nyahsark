@@ -801,6 +801,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/seminary-formation/assignments/command',
   '/api/app/seminary-formation/enrollment',
   '/api/app/seminary-formation/enrollments/command',
+  '/api/app/seminary-formation/enrollments/recorded',
   '/api/app/seminary-formation/module',
   '/api/app/seminary-formation/modules/command',
   '/api/app/seminary-formation/program',

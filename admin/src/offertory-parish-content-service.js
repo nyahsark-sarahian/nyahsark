@@ -204,6 +204,32 @@ export async function createParishServiceTime(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listParishServiceTimes(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory parish content is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,parish_id,kind,weekday,start_minute,duration_minutes,language_code,location_note,status
+     FROM offertory_parish_service_times
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      service_time_id: row.id,
+      parish_id: row.parish_id,
+      kind: row.kind,
+      weekday: Number(row.weekday),
+      start_minute: Number(row.start_minute),
+      duration_minutes: row.duration_minutes == null ? null : Number(row.duration_minutes),
+      language_code: row.language_code,
+      location_note: row.location_note ?? null,
+      status: row.status
+    }))
+  };
+}
+
 export async function changeParishServiceTime(database, input, actor) {
   assertDatabase(database);
   requireOwner(actor);

@@ -129,6 +129,19 @@
       <button class="button" type="submit">List donation refunds</button>
       <p id="donation-refund-open-status" role="status"></p>
     </form>
+    <form id="service-time-open-read-form" class="panel">
+      <h2>List visible service times</h2>
+      <p>Owner only. Lists stored parish service times. The parish, the kind, and the place stay hidden. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List service times</button>
+      <p id="service-time-open-status" role="status"></p>
+    </form>
     <form id="annual-statement-open-read-form" class="panel">
       <h2>List visible annual statements</h2>
       <p>Owner only. Lists stored annual contribution statements for this account. The donor reference, the year, and the disclaimer stay hidden. Nothing is a payment receipt. Live email stays off. Payments stay off.</p>

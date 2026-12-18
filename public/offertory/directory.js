@@ -147,6 +147,27 @@ document.getElementById('donation-refund-open-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('service-time-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const timeForm = event.currentTarget;
+  const button = timeForm.querySelector('button[type="submit"]');
+  const timeStatus = document.getElementById('service-time-open-status');
+  button.disabled = true;
+  try {
+    const selected = timeForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/service-times/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (timeStatus) {
+      timeStatus.textContent = response.ok
+        ? 'Stored service times listed. The parish and the place stay hidden.'
+        : (payload?.error || 'Stored service times could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('annual-statement-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const statementForm = event.currentTarget;

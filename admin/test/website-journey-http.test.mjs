@@ -60,6 +60,7 @@ import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-serv
 import {createArtisanIndependentArrangement} from '../src/artisan-independent-selling-service.js';
 import {grantOffertoryPastoralRole} from '../src/offertory-pastoral-workflow-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
+import {createParishServiceTime} from '../src/offertory-parish-content-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -59200,4 +59201,85 @@ test('recorded annual statement is listed after the statement', async () => {
   assert.equal((await call(env, '/api/app/offertory/annual-statements/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/annual-statements/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/annual-statements/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded service time is listed after the time', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'svc-buyer', role: 'BUYER', prefix: 'svc-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const timeTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_parish_service_times'
+  ).first())?.n || 0);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'svc-par-http1',
+    publicSlug: 'recorded-service',
+    displayName: 'Recorded service parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, ownerActor);
+  assert.equal(await timeTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/service-times/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/service-times/open', {token: buyer.token})).response.status, 403);
+  const created = await createParishServiceTime(env.DB, {
+    requestId: 'svc-time-http1',
+    parishId: parish.parish_id,
+    kind: 'MASS',
+    weekday: 1,
+    startMinute: 600,
+    durationMinutes: 45,
+    languageCode: 'ga',
+    locationNote: 'Local bench chapel'
+  }, ownerActor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.kind, 'MASS');
+  assert.equal(created.location_note, 'Local bench chapel');
+  assert.equal(await timeTotal(), 1);
+  const open = await call(env, '/api/app/offertory/service-times/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.service_time_id), false);
+  assert.equal(hidden.includes('offertory-svc-'), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('MASS'), false);
+  assert.equal(hidden.includes('chapel'), false);
+  assert.equal(hidden.includes('ga'), false);
+  assert.equal(hidden.includes('600'), false);
+  assert.equal(hidden.includes('45'), false);
+  assert.equal(hidden.includes('recorded-service'), false);
+  assert.equal(hidden.includes('Recorded service parish'), false);
+  const stored = await env.DB.prepare(
+    'SELECT kind, location_note, language_code, start_minute, status, parish_confirmed FROM offertory_parish_service_times WHERE id=?'
+  ).bind(created.service_time_id).first();
+  assert.equal(stored.kind, 'MASS');
+  assert.equal(stored.location_note, 'Local bench chapel');
+  assert.equal(stored.language_code, 'ga');
+  assert.equal(Number(stored.start_minute), 600);
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(Number(stored.parish_confirmed), 0);
+  const retired = await call(env, '/api/app/offertory/service-times/open?status=RETIRED', {token: ownerToken});
+  assert.equal(retired.response.status, 200);
+  assert.equal(retired.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/service-times/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/service-times/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/service-times/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/service-times/open?status=ACTIVE&status=RETIRED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/service-times/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

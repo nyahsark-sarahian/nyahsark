@@ -1686,6 +1686,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedParish.directory_status && selectedSavedParish?.directory_status && selectedSavedParish.directory_status !== selectedParish.directory_status) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (selectedParish.directory_status != null && selectedSavedParish?.directory_status != null && selectedSavedParish.directory_status !== selectedParish.directory_status) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         if (listedParish?.created_at != null && selectedSavedParish?.created_at != null && Number(selectedSavedParish.created_at) !== Number(listedParish.created_at)) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }

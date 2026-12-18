@@ -8653,6 +8653,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.passage_published || payload.live_email) {
       throw new Error('Native app refused website liturgical passages.');
     }
+    if (payload.passage_published === '') {
+      throw new Error('Native app refused website liturgical passages.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website liturgical passages.');
+    }
+    const liturgicalPassageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (liturgicalPassageItems.some((item) => item?.passage_published || item?.live_email)) {
+      throw new Error('Native app refused website liturgical passages.');
+    }
+    if (liturgicalPassageItems.some((item) => item?.passage_published === '')) {
+      throw new Error('Native app refused website liturgical passages.');
+    }
+    if (liturgicalPassageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website liturgical passages.');
+    }
     return {route: 'website-liturgical-passages', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-myworks-churches') {

@@ -18369,6 +18369,81 @@ test('Rosary language contributions keeps the overlay when the closed flags are 
   assert.match(done.status, /Language contributions stay on the website Worker/i);
 });
 
+function liturgicalPassageRow(overrides = {}, omit = []) {
+  const row = {
+    passage_id: 'passage-aaaaaaaa',
+    passage_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function liturgicalPassagePayload(overrides = {}, omit = [], item = liturgicalPassageRow()) {
+  const row = {
+    items: item ? [item] : [],
+    passage_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function liturgicalPassageCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectLiturgicalPassages() { return payload; }
+    }
+  });
+  return shell.openLiturgicalPassages();
+}
+
+const liturgicalPassageFlags = [
+  ['passage_published', 'passage'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of liturgicalPassageFlags) {
+  test(`Rosary liturgical passages refuses an empty ${label} flag`, async () => {
+    const done = await liturgicalPassageCase(liturgicalPassagePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website liturgical passages/i);
+  });
+  test(`Rosary liturgical passages keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await liturgicalPassageCase(liturgicalPassagePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Liturgical passages stay on the website Worker/i);
+  });
+  test(`Rosary liturgical passages refuses an empty ${label} flag on a passage row`, async () => {
+    const done = await liturgicalPassageCase(liturgicalPassagePayload({}, [], liturgicalPassageRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website liturgical passages/i);
+  });
+  test(`Rosary liturgical passages keeps the overlay when a passage row ${label} flag is omitted`, async () => {
+    const done = await liturgicalPassageCase(liturgicalPassagePayload({}, [], liturgicalPassageRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Liturgical passages stay on the website Worker/i);
+  });
+}
+
+test('Rosary liturgical passages keeps the overlay when the closed flags are false', async () => {
+  const done = await liturgicalPassageCase(liturgicalPassagePayload({
+    passage_published: false,
+    live_email: false
+  }, [], liturgicalPassageRow({
+    passage_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Liturgical passages stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

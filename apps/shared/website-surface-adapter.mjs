@@ -8922,6 +8922,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.material_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website synodal materials.');
     }
+    if (payload.material_published === '') {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    const synodalMaterialItems = Array.isArray(payload.items) ? payload.items : [];
+    if (synodalMaterialItems.some((item) => item?.material_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (synodalMaterialItems.some((item) => item?.material_published === '')) {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (synodalMaterialItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (synodalMaterialItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (synodalMaterialItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website synodal materials.');
+    }
+    if (synodalMaterialItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website synodal materials.');
+    }
     return {route: 'website-synodal-materials', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-synodal-progress') {

@@ -17269,6 +17269,96 @@ test('Rosary support resources keeps the overlay when the closed flags are false
   assert.match(done.status, /Support resources stay on the website Worker/i);
 });
 
+function synodalMaterialRow(overrides = {}, omit = []) {
+  const row = {
+    material_id: 'material-aaaaaaaa',
+    material_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function synodalMaterialPayload(overrides = {}, omit = [], item = synodalMaterialRow()) {
+  const row = {
+    items: item ? [item] : [],
+    material_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function synodalMaterialCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSynodalMaterials() { return payload; }
+    }
+  });
+  return shell.openSynodalMaterials();
+}
+
+const synodalMaterialFlags = [
+  ['material_published', 'material'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of synodalMaterialFlags) {
+  test(`Rosary synodal materials refuses an empty ${label} flag`, async () => {
+    const done = await synodalMaterialCase(synodalMaterialPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal materials/i);
+  });
+  test(`Rosary synodal materials keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await synodalMaterialCase(synodalMaterialPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal materials stay on the website Worker/i);
+  });
+  test(`Rosary synodal materials refuses an empty ${label} flag on a material row`, async () => {
+    const done = await synodalMaterialCase(synodalMaterialPayload({}, [], synodalMaterialRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal materials/i);
+  });
+  test(`Rosary synodal materials keeps the overlay when a material row ${label} flag is omitted`, async () => {
+    const done = await synodalMaterialCase(synodalMaterialPayload({}, [], synodalMaterialRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal materials stay on the website Worker/i);
+  });
+}
+
+test('Rosary synodal materials keeps the overlay when the closed flags are false', async () => {
+  const done = await synodalMaterialCase(synodalMaterialPayload({
+    material_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], synodalMaterialRow({
+    material_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Synodal materials stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

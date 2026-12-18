@@ -223,6 +223,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   }, 'work-result', 'Cataloging work…', 'The work could not be cataloged.', showWork, 'work_id');
 });
 
+document.getElementById('sacred-music-plan-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/plans/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('plan-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored music plan read. The celebration stays hidden. No performance score or voice biometrics are recorded.'
+        : (payload?.error || 'The stored music plan could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('plan-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

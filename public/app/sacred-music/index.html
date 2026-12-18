@@ -99,6 +99,14 @@
       </label>
       <button class="button" type="submit">Create plan</button>
     </form>
+    <form id="sacred-music-plan-recorded-read-form" class="panel">
+      <h2>Read a stored music plan</h2>
+      <p>Owner only. Reads the stored approved plan. The celebration stays hidden. No performance score or voice biometrics are recorded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored music plan</button>
+    </form>
     <form id="plan-command-read-form" class="panel">
       <label>Plan request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

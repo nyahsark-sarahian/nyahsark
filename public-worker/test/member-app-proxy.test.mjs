@@ -2040,6 +2040,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(musicPages, /\/api\/app\/sacred-music\/works/);
   assert.match(musicPages, /sacred-music-work-recorded-read-form/);
   assert.match(musicPages, /work-command-read-form/);
+  assert.match(musicPages, /sacred-music-plan-recorded-read-form/);
   assert.match(musicPages, /plan-command-read-form/);
   assert.match(musicPages, /resource-command-read-form/);
   assert.match(musicPages, /ensemble-command-read-form/);
@@ -9125,6 +9126,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/resources/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/resources?request_id=http-mus-res-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/resource?request_id=http-mus-res-000000001'), env)).status, 404);
+  const musicPlanRecord = await proxyPublicRequest(
+    request('/api/app/sacred-music/plans/recorded?request_id=smpl-art-http1'),
+    env
+  );
+  assert.equal(musicPlanRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/plans/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=smpl-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/plans/recorded?request_id=smpl-art-http1&foo=1'), env)).status, 404);
   const musicPlanCommand = await proxyPublicRequest(request('/api/app/sacred-music/plans/command?request_id=http-mus-pln-000000001'), env);
   assert.equal(musicPlanCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/plans/command');

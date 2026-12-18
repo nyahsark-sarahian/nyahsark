@@ -762,6 +762,234 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded sacred music plan is read after the plan POST', async () => {
+  const {env} = await fixture();
+  const planTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM sacred_music_plans`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'smpl-boot-0001', handle: 'smpl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smpl-login-001', handle: 'smpl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smpl-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const catalog = async (requestId, slug, rights, approval) => call(env, '/api/app/sacred-music/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: requestId,
+      public_slug: slug,
+      title: 'Sandbox hymn',
+      composer_label: 'Sandbox composer',
+      edition_label: 'Sandbox edition',
+      rights_status: rights,
+      liturgical_approval: approval
+    }
+  });
+  const missing = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smpl-mis-00001',
+      public_slug: 'sandbox-plan',
+      title: 'Sandbox plan',
+      celebration_label: 'Sandbox celebration',
+      work_id: 'smpl-missing1'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await planTotal(), 0);
+  const pendingWork = await catalog('smpl-wrk-00001', 'sandbox-pending', 'LICENSED', 'PENDING');
+  assert.equal(pendingWork.response.status, 201);
+  const pendingPlan = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smpl-pnd-00001',
+      public_slug: 'sandbox-pending-plan',
+      title: 'Pending plan',
+      celebration_label: 'Sandbox celebration',
+      work_id: pendingWork.payload.work_id
+    }
+  });
+  assert.equal(pendingPlan.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const restrictedWork = await catalog('smpl-wrk-00002', 'sandbox-restricted', 'RESTRICTED', 'APPROVED');
+  assert.equal(restrictedWork.response.status, 201);
+  const restrictedPlan = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smpl-rst-00001',
+      public_slug: 'sandbox-restricted-plan',
+      title: 'Restricted plan',
+      celebration_label: 'Sandbox celebration',
+      work_id: restrictedWork.payload.work_id
+    }
+  });
+  assert.equal(restrictedPlan.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const approvedWork = await catalog('smpl-wrk-00003', 'sandbox-approved', 'LICENSED', 'APPROVED');
+  assert.equal(approvedWork.response.status, 201);
+  const body = {
+    request_id: 'smpl-art-http1',
+    public_slug: 'sandbox-plan',
+    title: 'Sandbox plan',
+    celebration_label: 'Sandbox celebration',
+    work_id: approvedWork.payload.work_id
+  };
+  const hebrew = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smpl-heb-00001', public_slug: 'sandbox-hebrew', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const yiddish = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smpl-yid-00001', public_slug: 'sandbox-yiddish', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const photo = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smpl-photo-001', public_slug: 'sandbox-photo', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const autonomous = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smpl-aut-00001', public_slug: 'sandbox-auto', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smpl-buyer-001', handle: 'smpl-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smpl-blogin-001', handle: 'smpl-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'smpl-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'smpl-buyer-002', public_slug: 'buyer-plan', title: 'Buyer plan stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const created = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.performance_scored, false);
+  assert.equal(created.payload.voice_biometrics, false);
+  assert.equal(await planTotal(), 1);
+  const storedWork = await env.DB.prepare(
+    `SELECT status, rights_status, liturgical_approval FROM sacred_music_works WHERE id=?`
+  ).bind(approvedWork.payload.work_id).first();
+  assert.equal(storedWork?.status, 'CATALOGED');
+  assert.equal(storedWork?.rights_status, 'LICENSED');
+  assert.equal(storedWork?.liturgical_approval, 'APPROVED');
+  const replay = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await planTotal(), 1);
+  const changedCelebration = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, celebration_label: 'Changed celebration'}
+  });
+  assert.equal(changedCelebration.response.status, 409);
+  assert.equal(await planTotal(), 1);
+  const buyerRead = await call(env, '/api/app/sacred-music/plans/recorded?request_id=smpl-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/sacred-music/plans/recorded?request_id=smpl-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/sacred-music/plans/recorded?request_id=smpl-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/sacred-music/plans/recorded?request_id=smpl-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'APPROVED');
+  assert.equal(read.payload.performance_scored, false);
+  assert.equal(read.payload.voice_biometrics, false);
+  assert.equal(read.payload.public_roster, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('mus-pln-'), false);
+  assert.equal(hidden.includes('mus-wrk-'), false);
+  assert.equal(hidden.includes('sandbox-plan'), false);
+  assert.equal(hidden.includes('Sandbox plan'), false);
+  assert.equal(hidden.includes('Sandbox celebration'), false);
+  const command = await call(env, '/api/app/sacred-music/plans/command?request_id=smpl-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'APPROVED');
+  assert.equal(command.payload.performance_scored, false);
+  assert.equal(command.payload.voice_biometrics, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM sacred_music_commands WHERE request_id=? AND action='CREATE_PLAN'`
+  ).bind('smpl-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-plan');
+  assert.equal(storedResult.title, 'Sandbox plan');
+  assert.equal(storedResult.celebration_label, 'Sandbox celebration');
+  assert.equal(storedResult.work_id, approvedWork.payload.work_id);
+  assert.equal(storedResult.rights_status, 'LICENSED');
+  assert.equal(storedResult.liturgical_approval, 'APPROVED');
+  assert.equal(storedResult.performance_scored, undefined);
+  assert.equal(storedResult.voice_biometrics, undefined);
+});
+
 test('recorded sacred music work is read after the catalog POST', async () => {
   const {env} = await fixture();
   const workTotal = async () => Number((await env.DB.prepare(

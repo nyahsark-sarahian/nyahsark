@@ -9175,6 +9175,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.progress_published || payload.live_email) {
       throw new Error('Native app refused website synodal progress.');
     }
+    if (payload.progress_published === '') {
+      throw new Error('Native app refused website synodal progress.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website synodal progress.');
+    }
+    const synodalConsultationProgressItems = Array.isArray(payload.items) ? payload.items : [];
+    if (synodalConsultationProgressItems.some((item) => item?.progress_published || item?.live_email)) {
+      throw new Error('Native app refused website synodal progress.');
+    }
+    if (synodalConsultationProgressItems.some((item) => item?.progress_published === '')) {
+      throw new Error('Native app refused website synodal progress.');
+    }
+    if (synodalConsultationProgressItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website synodal progress.');
+    }
     return {route: 'website-synodal-progress', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-synodal-synthesis') {

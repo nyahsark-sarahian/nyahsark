@@ -18689,6 +18689,81 @@ test('Rosary synodal grants keeps the overlay when the closed flags are false', 
   assert.match(done.status, /Synodal grants stay on the website Worker/i);
 });
 
+function synodalProgressRow(overrides = {}, omit = []) {
+  const row = {
+    progress_id: 'progress-aaaaaaaa',
+    progress_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function synodalProgressPayload(overrides = {}, omit = [], item = synodalProgressRow()) {
+  const row = {
+    items: item ? [item] : [],
+    progress_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function synodalProgressCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSynodalConsultationProgress() { return payload; }
+    }
+  });
+  return shell.openSynodalConsultationProgress();
+}
+
+const synodalProgressFlags = [
+  ['progress_published', 'progress'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of synodalProgressFlags) {
+  test(`Rosary synodal progress refuses an empty ${label} flag`, async () => {
+    const done = await synodalProgressCase(synodalProgressPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal progress/i);
+  });
+  test(`Rosary synodal progress keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await synodalProgressCase(synodalProgressPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal progress stays on the website Worker/i);
+  });
+  test(`Rosary synodal progress refuses an empty ${label} flag on a progress row`, async () => {
+    const done = await synodalProgressCase(synodalProgressPayload({}, [], synodalProgressRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal progress/i);
+  });
+  test(`Rosary synodal progress keeps the overlay when a progress row ${label} flag is omitted`, async () => {
+    const done = await synodalProgressCase(synodalProgressPayload({}, [], synodalProgressRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal progress stays on the website Worker/i);
+  });
+}
+
+test('Rosary synodal progress keeps the overlay when the closed flags are false', async () => {
+  const done = await synodalProgressCase(synodalProgressPayload({
+    progress_published: false,
+    live_email: false
+  }, [], synodalProgressRow({
+    progress_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Synodal progress stays on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

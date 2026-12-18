@@ -7764,6 +7764,69 @@ for (const [key, label] of safeguardingResourceFlags) {
   });
 }
 
+function verifiedReviewRow(overrides = {}, omit = []) {
+  const row = {
+    review_id: 'review-aaaaaaaa',
+    review_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function verifiedReviewPayload(overrides = {}, omit = [], item = verifiedReviewRow()) {
+  const row = {
+    items: item ? [item] : [],
+    review_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function verifiedReviewCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVerifiedReviews() { return payload; }
+    }
+  });
+  return shell.openVerifiedReviews();
+}
+
+const verifiedReviewFlags = [
+  ['review_published', 'review'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of verifiedReviewFlags) {
+  test(`Rosary verified reviews refuses an empty ${label} flag`, async () => {
+    const done = await verifiedReviewCase(verifiedReviewPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website verified reviews/i);
+  });
+  test(`Rosary verified reviews keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await verifiedReviewCase(verifiedReviewPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Verified reviews stay on the website Worker/i);
+  });
+  test(`Rosary verified reviews refuses an empty ${label} flag on a review row`, async () => {
+    const done = await verifiedReviewCase(verifiedReviewPayload({}, [], verifiedReviewRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website verified reviews/i);
+  });
+  test(`Rosary verified reviews keeps the overlay when a review row ${label} flag is omitted`, async () => {
+    const done = await verifiedReviewCase(verifiedReviewPayload({}, [], verifiedReviewRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Verified reviews stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

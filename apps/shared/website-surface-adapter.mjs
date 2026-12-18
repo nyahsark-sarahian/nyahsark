@@ -5411,6 +5411,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.review_published || payload.live_email) {
       throw new Error('Native app refused website verified reviews.');
     }
+    if (payload.review_published === '') {
+      throw new Error('Native app refused website verified reviews.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website verified reviews.');
+    }
+    const verifiedReviewItems = Array.isArray(payload.items) ? payload.items : [];
+    if (verifiedReviewItems.some((item) => item?.review_published || item?.live_email)) {
+      throw new Error('Native app refused website verified reviews.');
+    }
+    if (verifiedReviewItems.some((item) => item?.review_published === '')) {
+      throw new Error('Native app refused website verified reviews.');
+    }
+    if (verifiedReviewItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website verified reviews.');
+    }
     return {route: 'website-verified-reviews', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-charity-comparisons') {

@@ -43892,6 +43892,18 @@ test('recorded family invitation is read after the invite POST', async () => {
   });
   assert.equal(absentFamily.response.status, 403);
   assert.equal(await invitationTotal(), 0);
+  const emptyOpen = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&direction=OUTGOING`, {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.items, []);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  const shortFamily = await call(env, '/api/app/family/invitations/open?family_id=short&direction=OUTGOING', {token: login.payload.token});
+  assert.equal(shortFamily.response.status, 404);
+  const badDirection = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&direction=PAYMENT`, {token: login.payload.token});
+  assert.equal(badDirection.response.status, 400);
+  const openPhoto = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const body = {request_id: 'invite-http-01', family_id: familyId, invitee_handle: 'invite-guest'};
   const created = await call(env, '/api/app/family/invitations', {
     method: 'POST',
@@ -43984,6 +43996,31 @@ test('recorded family invitation is read after the invite POST', async () => {
   assert.equal(commandStill.payload.role, 'MEMBER');
   assert.equal(commandStill.payload.invitation_only, true);
   assert.equal(JSON.stringify(commandStill.payload).includes('invtok-'), false);
+  const buyerOpen = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&direction=OUTGOING`, {token: guestLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const missingOpen = await call(env, '/api/app/family/invitations/open?family_id=invite-fam-miss1&direction=OUTGOING', {token: login.payload.token});
+  assert.equal(missingOpen.response.status, 200);
+  assert.deepEqual(missingOpen.payload.items, []);
+  const received = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&direction=RECEIVED`, {token: login.payload.token});
+  assert.equal(received.response.status, 200);
+  assert.deepEqual(received.payload.items, []);
+  const openList = await call(env, `/api/app/family/invitations/open?family_id=${familyId}&direction=OUTGOING`, {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.equal(openList.payload.items[0].status, 'PENDING');
+  assert.equal(openList.payload.items[0].invitation_only, true);
+  assert.equal(openList.payload.items[0].live_email_sent, false);
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openText = JSON.stringify(openList.payload);
+  assert.equal(openText.includes('invite-guest'), false);
+  assert.equal(openText.includes('Sandbox household'), false);
+  assert.equal(openText.includes('invtok-'), false);
+  assert.equal(openText.includes(stored.invitee_subject), false);
+  assert.equal(openText.includes(familyId), false);
+  const familyStill = await call(env, '/api/app/family', {token: login.payload.token});
+  assert.equal(familyStill.response.status, 200);
+  assert.equal(JSON.stringify(familyStill.payload).includes('invite-guest'), true);
 });
 
 test('recorded family membership is read after the space POST', async () => {

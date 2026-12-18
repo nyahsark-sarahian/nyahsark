@@ -1351,6 +1351,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family',
   '/api/app/family/invitations',
   '/api/app/family/invitations/recorded',
+  '/api/app/family/invitations/open',
   '/api/app/family/invitation',
   '/api/app/family/invitations/accept',
   '/api/app/family/invitations/decline',
@@ -2583,6 +2584,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/ballots/vote',
   '/api/app/family/invitations',
   '/api/app/family/invitations/recorded',
+  '/api/app/family/invitations/open',
   '/api/app/family/invitations/decline',
   '/api/app/marketplace',
   '/api/app/marketplace/listings',
@@ -14020,6 +14022,48 @@ async function dispatchMember(request, env, url) {
       invitation_only: true,
       faith_inferred: false,
       live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/invitations/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'direction', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const directions = new Set(['OUTGOING', 'RECEIVED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const direction = url.searchParams.get('direction');
+    if (url.searchParams.getAll('direction').length > 1) throw new HttpError(404, 'Not found');
+    if (direction && !directions.has(direction)) throw new HttpError(400, 'Direction is invalid');
+    const listed = await listMemberFamily(env.DB, principal);
+    const source = direction === 'RECEIVED'
+      ? (listed.pending || [])
+      : (direction === 'OUTGOING' || !direction ? (listed.outgoing || []) : []);
+    const items = source
+      .filter((item) => item.family_id === familyId)
+      .map(() => ({
+        status: 'PENDING',
+        invitation_only: true,
+        live_email_sent: false
+      }));
+    return publicJson({
+      items,
+      invitation_only: true,
+      live_email_sent: false,
+      faith_inferred: false,
       payment_executed: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }

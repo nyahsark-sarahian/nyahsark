@@ -727,6 +727,7 @@ function publicRoute(pathname, method) {
       '/api/app/family': ['GET'],
       '/api/app/family/invitations': ['GET', 'POST'],
       '/api/app/family/invitations/recorded': ['GET'],
+      '/api/app/family/invitations/open': ['GET'],
       '/api/app/family/invitations/accept': ['GET', 'POST'],
       '/api/app/family/invitations/decline': ['GET', 'POST'],
       '/api/app/family/tree': ['GET'],
@@ -10686,6 +10687,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (page != null) output.push(`page=${page}`);
     if (pageSize != null) output.push(`page_size=${pageSize}`);
     return `?${output.join('&')}`;
+  }
+  if (url.pathname === '/api/app/family/invitations/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const direction = params.get('direction');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('direction').length > 1) return null;
+    if (direction && !['OUTGOING', 'RECEIVED'].includes(direction)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'direction')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (direction) query.set('direction', direction);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/invitations/recorded') {
     if (method !== 'GET') return null;

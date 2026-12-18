@@ -2059,6 +2059,28 @@ document.getElementById('accept-read-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('family-invitation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-invitation-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/invitations/open?family_id=${encodeURIComponent(familyId)}&direction=OUTGOING`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PENDING' && item.invitation_only === true && item.live_email_sent === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'Visible family invitations keep the invitee and the token hidden.'
+        : (payload?.error || 'Visible family invitations could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-invitation-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -461,6 +461,15 @@
       </label>
       <button class="button" type="submit">Read acceptance</button>
     </form>
+    <form id="family-invitation-open-read-form" class="panel">
+      <h2>Read visible family invitations</h2>
+      <p>Owner only. Lists pending invitations for one household. The household name, the invitee, and the token stay hidden. No email is sent. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible invitations</button>
+      <p id="family-invitation-open-status" role="status"></p>
+    </form>
     <form id="family-invitation-recorded-read-form" class="panel">
       <h2>Read a stored invitation</h2>
       <p>Owner only. Reads the stored pending invitation for a sandbox request. The invitation, family, handle, and token stay hidden. No email is sent and faith is not inferred.</p>

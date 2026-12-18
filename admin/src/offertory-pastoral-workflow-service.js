@@ -308,6 +308,29 @@ export async function acknowledgeOffertoryPastoralAssignment(database, input, ac
   return {...result, idempotent: false};
 }
 
+export async function listOwnerPastoralEscalations(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Pastoral escalations are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT e.id,e.route_label,e.urgency,e.emergency_dispatch
+     FROM offertory_pastoral_escalations e
+     JOIN offertory_pastoral_requests r ON r.id=e.pastoral_request_id
+     WHERE r.requester_key=? AND r.requester_kind='ACCOUNT'
+     ORDER BY e.created_at DESC,e.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      escalation_id: row.id,
+      route_label: row.route_label,
+      status: row.urgency,
+      emergency_dispatch: Number(row.emergency_dispatch) === 1
+    }))
+  };
+}
+
 export async function escalateOffertoryPastoralRequest(database, input, actor) {
   assertDatabase(database);
   if (typeof input?.requestId !== 'string' || !ID_PATTERN.test(input.requestId)) invalid('Request is invalid');

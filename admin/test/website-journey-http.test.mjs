@@ -65,6 +65,7 @@ import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-ser
 import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-service.js';
 import {createArtisanIndependentArrangement} from '../src/artisan-independent-selling-service.js';
 import {grantOffertoryPastoralRole} from '../src/offertory-pastoral-workflow-service.js';
+import {escalateOffertoryPastoralRequest} from '../src/offertory-pastoral-workflow-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {createParishServiceTime} from '../src/offertory-parish-content-service.js';
 import {createParishPost} from '../src/offertory-parish-content-service.js';
@@ -62452,6 +62453,83 @@ test('owner synod theme open list strips the label and leaves the draft', async 
   assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?status=RECORDED&status=RECORDED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('owner pastoral escalation open list stays on the account and strips the route', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'pe-buyer', role: 'BUYER', prefix: 'pe-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_pastoral_escalations'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/pastoral-escalations/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open', {token: buyer.token})).response.status, 403);
+  const request = await submitPastoralRequest(env.DB, {
+    requestId: 'pastoral-esc-req-open1',
+    requestKind: 'PASTORAL',
+    summary: 'Chapel intake note'
+  }, actor);
+  assert.equal(request.status, 'SUBMITTED');
+  assert.equal(await storedTotal(), 0);
+  const created = await escalateOffertoryPastoralRequest(env.DB, {
+    requestId: 'pastoral-esc-open1',
+    pastoralRequestId: request.pastoral_request_id,
+    routeLabel: 'Parish intake desk',
+    urgency: 'STANDARD'
+  }, actor);
+  assert.equal(created.urgency, 'STANDARD');
+  assert.equal(created.emergency_dispatch, false);
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/offertory/pastoral-escalations/open?status=STANDARD', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'STANDARD');
+  assert.equal(listed.payload.items[0].emergency_dispatch, false);
+  assert.equal(listed.payload.emergency_dispatch, false);
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Parish intake desk'), false);
+  assert.equal(serialized.includes('Chapel intake note'), false);
+  assert.equal(serialized.includes(created.escalation_id), false);
+  const stored = await env.DB.prepare(
+    'SELECT route_label,urgency,emergency_dispatch FROM offertory_pastoral_escalations WHERE id=?'
+  ).bind(created.escalation_id).first();
+  assert.equal(stored.route_label, 'Parish intake desk');
+  assert.equal(stored.urgency, 'STANDARD');
+  assert.equal(Number(stored.emergency_dispatch), 0);
+  const requestRow = await env.DB.prepare(
+    'SELECT status,emergency_dispatch FROM offertory_pastoral_requests WHERE id=?'
+  ).bind(request.pastoral_request_id).first();
+  assert.equal(requestRow.status, 'SUBMITTED');
+  assert.equal(Number(requestRow.emergency_dispatch), 0);
+  await env.DB.prepare(
+    `INSERT INTO offertory_pastoral_requests(
+      id,parish_id,request_kind,requester_key,requester_kind,summary,preferred_contact,
+      status,version,dispatch_promised,emergency_dispatch,faith_scope,content_hash
+    ) VALUES('off-oth-req1',NULL,'PASTORAL','other-esc-1','ACCOUNT','Other intake note','IN_APP','SUBMITTED',1,0,0,'CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO offertory_pastoral_escalations(
+      id,pastoral_request_id,route_label,urgency,emergency_notice_shown,emergency_dispatch,content_hash
+    ) VALUES('off-oth-esc1','off-oth-req1','Other parish route','STANDARD',1,0,?)`
+  ).bind(hash).run();
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/offertory/pastoral-escalations/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other parish route'), false);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?status=URGENT', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?status=STANDARD&status=URGENT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });
 
 test('owner offertory pastoral request open list stays on the account and strips the summary', async () => {

@@ -198,6 +198,27 @@ document.getElementById('pastoral-resource-open-read-form')?.addEventListener('s
   }
 });
 
+document.getElementById('offertory-pastoral-escalation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('offertory-pastoral-escalation-open-status');
+  button.disabled = true;
+  try {
+    const escalationStatus = form.elements.status.value;
+    const query = escalationStatus ? `?status=${encodeURIComponent(escalationStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/pastoral-escalations/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored pastoral escalations listed. The route stays hidden.'
+        : (payload?.error || 'Stored pastoral escalations could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offertory-pastoral-request-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

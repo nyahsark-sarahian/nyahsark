@@ -1015,6 +1015,7 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/storefronts/recorded': ['GET'],
       '/api/app/contractor/storefront': ['GET'],
       '/api/app/contractor/listings': ['GET', 'POST'],
+      '/api/app/contractor/listings/open': ['GET'],
       '/api/app/contractor/listings/command': ['GET'],
       '/api/app/contractor/listings/recorded': ['GET'],
       '/api/app/contractor/listing': ['GET'],
@@ -7385,6 +7386,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/listings/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && status !== 'DRAFT') return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return '?status=DRAFT';
   }
   if (url.pathname === '/api/app/contractor/listings/recorded') {
     if (method !== 'GET') return null;

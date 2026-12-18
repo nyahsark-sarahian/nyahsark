@@ -1351,6 +1351,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /\/api\/app\/contractor\/listing/);
   assert.match(contractor, /listing-result/);
   assert.match(contractor, /listing-command-read-form/);
+  assert.match(contractor, /listing-open-read-form/);
   assert.match(contractor, /listing-recorded-read-form/);
   assert.match(contractor, /\/api\/app\/contractor\/listings\/recorded\?request_id=/);
   assert.match(contractor, /Save sandbox description/);
@@ -5540,6 +5541,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-contractor-lst-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/listings/command?request_id=http-contractor-lst-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/contractor/listings/command'), env)).status, 404);
+  const contractorListingOpen = await proxyPublicRequest(request('/api/app/contractor/listings/open?status=DRAFT'), env);
+  assert.equal(contractorListingOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/contractor/listings/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/listings/open?status=DRAFT&foo=1'), env)).status, 404);
   const contractorListingRecord = await proxyPublicRequest(
     request('/api/app/contractor/listings/recorded?request_id=ctr-lst-http-000001'),
     env

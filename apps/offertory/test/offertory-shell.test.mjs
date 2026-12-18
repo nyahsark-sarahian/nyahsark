@@ -107678,3 +107678,66 @@ test('Offertory plan list shows a failed payment when the last payment failed', 
   assert.match(done.status, /Failed payments are shown/i);
   assert.match(done.status, /nothing extra is charged/i);
 });
+
+async function scheduleLabelCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async getSchedule() {
+        return Object.assign({
+          items: [{service_time_id: 'time-aaaaaaaa'}],
+          stale: false,
+          parish_confirmed: false
+        }, extra);
+      },
+      async getServiceTime() {
+        return {service_time_id: 'time-aaaaaaaa', parish_confirmed: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  return shell.openSchedule();
+}
+
+test('Offertory schedule refuses an empty freshness flag', async () => {
+  const done = await scheduleLabelCase({freshness: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'schedule');
+  assert.match(done.error, /parish-confirmed schedule/i);
+});
+
+test('Offertory schedule keeps the times when the freshness flag is omitted', async () => {
+  const done = await scheduleLabelCase({freshness: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /owner-entered and not parish-confirmed/i);
+});
+
+test('Offertory schedule keeps unknown times when freshness is unknown', async () => {
+  const done = await scheduleLabelCase({freshness: 'UNKNOWN'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /stale or unknown/i);
+});
+
+test('Offertory schedule refuses an empty stale flag', async () => {
+  const done = await scheduleLabelCase({stale: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'schedule');
+  assert.match(done.error, /parish-confirmed schedule/i);
+});
+
+test('Offertory schedule keeps the times when the stale flag is omitted', async () => {
+  const done = await scheduleLabelCase({stale: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /owner-entered and not parish-confirmed/i);
+});
+
+test('Offertory schedule keeps the times when the schedule is not stale', async () => {
+  const done = await scheduleLabelCase({stale: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /owner-entered and not parish-confirmed/i);
+});

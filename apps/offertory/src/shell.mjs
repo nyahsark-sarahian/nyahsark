@@ -1305,6 +1305,12 @@ export function createOffertoryShell({client, session} = {}) {
           items = hydrated;
         }
         schedule = {...schedule, items};
+        if (schedule.stale === '') {
+          throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+        }
+        if (schedule.freshness === '') {
+          throw new Error('Offertory app refused a parish-confirmed schedule claim.');
+        }
         phase = schedule.items?.length ? 'success' : 'empty';
         status = schedule.stale || schedule.freshness === 'UNKNOWN'
           ? 'Times are owner-entered, stale or unknown, and not parish-confirmed.'

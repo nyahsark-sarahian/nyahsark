@@ -354,6 +354,27 @@ document.getElementById('jurisprudence-form')?.addEventListener('submit', async 
   }, 'jurisprudence-result', 'Publishing decision…', 'The decision could not be published.', showDecision, 'jurisprudence_id');
 });
 
+document.getElementById('canon-matter-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/matters/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('flag-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored matter read. The title stays hidden. This open matter is not a finding.'
+        : (payload?.error || 'The stored matter could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('matter-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -105398,3 +105398,228 @@ test('Offertory quote keeps give when the closed charge flags are false', async 
   assert.equal(done.route, 'give');
   assert.match(done.status, /Nothing was charged/i);
 });
+
+function offertoryFund(payments) {
+  const row = {
+    fund_id: 'fund-aaaaaaaa',
+    charged: false,
+    status: 'ACTIVE',
+    payments_processed: false
+  };
+  if (payments === undefined) delete row.payments_processed;
+  else row.payments_processed = payments;
+  return row;
+}
+
+async function offertoryFundCase(payments) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getFund() { return offertoryFund(payments); }
+    }
+  });
+  return shell.openFund('fund-aaaaaaaa');
+}
+
+function offertoryCampaignRow(payments) {
+  const row = {
+    campaign_id: 'campaign-aaaaaaaa',
+    fund_id: 'fund-aaaaaaaa',
+    received_cents: 0,
+    charged: false,
+    status: 'ACTIVE',
+    accepting_gifts: true,
+    received_basis: 'NO_PAYMENTS_PROCESSED',
+    payments_processed: false
+  };
+  if (payments === undefined) delete row.payments_processed;
+  else row.payments_processed = payments;
+  return row;
+}
+
+async function parishCampaignCase(payloadPayments, rowPayments) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async getParish() {
+      return {public_slug: 'local-sandbox', giving_eligible: false, parish_id: 'parish-aaaaaaaa'};
+    },
+    async getCampaigns() {
+      return {
+        payments_processed: payloadPayments,
+        items: rowPayments === null ? [] : [{campaign_id: 'campaign-aaaaaaaa'}]
+      };
+    }
+  };
+  if (rowPayments !== null) {
+    client.getCampaign = async () => offertoryCampaignRow(rowPayments);
+  }
+  const shell = createOffertoryShell({session, client});
+  return shell.openParishWithCampaigns('local-sandbox');
+}
+
+async function campaignListCase(payloadPayments, rowPayments) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const client = {
+    async getParish() {
+      return {public_slug: 'local-sandbox', giving_eligible: false};
+    },
+    async getCampaigns() {
+      return {
+        payments_processed: payloadPayments,
+        items: rowPayments === null ? [] : [{campaign_id: 'campaign-aaaaaaaa'}]
+      };
+    }
+  };
+  if (rowPayments !== null) {
+    client.getCampaign = async () => offertoryCampaignRow(rowPayments);
+  }
+  const shell = createOffertoryShell({session, client});
+  await shell.openParish('local-sandbox');
+  return shell.openCampaigns();
+}
+
+async function oneCampaignCase(payments) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() { return offertoryCampaignRow(payments); }
+    }
+  });
+  return shell.openCampaign('campaign-aaaaaaaa');
+}
+
+function giftPaymentsClient(payments) {
+  let loads = 0;
+  const base = campaignGiftClient({reads: {count: 0}});
+  return {
+    ...base,
+    async getCampaign() {
+      loads += 1;
+      const row = await base.getCampaign();
+      if (loads > 1) {
+        if (payments === undefined) delete row.payments_processed;
+        else row.payments_processed = payments;
+      }
+      return row;
+    }
+  };
+}
+
+test('Offertory fund refuses an empty payments flag', async () => {
+  const done = await offertoryFundCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'fund');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory fund keeps the fund when the payments flag is omitted', async () => {
+  const done = await offertoryFundCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'fund');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory fund keeps the fund when payments stay false', async () => {
+  const done = await offertoryFundCase(false);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'fund');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory parish campaigns refuse an empty payments flag', async () => {
+  const done = await parishCampaignCase('', null);
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'parish');
+  assert.match(done.error, /charged campaign/i);
+});
+
+test('Offertory parish campaigns keep the parish when the payments flag is omitted', async () => {
+  const done = await parishCampaignCase(undefined, null);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+});
+
+test('Offertory parish campaigns refuse an empty payments flag on a campaign row', async () => {
+  const done = await parishCampaignCase(false, '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign/i);
+});
+
+test('Offertory parish campaigns keep the parish when a campaign row payments flag is omitted', async () => {
+  const done = await parishCampaignCase(false, undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+});
+
+test('Offertory campaigns refuse an empty payments flag', async () => {
+  const done = await campaignListCase('', null);
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'campaigns');
+  assert.match(done.error, /charged campaign/i);
+});
+
+test('Offertory campaigns keep the list when the payments flag is omitted', async () => {
+  const done = await campaignListCase(undefined, null);
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.route, 'campaigns');
+});
+
+test('Offertory campaigns refuse an empty payments flag on a campaign row', async () => {
+  const done = await campaignListCase(false, '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign/i);
+});
+
+test('Offertory campaigns keep the list when a campaign row payments flag is omitted', async () => {
+  const done = await campaignListCase(false, undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'campaigns');
+});
+
+test('Offertory campaign refuses an empty payments flag', async () => {
+  const done = await oneCampaignCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'campaign');
+  assert.match(done.error, /charged campaign/i);
+});
+
+test('Offertory campaign keeps the campaign when the payments flag is omitted', async () => {
+  const done = await oneCampaignCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'campaign');
+  assert.match(done.status, /Received stays 0.00/i);
+});
+
+test('Offertory campaign keeps the campaign when payments stay false', async () => {
+  const done = await oneCampaignCase(false);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'campaign');
+  assert.match(done.status, /Received stays 0.00/i);
+});
+
+test('Offertory campaign gift reload refuses an empty payments flag', async () => {
+  const shell = await openCampaignGift(giftPaymentsClient(''));
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign/i);
+});
+
+test('Offertory campaign gift reload keeps the pledge when the payments flag is omitted', async () => {
+  const shell = await openCampaignGift(giftPaymentsClient(undefined));
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged campaign pledge recorded/i);
+});
+
+test('Offertory campaign gift reload keeps the pledge when payments stay false', async () => {
+  const shell = await openCampaignGift(giftPaymentsClient(false));
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged campaign pledge recorded/i);
+});

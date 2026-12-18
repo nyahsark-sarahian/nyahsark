@@ -1019,6 +1019,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFund.payments_processed) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedFund.payments_processed === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedFundId = selectedFund.fund_id || selectedFundId;
         route = 'fund';
         phase = selectedFund?.fund_id ? 'success' : 'empty';
@@ -1095,6 +1098,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (payload.payments_processed) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
+        if (payload.payments_processed === '') {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
         if (typeof client.getCampaign === 'function') {
           const hydrated = [];
           for (const item of items) {
@@ -1105,6 +1111,9 @@ export function createOffertoryShell({client, session} = {}) {
             }
             const row = rejectCharged(await client.getCampaign(campaignId));
             if (row.payments_processed || Number(row.received_cents) > 0) {
+              throw new Error('Offertory app refused a charged campaign listing.');
+            }
+            if (row.payments_processed === '') {
               throw new Error('Offertory app refused a charged campaign listing.');
             }
             hydrated.push(row);
@@ -1506,6 +1515,11 @@ export function createOffertoryShell({client, session} = {}) {
           status = 'Campaign listing refused because payments were processed.';
           throw new Error('Offertory app refused a charged campaign listing.');
         }
+        if (payload.payments_processed === '') {
+          phase = 'error';
+          status = 'Campaign listing refused because payments were processed.';
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
         if (typeof client.getCampaign === 'function') {
           const hydrated = [];
           for (const item of campaigns) {
@@ -1516,6 +1530,9 @@ export function createOffertoryShell({client, session} = {}) {
             }
             const row = rejectCharged(await client.getCampaign(campaignId));
             if (row.payments_processed || Number(row.received_cents) > 0) {
+              throw new Error('Offertory app refused a charged campaign listing.');
+            }
+            if (row.payments_processed === '') {
               throw new Error('Offertory app refused a charged campaign listing.');
             }
             hydrated.push(row);
@@ -1542,6 +1559,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedCampaign = rejectCharged(await client.getCampaign(value));
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (selectedCampaign.payments_processed === '') {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         route = 'campaign';
@@ -1798,6 +1818,9 @@ export function createOffertoryShell({client, session} = {}) {
         const campaignId = selectedCampaign.campaign_id;
         selectedCampaign = rejectCharged(await client.getCampaign(campaignId));
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED' || (selectedCampaign.received_basis && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED')) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (selectedCampaign.payments_processed === '') {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         if (selectedCampaign.received_basis != null && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED') {

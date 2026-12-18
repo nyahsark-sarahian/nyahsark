@@ -140,6 +140,19 @@
       </label>
       <button class="button" type="submit">Read stored decision</button>
     </form>
+    <form id="triage-decision-open-read-form" class="panel">
+      <h2>List visible triage decisions</h2>
+      <p>Owner only. Lists stored recorded triage decisions. The rationale stays hidden. The decision stays recorded. The request is triaged. Nothing is referred. Emergency dispatch stays off. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="SUPERSEDED">Superseded</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded decisions</button>
+      <p id="triage-decision-open-status" role="status"></p>
+    </form>
     <form id="decision-command-read-form" class="panel">
       <label>Recorded decision
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

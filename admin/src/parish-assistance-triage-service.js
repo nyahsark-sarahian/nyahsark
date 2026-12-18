@@ -380,3 +380,26 @@ export async function decideAssistanceReferral(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listTriageDecisions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Triage decisions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,request_id,coordinator_subject,rationale,status
+     FROM triage_decisions
+     WHERE coordinator_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      decision_id: row.id,
+      request_id: row.request_id,
+      coordinator_subject: row.coordinator_subject,
+      rationale: row.rationale,
+      status: row.status
+    }))
+  };
+}

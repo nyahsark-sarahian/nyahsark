@@ -368,6 +368,27 @@ document.getElementById('decision-recorded-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('triage-decision-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('triage-decision-open-status');
+  button.disabled = true;
+  try {
+    const decisionStatus = form.elements.status.value;
+    const query = decisionStatus ? `?status=${encodeURIComponent(decisionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/assistance-triage/decisions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored triage decisions listed. The rationale stays hidden.'
+        : (payload?.error || 'Stored triage decisions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('decision-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

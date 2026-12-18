@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Triage decision open list | Triage decision open list | LOCAL_TESTED |
 | Ecumenical review open list | Ecumenical review open list | LOCAL_TESTED |
 | Formation submission open list | Formation submission open list | LOCAL_TESTED |
 | Healthcare ethics finding open list | Healthcare ethics finding open list | LOCAL_TESTED |

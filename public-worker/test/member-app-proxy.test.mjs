@@ -2041,6 +2041,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /ministry-command-read-form/);
   assert.match(triage, /decision-recorded-read-form/);
   assert.match(triage, /decision-command-read-form/);
+  assert.match(triage, /id="triage-decision-open-read-form"/);
+  assert.match(triage, /\/api\/app\/assistance-triage\/decisions\/open/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
   assert.match(triage, /triage-referral-open-read-form/);
   assert.match(triage, /referral-recorded-read-form/);
@@ -8629,6 +8631,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/decisions/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=triage-dec-http-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/decisions/recorded?request_id=triage-dec-http-0001&foo=1'), env)).status, 404);
+  const triageDecisionOpen = await proxyPublicRequest(request('/api/app/assistance-triage/decisions/open?status=RECORDED'), env);
+  assert.equal(triageDecisionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/decisions/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/decisions/open?foo=1'), env)).status, 404);
   const triageDecisionCommand = await proxyPublicRequest(request('/api/app/assistance-triage/decisions/command?request_id=http-triage-dec-0000001'), env);
   assert.equal(triageDecisionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/decisions/command');

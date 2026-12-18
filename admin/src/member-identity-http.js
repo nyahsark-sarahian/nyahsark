@@ -11,6 +11,7 @@ import {publishArtisanInstructionalVideo} from './artisan-video-progress-service
 import {grantArtisanVideoAccess} from './artisan-video-progress-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
+import {listFamilyCalendarEvents} from './family-calendar-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
 import {validateEngravingText} from './storefront-engraving-constraint-service.js';
 import {readReconciliationReadiness} from './reconciliation-readiness.js';
@@ -1356,6 +1357,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/tree',
   '/api/app/family/calendar',
   '/api/app/family/calendar/recorded',
+  '/api/app/family/calendar/open',
   '/api/app/family/households',
   '/api/app/family/household',
   '/api/app/family/household/calendar',
@@ -2467,6 +2469,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/tree',
   '/api/app/family/calendar',
   '/api/app/family/calendar/recorded',
+  '/api/app/family/calendar/open',
   '/api/app/family/households',
   '/api/app/family/household',
   '/api/app/family/household/calendar',
@@ -16634,6 +16637,45 @@ async function dispatchMember(request, env, url) {
       payment_executed: false,
       catalog_published: false,
       theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/calendar/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'timezone', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const timezone = url.searchParams.get('timezone');
+    if (url.searchParams.getAll('timezone').length > 1) throw new HttpError(404, 'Not found');
+    if (timezone && timezone !== 'America/New_York' && timezone !== 'Europe/London') {
+      throw new HttpError(400, 'Timezone is invalid');
+    }
+    const listed = await listFamilyCalendarEvents(env.DB, familyId, {subject: principal.subject, ownerSubject: principal.subject});
+    const items = listed.items
+      .filter((item) => !timezone || item.timezone === timezone)
+      .map((item) => ({
+        status: item.status,
+        visibility: item.visibility,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/calendar') {

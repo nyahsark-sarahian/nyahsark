@@ -646,6 +646,15 @@
       </label>
       <button class="button" type="submit">Save person</button>
     </form>
+    <form id="family-calendar-open-read-form" class="panel">
+      <h2>Read visible family events</h2>
+      <p>Owner only. Lists scheduled events for one household. The title, the start time, and the event stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible events</button>
+      <p id="family-calendar-open-status" role="status"></p>
+    </form>
     <form id="family-calendar-recorded-read-form" class="panel">
       <h2>Read a stored family event</h2>
       <p>Owner only. Reads the stored family event for a sandbox request. The family and the title stay hidden. This does not send email or take a payment.</p>

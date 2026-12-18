@@ -834,6 +834,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-person-command-read-form/);
   assert.match(family, /family-relationship-recorded-read-form/);
   assert.match(family, /family-relationship-command-read-form/);
+  assert.match(family, /family-calendar-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/calendar\/open\?family_id=/);
   assert.match(family, /family-calendar-recorded-read-form/);
   assert.match(family, /family-calendar-command-read-form/);
   assert.match(family, /family-household-calendar-recorded-read-form/);
@@ -2687,6 +2689,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/calendar/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=fam-cal-http-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/calendar/recorded?request_id=fam-cal-http-0001&foo=1'), env)).status, 404);
+  const familyCalendarOpen = await proxyPublicRequest(
+    request('/api/app/family/calendar/open?family_id=fam-cal-000001&timezone=America%2FNew_York'),
+    env
+  );
+  assert.equal(familyCalendarOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/calendar/open');
+  assert.equal(new URL(observed.url).search, '?family_id=fam-cal-000001&timezone=America%2FNew_York');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/calendar/open?family_id=fam-cal-000001&timezone=America%2FNew_York&foo=1'), env)).status, 404);
   const eventCommand = await proxyPublicRequest(
     request('/api/app/family/calendar?request_id=http-family-event-00001'),
     env

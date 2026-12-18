@@ -2347,6 +2347,28 @@ document.getElementById('family-rsvp-command-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-calendar-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-calendar-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/calendar/open?family_id=${encodeURIComponent(familyId)}&timezone=America%2FNew_York`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'SCHEDULED' && item.visibility === 'FAMILY_ONLY' && item.faith_inferred === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'Visible family events keep the title and the start time hidden.'
+        : (payload?.error || 'Visible family events could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-calendar-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

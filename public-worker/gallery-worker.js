@@ -732,6 +732,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/tree': ['GET'],
       '/api/app/family/calendar': ['GET', 'POST'],
       '/api/app/family/calendar/recorded': ['GET'],
+      '/api/app/family/calendar/open': ['GET'],
       '/api/app/family/households': ['GET'],
       '/api/app/family/household': ['GET'],
       '/api/app/family/household/calendar': ['GET', 'POST'],
@@ -6329,6 +6330,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/calendar/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const timezone = params.get('timezone');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('timezone').length > 1) return null;
+    if (timezone && timezone !== 'America/New_York' && timezone !== 'Europe/London') return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'timezone')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (timezone) query.set('timezone', timezone);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/calendar/recorded') {
     const requestId = params.get('request_id');

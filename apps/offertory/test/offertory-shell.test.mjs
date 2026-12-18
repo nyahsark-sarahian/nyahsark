@@ -28709,6 +28709,147 @@ test('Offertory monthly plan list refuses a different amount', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory monthly plan list refuses an empty fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            fund_id: '',
+            amount_cents: 2500,
+            next_due_date: '2026-12-01',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            currency_code: 'USD',
+            cadence: 'MONTHLY',
+            weekday: null,
+            month_day: 1,
+            charged: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.createRecurringPlan();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory monthly plan list keeps the plan when the fund is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            next_due_date: '2026-12-01',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            currency_code: 'USD',
+            cadence: 'MONTHLY',
+            weekday: null,
+            month_day: 1,
+            charged: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'MONTHLY',
+          weekday: null,
+          month_day: 1,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.createRecurringPlan();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged recurring plan/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory monthly plan list refuses a different fund', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

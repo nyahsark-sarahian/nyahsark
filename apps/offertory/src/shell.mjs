@@ -2186,6 +2186,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFundId && recordedMonthly?.fund_id && recordedMonthly.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedFundId != null && recordedMonthly?.fund_id != null && recordedMonthly.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.version != null && recordedMonthly?.version != null && Number(recordedMonthly.version) !== Number(created.version)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

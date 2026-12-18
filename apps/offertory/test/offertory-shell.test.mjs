@@ -28955,6 +28955,159 @@ test('Offertory plan cancel list keeps the plan when the payment method is omitt
   assert.equal(reads, 1);
 });
 
+test('Offertory plan cancel list refuses an empty cadence', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          cadence: '',
+          next_due_date: '2026-12-20',
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false,
+          payment_method_attached: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-general',
+            cadence: 'WEEKLY',
+            next_due_date: '2026-12-20',
+            status: 'CANCELLED',
+            action: 'CANCEL',
+            currency_code: 'USD',
+            faith_scope: 'CATHOLIC',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false,
+            payment_method_attached: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          cadence: 'WEEKLY',
+          charged: false
+        };
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan cancel list keeps the plan when the cadence is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          weekday: 2,
+          month_day: 15,
+          effective_from: '2026-12-15',
+          last_payment_status: 'NONE',
+          version: 4,
+          parish_id: 'parish-east',
+          donor_subject: 'donor-pat',
+          fund_id: 'fund-general',
+          next_due_date: '2026-12-20',
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          currency_code: 'USD',
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false,
+          payment_method_attached: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            weekday: 2,
+            month_day: 15,
+            effective_from: '2026-12-15',
+            last_payment_status: 'NONE',
+            version: 4,
+            parish_id: 'parish-east',
+            donor_subject: 'donor-pat',
+            fund_id: 'fund-general',
+            cadence: 'WEEKLY',
+            next_due_date: '2026-12-20',
+            status: 'CANCELLED',
+            action: 'CANCEL',
+            currency_code: 'USD',
+            faith_scope: 'CATHOLIC',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false,
+            payment_method_attached: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'CANCELLED',
+          action: 'CANCEL',
+          cadence: 'WEEKLY',
+          charged: false
+        };
+      }
+    }
+  });
+  const done = await shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan cancel reload refuses a different action', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -2733,7 +2733,8 @@ export function createOffertoryShell({client, session} = {}) {
           charged: cancelled.charged,
           paymentAttempted: cancelled.payment_attempted,
           scheduledChargeEnabled: cancelled.scheduled_charge_enabled,
-          paymentMethodAttached: cancelled.payment_method_attached
+          paymentMethodAttached: cancelled.payment_method_attached,
+          cadenceExact: cancelled.cadence
         });
       });
     },

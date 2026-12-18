@@ -1680,6 +1680,8 @@ export function createRosaryShell({session, client} = {}) {
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.hardware === '') throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
+        if (selectedGroup.live_email === '') throw new Error('Rosary app refused a live reminder channel.');
         if (selectedGroup.group_id && typeof client.listGroupInvites === 'function') {
           const listed = await client.listGroupInvites(selectedGroup.group_id);
           if (listed.live_email || listed.hardware) {
@@ -2097,12 +2099,39 @@ export function createRosaryShell({session, client} = {}) {
         ) {
           throw new Error('Rosary app refused individual enumeration.');
         }
+        if (payload.individual_enumeration === '') {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (payload.crucifix_counts === '') {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (liveSessions.some((item) => item?.individual_enumeration === '')) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (liveSessions.some((item) => item?.participants === '')) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (liveSessions.some((item) => item?.participant_names === '')) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
         if (typeof client.getLiveSession === 'function') {
           for (const item of liveSessions) {
             const sessionId = String(item?.session_id || '').trim();
             if (!sessionId) continue;
             const row = await client.getLiveSession(sessionId);
             if (row.individual_enumeration || row.hardware || row.participants || row.participant_names) {
+              throw new Error('Rosary app refused a hardware or enumeration claim.');
+            }
+            if (row.individual_enumeration === '') {
+              throw new Error('Rosary app refused a hardware or enumeration claim.');
+            }
+            if (row.hardware === '') {
+              throw new Error('Rosary app refused a hardware or enumeration claim.');
+            }
+            if (row.participants === '') {
+              throw new Error('Rosary app refused a hardware or enumeration claim.');
+            }
+            if (row.participant_names === '') {
               throw new Error('Rosary app refused a hardware or enumeration claim.');
             }
             rememberLiveParticipation(sessionId, row);
@@ -2133,6 +2162,18 @@ export function createRosaryShell({session, client} = {}) {
           || selectedLiveSession.participants
           || selectedLiveSession.participant_names
         ) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (selectedLiveSession.individual_enumeration === '') {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (selectedLiveSession.hardware === '') {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (selectedLiveSession.participants === '') {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (selectedLiveSession.participant_names === '') {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         rememberLiveParticipation(value, selectedLiveSession);

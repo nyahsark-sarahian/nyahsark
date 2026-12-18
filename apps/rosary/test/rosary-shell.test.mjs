@@ -10952,6 +10952,76 @@ async function openGroupCase(group, listed) {
   return {done, lists};
 }
 
+function liveListItem(overrides = {}, omit = []) {
+  const row = {
+    session_id: 'live-aaaaaaaa',
+    individual_enumeration: false,
+    participants: false,
+    participant_names: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function liveDetail(overrides = {}, omit = []) {
+  const row = {
+    session_id: 'live-aaaaaaaa',
+    individual_enumeration: false,
+    hardware: false,
+    participants: false,
+    participant_names: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function liveListCase({payload = {}, omitPayload = [], item, row} = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const listed = {
+    items: [item || liveListItem()],
+    worldwide_participant_count: 0,
+    individual_enumeration: false,
+    crucifix_counts: false,
+    ...payload
+  };
+  for (const key of omitPayload) delete listed[key];
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listLiveSessions() {
+        return listed;
+      },
+      async getLiveSession() {
+        reads += 1;
+        return row || liveDetail();
+      }
+    }
+  });
+  const done = await shell.openLiveSessions();
+  return {done, reads};
+}
+
+async function liveOpenCase(row) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getLiveSession() {
+        reads += 1;
+        return row;
+      }
+    }
+  });
+  const done = await shell.openLiveSession('live-aaaaaaaa');
+  return {done, reads};
+}
+
 function savedGroup(overrides = {}, omit = []) {
   const row = {
     group_id: 'rosary-grp-aaaaaaaa',
@@ -11343,6 +11413,209 @@ test('Rosary group open refuses an empty hardware flag on a listed invite', asyn
 
 test('Rosary group open keeps the group when a listed invite hardware flag is omitted', async () => {
   const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite({}, ['hardware'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Local prayer circle/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary live list refuses an empty enumeration flag', async () => {
+  const {done, reads} = await liveListCase({payload: {individual_enumeration: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when the enumeration flag is omitted', async () => {
+  const {done, reads} = await liveListCase({omitPayload: ['individual_enumeration']});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live list refuses an empty crucifix count', async () => {
+  const {done, reads} = await liveListCase({payload: {crucifix_counts: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when the crucifix count is omitted', async () => {
+  const {done, reads} = await liveListCase({omitPayload: ['crucifix_counts']});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live list refuses an empty enumeration flag on a listed session', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({individual_enumeration: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when a listed enumeration flag is omitted', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({}, ['individual_enumeration'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live list refuses an empty participants flag on a listed session', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({participants: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when a listed participants flag is omitted', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({}, ['participants'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live list refuses an empty participant names flag on a listed session', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({participant_names: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when a listed participant names flag is omitted', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({}, ['participant_names'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload refuses an empty enumeration flag', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({individual_enumeration: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload keeps the session when the enumeration flag is omitted', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({}, ['individual_enumeration'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload refuses an empty hardware flag', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload keeps the session when the hardware flag is omitted', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload refuses an empty participants flag', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({participants: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload keeps the session when the participants flag is omitted', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({}, ['participants'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload refuses an empty participant names flag', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({participant_names: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live reload keeps the session when the participant names flag is omitted', async () => {
+  const {done, reads} = await liveListCase({row: liveDetail({}, ['participant_names'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session refuses an empty enumeration flag', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({individual_enumeration: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session keeps the session when the enumeration flag is omitted', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({}, ['individual_enumeration']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Participant counts only/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session refuses an empty hardware flag', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session keeps the session when the hardware flag is omitted', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Participant counts only/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session refuses an empty participants flag', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({participants: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session keeps the session when the participants flag is omitted', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({}, ['participants']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Participant counts only/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session refuses an empty participant names flag', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({participant_names: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live session keeps the session when the participant names flag is omitted', async () => {
+  const {done, reads} = await liveOpenCase(liveDetail({}, ['participant_names']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Participant counts only/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group open refuses a live email flag on the saved group', async () => {
+  const {done, lists} = await openGroupCase(savedGroup({live_email: true}), inviteList(listedInvite()));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 0);
+});
+
+test('Rosary group open refuses an empty email flag on the saved group', async () => {
+  const {done, lists} = await openGroupCase(savedGroup({live_email: ''}), inviteList(listedInvite()));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 0);
+});
+
+test('Rosary group open keeps the group when the saved email flag is omitted', async () => {
+  const {done, lists} = await openGroupCase(savedGroup({}, ['live_email']), inviteList(listedInvite()));
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Local prayer circle/i);
   assert.equal(lists, 1);

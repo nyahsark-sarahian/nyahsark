@@ -1140,3 +1140,79 @@ test('MyWorks opportunity signup keeps the request unconfirmed when the fields s
   assert.match(done.status, /signup requested/i);
   assert.match(done.status, /human still reviews/i);
 });
+
+function intentionRow(extra = {}) {
+  const row = {
+    intention_id: 'intention-aaaaaaaa',
+    privacy_scope: 'PRIVATE',
+    dispatch: false,
+    live_email: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function intentionListCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async listIntentions() { return {items: [intentionRow(extra)], dispatch: false, live_email: false}; }
+    }
+  });
+  return shell.openIntentions();
+}
+
+async function intentionOpenCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async getIntention() { return intentionRow(extra); }
+    }
+  });
+  return shell.openIntention('intention-aaaaaaaa');
+}
+
+test('MyWorks intention list refuses an empty privacy scope', async () => {
+  const done = await intentionListCase({privacy_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'intentions');
+  assert.match(done.error, /public prayer intention/i);
+});
+
+test('MyWorks intention open refuses an empty privacy scope', async () => {
+  const done = await intentionOpenCase({privacy_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'intention');
+  assert.match(done.error, /public prayer intention/i);
+});
+
+test('MyWorks intention list keeps the intention private when privacy is omitted', async () => {
+  const done = await intentionListCase({privacy_scope: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private prayer intentions/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks intention open keeps the intention private when privacy is omitted', async () => {
+  const done = await intentionOpenCase({privacy_scope: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private prayer intention/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks intention list keeps the intention private when privacy stays closed', async () => {
+  const done = await intentionListCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private prayer intentions/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks intention open keeps the intention private when privacy stays closed', async () => {
+  const done = await intentionOpenCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private prayer intention/i);
+  assert.match(done.status, /Not dispatched/i);
+});

@@ -1486,6 +1486,9 @@ export function createMyWorksShell({
         if (intentions.some((item) => item.privacy_scope && item.privacy_scope !== 'PRIVATE')) {
           throw new Error('MyWorks app refused a public prayer intention.');
         }
+        if (intentions.some((item) => item.privacy_scope === '')) {
+          throw new Error('MyWorks app refused a public prayer intention.');
+        }
         route = 'intentions';
         phase = intentions.length ? 'success' : 'empty';
         status = 'Private prayer intentions. Consent is recorded. No live email.';
@@ -1504,6 +1507,9 @@ export function createMyWorksShell({
         selectedIntention = await client.getIntention(value);
         if (selectedIntention.dispatch) throw new Error('MyWorks app refused a dispatch promise.');
         if (selectedIntention.privacy_scope && selectedIntention.privacy_scope !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public prayer intention.');
+        }
+        if (selectedIntention.privacy_scope === '') {
           throw new Error('MyWorks app refused a public prayer intention.');
         }
         phase = selectedIntention?.intention_id ? 'success' : 'empty';

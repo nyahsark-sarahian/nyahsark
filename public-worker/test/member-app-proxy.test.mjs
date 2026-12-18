@@ -1873,6 +1873,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /archive-command-read-form/);
   assert.match(archive, /archive-document-recorded-read-form/);
   assert.match(archive, /document-command-read-form/);
+  assert.match(archive, /archive-segment-recorded-read-form/);
   assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /verify-command-read-form/);
   assert.match(archive, /inconsistency-command-read-form/);
@@ -8260,6 +8261,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(archiveSegments.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments');
   assert.equal(new URL(observed.url).search, '');
+  const eavSegmentRecord = await proxyPublicRequest(
+    request('/api/app/archive-verification/segments/recorded?request_id=eseg-art-http1'),
+    env
+  );
+  assert.equal(eavSegmentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=eseg-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/segments/recorded?request_id=eseg-art-http1&foo=1'), env)).status, 404);
   const eavSegmentCommand = await proxyPublicRequest(request('/api/app/archive-verification/segments/command?request_id=http-eav-seg-000000001'), env);
   assert.equal(eavSegmentCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/segments/command');

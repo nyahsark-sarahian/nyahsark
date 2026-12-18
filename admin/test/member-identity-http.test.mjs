@@ -762,6 +762,253 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded transcription segment is read after the segment POST', async () => {
+  const {env} = await fixture();
+  const segmentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM transcription_segments`
+  ).first())?.n || 0);
+  const documentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM archive_documents`
+  ).first())?.n || 0);
+  const imageHash = 'b'.repeat(64);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'eseg-boot-0001', handle: 'eseg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'eseg-login-001', handle: 'eseg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'eseg-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const segmentBody = {
+    region_label: 'Sandbox region',
+    method_label: 'HUMAN',
+    text_summary: 'Sandbox transcript',
+    uncertainty_note: 'Sandbox uncertainty',
+    source_image_hash: imageHash
+  };
+  const badMethod = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-mtd-00001', document_id: 'eav-doc-absent0001', method_label: 'UNKNOWN'}
+  });
+  assert.equal(badMethod.response.status, 400);
+  assert.equal(await segmentTotal(), 0);
+  const missing = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-mis-00001', document_id: 'eav-doc-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await segmentTotal(), 0);
+  const hebrew = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-heb-00001', document_id: 'eav-doc-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await segmentTotal(), 0);
+  const yiddish = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-yid-00001', document_id: 'eav-doc-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await segmentTotal(), 0);
+  const photo = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-photo-001', document_id: 'eav-doc-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await segmentTotal(), 0);
+  const autonomous = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-aut-00001', document_id: 'eav-doc-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await segmentTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'eseg-buyer-001', handle: 'eseg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'eseg-blogin-001', handle: 'eseg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'eseg-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...segmentBody, request_id: 'eseg-buyer-002', document_id: 'eav-doc-absent0001'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await segmentTotal(), 0);
+  assert.equal(await documentTotal(), 0);
+  const archive = await call(env, '/api/app/archive-verification/archives', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'eseg-arc-00001',
+      public_slug: 'sandbox-archive',
+      title: 'Sandbox archive',
+      holding_summary: 'Sandbox holding'
+    }
+  });
+  assert.equal(archive.response.status, 201);
+  const document = await call(env, '/api/app/archive-verification/documents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'eseg-doc-00001',
+      archive_id: archive.payload.archive_id,
+      public_reference: 'sandbox-document',
+      title: 'Sandbox archive document',
+      provenance_summary: 'Sandbox provenance',
+      access_class: 'AUTHORIZED',
+      source_image_hash: imageHash
+    }
+  });
+  assert.equal(document.response.status, 201);
+  const wrongHash = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-hsh-00001', document_id: document.payload.document_id, source_image_hash: 'c'.repeat(64)}
+  });
+  assert.equal(wrongHash.response.status, 400);
+  assert.equal(await segmentTotal(), 0);
+  const emptyRegion = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-reg-00001', document_id: document.payload.document_id, region_label: ' '}
+  });
+  assert.equal(emptyRegion.response.status, 400);
+  assert.equal(await segmentTotal(), 0);
+  const created = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-art-http1', document_id: document.payload.document_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'DRAFT');
+  assert.equal(created.payload.method_label, 'HUMAN');
+  assert.equal(created.payload.version, 1);
+  assert.equal(created.payload.publishable, false);
+  assert.equal(await segmentTotal(), 1);
+  assert.equal(await documentTotal(), 1);
+  const storedDocument = await env.DB.prepare(
+    `SELECT status FROM archive_documents WHERE id=?`
+  ).bind(document.payload.document_id).first();
+  assert.equal(storedDocument?.status, 'RESTRICTED');
+  const storedSegment = await env.DB.prepare(
+    `SELECT status, method_label, version, region_label, text_summary, uncertainty_note, source_image_hash, faith_scope
+     FROM transcription_segments WHERE id=?`
+  ).bind(created.payload.segment_id).first();
+  assert.equal(storedSegment?.status, 'DRAFT');
+  assert.equal(storedSegment?.method_label, 'HUMAN');
+  assert.equal(storedSegment?.version, 1);
+  assert.equal(storedSegment?.region_label, 'Sandbox region');
+  assert.equal(storedSegment?.text_summary, 'Sandbox transcript');
+  assert.equal(storedSegment?.uncertainty_note, 'Sandbox uncertainty');
+  assert.equal(storedSegment?.source_image_hash, imageHash);
+  assert.equal(storedSegment?.faith_scope, 'CATHOLIC');
+  const replay = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-art-http1', document_id: document.payload.document_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await segmentTotal(), 1);
+  const changedText = await call(env, '/api/app/archive-verification/segments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...segmentBody, request_id: 'eseg-art-http1', document_id: document.payload.document_id, text_summary: 'Changed transcript'}
+  });
+  assert.equal(changedText.response.status, 409);
+  assert.equal(await segmentTotal(), 1);
+  const buyerRead = await call(env, '/api/app/archive-verification/segments/recorded?request_id=eseg-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/archive-verification/segments/recorded?request_id=eseg-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/archive-verification/segments/recorded?request_id=eseg-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/archive-verification/segments/recorded?request_id=eseg-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.method_label, 'HUMAN');
+  assert.equal(read.payload.version, 1);
+  assert.equal(read.payload.publishable, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('eav-seg-'), false);
+  assert.equal(hidden.includes('eav-doc-'), false);
+  assert.equal(hidden.includes('Sandbox region'), false);
+  assert.equal(hidden.includes('Sandbox transcript'), false);
+  assert.equal(hidden.includes('Sandbox uncertainty'), false);
+  assert.equal(hidden.includes(imageHash), false);
+  const command = await call(env, '/api/app/archive-verification/segments/command?request_id=eseg-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  assert.equal(command.payload.method_label, 'HUMAN');
+  assert.equal(command.payload.region_label, 'Sandbox region');
+  assert.equal(command.payload.version, 1);
+  assert.equal(command.payload.publishable, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM ecclesiastical_archive_verification_commands WHERE request_id=? AND action='CREATE_SEGMENT'`
+  ).bind('eseg-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.document_id, document.payload.document_id);
+  assert.equal(storedResult.region_label, 'Sandbox region');
+  assert.equal(storedResult.method_label, 'HUMAN');
+  assert.equal(storedResult.text_summary, 'Sandbox transcript');
+  assert.equal(storedResult.uncertainty_note, 'Sandbox uncertainty');
+  assert.equal(storedResult.source_image_hash, imageHash);
+  assert.equal(storedResult.status, 'DRAFT');
+  assert.equal(storedResult.version, 1);
+  assert.equal(storedResult.publishable, false);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+});
+
 test('recorded archive document is read after the document POST', async () => {
   const {env} = await fixture();
   const documentTotal = async () => Number((await env.DB.prepare(

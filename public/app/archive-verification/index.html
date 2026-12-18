@@ -139,6 +139,14 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="archive-segment-recorded-read-form" class="panel">
+      <h2>Read a stored transcription segment</h2>
+      <p>Owner only. Reads the stored draft segment. The region, text, uncertainty note, and image checksum stay hidden. The segment stays unpublished.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored transcription segment</button>
+    </form>
     <form id="segment-command-read-form" class="panel">
       <label>Segment request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

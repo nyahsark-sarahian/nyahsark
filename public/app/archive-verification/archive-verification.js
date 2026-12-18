@@ -311,6 +311,27 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('archive-segment-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-verification/segments/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('segment-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored transcription segment read. The region, text, uncertainty note, and image checksum stay hidden. The segment stays unpublished.'
+        : (payload?.error || 'The stored transcription segment could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('segment-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

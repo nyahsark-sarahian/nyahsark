@@ -1947,6 +1947,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-verification/document',
   '/api/app/archive-verification/segments',
   '/api/app/archive-verification/segments/command',
+  '/api/app/archive-verification/segments/recorded',
   '/api/app/archive-verification/segment',
   '/api/app/archive-verification/verify',
   '/api/app/archive-verification/verify/command',
@@ -2949,6 +2950,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-verification/documents/command',
   '/api/app/archive-verification/documents/recorded',
   '/api/app/archive-verification/segments/command',
+  '/api/app/archive-verification/segments/recorded',
   '/api/app/archive-verification/verify/command',
   '/api/app/archive-verification/inconsistencies/command',
   '/api/app/archive-verification/classify/command',
@@ -41209,6 +41211,73 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/segments/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT s.status, s.faith_scope, s.method_label, s.version
+       FROM transcription_segments s
+       JOIN ecclesiastical_archive_verification_commands k
+         ON k.action='CREATE_SEGMENT'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.segment_id')=s.id
+        AND json_extract(k.result_json, '$.document_id')=s.document_id
+        AND json_extract(k.result_json, '$.region_label')=s.region_label
+        AND json_extract(k.result_json, '$.method_label')=s.method_label
+        AND json_extract(k.result_json, '$.text_summary')=s.text_summary
+        AND json_extract(k.result_json, '$.uncertainty_note')=s.uncertainty_note
+        AND json_extract(k.result_json, '$.source_image_hash')=s.source_image_hash
+        AND json_extract(k.result_json, '$.version')=s.version
+        AND json_extract(k.result_json, '$.publishable')=0
+       WHERE s.status='DRAFT'
+         AND s.method_label='HUMAN'
+         AND s.version=1
+         AND s.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'DRAFT'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || rows[0].method_label !== 'HUMAN'
+      || Number(rows[0].version) !== 1
+    ) {
+      throw new HttpError(404, 'Transcription segment not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'DRAFT',
+      method_label: 'HUMAN',
+      version: 1,
+      publishable: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/segments/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

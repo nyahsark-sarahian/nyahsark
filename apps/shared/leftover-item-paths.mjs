@@ -571,6 +571,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/liturgical-rubrics/search',
   '/api/app/manuscript-transcription/pages/command',
   '/api/app/manuscript-transcription/transcriptions/command',
+  '/api/app/manuscript-transcription/transcriptions/recorded',
   '/api/app/manuscript-transcription/translation',
   '/api/app/manuscript-transcription/translations/command',
   '/api/app/manuscript-transcription/translations/recorded',

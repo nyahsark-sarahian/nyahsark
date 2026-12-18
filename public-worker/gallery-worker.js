@@ -1530,6 +1530,7 @@ function publicRoute(pathname, method) {
       '/api/app/homily-research/packet': ['GET'],
       '/api/app/liturgical-rubrics/norms': ['GET', 'POST'],
       '/api/app/liturgical-rubrics/norms/command': ['GET'],
+      '/api/app/liturgical-rubrics/norms/recorded': ['GET'],
       '/api/app/liturgical-rubrics/norm': ['GET'],
       '/api/app/liturgical-rubrics/passages': ['GET', 'POST'],
       '/api/app/liturgical-rubrics/passages/command': ['GET'],
@@ -3734,6 +3735,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/liturgical-rubrics/passages/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/liturgical-rubrics/norms/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

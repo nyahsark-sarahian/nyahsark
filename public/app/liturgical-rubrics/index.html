@@ -56,6 +56,14 @@
       </label>
       <button class="button" type="submit">Publish norm</button>
     </form>
+    <form id="liturgy-norm-recorded-read-form" class="panel">
+      <h2>Read a stored norm</h2>
+      <p>Owner only. Reads the stored verified effective norm. The jurisdiction stays hidden. Jurisdiction is never chosen silently.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored norm</button>
+    </form>
     <form id="norm-command-read-form" class="panel">
       <label>Norm request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

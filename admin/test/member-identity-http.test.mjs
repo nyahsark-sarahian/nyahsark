@@ -762,6 +762,241 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded liturgy norm is read after the norm POST', async () => {
+  const {env} = await fixture();
+  const normTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM liturgy_norms`
+  ).first())?.n || 0);
+  const normBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'sandbox-norm',
+    title: 'Sandbox norm',
+    celebration_label: 'Sandbox celebration',
+    rite_label: 'Sandbox rite',
+    jurisdiction_label: 'Sandbox jurisdiction',
+    edition_label: 'Sandbox edition',
+    authority_label: 'Sandbox authority',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'lnrm-boot-0001', handle: 'lnrm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'lnrm-login-001', handle: 'lnrm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'lnrm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-cnf-00001', {title: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await normTotal(), 0);
+  const spaced = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-slg-00001', {public_slug: 'sandbox norm'})
+  });
+  assert.equal(spaced.response.status, 400);
+  assert.equal(await normTotal(), 0);
+  const ranked = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-sts-00001', {effective_status: 'RANKED'})
+  });
+  assert.equal(ranked.response.status, 400);
+  assert.equal(await normTotal(), 0);
+  const hebrew = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-heb-00001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await normTotal(), 0);
+  const yiddish = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-yid-00001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await normTotal(), 0);
+  const photo = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-photo-001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await normTotal(), 0);
+  const autonomous = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-aut-00001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await normTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'lnrm-buyer-001', handle: 'lnrm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'lnrm-blogin-001', handle: 'lnrm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'lnrm-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: normBody('lnrm-buyer-002')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await normTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-ttl-00001', {title: ' '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await normTotal(), 0);
+  const superseded = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-sup-00001', {
+      public_slug: 'sandbox-norm-old',
+      title: 'Sandbox older',
+      effective_status: 'SUPERSEDED'
+    })
+  });
+  assert.equal(superseded.response.status, 201);
+  assert.equal(superseded.payload.status, 'VERIFIED');
+  assert.equal(superseded.payload.effective_status, 'SUPERSEDED');
+  assert.equal(await normTotal(), 1);
+  const supersededRead = await call(env, '/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-sup-00001', {
+    token: login.payload.token
+  });
+  assert.equal(supersededRead.response.status, 404);
+  const created = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'VERIFIED');
+  assert.equal(created.payload.effective_status, 'EFFECTIVE');
+  assert.equal(await normTotal(), 2);
+  const replay = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await normTotal(), 2);
+  const changedTitle = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: normBody('lnrm-art-http1', {title: 'Changed norm'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await normTotal(), 2);
+  const buyerRead = await call(env, '/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'VERIFIED');
+  assert.equal(read.payload.effective_status, 'EFFECTIVE');
+  assert.equal(read.payload.silent_jurisdiction, false);
+  assert.equal(read.payload.validity_guaranteed, false);
+  assert.equal(read.payload.sacrament_validity, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('lit-nrm-'), false);
+  assert.equal(hidden.includes('sandbox-norm'), false);
+  assert.equal(hidden.includes('Sandbox norm'), false);
+  assert.equal(hidden.includes('Sandbox celebration'), false);
+  assert.equal(hidden.includes('Sandbox rite'), false);
+  assert.equal(hidden.includes('Sandbox jurisdiction'), false);
+  assert.equal(hidden.includes('Sandbox edition'), false);
+  assert.equal(hidden.includes('Sandbox authority'), false);
+  const command = await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=lnrm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'VERIFIED');
+  assert.equal(command.payload.effective_status, 'EFFECTIVE');
+  assert.equal(command.payload.silent_jurisdiction, false);
+  const olderCommand = await call(env, '/api/app/liturgical-rubrics/norms/command?request_id=lnrm-sup-00001', {
+    token: login.payload.token
+  });
+  assert.equal(olderCommand.response.status, 200);
+  assert.equal(olderCommand.payload.effective_status, 'SUPERSEDED');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM liturgy_rubrics_commands WHERE request_id=? AND action='PUBLISH_NORM'`
+  ).bind('lnrm-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-norm');
+  assert.equal(storedResult.title, 'Sandbox norm');
+  assert.equal(storedResult.celebration_label, 'Sandbox celebration');
+  assert.equal(storedResult.rite_label, 'Sandbox rite');
+  assert.equal(storedResult.jurisdiction_label, 'Sandbox jurisdiction');
+  assert.equal(storedResult.edition_label, 'Sandbox edition');
+  assert.equal(storedResult.authority_label, 'Sandbox authority');
+  assert.equal(storedResult.effective_status, 'EFFECTIVE');
+  assert.equal(storedResult.status, 'VERIFIED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.silent_jurisdiction, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedNorm = await env.DB.prepare(
+    `SELECT status, effective_status FROM liturgy_norms WHERE id=?`
+  ).bind(created.payload.norm_id).first();
+  assert.equal(storedNorm?.status, 'VERIFIED');
+  assert.equal(storedNorm?.effective_status, 'EFFECTIVE');
+});
+
 test('recorded homily packet is read after the packet POST', async () => {
   const {env} = await fixture();
   const packetTotal = async () => Number((await env.DB.prepare(

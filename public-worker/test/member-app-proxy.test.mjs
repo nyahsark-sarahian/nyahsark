@@ -2061,6 +2061,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(homilyPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(homilyPages), false);
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norms/);
+  assert.match(liturgyPages, /liturgy-norm-recorded-read-form/);
   assert.match(liturgyPages, /norm-command-read-form/);
   assert.match(liturgyPages, /passage-command-read-form/);
   assert.match(liturgyPages, /applicability-command-read-form/);
@@ -9439,6 +9440,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/passages/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/passages?request_id=http-lit-rbc-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/passage?request_id=http-lit-rbc-000000001'), env)).status, 404);
+  const liturgyNormRecord = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-art-http1'),
+    env
+  );
+  assert.equal(liturgyNormRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/norms/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=lnrm-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms/recorded?request_id=lnrm-art-http1&foo=1'), env)).status, 404);
   const liturgyNormCommand = await proxyPublicRequest(request('/api/app/liturgical-rubrics/norms/command?request_id=http-lit-nrm-000000001'), env);
   assert.equal(liturgyNormCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/norms/command');

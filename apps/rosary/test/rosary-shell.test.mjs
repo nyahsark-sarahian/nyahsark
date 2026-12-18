@@ -11066,6 +11066,81 @@ test('Rosary contractor availability keeps the overlay when the closed flags are
   assert.match(done.status, /Contractor availability stays on the website Worker/i);
 });
 
+function familyProposalRow(overrides = {}, omit = []) {
+  const row = {
+    proposal_id: 'proposal-aaaaaaaa',
+    proposal_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyProposalPayload(overrides = {}, omit = [], item = familyProposalRow()) {
+  const row = {
+    items: item ? [item] : [],
+    proposal_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyProposalCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyProposals() { return payload; }
+    }
+  });
+  return shell.openFamilyProposals();
+}
+
+const familyProposalFlags = [
+  ['proposal_sent', 'proposal'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyProposalFlags) {
+  test(`Rosary family proposals refuses an empty ${label} flag`, async () => {
+    const done = await familyProposalCase(familyProposalPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family proposals/i);
+  });
+  test(`Rosary family proposals keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyProposalCase(familyProposalPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family proposals stay on the website Worker/i);
+  });
+  test(`Rosary family proposals refuses an empty ${label} flag on a proposal row`, async () => {
+    const done = await familyProposalCase(familyProposalPayload({}, [], familyProposalRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family proposals/i);
+  });
+  test(`Rosary family proposals keeps the overlay when a proposal row ${label} flag is omitted`, async () => {
+    const done = await familyProposalCase(familyProposalPayload({}, [], familyProposalRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family proposals stay on the website Worker/i);
+  });
+}
+
+test('Rosary family proposals keeps the overlay when the closed flags are false', async () => {
+  const done = await familyProposalCase(familyProposalPayload({
+    proposal_sent: false,
+    live_email: false
+  }, [], familyProposalRow({
+    proposal_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Family proposals stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

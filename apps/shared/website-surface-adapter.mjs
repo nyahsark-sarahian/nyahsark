@@ -6644,6 +6644,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.proposal_sent || payload.live_email) {
       throw new Error('Native app refused website family proposals.');
     }
+    if (payload.proposal_sent === '') {
+      throw new Error('Native app refused website family proposals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family proposals.');
+    }
+    const familyProposalItems = Array.isArray(payload.items) ? payload.items : [];
+    if (familyProposalItems.some((item) => item?.proposal_sent || item?.live_email)) {
+      throw new Error('Native app refused website family proposals.');
+    }
+    if (familyProposalItems.some((item) => item?.proposal_sent === '')) {
+      throw new Error('Native app refused website family proposals.');
+    }
+    if (familyProposalItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family proposals.');
+    }
     return {route: 'website-family-proposals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-formation-progress') {

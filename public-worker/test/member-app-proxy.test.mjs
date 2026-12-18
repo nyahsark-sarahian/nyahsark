@@ -781,6 +781,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /retention-mark-recorded-read-form/);
   assert.match(cart, /retention-recorded-read-form/);
   assert.match(cart, /retention-read-form/);
+  assert.match(cart, /switch-check-open-read-form/);
   assert.match(cart, /switch-check-read-form/);
   assert.match(cart, /\/api\/app\/cart\/retention/);
   assert.match(cart, /The other cart stays/);
@@ -5447,6 +5448,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(retentionPost.status, 200);
+  const switchOpen = await proxyPublicRequest(request('/api/app/cart/switch/checks/open?to_storefront_key=HEBREW_JEWISH', {headers}), env);
+  assert.equal(switchOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/switch/checks/open');
+  assert.equal(new URL(observed.url).search, '?to_storefront_key=HEBREW_JEWISH');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/switch/checks/open?to_storefront_key=HEBREW_JEWISH&foo=1', {headers}), env)).status, 404);
   const switchChecks = await proxyPublicRequest(request('/api/app/cart/switch/checks', {headers}), env);
   assert.equal(switchChecks.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/cart/switch/checks?foo=1', {headers}), env)).status, 404);

@@ -1168,6 +1168,28 @@ document.getElementById('switch-check-form')?.addEventListener('submit', async (
   }
 });
 
+document.getElementById('switch-check-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('switch-check-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/cart/switch/checks/open?to_storefront_key=HEBREW_JEWISH');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const storefronts = new Set(['CATHOLIC_CHRISTIAN', 'HEBREW_JEWISH']);
+    const safe = items?.every((item) => storefronts.has(item?.from_storefront_key) && storefronts.has(item?.to_storefront_key) && item?.other_cart_preserved === true && item?.merge_performed === false && item?.discard_performed === false && item?.hebrew_inventory === false && item?.goods_invented === false && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.merge_performed === false && payload.goods_invented === false && payload.identity_verification?.enabled === false
+        ? 'Visible switch checks keep the other cart.'
+        : (payload?.error || 'Visible switch checks could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('switch-check-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

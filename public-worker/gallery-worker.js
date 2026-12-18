@@ -535,6 +535,7 @@ function publicRoute(pathname, method) {
       '/api/app/cart/retention/mark/recorded': ['GET'],
       '/api/app/cart/retention/run': ['GET'],
       '/api/app/cart/switch/checks': ['GET', 'POST'],
+      '/api/app/cart/switch/checks/open': ['GET'],
       '/api/app/privacy/preferences': ['GET', 'POST'],
       '/api/app/privacy/preferences/command': ['GET'],
       '/api/app/privacy/preferences/revoke': ['POST'],
@@ -8600,6 +8601,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(noticeId)
       ? `?notice_id=${encodeURIComponent(noticeId)}`
       : null;
+  }
+  if (url.pathname === '/api/app/cart/switch/checks/open') {
+    if (method !== 'GET') return null;
+    const toStorefront = params.get('to_storefront_key');
+    if (params.getAll('to_storefront_key').length > 1) return null;
+    if (toStorefront && !['CATHOLIC_CHRISTIAN', 'HEBREW_JEWISH'].includes(toStorefront)) return null;
+    if ([...params.keys()].some((key) => key !== 'to_storefront_key')) return null;
+    if (!toStorefront) return '';
+    return `?to_storefront_key=${encodeURIComponent(toStorefront)}`;
   }
   if (url.pathname === '/api/app/cart/switch/checks') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

@@ -1187,6 +1187,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/cart/quote',
   '/api/app/cart/switch',
   '/api/app/cart/switch/checks',
+  '/api/app/cart/switch/checks/open',
   '/api/app/cart/controls',
   '/api/app/cart/controls/command',
   '/api/app/cart/controls/recorded',
@@ -2910,6 +2911,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/cart/retention/mark/recorded',
   '/api/app/cart/retention/run',
   '/api/app/cart/switch/checks',
+  '/api/app/cart/switch/checks/open',
   '/api/app/ops-health/alert',
   '/api/app/artisan/submission',
   '/api/app/artisan/review',
@@ -20012,6 +20014,59 @@ async function dispatchMember(request, env, url) {
     return publicJson(await getMemberCartSwitchPolicy(env.DB, principal), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/cart/switch/checks/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['to_storefront_key', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const storefronts = new Set(['CATHOLIC_CHRISTIAN', 'HEBREW_JEWISH']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const toStorefront = url.searchParams.get('to_storefront_key');
+    if (url.searchParams.getAll('to_storefront_key').length > 1) throw new HttpError(404, 'Not found');
+    if (toStorefront && !storefronts.has(toStorefront)) throw new HttpError(400, 'Storefront is invalid');
+    const listed = await listMemberCartSwitchChecks(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !toStorefront || item.to_storefront_key === toStorefront)
+      .map((item) => ({
+        from_storefront_key: item.from_storefront_key,
+        to_storefront_key: item.to_storefront_key,
+        other_cart_preserved: true,
+        merge_performed: false,
+        discard_performed: false,
+        hebrew_inventory: false,
+        goods_invented: false,
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      merge_performed: false,
+      discard_performed: false,
+      goods_invented: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/cart/switch/checks') {
     const requestId = url.searchParams.get('request_id');

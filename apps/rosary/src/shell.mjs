@@ -1729,9 +1729,15 @@ export function createRosaryShell({session, client} = {}) {
         if (created.invited_label && created.invited_label !== invitedLabel) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (created.invited_label != null && created.invited_label !== invitedLabel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         const createdItems = Array.isArray(created.items) ? created.items : [];
         const createdMatch = createdItems.find((item) => item?.invite_id === created.invite_id);
         if (createdMatch?.invited_label && createdMatch.invited_label !== invitedLabel) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (createdMatch?.invited_label != null && createdMatch.invited_label !== invitedLabel) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         if (created.group_id && created.group_id !== value) {

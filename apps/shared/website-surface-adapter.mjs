@@ -8641,6 +8641,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.topic_published || payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website OCIA topics.');
     }
+    if (payload.topic_published === '') {
+      throw new Error('Native app refused website OCIA topics.');
+    }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website OCIA topics.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website OCIA topics.');
+    }
+    const ociaTopicItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ociaTopicItems.some((item) => item?.topic_published || item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website OCIA topics.');
+    }
+    if (ociaTopicItems.some((item) => item?.topic_published === '')) {
+      throw new Error('Native app refused website OCIA topics.');
+    }
+    if (ociaTopicItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website OCIA topics.');
+    }
+    if (ociaTopicItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website OCIA topics.');
+    }
     return {route: 'website-ocia-topics', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-privacy-preferences') {

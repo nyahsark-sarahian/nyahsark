@@ -16494,6 +16494,86 @@ test('Rosary MyWorks opportunities keeps the overlay when the closed flags are f
   assert.match(done.status, /Website MyWorks opportunities stay on the website Worker/i);
 });
 
+function ociaTopicRow(overrides = {}, omit = []) {
+  const row = {
+    topic_id: 'topic-aaaaaaaa',
+    topic_published: false,
+    inquiry_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function ociaTopicPayload(overrides = {}, omit = [], item = ociaTopicRow()) {
+  const row = {
+    items: item ? [item] : [],
+    topic_published: false,
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function ociaTopicCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectOciaTopics() { return payload; }
+    }
+  });
+  return shell.openOciaTopics();
+}
+
+const ociaTopicFlags = [
+  ['topic_published', 'topic'],
+  ['inquiry_sent', 'inquiry'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of ociaTopicFlags) {
+  test(`Rosary OCIA topics refuses an empty ${label} flag`, async () => {
+    const done = await ociaTopicCase(ociaTopicPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website OCIA topics/i);
+  });
+  test(`Rosary OCIA topics keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await ociaTopicCase(ociaTopicPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /OCIA topics stay on the website Worker/i);
+  });
+  test(`Rosary OCIA topics refuses an empty ${label} flag on a topic row`, async () => {
+    const done = await ociaTopicCase(ociaTopicPayload({}, [], ociaTopicRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website OCIA topics/i);
+  });
+  test(`Rosary OCIA topics keeps the overlay when a topic row ${label} flag is omitted`, async () => {
+    const done = await ociaTopicCase(ociaTopicPayload({}, [], ociaTopicRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /OCIA topics stay on the website Worker/i);
+  });
+}
+
+test('Rosary OCIA topics keeps the overlay when the closed flags are false', async () => {
+  const done = await ociaTopicCase(ociaTopicPayload({
+    topic_published: false,
+    inquiry_sent: false,
+    live_email: false
+  }, [], ociaTopicRow({
+    topic_published: false,
+    inquiry_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /OCIA topics stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

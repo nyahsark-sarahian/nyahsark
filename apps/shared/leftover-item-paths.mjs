@@ -519,6 +519,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/heritage-preservation/entry',
   '/api/app/heritage-preservation/entries/command',
   '/api/app/heritage-preservation/inventories/command',
+  '/api/app/heritage-preservation/inventories/recorded',
   '/api/app/heritage-preservation/inventory',
   '/api/app/heritage-preservation/need',
   '/api/app/heritage-preservation/needs/command',

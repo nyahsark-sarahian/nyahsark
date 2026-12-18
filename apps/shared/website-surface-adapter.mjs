@@ -8536,6 +8536,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.directory_published || payload.native_apps_listed || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website MyWorks churches.');
     }
+    if (payload.directory_published === '') {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    const myworksChurchItems = Array.isArray(payload.items) ? payload.items : [];
+    if (myworksChurchItems.some((item) => item?.directory_published || item?.native_apps_listed || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (myworksChurchItems.some((item) => item?.directory_published === '')) {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (myworksChurchItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (myworksChurchItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
+    if (myworksChurchItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website MyWorks churches.');
+    }
     return {route: 'website-myworks-churches', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-myworks-intentions') {

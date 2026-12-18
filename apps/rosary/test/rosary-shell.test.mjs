@@ -16239,6 +16239,91 @@ test('Rosary liturgical items keeps the overlay when the closed flags are false'
   assert.match(done.status, /Liturgical items stay on the website Worker/i);
 });
 
+function myworksChurchRow(overrides = {}, omit = []) {
+  const row = {
+    church_id: 'church-aaaaaaaa',
+    directory_published: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function myworksChurchPayload(overrides = {}, omit = [], item = myworksChurchRow()) {
+  const row = {
+    items: item ? [item] : [],
+    directory_published: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function myworksChurchCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectWebsiteMyworksChurches() { return payload; }
+    }
+  });
+  return shell.openWebsiteMyworksChurches();
+}
+
+const myworksChurchFlags = [
+  ['directory_published', 'directory'],
+  ['native_apps_listed', 'listing'],
+  ['dispatch', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of myworksChurchFlags) {
+  test(`Rosary MyWorks churches refuses an empty ${label} flag`, async () => {
+    const done = await myworksChurchCase(myworksChurchPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website MyWorks churches/i);
+  });
+  test(`Rosary MyWorks churches keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await myworksChurchCase(myworksChurchPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Website MyWorks churches stay on the website Worker/i);
+  });
+  test(`Rosary MyWorks churches refuses an empty ${label} flag on a church row`, async () => {
+    const done = await myworksChurchCase(myworksChurchPayload({}, [], myworksChurchRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website MyWorks churches/i);
+  });
+  test(`Rosary MyWorks churches keeps the overlay when a church row ${label} flag is omitted`, async () => {
+    const done = await myworksChurchCase(myworksChurchPayload({}, [], myworksChurchRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Website MyWorks churches stay on the website Worker/i);
+  });
+}
+
+test('Rosary MyWorks churches keeps the overlay when the closed flags are false', async () => {
+  const done = await myworksChurchCase(myworksChurchPayload({
+    directory_published: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false
+  }, [], myworksChurchRow({
+    directory_published: false,
+    native_apps_listed: false,
+    dispatch: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Website MyWorks churches stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

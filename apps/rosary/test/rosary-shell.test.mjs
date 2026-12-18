@@ -10425,6 +10425,81 @@ test('Rosary OCIA inquiries keeps the overlay when the closed flags are false', 
   assert.match(done.status, /OCIA inquiries stay on the website Worker/i);
 });
 
+function adorationSubstituteRow(overrides = {}, omit = []) {
+  const row = {
+    substitute_id: 'substitute-aaaaaaaa',
+    substitute_booked: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function adorationSubstitutePayload(overrides = {}, omit = [], item = adorationSubstituteRow()) {
+  const row = {
+    items: item ? [item] : [],
+    substitute_booked: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function adorationSubstituteCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAdorationSubstitutes() { return payload; }
+    }
+  });
+  return shell.openAdorationSubstitutes();
+}
+
+const adorationSubstituteFlags = [
+  ['substitute_booked', 'substitute'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of adorationSubstituteFlags) {
+  test(`Rosary adoration substitutes refuses an empty ${label} flag`, async () => {
+    const done = await adorationSubstituteCase(adorationSubstitutePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration substitutes/i);
+  });
+  test(`Rosary adoration substitutes keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await adorationSubstituteCase(adorationSubstitutePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration substitutes stay on the website Worker/i);
+  });
+  test(`Rosary adoration substitutes refuses an empty ${label} flag on a substitute row`, async () => {
+    const done = await adorationSubstituteCase(adorationSubstitutePayload({}, [], adorationSubstituteRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration substitutes/i);
+  });
+  test(`Rosary adoration substitutes keeps the overlay when a substitute row ${label} flag is omitted`, async () => {
+    const done = await adorationSubstituteCase(adorationSubstitutePayload({}, [], adorationSubstituteRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration substitutes stay on the website Worker/i);
+  });
+}
+
+test('Rosary adoration substitutes keeps the overlay when the closed flags are false', async () => {
+  const done = await adorationSubstituteCase(adorationSubstitutePayload({
+    substitute_booked: false,
+    live_email: false
+  }, [], adorationSubstituteRow({
+    substitute_booked: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Adoration substitutes stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

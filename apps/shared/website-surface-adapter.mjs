@@ -6411,6 +6411,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.substitute_booked || payload.live_email) {
       throw new Error('Native app refused website adoration substitutes.');
     }
+    if (payload.substitute_booked === '') {
+      throw new Error('Native app refused website adoration substitutes.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website adoration substitutes.');
+    }
+    const adorationSubstituteItems = Array.isArray(payload.items) ? payload.items : [];
+    if (adorationSubstituteItems.some((item) => item?.substitute_booked || item?.live_email)) {
+      throw new Error('Native app refused website adoration substitutes.');
+    }
+    if (adorationSubstituteItems.some((item) => item?.substitute_booked === '')) {
+      throw new Error('Native app refused website adoration substitutes.');
+    }
+    if (adorationSubstituteItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website adoration substitutes.');
+    }
     return {route: 'website-adoration-substitutes', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ai-lessons') {

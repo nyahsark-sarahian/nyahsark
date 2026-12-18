@@ -263,6 +263,27 @@ document.getElementById('community-form')?.addEventListener('submit', async (eve
   'community_id');
 });
 
+document.getElementById('director-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/vocation-resources/directors/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('director-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible vocation directors read. The name and the contact channel stay hidden. No suitability recommendation is recorded.'
+        : (payload?.error || 'The visible vocation directors could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('vocation-director-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

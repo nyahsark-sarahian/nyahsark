@@ -119,6 +119,18 @@
       <label>Contact channel <input name="contact_channel" type="text" required minlength="1" maxlength="160" value="IN_APP vocation office"></label>
       <button class="button" type="submit">Register director</button>
     </form>
+    <form id="director-open-read-form" class="panel">
+      <h2>Read visible vocation directors</h2>
+      <p>Owner only. Lists stored verified directors. The name and the contact channel stay hidden. No suitability recommendation is recorded.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="ACTIVE">ACTIVE</option>
+          <option value="INACTIVE">INACTIVE</option>
+          <option value="ARCHIVED">ARCHIVED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible vocation directors</button>
+    </form>
     <form id="vocation-director-recorded-read-form" class="panel">
       <h2>Read a stored vocation director</h2>
       <p>Owner only. Reads the stored verified director. The name and the contact channel stay hidden. No suitability recommendation is recorded.</p>

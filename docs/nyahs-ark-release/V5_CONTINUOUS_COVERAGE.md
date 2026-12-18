@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Vocation director open list | Vocation director open list | LOCAL_TESTED |
 | Assistance referral open list | Assistance referral open list | LOCAL_TESTED |
 | Pastoral contact open list | Pastoral contact open list | LOCAL_TESTED |
 | Appointment grant open list | Appointment grant open list | LOCAL_TESTED |

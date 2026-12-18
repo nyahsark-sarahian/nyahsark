@@ -20315,6 +20315,10 @@ test('recorded vocation director is read after the director POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  const buyerDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerDirectorOpen.response.status, 403);
   const buyerPost = await call(env, '/api/app/vocation-resources/directors', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -20339,6 +20343,39 @@ test('recorded vocation director is read after the director POST', async () => {
   });
   assert.equal(community.response.status, 201);
   assert.equal(await communityTotal(), 1);
+  const emptyDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(emptyDirectorOpen.response.status, 200);
+  assert.equal(emptyDirectorOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyDirectorOpen.payload.items.length, 0);
+  assert.equal(emptyDirectorOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyDirectorOpen.payload.faith_inferred, false);
+  assert.equal(emptyDirectorOpen.payload.live_email_sent, false);
+  assert.equal(emptyDirectorOpen.payload.payment_executed, false);
+  assert.equal(emptyDirectorOpen.payload.emergency_dispatch, false);
+  assert.equal(emptyDirectorOpen.payload.suitability_recommendation, false);
+  const photoDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoDirectorOpen.response.status, 400);
+  const extraDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extraDirectorOpen.response.status, 404);
+  const readyDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=READY', {
+    token: login.payload.token
+  });
+  assert.equal(readyDirectorOpen.response.status, 400);
+  const paidDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidDirectorOpen.response.status, 400);
+  const duplicateDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE&status=INACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(duplicateDirectorOpen.response.status, 404);
+  assert.equal(await directorTotal(), 0);
   const created = await call(env, '/api/app/vocation-resources/directors', {
     method: 'POST',
     token: login.payload.token,
@@ -20405,6 +20442,37 @@ test('recorded vocation director is read after the director POST', async () => {
   assert.equal(hidden.includes('sandbox-director'), false);
   assert.equal(hidden.includes('Sandbox director'), false);
   assert.equal(hidden.includes('Sandbox parish channel'), false);
+  const directorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=ACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(directorOpen.response.status, 200);
+  assert.equal(directorOpen.payload.items.length, 1);
+  assert.equal(directorOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(directorOpen.payload.items[0].verified, true);
+  assert.equal(directorOpen.payload.items[0].suitability_recommendation, false);
+  assert.equal(directorOpen.payload.items[0].promise_made, false);
+  assert.equal(directorOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(directorOpen.payload.items[0].autonomous, false);
+  assert.equal(directorOpen.payload.items[0].public, false);
+  assert.equal(directorOpen.payload.items[0].file_uploaded, false);
+  assert.equal(directorOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  const directorOpenHidden = JSON.stringify(directorOpen.payload);
+  assert.equal(directorOpenHidden.includes('voc-dir-'), false);
+  assert.equal(directorOpenHidden.includes('voc-com-'), false);
+  assert.equal(directorOpenHidden.includes('sandbox-director'), false);
+  assert.equal(directorOpenHidden.includes('Sandbox director'), false);
+  assert.equal(directorOpenHidden.includes('Sandbox parish channel'), false);
+  assert.equal(directorOpenHidden.includes('does not constitute legal advice'), false);
+  const inactiveDirectorOpen = await call(env, '/api/app/vocation-resources/directors/open?status=INACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(inactiveDirectorOpen.response.status, 200);
+  assert.equal(inactiveDirectorOpen.payload.items.length, 0);
+  const listedDirectors = await call(env, '/api/app/vocation-resources/directors', {
+    token: login.payload.token
+  });
+  assert.equal(listedDirectors.response.status, 200);
+  assert.equal(JSON.stringify(listedDirectors.payload).includes('Sandbox director'), true);
   const command = await call(env, '/api/app/vocation-resources/directors/command?request_id=vocd-art-http1', {
     token: login.payload.token
   });

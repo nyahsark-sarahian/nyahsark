@@ -762,6 +762,204 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded clergy office task is read after the task POST', async () => {
+  const {env} = await fixture();
+  const taskTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_office_tasks`
+  ).first())?.n || 0);
+  const officeTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_offices`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ctsk-boot-0001', handle: 'ctsk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctsk-login-001', handle: 'ctsk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ctsk-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const taskBody = {
+    request_id: 'ctsk-art-http1',
+    title: 'Sandbox task',
+    recurrence_rule: 'weekly sandbox'
+  };
+  const missing = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, request_id: 'ctsk-mis-00001', office_id: 'caa-off-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await taskTotal(), 0);
+  const hebrew = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, request_id: 'ctsk-heb-00001', office_id: 'caa-off-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await taskTotal(), 0);
+  const yiddish = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, request_id: 'ctsk-yid-00001', office_id: 'caa-off-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await taskTotal(), 0);
+  const photo = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, request_id: 'ctsk-photo-001', office_id: 'caa-off-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await taskTotal(), 0);
+  const autonomous = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, request_id: 'ctsk-aut-00001', office_id: 'caa-off-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await taskTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ctsk-buyer-001', handle: 'ctsk-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ctsk-blogin-001', handle: 'ctsk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ctsk-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...taskBody, request_id: 'ctsk-buyer-002', office_id: 'caa-off-absent0001', title: 'Buyer task stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await taskTotal(), 0);
+  assert.equal(await officeTotal(), 0);
+  const office = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ctsk-off-00001', public_slug: 'sandbox-office', name: 'Sandbox clergy office'}
+  });
+  assert.equal(office.response.status, 201);
+  const confession = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, request_id: 'ctsk-cnf-00001', office_id: office.payload.office_id, title: 'Sandbox confession task'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await taskTotal(), 0);
+  const created = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, office_id: office.payload.office_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(created.payload.cancelable, true);
+  assert.equal(await taskTotal(), 1);
+  assert.equal(await officeTotal(), 1);
+  const storedOffice = await env.DB.prepare(
+    `SELECT status FROM clergy_offices WHERE id=?`
+  ).bind(office.payload.office_id).first();
+  assert.equal(storedOffice?.status, 'ACTIVE');
+  const storedTask = await env.DB.prepare(
+    `SELECT status, version, owner_subject FROM clergy_office_tasks WHERE id=?`
+  ).bind(created.payload.task_id).first();
+  assert.equal(storedTask?.status, 'OPEN');
+  assert.equal(Number(storedTask?.version), 1);
+  assert.equal(typeof storedTask?.owner_subject, 'string');
+  const replay = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, office_id: office.payload.office_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await taskTotal(), 1);
+  const changedTitle = await call(env, '/api/app/clergy-office/tasks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...taskBody, office_id: office.payload.office_id, title: 'Changed task'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await taskTotal(), 1);
+  const buyerRead = await call(env, '/api/app/clergy-office/tasks/recorded?request_id=ctsk-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/clergy-office/tasks/recorded?request_id=ctsk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/clergy-office/tasks/recorded?request_id=ctsk-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/clergy-office/tasks/recorded?request_id=ctsk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.version, 1);
+  assert.equal(read.payload.cancelable, true);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('caa-tsk-'), false);
+  assert.equal(hidden.includes('caa-off-'), false);
+  assert.equal(hidden.includes('Sandbox task'), false);
+  assert.equal(hidden.includes('weekly sandbox'), false);
+  assert.equal(hidden.includes(storedTask.owner_subject), false);
+  const command = await call(env, '/api/app/clergy-office/tasks/command?request_id=ctsk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.version, 1);
+  assert.equal(command.payload.cancelable, true);
+  assert.equal(command.payload.recurrence_rule, 'weekly sandbox');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM clergy_admin_commands WHERE request_id=? AND action='CREATE_TASK'`
+  ).bind('ctsk-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.office_id, office.payload.office_id);
+  assert.equal(storedResult.owner_subject, storedTask.owner_subject);
+  assert.equal(storedResult.title, 'Sandbox task');
+  assert.equal(storedResult.recurrence_rule, 'weekly sandbox');
+  assert.equal(storedResult.status, 'OPEN');
+  assert.equal(storedResult.version, 1);
+  assert.equal(storedResult.cancelable, true);
+  assert.equal(storedResult.approval_state, undefined);
+});
+
 test('recorded clergy correspondence is read after the correspondence POST', async () => {
   const {env} = await fixture();
   const itemTotal = async () => Number((await env.DB.prepare(

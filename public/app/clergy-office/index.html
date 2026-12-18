@@ -240,6 +240,14 @@
       </label>
       <button class="button" type="submit">Create task</button>
     </form>
+    <form id="clergy-task-recorded-read-form" class="panel">
+      <h2>Read a stored clergy office task</h2>
+      <p>Owner only. Reads the stored open task. The title and the recurrence stay hidden. The task stays cancelable.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored clergy office task</button>
+    </form>
     <form id="task-command-read-form" class="panel">
       <label>Task request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

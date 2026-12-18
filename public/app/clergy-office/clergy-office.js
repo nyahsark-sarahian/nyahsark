@@ -601,6 +601,27 @@ document.getElementById('draft-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('clergy-task-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/tasks/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('task-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored clergy office task read. The title and the recurrence stay hidden. The task stays cancelable.'
+        : (payload?.error || 'The stored clergy office task could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('task-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

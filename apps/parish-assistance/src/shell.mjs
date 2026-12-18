@@ -720,10 +720,19 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (recorded.live_email || recorded.emergency || recorded.aid_promised || (recorded.to_status && recorded.to_status !== 'CANCELLED')) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.to_status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (recorded.faith_scope && recorded.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (recorded.faith_scope === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (recorded.from_status && !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(recorded.from_status)) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (recorded.from_status === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         if (recorded.request_id && recorded.request_id !== assistanceRequestId) {
@@ -815,10 +824,19 @@ export function createParishAssistanceShell({session, client} = {}) {
           if (selectedStatusEvent.live_email || selectedStatusEvent.emergency || selectedStatusEvent.aid_promised || (selectedStatusEvent.to_status && selectedStatusEvent.to_status !== 'CANCELLED')) {
             throw new Error('Parish assistance app refused automated aid.');
           }
+          if (selectedStatusEvent.to_status === '') {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
           if (selectedStatusEvent.faith_scope && selectedStatusEvent.faith_scope !== 'CATHOLIC') {
             throw new Error('Parish assistance app refused automated aid.');
           }
+          if (selectedStatusEvent.faith_scope === '') {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
           if (selectedStatusEvent.from_status && !['SUBMITTED', 'ASSIGNED', 'SCHEDULED'].includes(selectedStatusEvent.from_status)) {
+            throw new Error('Parish assistance app refused automated aid.');
+          }
+          if (selectedStatusEvent.from_status === '') {
             throw new Error('Parish assistance app refused automated aid.');
           }
           if (selectedStatusEvent.request_id && selectedStatusEvent.request_id !== assistanceRequestId) {

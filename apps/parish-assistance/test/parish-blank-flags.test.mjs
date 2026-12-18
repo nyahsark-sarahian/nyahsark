@@ -626,3 +626,99 @@ test('Parish on behalf reload keeps the request queued when the fields stay clos
   assert.match(done.status, /on behalf of another person/i);
   assert.match(done.status, /queued/i);
 });
+
+function cancelReceipt(extra = {}) {
+  const row = {
+    request_id: 'req-aaaaaaaa',
+    to_status: 'CANCELLED',
+    faith_scope: 'CATHOLIC',
+    from_status: 'SUBMITTED',
+    live_email: false,
+    emergency: false,
+    aid_promised: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function cancelCase({recorded, event} = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async recordStatus() { return cancelReceipt(recorded); },
+      async listMine() { return {items: [], live_email: false, emergency: false, aid_promised: false}; },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      },
+      async getStatusEvent() { return cancelReceipt({event_id: 'evt-aaaaaaaa', ...event}); }
+    }
+  });
+  return shell.cancelRequest('req-aaaaaaaa');
+}
+
+test('Parish cancel refuses an empty receipt destination', async () => {
+  const done = await cancelCase({recorded: {to_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish cancel refuses an empty receipt faith scope', async () => {
+  const done = await cancelCase({recorded: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish cancel refuses an empty receipt prior status', async () => {
+  const done = await cancelCase({recorded: {from_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish cancel refuses an empty event destination', async () => {
+  const done = await cancelCase({recorded: {event_id: 'evt-aaaaaaaa'}, event: {to_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish cancel refuses an empty event faith scope', async () => {
+  const done = await cancelCase({recorded: {event_id: 'evt-aaaaaaaa'}, event: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish cancel refuses an empty event prior status', async () => {
+  const done = await cancelCase({recorded: {event_id: 'evt-aaaaaaaa'}, event: {from_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish cancel keeps the request cancelled when the fields are omitted', async () => {
+  const omitted = {to_status: 'OMIT', faith_scope: 'OMIT', from_status: 'OMIT', event_id: 'evt-aaaaaaaa'};
+  const done = await cancelCase({recorded: omitted, event: omitted});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request cancelled/i);
+  assert.match(done.status, /No live email/i);
+  assert.match(done.status, /queued/i);
+});
+
+for (const prior of ['SUBMITTED', 'ASSIGNED', 'SCHEDULED']) {
+  test(`Parish cancel keeps ${prior} as a closed prior status`, async () => {
+    const done = await cancelCase({
+      recorded: {from_status: prior, event_id: 'evt-aaaaaaaa'},
+      event: {from_status: prior}
+    });
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Request cancelled/i);
+    assert.match(done.status, /No live email/i);
+  });
+}

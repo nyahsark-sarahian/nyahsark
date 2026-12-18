@@ -18082,7 +18082,7 @@ test('Parish assistance cancel reload refuses a receipt faith scope', async () =
   assert.equal(reads, 1);
 });
 
-test('Parish assistance cancel reload keeps the request when the receipt faith scope is empty', async () => {
+test('Parish assistance cancel reload refuses an empty receipt faith scope', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});
   let reads = 0;
@@ -18119,9 +18119,9 @@ test('Parish assistance cancel reload keeps the request when the receipt faith s
     }
   });
   const done = await shell.cancelRequest('req-aaaaaaaa');
-  assert.equal(done.phase, 'success');
-  assert.match(done.status, /Request cancelled/i);
-  assert.equal(reads, 1);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
 });
 
 test('Parish assistance cancel reload keeps the request when the receipt faith scope is omitted', async () => {
@@ -19158,7 +19158,7 @@ test('Parish assistance cancel list refuses a receipt faith scope', async () => 
   assert.equal(reads, 0);
 });
 
-test('Parish assistance cancel list keeps the request when the receipt faith scope is empty', async () => {
+test('Parish assistance cancel list refuses an empty receipt faith scope', async () => {
   const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
   session.signIn({displayName: 'Ada'});
   let reads = 0;
@@ -19207,9 +19207,9 @@ test('Parish assistance cancel list keeps the request when the receipt faith sco
     }
   });
   const done = await shell.cancelRequest('req-aaaaaaaa');
-  assert.equal(done.phase, 'success');
-  assert.match(done.status, /Request cancelled/i);
-  assert.equal(reads, 1);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+  assert.equal(reads, 0);
 });
 
 test('Parish assistance cancel list keeps the request when the receipt faith scope is omitted', async () => {

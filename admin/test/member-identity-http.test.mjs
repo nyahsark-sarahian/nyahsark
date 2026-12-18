@@ -41101,6 +41101,54 @@ test('recorded family person is read after the person POST', async () => {
   const treeStill = await call(env, `/api/app/family/tree?family_id=${familyId}`, {token: login.payload.token});
   assert.equal(treeStill.response.status, 200);
   assert.equal(JSON.stringify(treeStill.payload).includes(stored.display_name), true);
+  const emptyMemorial = await call(env, `/api/app/family/memorials/open?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(emptyMemorial.response.status, 200);
+  assert.deepEqual(emptyMemorial.payload.items, []);
+  assert.equal(emptyMemorial.payload.file_uploaded, false);
+  const shortMemorial = await call(env, '/api/app/family/memorials/open?family_id=short', {token: login.payload.token});
+  assert.equal(shortMemorial.response.status, 404);
+  const badPrivacy = await call(env, `/api/app/family/memorials/open?family_id=${familyId}&privacy_level=PAYMENT`, {token: login.payload.token});
+  assert.equal(badPrivacy.response.status, 400);
+  const memorialPhoto = await call(env, `/api/app/family/memorials/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(memorialPhoto.response.status, 400);
+  const memorialStorefront = await call(env, `/api/app/family/memorials/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(memorialStorefront.response.status, 404);
+  const deceased = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'per-mem-http01',
+      family_id: familyId,
+      display_name: 'Sandbox memorial',
+      living_status: 'DECEASED'
+    }
+  });
+  assert.equal(deceased.response.status, 201);
+  assert.equal(await personTotal(), 2);
+  const buyerMemorial = await call(env, `/api/app/family/memorials/open?family_id=${familyId}&privacy_level=FAMILY_ONLY`, {token: buyerLogin.payload.token});
+  assert.equal(buyerMemorial.response.status, 403);
+  const missingMemorial = await call(env, '/api/app/family/memorials/open?family_id=per-mem-miss01', {token: login.payload.token});
+  assert.equal(missingMemorial.response.status, 404);
+  const stewards = await call(env, `/api/app/family/memorials/open?family_id=${familyId}&privacy_level=STEWARDS_ONLY`, {token: login.payload.token});
+  assert.equal(stewards.response.status, 200);
+  assert.deepEqual(stewards.payload.items, []);
+  const memorialOpen = await call(env, `/api/app/family/memorials/open?family_id=${familyId}&privacy_level=FAMILY_ONLY`, {token: login.payload.token});
+  assert.equal(memorialOpen.response.status, 200);
+  assert.equal(memorialOpen.payload.items.length, 1);
+  assert.equal(memorialOpen.payload.items[0].living_status, 'DECEASED');
+  assert.equal(memorialOpen.payload.items[0].privacy_level, 'FAMILY_ONLY');
+  assert.equal(memorialOpen.payload.items[0].memorial, true);
+  assert.equal(memorialOpen.payload.items[0].file_uploaded, false);
+  assert.equal(memorialOpen.payload.items[0].live_storage, false);
+  assert.equal(memorialOpen.payload.payment_executed, false);
+  assert.equal(memorialOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const memorialText = JSON.stringify(memorialOpen.payload);
+  assert.equal(memorialText.includes('Sandbox memorial'), false);
+  assert.equal(memorialText.includes('family-person-'), false);
+  assert.equal(memorialText.includes('"notes"'), false);
+  const memorialsStill = await call(env, `/api/app/family/memorials?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(memorialsStill.response.status, 200);
+  assert.equal(JSON.stringify(memorialsStill.payload).includes('Sandbox memorial'), true);
 });
 
 test('recorded family media is read after the media POST', async () => {

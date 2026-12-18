@@ -616,6 +616,15 @@
       <h2>Life-event timeline</h2>
       <p id="timeline-result-copy" data-surface-copy>No life-event timeline is open. Metadata only. No file is uploaded.</p>
     </section>
+    <form id="family-memorial-open-read-form" class="panel">
+      <h2>Read visible family memorials</h2>
+      <p>Owner only. Lists deceased profiles for one household. The name, the notes, and the person stay hidden. No file is stored. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible memorials</button>
+      <p id="family-memorial-open-status" role="status"></p>
+    </form>
     <form id="family-tree-open-read-form" class="panel">
       <h2>Read a visible family tree</h2>
       <p>Owner only. Lists people for one household. The name, the notes, and the person stay hidden. Faith is not inferred and no payment is taken.</p>

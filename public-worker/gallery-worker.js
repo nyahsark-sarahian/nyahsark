@@ -820,6 +820,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/occasions/open': ['GET'],
       '/api/app/family/occasions/item': ['GET'],
       '/api/app/family/memorials': ['GET'],
+      '/api/app/family/memorials/open': ['GET'],
       '/api/app/family/memorial': ['GET'],
       '/api/app/family/timelines': ['GET'],
       '/api/app/family/timeline': ['GET', 'POST'],
@@ -6506,6 +6507,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'living_status')) return null;
     const query = new URLSearchParams({family_id: familyId});
     if (livingStatus) query.set('living_status', livingStatus);
+    return `?${query}`;
+  }
+  if (url.pathname === '/api/app/family/memorials/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const privacyLevel = params.get('privacy_level');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('privacy_level').length > 1) return null;
+    if (privacyLevel && !['FAMILY_ONLY', 'STEWARDS_ONLY'].includes(privacyLevel)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'privacy_level')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (privacyLevel) query.set('privacy_level', privacyLevel);
     return `?${query}`;
   }
   if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/media', '/api/app/family/occasions', '/api/app/family/memorials', '/api/app/family/timelines', '/api/app/family/ballots'].includes(url.pathname)) {

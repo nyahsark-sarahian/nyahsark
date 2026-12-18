@@ -1444,6 +1444,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/occasions/open',
   '/api/app/family/occasions/item',
   '/api/app/family/memorials',
+  '/api/app/family/memorials/open',
   '/api/app/family/memorial',
   '/api/app/family/timelines',
   '/api/app/family/timeline',
@@ -2560,6 +2561,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/occasions/open',
   '/api/app/family/occasions/item',
   '/api/app/family/memorials',
+  '/api/app/family/memorials/open',
   '/api/app/family/memorial',
   '/api/app/family/timelines',
   '/api/app/family/timeline',
@@ -18708,6 +18710,48 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/memorials/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'privacy_level', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const privacy = new Set(['FAMILY_ONLY', 'STEWARDS_ONLY']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const privacyLevel = url.searchParams.get('privacy_level');
+    if (url.searchParams.getAll('privacy_level').length > 1) throw new HttpError(404, 'Not found');
+    if (privacyLevel && !privacy.has(privacyLevel)) throw new HttpError(400, 'Privacy level is invalid');
+    const listed = await listMemberFamilyMemorials(env.DB, principal, familyId);
+    const items = (listed.items || [])
+      .filter((item) => !privacyLevel || item.privacy_level === privacyLevel)
+      .map((item) => ({
+        living_status: item.living_status,
+        privacy_level: item.privacy_level,
+        memorial: true,
+        file_uploaded: false,
+        live_storage: false
+      }));
+    return publicJson({
+      items,
+      file_uploaded: false,
+      live_storage: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/memorials') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -1788,6 +1788,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/ip': ['GET'],
       '/api/app/vault/ip/records': ['GET', 'POST'],
       '/api/app/vault/ip/records/recorded': ['GET'],
+      '/api/app/vault/ip/records/open': ['GET'],
       '/api/app/vault/ip/record': ['GET'],
       '/api/app/vault/project': ['GET']
     };
@@ -5878,6 +5879,21 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/ip/records/open') {
+    if (method !== 'GET') return null;
+    const projectId = params.get('project_id');
+    if (!projectId || params.getAll('project_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(projectId)) return null;
+    const ipType = params.get('ip_type');
+    if (params.getAll('ip_type').length > 1) return null;
+    if (ipType && !['ENGINEERING_DESIGN', 'FIRMWARE', 'TECHNICAL_DOC', 'OTHER_IP'].includes(ipType)) return null;
+    const allowed = new Set(['project_id', ...(ipType ? ['ip_type'] : [])]);
+    if ([...params.keys()].some((key) => !allowed.has(key))) return null;
+    const search = new URLSearchParams();
+    search.set('project_id', projectId);
+    if (ipType) search.set('ip_type', ipType);
+    return `?${search.toString()}`;
   }
   if (url.pathname === '/api/app/vault/ip/records/recorded') {
     if (method !== 'GET') return null;

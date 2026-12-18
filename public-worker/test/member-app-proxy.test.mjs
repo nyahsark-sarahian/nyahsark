@@ -2373,6 +2373,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /index-command-read-form/);
   assert.match(vault, /Index title/);
   assert.match(vault, /ip-form/);
+  assert.match(vault, /vault-ip-open-read-form/);
+  assert.match(vault, /\/api\/app\/vault\/ip\/records\/open\?project_id=/);
   assert.match(vault, /vault-ip-recorded-read-form/);
   assert.match(vault, /ip-command-read-form/);
   assert.match(vault, /Save IP metadata/);
@@ -11401,6 +11403,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/vault/ip/records/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=vipr-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/vault/ip/records/recorded?request_id=vipr-art-http1&foo=1'), env)).status, 404);
+  const vaultIpOpen = await proxyPublicRequest(
+    request('/api/app/vault/ip/records/open?project_id=vault-prj-project-00000001&ip_type=TECHNICAL_DOC'),
+    env
+  );
+  assert.equal(vaultIpOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/ip/records/open');
+  assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001&ip_type=TECHNICAL_DOC');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/ip/records/open?project_id=vault-prj-project-00000001&foo=1'), env)).status, 404);
   const vaultIpCommand = await proxyPublicRequest(
     request('/api/app/vault/ip/records?request_id=http-vault-ip-0001'),
     env

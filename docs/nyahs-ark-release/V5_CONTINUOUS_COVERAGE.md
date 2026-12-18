@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Vault IP open list | Vault IP open list | LOCAL_TESTED |
 | Mercy opportunity open list | Mercy opportunity open list | LOCAL_TESTED |
 | Mercy opportunity read | Mercy opportunity read | LOCAL_TESTED |
 | Volunteer review read | Volunteer review read | LOCAL_TESTED |

@@ -271,6 +271,15 @@
       </label>
       <button class="button" type="submit">Save IP metadata</button>
     </form>
+    <form id="vault-ip-open-read-form" class="panel">
+      <h2>Read open IP records</h2>
+      <p>Owner only. Lists restricted IP records for one project. The record, project, document, type, custodian, jurisdiction, and evidence stay hidden. No file is uploaded. Live storage stays off.</p>
+      <label>Project
+        <input name="project_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read open IP records</button>
+      <p id="vault-ip-open-status" role="status"></p>
+    </form>
     <form id="vault-ip-recorded-read-form" class="panel">
       <h2>Read a stored IP record</h2>
       <p>Owner only. Reads the stored IP record. The record, project, document, version, type, custodian, jurisdiction, and evidence stay hidden. No file is uploaded. Live storage stays off.</p>

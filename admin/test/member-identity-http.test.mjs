@@ -5708,6 +5708,52 @@ test('recorded vault IP record is read after the IP POST', async () => {
     `SELECT status FROM vault_projects WHERE id=?`
   ).bind(project.project_id).first();
   assert.equal(projectRow?.status, 'ACTIVE');
+  const buyerOpen = await call(env, `/api/app/vault/ip/records/open?project_id=${encodeURIComponent(project.project_id)}`, {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerOpen.response.status, 403);
+  const missingProject = await call(env, '/api/app/vault/ip/records/open', {
+    token: login.payload.token
+  });
+  assert.equal(missingProject.response.status, 404);
+  const unknownProject = await call(env, '/api/app/vault/ip/records/open?project_id=vipr-missing-project', {
+    token: login.payload.token
+  });
+  assert.equal(unknownProject.response.status, 404);
+  const badType = await call(env, `/api/app/vault/ip/records/open?project_id=${encodeURIComponent(project.project_id)}&ip_type=PAYMENT`, {
+    token: login.payload.token
+  });
+  assert.equal(badType.response.status, 400);
+  const openPhoto = await call(env, `/api/app/vault/ip/records/open?project_id=${encodeURIComponent(project.project_id)}&photo=1`, {
+    token: login.payload.token
+  });
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/vault/ip/records/open?project_id=${encodeURIComponent(project.project_id)}&storefront=hebrew`, {
+    token: login.payload.token
+  });
+  assert.equal(openStorefront.response.status, 404);
+  const firmwareOpen = await call(env, `/api/app/vault/ip/records/open?project_id=${encodeURIComponent(project.project_id)}&ip_type=FIRMWARE`, {
+    token: login.payload.token
+  });
+  assert.equal(firmwareOpen.response.status, 200);
+  assert.deepEqual(firmwareOpen.payload.items, []);
+  const openList = await call(env, `/api/app/vault/ip/records/open?project_id=${encodeURIComponent(project.project_id)}&ip_type=TECHNICAL_DOC`, {
+    token: login.payload.token
+  });
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.deepEqual(openList.payload.items[0], {status: 'RESTRICTED'});
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.payload.file_uploaded, false);
+  assert.equal(openList.payload.live_storage, false);
+  assert.equal(openList.payload.faith_inferred, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openBody = JSON.stringify(openList.payload);
+  assert.equal(openBody.includes('sandbox-evidence'), false);
+  assert.equal(openBody.includes('TECHNICAL_DOC'), false);
+  assert.equal(openBody.includes('sandbox-ip-project'), false);
+  assert.equal(openBody.includes(project.project_id), false);
+  assert.equal(openBody.includes(created.payload.record_id), false);
 });
 
 test('recorded vault backup is read after the backup POST', async () => {

@@ -226,6 +226,27 @@ if (alertForm) {
   });
 }
 
+const rollbackLatestForm = document.getElementById('ops-rollback-latest-read-form');
+if (rollbackLatestForm) {
+  rollbackLatestForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = rollbackLatestForm.querySelector('button[type="submit"]');
+    const status = document.getElementById('ops-rollback-latest-status');
+    button.disabled = true;
+    try {
+      const {response, payload} = await authorizedJson('/api/app/ops-health/rollback-smoke/latest');
+      if (!requireSession(response, payload)) return;
+      if (status) {
+        status.textContent = response.ok && payload?.dual_entry_retained === true && payload.catholic_only_root === false && payload.live_deploy_executed === false && payload.payment_executed === false
+          ? 'Latest rollback smoke retains both choices.'
+          : (payload?.error || 'The latest rollback smoke could not be read.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const rollbackRecordedForm = document.getElementById('ops-rollback-recorded-read-form');
 if (rollbackRecordedForm) {
   rollbackRecordedForm.addEventListener('submit', async (event) => {

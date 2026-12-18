@@ -6357,6 +6357,15 @@ test('recorded rollback smoke is read after the smoke POST', async () => {
     }
   });
   assert.equal(changed.response.status, 200);
+  const emptyLatest = await call(env, '/api/app/ops-health/rollback-smoke/latest', {token: login.payload.token});
+  assert.equal(emptyLatest.response.status, 200);
+  assert.equal(emptyLatest.payload.state, 'empty');
+  assert.equal(emptyLatest.payload.dual_entry_retained, true);
+  assert.equal(emptyLatest.payload.catholic_only_root, false);
+  const latestPhoto = await call(env, '/api/app/ops-health/rollback-smoke/latest?photo=1', {token: login.payload.token});
+  assert.equal(latestPhoto.response.status, 400);
+  const latestStorefront = await call(env, '/api/app/ops-health/rollback-smoke/latest?storefront=hebrew', {token: login.payload.token});
+  assert.equal(latestStorefront.response.status, 404);
   const catholicRoot = await call(env, '/api/app/ops-health/rollback-smoke', {
     method: 'POST',
     token: login.payload.token,
@@ -6502,6 +6511,24 @@ test('recorded rollback smoke is read after the smoke POST', async () => {
   assert.equal(Number(storedSmoke?.dual_entry_retained), 1);
   assert.equal(Number(storedSmoke?.catholic_only_root), 0);
   assert.equal(Number(storedSmoke?.live_deploy_executed), 0);
+  const buyerLatest = await call(env, '/api/app/ops-health/rollback-smoke/latest', {token: buyerLogin.payload.token});
+  assert.equal(buyerLatest.response.status, 403);
+  const latestExtra = await call(env, '/api/app/ops-health/rollback-smoke/latest?foo=1', {token: login.payload.token});
+  assert.equal(latestExtra.response.status, 404);
+  const latest = await call(env, '/api/app/ops-health/rollback-smoke/latest', {token: login.payload.token});
+  assert.equal(latest.response.status, 200);
+  assert.equal(latest.payload.state, 'ready');
+  assert.equal(latest.payload.dual_entry_retained, true);
+  assert.equal(latest.payload.catholic_only_root, false);
+  assert.equal(latest.payload.live_deploy_executed, false);
+  assert.equal(latest.payload.live_email_sent, false);
+  assert.equal(latest.payload.religious_profiling, false);
+  assert.equal(latest.payload.payment_executed, false);
+  assert.equal(latest.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const latestBody = JSON.stringify(latest.payload);
+  assert.equal(latestBody.includes('Sandbox smoke'), false);
+  assert.equal(latestBody.includes('chsmoke-'), false);
+  assert.equal(latestBody.includes(created.payload.smoke_id), false);
 });
 
 test('recorded health alert is read after the alert POST', async () => {

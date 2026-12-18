@@ -552,6 +552,7 @@ function fundIsClosed(fund) {
 function campaignIsClosed(campaign) {
   if (campaign?.accepting_gifts === '') return true;
   if (campaign?.expired === '') return true;
+  if (campaign?.status === '') return true;
   return Boolean(campaign && (campaign.accepting_gifts === false || campaign.status === 'CLOSED' || campaign.expired === true));
 }
 
@@ -1980,6 +1981,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         if (selectedCampaign.accepting_gifts === '') {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (selectedCampaign.status === '') {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         if (selectedCampaign.payments_processed === '') {

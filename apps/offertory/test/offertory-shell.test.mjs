@@ -107548,3 +107548,33 @@ test('Offertory post subscribe keeps the announcement when canceled stays false'
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No live email/i);
 });
+
+test('Offertory campaign gift refuses a blank status', async () => {
+  const done = await campaignAcceptCase({status: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /cannot receive a gift/i);
+});
+
+test('Offertory campaign gift keeps the campaign when the status is omitted', async () => {
+  const done = await campaignAcceptCase({status: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory campaign gift keeps an active campaign', async () => {
+  const done = await campaignAcceptCase({status: 'ACTIVE'}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory campaign gift reload refuses a blank status', async () => {
+  const done = await campaignAcceptCase({}, {status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign listing/i);
+});
+
+test('Offertory campaign gift reload keeps the campaign when the status is omitted', async () => {
+  const done = await campaignAcceptCase({}, {status: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});

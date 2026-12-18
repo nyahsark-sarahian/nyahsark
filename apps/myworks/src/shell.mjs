@@ -1190,6 +1190,9 @@ export function createMyWorksShell({
         if (created.category && created.category !== 'HOMEBOUND_COMMUNION') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (created.category === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (created.authority_note && created.authority_note !== sentAuthority) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -1203,6 +1206,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (matched?.category && matched.category !== 'HOMEBOUND_COMMUNION') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (matched?.category === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (matched?.authority_note && matched.authority_note !== sentAuthority) {
@@ -1252,6 +1258,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedRequest?.category && selectedRequest.category !== 'HOMEBOUND_COMMUNION') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedRequest?.category === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedRequest?.authority_note && selectedRequest.authority_note !== sentAuthority) {

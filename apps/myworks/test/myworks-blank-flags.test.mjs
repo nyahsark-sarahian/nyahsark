@@ -997,3 +997,77 @@ test('MyWorks home refresh keeps the profile private when privacy stays closed',
   assert.match(done.status, /Lay Catholic profile/i);
   assert.match(done.status, /No dispatch/i);
 });
+
+function behalfRow(extra = {}) {
+  const row = {
+    request_id: 'req-aaaaaaaa',
+    category: 'HOMEBOUND_COMMUNION',
+    status: 'SUBMITTED',
+    routing: 'HUMAN',
+    dispatch: false,
+    live_email: false,
+    immediate_availability_promised: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function behalfCase({created, matched, selected} = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async createRequest() { return behalfRow(created); },
+      async listRequests() {
+        return {
+          items: matched === undefined ? [] : [behalfRow(matched)],
+          dispatch: false,
+          live_email: false,
+          immediate_availability_promised: false,
+          routing: 'HUMAN'
+        };
+      },
+      async getRequest() { return behalfRow(selected); }
+    }
+  });
+  shell.setNotes('A household visit.');
+  return shell.submitOnBehalf();
+}
+
+test('MyWorks on behalf save refuses an empty created category', async () => {
+  const done = await behalfCase({created: {category: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks on behalf save refuses an empty matched category', async () => {
+  const done = await behalfCase({matched: {category: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks on behalf save refuses an empty opened category', async () => {
+  const done = await behalfCase({selected: {category: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks on behalf save keeps human routing when the category is omitted', async () => {
+  const done = await behalfCase({
+    created: {category: 'OMIT'},
+    matched: {category: 'OMIT'},
+    selected: {category: 'OMIT'}
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /on behalf of another person/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks on behalf save keeps human routing when the category stays closed', async () => {
+  const done = await behalfCase({matched: {}});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /on behalf of another person/i);
+  assert.match(done.status, /Not dispatched/i);
+});

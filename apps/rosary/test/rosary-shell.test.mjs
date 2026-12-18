@@ -7949,6 +7949,93 @@ test('Rosary device notice refuses live email on the notice list', async () => {
   assert.equal(laterReads, 0);
 });
 
+test('Rosary device disconnect refuses an empty connection status', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async disconnectDevice() {
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          connection_status: '',
+          paired: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      },
+      async listDevices() {
+        reads += 1;
+        return {items: [], hardware: false, lighting: false, illuminated: false, live_email: false};
+      },
+      async getDevice() {
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          connection_status: 'DISCONNECTED',
+          paired: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const disconnected = shell.disconnectDevice('ros-device-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await disconnected;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the connection status is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async disconnectDevice() {
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          paired: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      },
+      async listDevices() {
+        reads += 1;
+        return {items: [], hardware: false, lighting: false, illuminated: false, live_email: false};
+      },
+      async getDevice() {
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          connection_status: 'DISCONNECTED',
+          paired: false,
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.disconnectDevice('ros-device-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary device disconnect refuses a device that stays connected', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

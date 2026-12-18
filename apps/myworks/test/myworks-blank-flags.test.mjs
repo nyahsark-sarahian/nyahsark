@@ -1,0 +1,323 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
+import {createMyWorksShell} from '../src/shell.mjs';
+
+function myworksSession() {
+  const session = createLocalSession({appId: 'myworks', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  return session;
+}
+
+function withExtra(row, extra = {}) {
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+function testimonyRow(extra) {
+  return withExtra({
+    testimony_id: 'testimony-aaaaaaaa',
+    dispatch: false,
+    live_email: false,
+    published: false,
+    withdrawn: true
+  }, extra);
+}
+
+async function withdrawCase(listExtra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async withdrawTestimony() { return testimonyRow(); },
+      async getTestimony() { return testimonyRow(); },
+      async searchTestimonies() {
+        return {dispatch: false, live_email: false, items: [testimonyRow(listExtra)]};
+      }
+    }
+  });
+  return shell.withdrawTestimony('testimony-aaaaaaaa');
+}
+
+function archiveRow(extra) {
+  return withExtra({
+    archive_id: 'archive-aaaaaaaa',
+    testimony_id: 'testimony-aaaaaaaa',
+    dispatch: false,
+    live_email: false,
+    published: false,
+    consented_archive: true,
+    archived: true,
+    preserve_for_future: true
+  }, extra);
+}
+
+async function archiveCase({archivedExtra, testimonyExtra, listExtra, itemExtra, loadedExtra, emptyItems} = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async archiveTestimony() { return archiveRow(archivedExtra); },
+      async getTestimony() { return archiveRow(testimonyExtra); },
+      async listArchives() {
+        const listed = archiveRow(listExtra);
+        listed.items = emptyItems ? [] : [archiveRow(itemExtra)];
+        return listed;
+      },
+      async getArchive() { return archiveRow(loadedExtra); }
+    }
+  });
+  return shell.archiveTestimony('testimony-aaaaaaaa');
+}
+
+function eventRow(subscribed) {
+  const row = {
+    event_id: 'event-aaaaaaaa',
+    dispatch: false,
+    live_email: false,
+    post_type: 'EVENT'
+  };
+  if (subscribed !== 'OMIT') row.subscribed = subscribed;
+  return row;
+}
+
+async function subscribeCase(savedFlag, loadedFlag = 'OMIT') {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async subscribeEvent() { return eventRow(savedFlag); },
+      async getEvent() { return eventRow(loadedFlag); }
+    }
+  });
+  return shell.subscribeEvent('event-aaaaaaaa');
+}
+
+async function unsubscribeCase(savedFlag, loadedFlag = 'OMIT') {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async unsubscribeEvent() { return eventRow(savedFlag); },
+      async getEvent() { return eventRow(loadedFlag); }
+    }
+  });
+  return shell.unsubscribeEvent('event-aaaaaaaa');
+}
+
+function interviewRow(extra) {
+  return withExtra({
+    interview_id: 'interview-aaaaaaaa',
+    dispatch: false,
+    live_email: false,
+    published: false,
+    draft: true,
+    contributor_approved: false,
+    consent_recorded: true,
+    biographical: true,
+    status: 'DRAFT'
+  }, extra);
+}
+
+async function interviewCase({createdExtra, listExtra, itemExtra, loadedExtra, emptyItems} = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async createInterview() { return interviewRow(createdExtra); },
+      async listInterviews() {
+        const listed = interviewRow(listExtra);
+        listed.items = emptyItems ? [] : [interviewRow(itemExtra)];
+        return listed;
+      },
+      async getInterview() { return interviewRow(loadedExtra); }
+    }
+  });
+  return shell.submitInterview();
+}
+
+test('MyWorks testimony withdraw refuses an empty published flag', async () => {
+  const done = await withdrawCase({published: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks testimony withdraw stays unpublished when the flag is omitted', async () => {
+  const done = await withdrawCase({published: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /withdrawn/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks testimony withdraw stays unpublished when the flag stays false', async () => {
+  const done = await withdrawCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /withdrawn/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks archive save refuses an empty preserve flag', async () => {
+  const done = await archiveCase({archivedExtra: {preserve_for_future: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+});
+
+test('MyWorks archive testimony refuses an empty preserve flag', async () => {
+  const done = await archiveCase({testimonyExtra: {preserve_for_future: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+});
+
+test('MyWorks archive list refuses an empty preserve flag', async () => {
+  const done = await archiveCase({listExtra: {preserve_for_future: ''}, emptyItems: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+});
+
+test('MyWorks archive item refuses an empty preserve flag', async () => {
+  const done = await archiveCase({itemExtra: {preserve_for_future: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+});
+
+test('MyWorks archive reload refuses an empty preserve flag', async () => {
+  const done = await archiveCase({loadedExtra: {preserve_for_future: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published archive/i);
+});
+
+test('MyWorks archive save keeps the copy unpublished when preserve is omitted', async () => {
+  const done = await archiveCase({
+    archivedExtra: {preserve_for_future: 'OMIT'},
+    testimonyExtra: {preserve_for_future: 'OMIT'},
+    listExtra: {preserve_for_future: 'OMIT'},
+    itemExtra: {preserve_for_future: 'OMIT'},
+    loadedExtra: {preserve_for_future: 'OMIT'}
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks archive save keeps a consented copy when preserve stays true', async () => {
+  const done = await archiveCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event subscribe refuses an empty subscribed flag', async () => {
+  const done = await subscribeCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event subscribe reload refuses an empty subscribed flag', async () => {
+  const done = await subscribeCase('OMIT', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event subscribe stays off the live list when the flag is omitted', async () => {
+  const done = await subscribeCase('OMIT', 'OMIT');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks event subscribe keeps the closed subscribed flag', async () => {
+  const done = await subscribeCase(true, true);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event unsubscribe refuses an empty subscribed flag', async () => {
+  const done = await unsubscribeCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event unsubscribe reload refuses an empty subscribed flag', async () => {
+  const done = await unsubscribeCase(false, '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event unsubscribe keeps the closed false flag', async () => {
+  const done = await unsubscribeCase(false, false);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event unsubscribe keeps the flag when it is omitted', async () => {
+  const done = await unsubscribeCase('OMIT', 'OMIT');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks interview save refuses an empty draft flag', async () => {
+  const done = await interviewCase({createdExtra: {draft: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview save refuses an empty biographical flag', async () => {
+  const done = await interviewCase({createdExtra: {biographical: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview list refuses an empty draft flag', async () => {
+  const done = await interviewCase({listExtra: {draft: ''}, emptyItems: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview list refuses an empty consent flag', async () => {
+  const done = await interviewCase({listExtra: {consent_recorded: ''}, emptyItems: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /without consent/i);
+});
+
+test('MyWorks interview item refuses an empty draft flag', async () => {
+  const done = await interviewCase({itemExtra: {draft: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview item refuses an empty biographical flag', async () => {
+  const done = await interviewCase({itemExtra: {biographical: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview reload refuses an empty draft flag', async () => {
+  const done = await interviewCase({loadedExtra: {draft: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview reload refuses an empty biographical flag', async () => {
+  const done = await interviewCase({loadedExtra: {biographical: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview save stays unpublished when the flags are omitted', async () => {
+  const omitted = {draft: 'OMIT', biographical: 'OMIT', status: 'OMIT'};
+  const done = await interviewCase({
+    createdExtra: omitted,
+    listExtra: omitted,
+    loadedExtra: omitted,
+    emptyItems: true
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unpublished/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks interview save stays unpublished when the draft flags stay true', async () => {
+  const done = await interviewCase({emptyItems: true});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unpublished/i);
+  assert.match(done.status, /Not dispatched/i);
+});

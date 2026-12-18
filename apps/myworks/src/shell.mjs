@@ -1877,6 +1877,9 @@ export function createMyWorksShell({
         if (listedTestimony?.published === true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (listedTestimony?.published === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (withdrawn.public_slug && listedTestimony?.public_slug && listedTestimony.public_slug !== withdrawn.public_slug) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -1908,6 +1911,9 @@ export function createMyWorksShell({
         if (archived.dispatch || archived.live_email || archived.published || archived.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
         }
+        if (archived.preserve_for_future === '') {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         if (archived.consented_archive !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
@@ -1916,6 +1922,9 @@ export function createMyWorksShell({
         }
         selectedTestimony = await client.getTestimony(value);
         if (selectedTestimony.dispatch || selectedTestimony.live_email || selectedTestimony.preserve_for_future === false) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        if (selectedTestimony.preserve_for_future === '') {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (selectedTestimony.consented_archive !== true || selectedTestimony.archived !== true) {
@@ -1928,11 +1937,17 @@ export function createMyWorksShell({
         if (listed.dispatch || listed.live_email || listed.published || listed.preserve_for_future === false) {
           throw new Error('MyWorks app refused a published archive.');
         }
+        if (listed.preserve_for_future === '') {
+          throw new Error('MyWorks app refused a published archive.');
+        }
         if (listed.consented_archive !== true) {
           throw new Error('MyWorks app refused an archive without consent.');
         }
         archives = Array.isArray(listed.items) ? listed.items : [];
         if (archives.some((item) => item?.dispatch || item?.live_email || item?.published || item?.preserve_for_future === false)) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        if (archives.some((item) => item?.preserve_for_future === '')) {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (archives.some((item) => item?.consented_archive !== true)) {
@@ -1959,6 +1974,9 @@ export function createMyWorksShell({
         }
         selectedArchive = await client.getArchive(archived.archive_id);
         if (selectedArchive.dispatch || selectedArchive.live_email || selectedArchive.published || selectedArchive.preserve_for_future === false) {
+          throw new Error('MyWorks app refused a published archive.');
+        }
+        if (selectedArchive.preserve_for_future === '') {
           throw new Error('MyWorks app refused a published archive.');
         }
         if (selectedArchive.consented_archive !== true) {
@@ -2078,6 +2096,9 @@ export function createMyWorksShell({
         if (subscribed.dispatch || subscribed.live_email || subscribed.subscribed === false) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (subscribed.subscribed === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (subscribed.post_type && subscribed.post_type !== 'EVENT' && subscribed.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -2089,6 +2110,9 @@ export function createMyWorksShell({
         }
         selectedEvent = await client.getEvent(value);
         if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === false) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent.subscribed === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
@@ -2136,6 +2160,9 @@ export function createMyWorksShell({
         if (unsubscribed.dispatch || unsubscribed.live_email || unsubscribed.subscribed === true) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (unsubscribed.subscribed === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (unsubscribed.post_type && unsubscribed.post_type !== 'EVENT' && unsubscribed.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -2147,6 +2174,9 @@ export function createMyWorksShell({
         }
         selectedEvent = await client.getEvent(value);
         if (selectedEvent.dispatch || selectedEvent.live_email || selectedEvent.subscribed === true) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent.subscribed === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
@@ -2670,10 +2700,16 @@ export function createMyWorksShell({
         if (created.dispatch || created.live_email || created.published || created.contributor_approved || created.draft === false) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        if (created.draft === '') {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         if (created.consent_recorded !== true) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
         if (created.biographical === false || (created.status && created.status !== 'DRAFT')) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (created.biographical === '') {
           throw new Error('MyWorks app refused a published interview.');
         }
         const listed = await client.listInterviews();
@@ -2682,14 +2718,26 @@ export function createMyWorksShell({
             ? 'MyWorks app refused an interview without consent.'
             : 'MyWorks app refused a published interview.');
         }
+        if (listed.draft === '') {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (listed.consent_recorded === '') {
+          throw new Error('MyWorks app refused an interview without consent.');
+        }
         interviews = Array.isArray(listed.items) ? listed.items : [];
         if (interviews.some((item) => item?.dispatch || item?.live_email || item?.published || item?.contributor_approved || item?.draft === false)) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (interviews.some((item) => item?.draft === '')) {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (interviews.some((item) => item?.consent_recorded !== true)) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
         if (interviews.some((item) => item?.biographical === false || (item?.status && item.status !== 'DRAFT'))) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (interviews.some((item) => item?.biographical === '')) {
           throw new Error('MyWorks app refused a published interview.');
         }
         const listedInterview = interviews.find((item) => item?.interview_id === created.interview_id);
@@ -2700,10 +2748,16 @@ export function createMyWorksShell({
         if (selectedInterview.dispatch || selectedInterview.live_email || selectedInterview.published || selectedInterview.contributor_approved || selectedInterview.draft === false) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        if (selectedInterview.draft === '') {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         if (selectedInterview.consent_recorded !== true) {
           throw new Error('MyWorks app refused an interview without consent.');
         }
         if (selectedInterview.biographical === false || (selectedInterview.status && selectedInterview.status !== 'DRAFT')) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (selectedInterview.biographical === '') {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (created.interview_id && selectedInterview?.interview_id && selectedInterview.interview_id !== created.interview_id) {

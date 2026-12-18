@@ -200,3 +200,32 @@ export async function listRosaryGroupsForAccount(database, accountId, actor) {
     faith_scope: 'CATHOLIC'
   };
 }
+
+export async function listRosaryGroupMemberships(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary groups are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT m.id,m.group_id,m.role,m.status,g.public_slug,g.display_name,a.account_subject
+     FROM rosary_group_memberships m
+     JOIN rosary_accounts a ON a.id=m.account_id
+     JOIN rosary_groups g ON g.id=m.group_id
+     WHERE a.account_subject=?
+     ORDER BY m.created_at DESC,m.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    hardware: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      membership_id: row.id,
+      group_id: row.group_id,
+      account_subject: row.account_subject,
+      public_slug: row.public_slug,
+      display_name: row.display_name,
+      role: row.role,
+      status: row.status,
+      hardware: false
+    }))
+  };
+}

@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('rosary-membership-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const membershipStatus = document.getElementById('rosary-membership-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/groups/memberships/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (membershipStatus) {
+      membershipStatus.textContent = response.ok
+        ? 'Stored memberships listed. The group stays hidden.'
+        : (payload?.error || 'Stored memberships could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-role-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

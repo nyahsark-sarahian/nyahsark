@@ -1069,6 +1069,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(prayer, /\/api\/app\/rosary\/prayer-sessions\/command\?request_id=/);
   const rosaryGroups = readFileSync(new URL('../../public/rosary/groups/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/rosary/groups/groups.js', import.meta.url), 'utf8');
+  assert.match(rosaryGroups, /id="rosary-membership-open-read-form"/);
+  assert.match(rosaryGroups, /\/api\/app\/rosary\/groups\/memberships\/open/);
   assert.match(rosaryGroups, /id="rosary-role-open-read-form"/);
   assert.match(rosaryGroups, /\/api\/app\/rosary\/organizations\/grants\/open/);
   assert.match(rosaryGroups, /id="rosary-role-recorded-read-form"/);
@@ -4014,6 +4016,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/rosary/capabilities/open');
   assert.equal(new URL(observed.url).search, '?status=SUPPORTED');
   assert.equal((await proxyPublicRequest(request('/api/app/rosary/capabilities/open?foo=1'), env)).status, 404);
+  const rosaryMembershipOpen = await proxyPublicRequest(request('/api/app/rosary/groups/memberships/open?status=ACTIVE'), env);
+  assert.equal(rosaryMembershipOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/rosary/groups/memberships/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/rosary/groups/memberships/open?foo=1'), env)).status, 404);
   const rosaryAccountOpen = await proxyPublicRequest(request('/api/app/rosary/accounts/open?status=ACTIVE'), env);
   assert.equal(rosaryAccountOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/rosary/accounts/open');

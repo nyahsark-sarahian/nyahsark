@@ -24,6 +24,7 @@ import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-se
 import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js';
 import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {createRosaryAccount} from '../src/rosary-account-service.js';
+import {joinRosaryGroup} from '../src/rosary-group-service.js';
 import {createRosarySupportedCapability} from '../src/rosary-device-service.js';
 import {upsertRosaryReminderPreferences} from '../src/rosary-reminder-service.js';
 import {enqueueRosaryReminderDelivery} from '../src/rosary-reminder-delivery-service.js';
@@ -58658,4 +58659,105 @@ test('recorded staff export is listed after the export', async () => {
   assert.equal((await call(env, '/api/app/orders/staff/audit/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/staff/audit/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/staff/audit/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded group membership is listed after the join', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'group-buyer', role: 'BUYER', prefix: 'group-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const membershipTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM rosary_group_memberships'
+  ).first())?.n || 0);
+  const ownerAccount = await createRosaryAccount(env.DB, {
+    requestId: 'group-open-acct1',
+    displayName: 'Local bench',
+    accountSubject: ownerSubject
+  }, ownerActor);
+  const buyerAccount = await createRosaryAccount(env.DB, {
+    requestId: 'group-open-acct2',
+    displayName: 'Buyer bench',
+    accountSubject: buyerSubject
+  }, buyerActor);
+  const groupId = 'bench-parish-group-0001';
+  const slug = 'bench-parish';
+  const displayName = 'Local bench parish';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({
+    format: 'nyahsark.rosary-group.v1',
+    public_slug: slug,
+    display_name: displayName,
+    group_kind: 'PARISH',
+    creator_account_id: buyerAccount.account_id,
+    status: 'ACTIVE',
+    faith_scope: 'CATHOLIC'
+  })));
+  const contentHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  await env.DB.prepare(
+    `INSERT INTO rosary_groups(
+      id,public_slug,display_name,group_kind,creator_account_id,status,faith_scope,content_hash
+    ) VALUES(?,?,?,'PARISH',?,'ACTIVE','CATHOLIC',?)`
+  ).bind(groupId, slug, displayName, buyerAccount.account_id, contentHash).run();
+  assert.equal(await membershipTotal(), 0);
+  const empty = await call(env, '/api/app/rosary/groups/memberships/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.hardware, false);
+  assert.equal((await call(env, '/api/app/rosary/groups/memberships/open', {token: buyer.token})).response.status, 403);
+  const created = await joinRosaryGroup(env.DB, {
+    requestId: 'group-open-join1',
+    groupId,
+    accountId: ownerAccount.account_id
+  }, ownerActor);
+  await joinRosaryGroup(env.DB, {
+    requestId: 'group-open-join2',
+    groupId,
+    accountId: buyerAccount.account_id
+  }, buyerActor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.role, 'MEMBER');
+  assert.equal(await membershipTotal(), 2);
+  const open = await call(env, '/api/app/rosary/groups/memberships/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].hardware, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.hardware, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(displayName), false);
+  assert.equal(hidden.includes(slug), false);
+  assert.equal(hidden.includes(groupId), false);
+  assert.equal(hidden.includes(created.membership_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Local bench'), false);
+  assert.equal(hidden.includes('Buyer bench'), false);
+  assert.equal(hidden.includes('MEMBER'), false);
+  assert.equal(hidden.includes('PARISH'), false);
+  assert.equal(hidden.includes('rosary-gm-'), false);
+  const stored = await env.DB.prepare(
+    'SELECT role, status, account_id FROM rosary_group_memberships WHERE id=?'
+  ).bind(created.membership_id).first();
+  assert.equal(stored.role, 'MEMBER');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.account_id, ownerAccount.account_id);
+  const left = await call(env, '/api/app/rosary/groups/memberships/open?status=LEFT', {token: ownerToken});
+  assert.equal(left.response.status, 200);
+  assert.equal(left.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

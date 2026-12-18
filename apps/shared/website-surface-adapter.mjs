@@ -7804,6 +7804,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.message_sent || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website archive-rights messages.');
     }
+    if (payload.message_sent === '') {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    const archiveMessageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (archiveMessageItems.some((item) => item?.message_sent || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (archiveMessageItems.some((item) => item?.message_sent === '')) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (archiveMessageItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (archiveMessageItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (archiveMessageItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
+    if (archiveMessageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website archive-rights messages.');
+    }
     return {route: 'website-archive-messages', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-verification-gaps') {

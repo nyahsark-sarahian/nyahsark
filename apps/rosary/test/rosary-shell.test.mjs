@@ -14334,6 +14334,96 @@ test('Rosary archive-rights checks keeps the overlay when the closed flags are f
   assert.match(done.status, /Archive-rights checks stay on the website Worker/i);
 });
 
+function archiveMessageRow(overrides = {}, omit = []) {
+  const row = {
+    message_id: 'message-aaaaaaaa',
+    message_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function archiveMessagePayload(overrides = {}, omit = [], item = archiveMessageRow()) {
+  const row = {
+    items: item ? [item] : [],
+    message_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function archiveMessageCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArchiveMessages() { return payload; }
+    }
+  });
+  return shell.openArchiveMessages();
+}
+
+const archiveMessageFlags = [
+  ['message_sent', 'message'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of archiveMessageFlags) {
+  test(`Rosary archive-rights messages refuses an empty ${label} flag`, async () => {
+    const done = await archiveMessageCase(archiveMessagePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights messages/i);
+  });
+  test(`Rosary archive-rights messages keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await archiveMessageCase(archiveMessagePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights messages stay on the website Worker/i);
+  });
+  test(`Rosary archive-rights messages refuses an empty ${label} flag on a message row`, async () => {
+    const done = await archiveMessageCase(archiveMessagePayload({}, [], archiveMessageRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights messages/i);
+  });
+  test(`Rosary archive-rights messages keeps the overlay when a message row ${label} flag is omitted`, async () => {
+    const done = await archiveMessageCase(archiveMessagePayload({}, [], archiveMessageRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights messages stay on the website Worker/i);
+  });
+}
+
+test('Rosary archive-rights messages keeps the overlay when the closed flags are false', async () => {
+  const done = await archiveMessageCase(archiveMessagePayload({
+    message_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], archiveMessageRow({
+    message_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights messages stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

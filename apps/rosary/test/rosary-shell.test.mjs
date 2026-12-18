@@ -10120,6 +10120,81 @@ test('Rosary crisis reports keeps the overlay when the closed flags are false', 
   assert.match(done.status, /Crisis reports stay on the website Worker/i);
 });
 
+function facilitiesReadingRow(overrides = {}, omit = []) {
+  const row = {
+    reading_id: 'reading-aaaaaaaa',
+    reading_submitted: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function facilitiesReadingPayload(overrides = {}, omit = [], item = facilitiesReadingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    reading_submitted: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function facilitiesReadingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFacilitiesReadings() { return payload; }
+    }
+  });
+  return shell.openFacilitiesReadings();
+}
+
+const facilitiesReadingFlags = [
+  ['reading_submitted', 'reading'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of facilitiesReadingFlags) {
+  test(`Rosary facilities readings refuses an empty ${label} flag`, async () => {
+    const done = await facilitiesReadingCase(facilitiesReadingPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities readings/i);
+  });
+  test(`Rosary facilities readings keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await facilitiesReadingCase(facilitiesReadingPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities readings stay on the website Worker/i);
+  });
+  test(`Rosary facilities readings refuses an empty ${label} flag on a reading row`, async () => {
+    const done = await facilitiesReadingCase(facilitiesReadingPayload({}, [], facilitiesReadingRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities readings/i);
+  });
+  test(`Rosary facilities readings keeps the overlay when a reading row ${label} flag is omitted`, async () => {
+    const done = await facilitiesReadingCase(facilitiesReadingPayload({}, [], facilitiesReadingRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities readings stay on the website Worker/i);
+  });
+}
+
+test('Rosary facilities readings keeps the overlay when the closed flags are false', async () => {
+  const done = await facilitiesReadingCase(facilitiesReadingPayload({
+    reading_submitted: false,
+    live_email: false
+  }, [], facilitiesReadingRow({
+    reading_submitted: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Facilities readings stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

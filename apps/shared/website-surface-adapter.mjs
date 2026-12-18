@@ -6313,6 +6313,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.reading_submitted || payload.live_email) {
       throw new Error('Native app refused website facilities readings.');
     }
+    if (payload.reading_submitted === '') {
+      throw new Error('Native app refused website facilities readings.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website facilities readings.');
+    }
+    const facilitiesReadingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (facilitiesReadingItems.some((item) => item?.reading_submitted || item?.live_email)) {
+      throw new Error('Native app refused website facilities readings.');
+    }
+    if (facilitiesReadingItems.some((item) => item?.reading_submitted === '')) {
+      throw new Error('Native app refused website facilities readings.');
+    }
+    if (facilitiesReadingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website facilities readings.');
+    }
     return {route: 'website-facilities-readings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-comments') {

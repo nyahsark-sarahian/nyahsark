@@ -527,3 +527,27 @@ export async function createClergyOfficeTask(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listClergyCorrespondenceDrafts(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Clergy drafts are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,item_id,author_subject,template_version,draft_summary,approval_state
+     FROM clergy_correspondence_drafts
+     WHERE author_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      draft_id: row.id,
+      item_id: row.item_id,
+      author_subject: row.author_subject,
+      template_version: row.template_version,
+      draft_summary: row.draft_summary,
+      status: row.approval_state
+    }))
+  };
+}

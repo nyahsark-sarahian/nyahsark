@@ -614,6 +614,27 @@ document.getElementById('correspondence-form')?.addEventListener('submit', async
   }
 });
 
+document.getElementById('clergy-draft-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('clergy-draft-open-status');
+  button.disabled = true;
+  try {
+    const draftStatus = form.elements.status.value;
+    const query = draftStatus ? `?status=${encodeURIComponent(draftStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/drafts/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored clergy drafts listed. The summary stays hidden.'
+        : (payload?.error || 'Stored clergy drafts could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('draft-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

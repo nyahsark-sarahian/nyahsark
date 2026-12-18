@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Clergy draft open list | Clergy draft open list | LOCAL_TESTED |
 | Safeguarding referral open list | Safeguarding referral open list | LOCAL_TESTED |
 | Research packet open list | Research packet open list | LOCAL_TESTED |
 | Formation review open list | Formation review open list | LOCAL_TESTED |

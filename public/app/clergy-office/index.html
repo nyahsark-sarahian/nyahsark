@@ -223,6 +223,21 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="clergy-draft-open-read-form" class="panel">
+      <h2>List visible clergy drafts</h2>
+      <p>Owner only. Lists stored drafts that still need review. The summary stays hidden. The draft is not sent. Autonomous send stays off. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="REVIEW_REQUIRED">Review required</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List review drafts</button>
+      <p id="clergy-draft-open-status" role="status"></p>
+    </form>
     <form id="draft-command-read-form" class="panel">
       <label>Draft request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

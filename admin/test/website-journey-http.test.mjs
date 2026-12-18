@@ -73,6 +73,7 @@ import {createMyWorksParticipatingChurch} from '../src/myworks-church-service.js
 import {recordSeminaryFormationReview} from '../src/seminary-formation-companion-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
+import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -60181,4 +60182,83 @@ test('recorded safeguarding referral is listed after the referral', async () => 
   assert.equal((await call(env, '/api/app/safeguarding/referrals/open?status=SENT_QUEUED&status=RECORDED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/safeguarding/referrals/open?payment_executed=true', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/safeguarding/referrals/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded clergy draft is listed after the draft', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'cd-buyer', role: 'BUYER', prefix: 'cd-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ef'.repeat(32);
+  const draftTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM clergy_correspondence_drafts'
+  ).first())?.n || 0);
+  assert.equal(await draftTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO clergy_offices(id,public_slug,name,principal_subject,status,faith_scope,content_hash)
+     VALUES('caa-off-dft1','chapel-bench-office','Chapel bench office',?,'ACTIVE','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO clergy_correspondence_items(
+      id,office_id,subject_summary,confidentiality,status,version,faith_scope,content_hash
+    ) VALUES('caa-itm-dft1','caa-off-dft1','Chapel bench letter','GENERAL','RECEIVED',1,'CATHOLIC',?)`
+  ).bind(hash).run();
+  const empty = await call(env, '/api/app/clergy-office/drafts/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open', {token: buyer.token})).response.status, 403);
+  const created = await createClergyCorrespondenceDraft(env.DB, {
+    requestId: 'draft-open-http1',
+    correspondenceId: 'caa-itm-dft1',
+    templateVersion: 'v1',
+    draftSummary: 'Local bench draft note'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.approval_state, 'REVIEW_REQUIRED');
+  assert.equal(created.autonomous_send, false);
+  assert.equal(await draftTotal(), 1);
+  const item = await env.DB.prepare(
+    'SELECT status, version FROM clergy_correspondence_items WHERE id=?'
+  ).bind('caa-itm-dft1').first();
+  assert.equal(item.status, 'REVIEW_REQUIRED');
+  assert.equal(Number(item.version), 2);
+  const open = await call(env, '/api/app/clergy-office/drafts/open?status=REVIEW_REQUIRED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'REVIEW_REQUIRED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO clergy_correspondence_drafts(
+      id,item_id,author_subject,template_version,draft_summary,approval_state,autonomous_send,faith_scope,content_hash
+    ) VALUES('caa-dft-other1','caa-itm-dft1','other-cler-1','v1','Other bench draft note','REVIEW_REQUIRED',0,'CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/clergy-office/drafts/open?status=REVIEW_REQUIRED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.draft_id), false);
+  assert.equal(hidden.includes('caa-itm-dft1'), false);
+  assert.equal(hidden.includes('Local bench draft note'), false);
+  assert.equal(hidden.includes('Other bench draft note'), false);
+  assert.equal(hidden.includes('Chapel bench letter'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT draft_summary, approval_state, autonomous_send FROM clergy_correspondence_drafts WHERE id=?'
+  ).bind(created.draft_id).first();
+  assert.equal(stored.draft_summary, 'Local bench draft note');
+  assert.equal(stored.approval_state, 'REVIEW_REQUIRED');
+  assert.equal(Number(stored.autonomous_send), 0);
+  const draft = await call(env, '/api/app/clergy-office/drafts/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open?status=REVIEW_REQUIRED&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/drafts/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

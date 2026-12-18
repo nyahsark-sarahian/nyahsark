@@ -22308,6 +22308,16 @@ test('recorded adoration schedule is read after the schedule POST', async () => 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await scheduleTotal(), 0);
+  const scheduleEmpty = await call(env, '/api/app/adoration-scheduler/schedules/open?status=OPEN', {token: login.payload.token});
+  assert.equal(scheduleEmpty.response.status, 200);
+  assert.deepEqual(scheduleEmpty.payload.items, []);
+  assert.equal(scheduleEmpty.payload.identity_verification.enabled, false);
+  const scheduleBad = await call(env, '/api/app/adoration-scheduler/schedules/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(scheduleBad.response.status, 400);
+  const schedulePhoto = await call(env, '/api/app/adoration-scheduler/schedules/open?photo=1', {token: login.payload.token});
+  assert.equal(schedulePhoto.response.status, 400);
+  const scheduleStorefront = await call(env, '/api/app/adoration-scheduler/schedules/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(scheduleStorefront.response.status, 404);
   const created = await call(env, '/api/app/adoration-scheduler/schedules', {
     method: 'POST',
     token: login.payload.token,
@@ -22368,6 +22378,33 @@ test('recorded adoration schedule is read after the schedule POST', async () => 
   assert.equal(command.payload.title, 'Sandbox title');
   assert.equal(command.payload.timezone_label, 'Sandbox zone');
   assert.equal(JSON.stringify(command.payload).includes('Friday hour'), false);
+  const scheduleBuyer = await call(env, '/api/app/adoration-scheduler/schedules/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(scheduleBuyer.response.status, 403);
+  const scheduleClosed = await call(env, '/api/app/adoration-scheduler/schedules/open?status=CLOSED', {token: login.payload.token});
+  assert.equal(scheduleClosed.response.status, 200);
+  assert.deepEqual(scheduleClosed.payload.items, []);
+  const scheduleOpen = await call(env, '/api/app/adoration-scheduler/schedules/open?status=OPEN', {token: login.payload.token});
+  assert.equal(scheduleOpen.response.status, 200);
+  assert.equal(scheduleOpen.payload.items.length, 1);
+  assert.equal(scheduleOpen.payload.items[0].status, 'OPEN');
+  assert.equal(scheduleOpen.payload.items[0].capacity, 1);
+  assert.equal(scheduleOpen.payload.items[0].public_roster, false);
+  assert.equal(scheduleOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(scheduleOpen.payload.items[0].live_email, false);
+  assert.equal(scheduleOpen.payload.items[0].live_payment, false);
+  assert.equal(scheduleOpen.payload.identity_verification.enabled, false);
+  assert.equal(scheduleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(scheduleOpen.payload.payment_executed, false);
+  assert.equal(scheduleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const scheduleText = JSON.stringify(scheduleOpen.payload);
+  assert.equal(scheduleText.includes('Sandbox title'), false);
+  assert.equal(scheduleText.includes('sandbox-adoration'), false);
+  assert.equal(scheduleText.includes('Friday hour'), false);
+  assert.equal(scheduleText.includes('Sandbox zone'), false);
+  assert.equal(scheduleText.includes('legal advice'), false);
+  const schedulesStill = await call(env, '/api/app/adoration-scheduler/schedules', {token: login.payload.token});
+  assert.equal(schedulesStill.response.status, 200);
+  assert.equal(JSON.stringify(schedulesStill.payload).includes('Sandbox title'), true);
 });
 
 test('recorded meter reading is read after the reading POST', async () => {

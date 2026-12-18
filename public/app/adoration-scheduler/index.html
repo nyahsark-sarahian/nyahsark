@@ -39,6 +39,12 @@
       <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
       <button class="button" type="submit">Open schedule</button>
     </form>
+    <form id="adoration-schedule-open-read-form" class="panel">
+      <h2>Read visible adoration schedules</h2>
+      <p>Owner only. Lists open adoration schedules. The title and the hour stay hidden. No payment is taken and no identity check is run.</p>
+      <button class="button" type="submit">Read visible adoration schedules</button>
+      <p id="adoration-schedule-open-status" role="status"></p>
+    </form>
     <form id="adoration-schedule-recorded-read-form" class="panel">
       <h2>Read a stored adoration hour</h2>
       <p>Owner only. Reads the stored open hour. Capacity stays one. The hour, title, and timezone stay hidden. No commitment is attached.</p>

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Adoration schedule open list | Adoration schedule open list | LOCAL_TESTED |
 | Vocation inquiry open list | Vocation inquiry open list | LOCAL_TESTED |
 | Vocation community open list | Vocation community open list | LOCAL_TESTED |
 | Vocation path open list | Vocation path open list | LOCAL_TESTED |

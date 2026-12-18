@@ -216,6 +216,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/canon-law/search',
   '/api/app/canon-law/search-run',
   '/api/app/canon-law/search/command',
+  '/api/app/canon-law/search/recorded',
   '/api/app/canon-law/source',
   '/api/app/canon-law/sources/command',
   '/api/app/canon-law/sources/recorded',

@@ -4662,6 +4662,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.enrollment_sent || payload.live_email) {
       throw new Error('Native app refused website artisan skills.');
     }
+    if (payload.enrollment_sent === '') {
+      throw new Error('Native app refused website artisan skills.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan skills.');
+    }
+    const skillItems = Array.isArray(payload.items) ? payload.items : [];
+    if (skillItems.some((item) => item?.enrollment_sent || item?.live_email)) {
+      throw new Error('Native app refused website artisan skills.');
+    }
+    if (skillItems.some((item) => item?.enrollment_sent === '')) {
+      throw new Error('Native app refused website artisan skills.');
+    }
+    if (skillItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan skills.');
+    }
     return {route: 'website-artisan-skills', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-clergy-office') {

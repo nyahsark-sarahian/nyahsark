@@ -684,6 +684,51 @@ test('Rosary groups, coordinated prayer, and reminders refuse live email', async
   }
 });
 
+test('Rosary sign-in refuses a blank sent name', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  const stored = session.signIn({displayName: 'Maria'});
+  session.signIn = () => stored;
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
 test('Rosary sign-in refuses an empty display name', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -768,6 +813,51 @@ test('Rosary sign-in keeps the account when the display name is omitted', async 
   const done = await shell.signIn();
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Member prayer account/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary sign-in reload refuses a blank sent name', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  const stored = session.signIn({displayName: 'Maria'});
+  session.signIn = () => stored;
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
   assert.equal(reads, 1);
 });
 

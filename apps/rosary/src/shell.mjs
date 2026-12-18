@@ -694,6 +694,9 @@ export function createRosaryShell({session, client} = {}) {
         if (sentName && created.display_name != null && created.display_name !== sentName) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (sentName != null && created.display_name != null && created.display_name !== sentName) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (created.content_version != null && Number(created.content_version) !== 1) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -718,6 +721,9 @@ export function createRosaryShell({session, client} = {}) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
           if (sentName && account.display_name != null && account.display_name !== sentName) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (sentName != null && account.display_name != null && account.display_name !== sentName) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
           if (account.content_version != null && Number(account.content_version) !== 1) {

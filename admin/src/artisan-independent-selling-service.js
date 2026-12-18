@@ -267,3 +267,33 @@ export async function listArtisanIndependentArrangements(database, participantId
     items: (rows?.results || []).map(arrangementRow)
   };
 }
+
+export async function listArtisanIndependentArrangementsForOwner(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Independent artisan selling is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,participant_id,classification,storefront_key,catalog_assigned,label,status,created_by_subject
+     FROM artisan_independent_arrangements
+     WHERE created_by_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_payment_executed: false,
+    employment_mixed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      arrangement_id: row.id,
+      participant_id: row.participant_id,
+      classification: row.classification,
+      storefront_key: row.storefront_key,
+      catalog_assigned: Number(row.catalog_assigned) === 1,
+      label: row.label,
+      status: row.status,
+      created_by_subject: row.created_by_subject,
+      live_payment_executed: false,
+      employment_mixed: false
+    }))
+  };
+}

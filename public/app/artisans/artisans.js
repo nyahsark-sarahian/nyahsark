@@ -1591,6 +1591,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('arrangement-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const arrangementStatus = document.getElementById('arrangement-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/independent-arrangements/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (arrangementStatus) {
+      arrangementStatus.textContent = response.ok
+        ? 'Stored independent arrangements listed. The label stays hidden. Live payment stays off.'
+        : (payload?.error || 'Stored independent arrangements could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('privacy-incident-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

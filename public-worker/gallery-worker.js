@@ -949,6 +949,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/artifacts/publications/open': ['GET'],
       '/api/app/artisan/artifacts/sandbox-orders/open': ['GET'],
       '/api/app/artisan/privacy-incidents/open': ['GET'],
+      '/api/app/artisan/independent-arrangements/open': ['GET'],
       '/api/app/artisan/artifacts/publications/content-review': ['GET', 'POST'],
       '/api/app/artisan/artifacts/publications/approve': ['GET', 'POST'],
       '/api/app/artisan/artifacts/publications/catalog-approve': ['GET', 'POST'],
@@ -3844,6 +3845,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/independent-arrangements/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'APPROVED_SANDBOX'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/privacy-incidents/open') {
     if (method !== 'GET') return null;

@@ -1320,6 +1320,19 @@
       <h2>Employment agreement command</h2>
       <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
     </section>
+    <form id="arrangement-open-read-form" class="panel">
+      <h2>List visible independent arrangements</h2>
+      <p>Owner only. Lists independent arrangements recorded for this account. The label and the participant stay hidden. Live payment stays off. Employment stays separate.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="APPROVED_SANDBOX">Approved sandbox</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List independent arrangements</button>
+      <p id="arrangement-open-status" role="status"></p>
+    </form>
     <form id="privacy-incident-open-read-form" class="panel">
       <h2>List visible privacy incidents</h2>
       <p>Owner only. Lists privacy incidents recorded for this account. The summary stays hidden. Live email stays off.</p>

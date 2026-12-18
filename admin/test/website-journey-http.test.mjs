@@ -52,6 +52,7 @@ import {verifyParishResponderCredential} from '../src/parish-assistance-responde
 import {registerParishVerifiedResponder} from '../src/parish-assistance-assignment-service.js';
 import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-service.js';
 import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-service.js';
+import {createArtisanIndependentArrangement} from '../src/artisan-independent-selling-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -57632,4 +57633,102 @@ test('recorded donor support case is listed after the case', async () => {
   assert.equal((await call(env, '/api/app/offertory/support-cases/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/support-cases/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/support-cases/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded independent arrangement is listed after the arrangement', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'arrange-buyer', role: 'BUYER', prefix: 'arrange-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const arrangementTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_independent_arrangements'
+  ).first())?.n || 0);
+  assert.equal(await arrangementTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/independent-arrangements/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_payment_executed, false);
+  assert.equal(empty.payload.employment_mixed, false);
+  assert.equal(empty.payload.catalog_assigned, false);
+  assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open', {token: buyer.token})).response.status, 403);
+  const ownerPerson = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'arrange-open-person1',
+    displayName: 'Local bench artisan',
+    communicationPreference: 'assisted',
+    accountSubject: ownerSubject
+  }, ownerActor);
+  const buyerPerson = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'arrange-open-person2',
+    displayName: 'Buyer bench artisan',
+    communicationPreference: 'assisted',
+    accountSubject: buyerSubject
+  }, buyerActor);
+  const created = await createArtisanIndependentArrangement(env.DB, {
+    requestId: 'arrange-open-http1',
+    participantId: ownerPerson.participant_id,
+    createdBySubject: ownerSubject,
+    label: 'Local bench arrangement'
+  }, ownerActor);
+  const buyerArrangement = await createArtisanIndependentArrangement(env.DB, {
+    requestId: 'arrange-open-buyer1',
+    participantId: buyerPerson.participant_id,
+    createdBySubject: buyerSubject,
+    label: 'Buyer bench arrangement'
+  }, buyerActor);
+  assert.equal(created.status, 'DRAFT');
+  assert.equal(created.live_payment_executed, false);
+  assert.equal(created.employment_mixed, false);
+  assert.equal(created.catalog_assigned, false);
+  assert.equal(await arrangementTotal(), 2);
+  const open = await call(env, '/api/app/artisan/independent-arrangements/open?status=DRAFT', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'DRAFT');
+  assert.equal(open.payload.items[0].catalog_assigned, false);
+  assert.equal(open.payload.items[0].live_payment_executed, false);
+  assert.equal(open.payload.items[0].employment_mixed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.catalog_assigned, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.arrangement_id), false);
+  assert.equal(hidden.includes(buyerArrangement.arrangement_id), false);
+  assert.equal(hidden.includes(ownerPerson.participant_id), false);
+  assert.equal(hidden.includes(buyerPerson.participant_id), false);
+  assert.equal(hidden.includes('artisan-ind-'), false);
+  assert.equal(hidden.includes('artisan-person-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Local bench arrangement'), false);
+  assert.equal(hidden.includes('Buyer bench arrangement'), false);
+  assert.equal(hidden.includes('Local bench artisan'), false);
+  assert.equal(hidden.includes('Buyer bench artisan'), false);
+  assert.equal(hidden.includes('INDEPENDENT'), false);
+  assert.equal(hidden.includes('UNASSIGNED'), false);
+  const stored = await env.DB.prepare(
+    'SELECT participant_id, label, status, created_by_subject, catalog_assigned, live_payment_executed, employment_mixed FROM artisan_independent_arrangements WHERE id=?'
+  ).bind(created.arrangement_id).first();
+  assert.equal(stored.participant_id, ownerPerson.participant_id);
+  assert.equal(stored.label, 'Local bench arrangement');
+  assert.equal(stored.status, 'DRAFT');
+  assert.equal(stored.created_by_subject, ownerSubject);
+  assert.equal(Number(stored.catalog_assigned), 0);
+  assert.equal(Number(stored.live_payment_executed), 0);
+  assert.equal(Number(stored.employment_mixed), 0);
+  const approved = await call(env, '/api/app/artisan/independent-arrangements/open?status=APPROVED_SANDBOX', {token: ownerToken});
+  assert.equal(approved.response.status, 200);
+  assert.equal(approved.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

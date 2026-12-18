@@ -2738,7 +2738,8 @@ export function createOffertoryShell({client, session} = {}) {
           parishExact: cancelled.parish_id,
           donorExact: cancelled.donor_subject,
           fundExact: cancelled.fund_id,
-          nextDueExact: cancelled.next_due_date
+          nextDueExact: cancelled.next_due_date,
+          statusExact: cancelled.status
         });
       });
     },

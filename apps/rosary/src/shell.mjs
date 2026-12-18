@@ -2903,6 +2903,15 @@ export function createRosaryShell({session, client} = {}) {
         if (account.storefront_inferred || account.hardware || account.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (account.storefront_inferred === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (account.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (account.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'account';
         phase = account?.account_id ? 'success' : 'empty';
         status = account?.account_id

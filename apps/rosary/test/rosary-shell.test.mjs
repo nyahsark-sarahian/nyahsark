@@ -1554,6 +1554,54 @@ test('Rosary reminder screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /reminder preference first/i);
 });
 
+async function openAccountCase(row) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getAccount() { return row; }
+    }
+  });
+  return shell.openAccount('rosary-acc-aaaaaaaa');
+}
+
+test('Rosary account screen refuses an empty storefront flag', async () => {
+  const done = await openAccountCase(accountRow({storefront_inferred: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary account screen keeps the account when the storefront flag is omitted', async () => {
+  const done = await openAccountCase(accountRow({}, ['storefront_inferred']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+});
+
+test('Rosary account screen refuses an empty hardware flag', async () => {
+  const done = await openAccountCase(accountRow({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary account screen keeps the account when the hardware flag is omitted', async () => {
+  const done = await openAccountCase(accountRow({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+});
+
+test('Rosary account screen refuses an empty illumination flag', async () => {
+  const done = await openAccountCase(accountRow({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary account screen keeps the account when the illumination flag is omitted', async () => {
+  const done = await openAccountCase(accountRow({}, ['illuminated']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware pairing is unavailable/i);
+});
+
 test('Rosary account screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

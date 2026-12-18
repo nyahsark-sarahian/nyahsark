@@ -68490,6 +68490,52 @@ test('Offertory post subscribe keeps an event when the start is omitted', async 
   assert.match(done.status, /Subscribed in-app/i);
 });
 
+test('Offertory post subscribe reload refuses an empty notice', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', title: 'Parish supper', body: '', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', title: 'Parish supper', body: 'Bring a dish.', live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.subscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory post subscribe keeps an announcement when the receipt omits the notice', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', title: 'Parish supper', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: 'post-aaaaaaaa', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', title: 'Parish supper', body: 'Bring a dish.', live_email: false, charged: false};
+      }
+    }
+  });
+  const done = await shell.subscribePost('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory post subscribe reload refuses a different notice', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -85701,6 +85701,36 @@ test('Offertory post unsubscribe keeps the announcement when the cleared post ty
   assert.equal(reads.count, 1);
 });
 
+test('Offertory post unsubscribe reload refuses an empty reloaded post type', async () => {
+  const reads = {count: 0};
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: clearedPostClient({clearExtra: {post_type: undefined}, loadExtra: {post_type: ''}, reads})
+  });
+  const saved = shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory post unsubscribe reload keeps the announcement when the reloaded post type is omitted', async () => {
+  const reads = {count: 0};
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: clearedPostClient({clearExtra: {post_type: undefined}, loadExtra: {post_type: undefined}, reads})
+  });
+  const done = await shell.unsubscribePost('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory post unsubscribe reload refuses an empty post type', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -86030,6 +86060,64 @@ test('Offertory post reload refuses a subscription that stayed on', async () => 
   const done = await saved;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /charged or emailed/i);
+});
+
+function canceledEventClient({cancelExtra = {}, loadExtra = {}, reads}) {
+  return {
+    async cancelPost() {
+      return {
+        post_id: 'post-aaaaaaaa',
+        post_type: 'EVENT',
+        canceled: true,
+        title: 'Parish supper',
+        live_email: false,
+        charged: false,
+        ...cancelExtra
+      };
+    },
+    async getPost() {
+      reads.count += 1;
+      return {
+        post_id: 'post-aaaaaaaa',
+        post_type: 'EVENT',
+        canceled: true,
+        title: 'Parish supper',
+        live_email: false,
+        charged: false,
+        ...loadExtra
+      };
+    }
+  };
+}
+
+test('Offertory cancel refuses an empty event type', async () => {
+  const reads = {count: 0};
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: canceledEventClient({cancelExtra: {post_type: ''}, loadExtra: {post_type: ''}, reads})
+  });
+  const saved = shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory cancel keeps the event when the event type is omitted', async () => {
+  const reads = {count: 0};
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: canceledEventClient({cancelExtra: {post_type: undefined}, reads})
+  });
+  const done = await shell.cancelCalendarEvent('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+  assert.equal(reads.count, 1);
 });
 
 test('Offertory cancel list refuses an empty title', async () => {

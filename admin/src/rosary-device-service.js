@@ -207,3 +207,30 @@ export async function listRosaryDevices(database, accountId) {
     }))
   };
 }
+
+export async function listRosarySupportedCapabilities(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary devices are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,model_code,display_name,firmware_min,transport,status
+     FROM rosary_supported_capabilities
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    device_registered: false,
+    pairing_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      capability_id: row.id,
+      model_code: row.model_code,
+      display_name: row.display_name,
+      firmware_min: row.firmware_min,
+      transport: row.transport,
+      status: row.status,
+      device_registered: false,
+      pairing_executed: false
+    }))
+  };
+}

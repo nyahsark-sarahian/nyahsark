@@ -24,6 +24,7 @@ import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-se
 import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js';
 import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {createRosaryAccount} from '../src/rosary-account-service.js';
+import {createRosarySupportedCapability} from '../src/rosary-device-service.js';
 import {registerRosaryOrganization} from '../src/rosary-organization-role-service.js';
 import {grantRosaryOrganizationRole} from '../src/rosary-organization-role-service.js';
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
@@ -57016,4 +57017,76 @@ test('recorded sandbox order is listed after the order', async () => {
   assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded Rosary capability is listed after the capability', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'capability-buyer', role: 'BUYER', prefix: 'capability-open'});
+  const capabilityTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM rosary_supported_capabilities'
+  ).first())?.n || 0);
+  assert.equal(await capabilityTotal(), 0);
+  const empty = await call(env, '/api/app/rosary/capabilities/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.device_registered, false);
+  assert.equal(empty.payload.pairing_executed, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/rosary/capabilities/open', {token: buyer.token})).response.status, 403);
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const created = await createRosarySupportedCapability(env.DB, {
+    requestId: 'capability-open-http1',
+    modelCode: 'local-bench-model',
+    displayName: 'Local bench model',
+    firmwareMin: '1.0.0',
+    transport: 'UNKNOWN',
+    pairingSupported: false,
+    lightingSupported: false,
+    offlinePrayerSupported: true
+  }, actor);
+  assert.equal(created.status, 'SUPPORTED');
+  assert.equal(created.pairing_supported, false);
+  assert.equal(await capabilityTotal(), 1);
+  const open = await call(env, '/api/app/rosary/capabilities/open?status=SUPPORTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'SUPPORTED');
+  assert.equal(open.payload.items[0].device_registered, false);
+  assert.equal(open.payload.items[0].pairing_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.device_registered, false);
+  assert.equal(open.payload.pairing_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.capability_id), false);
+  assert.equal(hidden.includes('rosary-cap-'), false);
+  assert.equal(hidden.includes('local-bench-model'), false);
+  assert.equal(hidden.includes('Local bench model'), false);
+  assert.equal(hidden.includes('1.0.0'), false);
+  const stored = await env.DB.prepare(
+    'SELECT model_code, display_name, firmware_min, status, pairing_supported FROM rosary_supported_capabilities WHERE id=?'
+  ).bind(created.capability_id).first();
+  assert.equal(stored.model_code, 'local-bench-model');
+  assert.equal(stored.display_name, 'Local bench model');
+  assert.equal(stored.firmware_min, '1.0.0');
+  assert.equal(stored.status, 'SUPPORTED');
+  assert.equal(Number(stored.pairing_supported), 0);
+  const deprecated = await call(env, '/api/app/rosary/capabilities/open?status=DEPRECATED', {token: ownerToken});
+  assert.equal(deprecated.response.status, 200);
+  assert.equal(deprecated.payload.items.length, 0);
+  const unsupported = await call(env, '/api/app/rosary/capabilities/open?status=UNSUPPORTED', {token: ownerToken});
+  assert.equal(unsupported.response.status, 200);
+  assert.equal(unsupported.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/capabilities/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/capabilities/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/capabilities/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/capabilities/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

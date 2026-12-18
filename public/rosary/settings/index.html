@@ -32,6 +32,20 @@
       <li>Channels: email or push when configured</li>
       <li>Quiet hours optional</li>
     </ul>
+    <form id="rosary-capability-open-read-form" class="panel">
+      <h2>List visible Rosary capabilities</h2>
+      <p>Owner only. Lists stored supported models. The model name stays hidden. No device is registered. Pairing stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="SUPPORTED">Supported</option>
+          <option value="DEPRECATED">Deprecated</option>
+          <option value="UNSUPPORTED">Unsupported</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List Rosary capabilities</button>
+      <p id="rosary-capability-open-status" role="status"></p>
+    </form>
     <form id="rosary-account-open-read-form" class="panel">
       <h2>List visible Rosary accounts</h2>
       <p>Owner only. Lists this account's stored Rosary account. The name and the person stay hidden. Reminder delivery stays off. Storefront choice stays explicit. Payments stay off.</p>

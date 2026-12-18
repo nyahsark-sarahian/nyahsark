@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('rosary-capability-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const capabilityStatus = document.getElementById('rosary-capability-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/capabilities/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (capabilityStatus) {
+      capabilityStatus.textContent = response.ok
+        ? 'Stored Rosary capabilities listed. The model name stays hidden. Pairing stays off.'
+        : (payload?.error || 'Stored Rosary capabilities could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-account-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

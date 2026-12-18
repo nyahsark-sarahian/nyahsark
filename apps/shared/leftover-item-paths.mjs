@@ -928,6 +928,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/vault/documents/command',
   '/api/app/vault/folder',
   '/api/app/vault/folders/command',
+  '/api/app/vault/folders/recorded',
   '/api/app/vault/ip',
   '/api/app/vault/ip/record',
   '/api/app/vault/project',

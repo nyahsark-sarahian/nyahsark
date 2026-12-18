@@ -54253,3 +54253,60 @@ test('Rosary invite, notice, and reminder saves show loading then error', async 
   assert.equal(noticeInspectDone.phase, 'error');
   assert.match(noticeInspectDone.error, /live reminder/i);
 });
+
+function rosarySettingsRow(enabled) {
+  const reminders = {channel: 'NONE'};
+  if (enabled !== undefined) reminders.enabled = enabled;
+  return {
+    account_id: 'ros-account-aaaaaaaa',
+    preferred_language: 'en',
+    faith_scope: 'CATHOLIC',
+    large_text: true,
+    high_contrast: true,
+    reduce_motion: true,
+    live_email: false,
+    delivery_guaranteed: false,
+    hardware: false,
+    hebrew_yiddish_approved: false,
+    reminders
+  };
+}
+
+async function rosaryReminderCase(savedEnabled, loadedEnabled = false) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() { return rosarySettingsRow(savedEnabled); },
+      async getSettings() { return rosarySettingsRow(loadedEnabled); }
+    }
+  });
+  return shell.saveSettings();
+}
+
+test('Rosary settings save refuses an empty reminder flag', async () => {
+  const done = await rosaryReminderCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'settings');
+  assert.match(done.error, /live reminder/i);
+});
+
+test('Rosary settings save keeps delivery off when the reminder flag is omitted', async () => {
+  const done = await rosaryReminderCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /delivery off/i);
+});
+
+test('Rosary settings save keeps delivery off when reminders stay disabled', async () => {
+  const done = await rosaryReminderCase(false);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /delivery off/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('Rosary settings reload refuses an empty reminder flag', async () => {
+  const done = await rosaryReminderCase(false, '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});

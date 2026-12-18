@@ -47,6 +47,9 @@ function rejectRosarySettings(row) {
   if (row?.reminders?.enabled === true) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (row?.reminders?.enabled === '') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
     throw new Error('Rosary app refused a live reminder channel.');
   }

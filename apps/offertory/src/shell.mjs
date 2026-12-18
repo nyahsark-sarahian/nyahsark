@@ -612,6 +612,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.cadence && listedPlan?.cadence && listedPlan.cadence !== expected.cadence) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.cadence != null && listedPlan?.cadence != null && listedPlan.cadence !== expected.cadence) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (expected.nextDueDate && listedPlan?.next_due_date && listedPlan.next_due_date !== expected.nextDueDate) {
       throw new Error('Offertory app refused a charged or emailed response');
     }

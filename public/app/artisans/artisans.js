@@ -2776,6 +2776,27 @@ async function loadTimeList() {
   );
 }
 
+document.getElementById('work-progress-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('work-progress-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/progress/open?status=IN_PROGRESS');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'IN_PROGRESS' && item?.public_ranking === false && item?.file_uploaded === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible work progress keeps the percent hidden.'
+        : (payload?.error || 'Visible work progress could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-progress-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

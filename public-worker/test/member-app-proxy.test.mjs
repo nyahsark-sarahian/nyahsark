@@ -1470,6 +1470,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
   assert.match(artisan, /Live payment stays off/);
   assert.match(artisan, /progress-list/);
+  assert.match(artisan, /work-progress-open-read-form/);
   assert.match(artisan, /work-progress-recorded-read-form/);
   assert.match(artisan, /progress-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/progress/);
@@ -5177,6 +5178,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(settlementsPost.status, 200);
+  const workProgressOpen = await proxyPublicRequest(request('/api/app/artisan/progress/open?status=IN_PROGRESS'), env);
+  assert.equal(workProgressOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/progress/open');
+  assert.equal(new URL(observed.url).search, '?status=IN_PROGRESS');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/progress/open?status=IN_PROGRESS&foo=1'), env)).status, 404);
   const progressList = await proxyPublicRequest(request('/api/app/artisan/progress'), env);
   assert.equal(progressList.status, 200);
   const artisanWorkProgressRecord = await proxyPublicRequest(

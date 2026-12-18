@@ -39764,6 +39764,23 @@ test('recorded artisan work progress is read after the progress POST', async () 
   });
   assert.equal(tooHigh.response.status, 400);
   assert.equal(await progressTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?status=IN_PROGRESS&status=PAUSED', {token: login.payload.token})).response.status, 404);
+  const emptyProgressOpen = await call(env, '/api/app/artisan/progress/open', {token: login.payload.token});
+  assert.equal(emptyProgressOpen.response.status, 200);
+  assert.equal(emptyProgressOpen.payload.items.length, 0);
+  assert.equal(await progressTotal(), 0);
+  assert.equal(emptyProgressOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProgressOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProgressOpen.payload.faith_inferred, false);
+  assert.equal(emptyProgressOpen.payload.live_email_sent, false);
+  assert.equal(emptyProgressOpen.payload.payment_executed, false);
+  assert.equal(emptyProgressOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/progress', {
     method: 'POST',
     token: login.payload.token,
@@ -39817,6 +39834,7 @@ test('recorded artisan work progress is read after the progress POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await progressTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/progress/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/progress/recorded?request_id=prg-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -39875,6 +39893,44 @@ test('recorded artisan work progress is read after the progress POST', async () 
   assert.equal(commandText.includes(stored.id), false);
   assert.equal(commandText.includes(stored.assignment_id), false);
   assert.equal(commandText.includes(stored.participant_subject), false);
+  const progressOpen = await call(env, '/api/app/artisan/progress/open?status=IN_PROGRESS', {token: login.payload.token});
+  assert.equal(progressOpen.response.status, 200);
+  assert.equal(progressOpen.payload.items.length, 1);
+  assert.equal(progressOpen.payload.items[0].status, 'IN_PROGRESS');
+  assert.equal(progressOpen.payload.items[0].public_ranking, false);
+  assert.equal(progressOpen.payload.items[0].file_uploaded, false);
+  assert.equal(progressOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(progressOpen.payload.items[0].public, false);
+  assert.equal(progressOpen.payload.items[0].faith_inferred, false);
+  assert.equal(progressOpen.payload.items[0].teaching_authority, false);
+  assert.equal(progressOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(progressOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(progressOpen.payload.items[0].kyc_live, false);
+  assert.equal(progressOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(progressOpen.payload.items[0].live_email, false);
+  assert.equal(progressOpen.payload.items[0].live_payment, false);
+  const progressOpenText = JSON.stringify(progressOpen.payload);
+  assert.equal(progressOpenText.includes('25'), false);
+  assert.equal(progressOpenText.includes('Sandbox assignment'), false);
+  assert.equal(progressOpenText.includes('Sandbox note'), false);
+  assert.equal(progressOpenText.includes('Sandbox artisan'), false);
+  assert.equal(progressOpenText.includes('artisan-prg-'), false);
+  assert.equal(progressOpenText.includes('artisan-asg-'), false);
+  assert.equal(progressOpenText.includes('artisan-person-'), false);
+  assert.equal(progressOpenText.includes(stored.id), false);
+  assert.equal(progressOpenText.includes(stored.assignment_id), false);
+  assert.equal(progressOpenText.includes(stored.participant_subject), false);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?status=PAUSED', {token: login.payload.token})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/progress/open?status=COMPLETED', {token: login.payload.token})).payload.items.length, 0);
+  const existingProgress = await call(env, '/api/app/artisan/progress', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingProgress.payload).includes('25'), true);
+  assert.equal(JSON.stringify(existingProgress.payload).includes(stored.assignment_id), true);
+  assert.equal(progressOpen.payload.identity_verification.enabled, false);
+  assert.equal(progressOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(progressOpen.payload.faith_inferred, false);
+  assert.equal(progressOpen.payload.live_email_sent, false);
+  assert.equal(progressOpen.payload.payment_executed, false);
+  assert.equal(progressOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan settlement reconciliation is read after the settlement POST', async () => {

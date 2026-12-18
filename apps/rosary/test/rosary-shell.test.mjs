@@ -16220,6 +16220,176 @@ test('Rosary prayer start reload refuses a later content version', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary prayer start refuses an empty status', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: '',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const started = shell.startPray();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await started;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary prayer start keeps the session when the status is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.startPray();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joyful/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer start refuses an empty mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: '',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const started = shell.startPray();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await started;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary prayer start keeps the session when the mystery is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      },
+      async getPrayer() {
+        reads += 1;
+        return {
+          session_id: 'rosary-pry-aaaaaaaa',
+          status: 'ACTIVE',
+          mystery_set: 'JOYFUL',
+          bead_index: 0,
+          offline_checkpoint: true,
+          content_version: 1,
+          illuminated: false,
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.startPray();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Joyful/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary prayer start refuses a session that is already completed', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

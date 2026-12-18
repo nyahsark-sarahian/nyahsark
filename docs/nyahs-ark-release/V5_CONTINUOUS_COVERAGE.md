@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Formation journal entry read | Formation journal entry read | LOCAL_TESTED |
 | Sacred music rehearsal read | Sacred music rehearsal read | LOCAL_TESTED |
 | Sacred music ensemble read | Sacred music ensemble read | LOCAL_TESTED |
 | Sacred music resource read | Sacred music resource read | LOCAL_TESTED |

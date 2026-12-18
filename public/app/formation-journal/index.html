@@ -41,6 +41,14 @@
       </label>
       <button class="button" type="submit">Store entry</button>
     </form>
+    <form id="formation-journal-entry-recorded-read-form" class="panel">
+      <h2>Read a stored journal entry</h2>
+      <p>Owner only. Reads the stored active entry. The ciphertext and the key envelope stay hidden. The entry is not sealed. Plaintext is not retained.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored journal entry</button>
+    </form>
     <form id="entry-command-read-form" class="panel">
       <label>Entry request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

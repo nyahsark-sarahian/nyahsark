@@ -301,6 +301,23 @@ function rejectMemorialWrite(row) {
   if (charged(row) || items.some(charged)) {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }
+  const blank = (item, field) => item?.[field] === '';
+  const anyBlank = (field) => blank(row, field) || items.some((item) => blank(item, field));
+  if (anyBlank('charged')) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (anyBlank('payment_attempted')) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (anyBlank('commerce_checkout')) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (anyBlank('live_email')) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
+  if (anyBlank('hardware')) {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
   return row;
 }
 

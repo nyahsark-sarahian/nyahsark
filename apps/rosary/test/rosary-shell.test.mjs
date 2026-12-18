@@ -7283,6 +7283,86 @@ test('Rosary memorial save keeps the handoff when the memorial dedication is omi
   assert.equal(reads, 2);
 });
 
+test('Rosary memorial save refuses an empty charged flag', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({charged: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the charged flag is omitted', async () => {
+  const created = memorialRow();
+  delete created.charged;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary memorial save refuses an empty payment attempt', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({payment_attempted: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the payment attempt is omitted', async () => {
+  const created = memorialRow();
+  delete created.payment_attempted;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary memorial save refuses an empty commerce checkout', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({commerce_checkout: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the commerce checkout is omitted', async () => {
+  const created = memorialRow();
+  delete created.commerce_checkout;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary memorial save refuses an empty memorial email flag', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the memorial email flag is omitted', async () => {
+  const created = memorialRow();
+  delete created.live_email;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary memorial save refuses an empty memorial hardware flag', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the memorial hardware flag is omitted', async () => {
+  const created = memorialRow();
+  delete created.hardware;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary memorial save refuses an empty dedication visibility', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

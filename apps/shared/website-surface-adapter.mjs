@@ -8561,6 +8561,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.contribution_published || payload.live_email) {
       throw new Error('Native app refused website language contributions.');
     }
+    if (payload.contribution_published === '') {
+      throw new Error('Native app refused website language contributions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website language contributions.');
+    }
+    const languageContributionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (languageContributionItems.some((item) => item?.contribution_published || item?.live_email)) {
+      throw new Error('Native app refused website language contributions.');
+    }
+    if (languageContributionItems.some((item) => item?.contribution_published === '')) {
+      throw new Error('Native app refused website language contributions.');
+    }
+    if (languageContributionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website language contributions.');
+    }
     return {route: 'website-language-contributions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-language-publications') {

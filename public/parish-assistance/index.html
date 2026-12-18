@@ -63,6 +63,20 @@
       <button class="button" type="submit">List parish appointments</button>
       <p id="parish-appointment-open-status" role="status"></p>
     </form>
+    <form id="taxonomy-category-open-read-form" class="panel">
+      <h2>List visible taxonomy categories</h2>
+      <p>Owner only. Lists stored categories on the published version. The names and codes stay hidden. Live routing stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List taxonomy categories</button>
+      <p id="taxonomy-category-open-status" role="status"></p>
+    </form>
     <form id="taxonomy-version-open-read-form" class="panel">
       <h2>List visible taxonomy versions</h2>
       <p>Owner only. Lists stored published taxonomy versions. The version label and category names stay hidden. Live routing stays off. Payments stay off.</p>

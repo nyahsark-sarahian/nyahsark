@@ -141,6 +141,28 @@ export async function listOwnerParishTaxonomyVersions(database, actor) {
   };
 }
 
+export async function listOwnerParishTaxonomyCategories(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish assistance taxonomy is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT c.id,c.stable_code,c.display_name,v.status
+     FROM parish_service_taxonomy_categories c
+     JOIN parish_service_taxonomy_versions v ON v.id=c.taxonomy_version_id
+     ORDER BY v.created_at DESC,c.sort_order ASC,c.id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      category_id: row.id,
+      stable_code: row.stable_code,
+      display_name: row.display_name,
+      status: row.status
+    }))
+  };
+}
+
 export async function getPublishedParishAssistanceTaxonomy(database) {
   if (!database?.prepare) throw new HttpError(503, 'Parish assistance taxonomy is temporarily unavailable');
   const version = await database.prepare(

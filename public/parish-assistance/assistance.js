@@ -42,6 +42,27 @@ document.getElementById('parish-appointment-open-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('taxonomy-category-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('taxonomy-category-open-status');
+  button.disabled = true;
+  try {
+    const categoryStatus = form.elements.status.value;
+    const query = categoryStatus ? `?status=${encodeURIComponent(categoryStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/taxonomy/categories/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored taxonomy categories listed. The names stay hidden.'
+        : (payload?.error || 'Stored taxonomy categories could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('taxonomy-version-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

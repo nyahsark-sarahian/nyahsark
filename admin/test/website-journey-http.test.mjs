@@ -62301,6 +62301,54 @@ test('published parish taxonomy version is listed for the owner', async () => {
   assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
 
+test('owner taxonomy category open list strips the names and stays published', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'tc-buyer', role: 'BUYER', prefix: 'tc-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_service_taxonomy_categories'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/taxonomy/categories/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open', {token: buyer.token})).response.status, 403);
+  const created = await publishParishAssistanceTaxonomy(env.DB, {
+    requestId: 'paxtax-cat-open1',
+    versionLabel: 'taxonomy-cat-open-v1'
+  }, actor);
+  assert.equal(created.status, 'PUBLISHED');
+  assert.equal(created.category_count, 10);
+  assert.equal(created.live_routing_enabled, false);
+  assert.equal(await storedTotal(), 10);
+  const listed = await call(env, '/api/app/parish-assistance/taxonomy/categories/open?status=PUBLISHED', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 10);
+  assert.equal(listed.payload.items.every((item) => item.status === 'PUBLISHED'), true);
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Sacramental care'), false);
+  assert.equal(serialized.includes('SACRAMENTAL_CARE'), false);
+  assert.equal(serialized.includes('Homebound visit'), false);
+  assert.equal(serialized.includes('preferred_contact_window'), false);
+  assert.equal(serialized.includes('taxonomy-cat-open-v1'), false);
+  const version = await env.DB.prepare(
+    'SELECT status,live_routing_enabled,synthetic_fixture FROM parish_service_taxonomy_versions WHERE id=?'
+  ).bind(created.taxonomy_version_id).first();
+  assert.equal(version.status, 'PUBLISHED');
+  assert.equal(Number(version.live_routing_enabled), 0);
+  assert.equal(Number(version.synthetic_fixture), 1);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open?status=DRAFT', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open?status=PUBLISHED&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/taxonomy/categories/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
 test('owner vault document open list stays on the account and strips the storage key', async () => {
   const {env} = await fixture();
   const ownerToken = await readyOwner(env);

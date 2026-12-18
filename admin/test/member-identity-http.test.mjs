@@ -974,6 +974,232 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded family timeline event is read after the timeline POST', async () => {
+  const {env} = await fixture();
+  const eventTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_archive_records WHERE person_id IS NOT NULL`
+  ).first())?.n || 0);
+  const eventBody = (requestId, familyId, personId, extra = {}) => ({
+    request_id: requestId,
+    family_id: familyId,
+    person_id: personId,
+    record_type: 'BIRTH',
+    title: 'Sandbox birth',
+    note: 'Sandbox birth note',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'ftlm-boot-001', handle: 'ftlm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ftlm-login-01', handle: 'ftlm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'ftlm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortPerson = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-per-0001', 'ftlm-fam-0001', 'short')
+  });
+  assert.equal(shortPerson.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const unknownType = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-typ-0001', 'ftlm-fam-0001', 'ftlm-miss-0001', {record_type: 'PAYMENT'})
+  });
+  assert.equal(unknownType.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const shortRequest = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('short', 'ftlm-fam-0001', 'ftlm-miss-0001')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const shortFamily = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-fam-0002', 'short', 'ftlm-miss-0001')
+  });
+  assert.equal(shortFamily.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ftlm-buyer-01', handle: 'ftlm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'ftlm-blogin01', handle: 'ftlm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'ftlm-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ftlm-spc-0001', display_name: 'Sandbox timeline family'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const person = await call(env, '/api/app/family/people', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'ftlm-per-0002', family_id: familyId, display_name: 'Sandbox person'}
+  });
+  assert.equal(person.response.status, 201);
+  const personId = person.payload.person_id;
+  assert.equal(await eventTotal(), 0);
+  const missingFamily = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-mis-0001', 'ftlm-fam-miss1', personId)
+  });
+  assert.equal(missingFamily.response.status, 404);
+  assert.equal(await eventTotal(), 0);
+  const missingPerson = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-mis-0002', familyId, 'ftlm-miss-0001')
+  });
+  assert.equal(missingPerson.response.status, 404);
+  assert.equal(await eventTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-ttl-0001', familyId, personId, {title: '   '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const emptyNote = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-nte-0001', familyId, personId, {note: '   '})
+  });
+  assert.equal(emptyNote.response.status, 400);
+  assert.equal(await eventTotal(), 0);
+  const buyerPost = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: eventBody('ftlm-buyer-02', familyId, personId)
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await eventTotal(), 0);
+  const created = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-art-http1', familyId, personId)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.record_type, 'BIRTH');
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(await eventTotal(), 1);
+  const replay = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-art-http1', familyId, personId)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await eventTotal(), 1);
+  const changedTitle = await call(env, '/api/app/family/timeline', {
+    method: 'POST',
+    token: login.payload.token,
+    body: eventBody('ftlm-art-http1', familyId, personId, {title: 'Changed birth title'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await eventTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/timeline/recorded?request_id=ftlm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/timeline/recorded?request_id=ftlm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/timeline/recorded?request_id=ftlm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const certificateRead = await call(env, '/api/app/family/archive/recorded?request_id=ftlm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(certificateRead.response.status, 404);
+  const householdRead = await call(env, '/api/app/family/household/memories/recorded?request_id=ftlm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(householdRead.response.status, 404);
+  const read = await call(env, '/api/app/family/timeline/recorded?request_id=ftlm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.record_type, 'BIRTH');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('fam-arch-'), false);
+  assert.equal(hidden.includes(familyId), false);
+  assert.equal(hidden.includes(personId), false);
+  assert.equal(hidden.includes('Sandbox birth'), false);
+  const command = await call(env, '/api/app/family/timeline?request_id=ftlm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.record_type, 'BIRTH');
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.file_uploaded, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM family_archive_commands WHERE request_id=? AND action='CREATE_RECORD'`
+  ).bind('ftlm-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.record_type, 'BIRTH');
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.title, 'Sandbox birth');
+  assert.equal(storedResult.note, 'Sandbox birth note');
+  assert.equal(storedResult.person_id, personId);
+  assert.equal(storedResult.object_key, null);
+  assert.equal(storedResult.scope_kind, undefined);
+  const storedEvent = await env.DB.prepare(
+    `SELECT record_type, status, title, note, person_id, family_id, object_key FROM family_archive_records WHERE person_id=?`
+  ).bind(personId).first();
+  assert.equal(storedEvent?.record_type, 'BIRTH');
+  assert.equal(storedEvent?.status, 'ACTIVE');
+  assert.equal(storedEvent?.title, 'Sandbox birth');
+  assert.equal(storedEvent?.note, 'Sandbox birth note');
+  assert.equal(storedEvent?.family_id, familyId);
+  assert.equal(storedEvent?.object_key, null);
+  const storedSpace = await env.DB.prepare(
+    `SELECT status FROM family_spaces WHERE id=?`
+  ).bind(familyId).first();
+  assert.equal(storedSpace?.status, 'ACTIVE');
+});
+
 test('recorded curial finding is read after the finding POST', async () => {
   const {env} = await fixture();
   const findingTotal = async () => Number((await env.DB.prepare(

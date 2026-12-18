@@ -1395,6 +1395,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/memorial',
   '/api/app/family/timelines',
   '/api/app/family/timeline',
+  '/api/app/family/timeline/recorded',
   '/api/app/family/ballots',
   '/api/app/family/ballots/recorded',
   '/api/app/family/ballots/links/recorded',
@@ -2473,6 +2474,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/memorial',
   '/api/app/family/timelines',
   '/api/app/family/timeline',
+  '/api/app/family/timeline/recorded',
   '/api/app/family/ballots',
   '/api/app/family/ballots/recorded',
   '/api/app/family/ballots/links/recorded',
@@ -17403,6 +17405,67 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family/memorial') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyMemorial(env.DB, principal, url.searchParams.get('person_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/timeline/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.record_type, r.status
+       FROM family_archive_records r
+       JOIN family_archive_commands c
+         ON c.action='CREATE_RECORD'
+        AND c.request_id=?
+        AND json_extract(c.result_json, '$.record_id')=r.id
+        AND json_extract(c.result_json, '$.family_id')=r.family_id
+        AND json_extract(c.result_json, '$.person_id')=r.person_id
+        AND json_extract(c.result_json, '$.record_type')=r.record_type
+        AND json_extract(c.result_json, '$.title')=r.title
+        AND json_extract(c.result_json, '$.note')=r.note
+        AND json_extract(c.result_json, '$.status')=r.status
+        AND json_extract(c.result_json, '$.content_hash')=r.content_hash
+        AND json_extract(c.result_json, '$.object_key') IS NULL
+        AND json_extract(c.result_json, '$.scope_kind') IS NULL
+       WHERE r.status='ACTIVE'
+         AND r.object_key IS NULL
+         AND r.person_id IS NOT NULL
+         AND r.record_type IN ('BIRTH','MARRIAGE','DEATH','DIPLOMA','CERTIFICATE','ACCOMPLISHMENT')`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    const recordTypes = new Set(['BIRTH', 'MARRIAGE', 'DEATH', 'DIPLOMA', 'CERTIFICATE', 'ACCOMPLISHMENT']);
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || !recordTypes.has(rows[0].record_type)) {
+      throw new HttpError(404, 'Family timeline event not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      record_type: rows[0].record_type,
+      status: 'ACTIVE',
+      file_uploaded: false,
+      live_storage: false,
+      photo_attached: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/timelines') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

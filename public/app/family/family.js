@@ -3412,6 +3412,27 @@ occasionForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-timeline-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/timeline/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('timeline-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored timeline event read. The record, family, person, title, and note stay hidden. No file was uploaded. Payments stay off.'
+        : (payload?.error || 'The stored timeline event could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-timeline-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -50,6 +50,29 @@
       </label>
       <button class="button" type="submit">Open dossier</button>
     </form>
+    <form id="dossier-open-read-form" class="panel">
+      <h2>Read visible dossiers</h2>
+      <p>Owner only. Lists stored dossiers. The reference, purpose, and labels stay hidden. Suitability is not scored.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="DRAFT">DRAFT</option>
+          <option value="INTAKE">INTAKE</option>
+          <option value="INCOMPLETE">INCOMPLETE</option>
+          <option value="READY_FOR_REVIEW">READY_FOR_REVIEW</option>
+          <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+          <option value="REVIEW_COMPLETE">REVIEW_COMPLETE</option>
+          <option value="DECISION_RECORDED">DECISION_RECORDED</option>
+          <option value="SEALED">SEALED</option>
+          <option value="ARCHIVED">ARCHIVED</option>
+          <option value="NEEDS_INFORMATION">NEEDS_INFORMATION</option>
+          <option value="RETURNED">RETURNED</option>
+          <option value="ON_HOLD">ON_HOLD</option>
+          <option value="WITHDRAWN">WITHDRAWN</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible dossiers</button>
+    </form>
     <form id="appointment-dossier-recorded-read-form" class="panel">
       <h2>Read a stored dossier</h2>
       <p>Owner only. Reads the stored draft dossier. The reference, purpose, and labels stay hidden. No suitability score is recorded.</p>

@@ -123,6 +123,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('dossier-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/dossiers/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('dossier-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible dossiers read. The reference, purpose, and labels stay hidden. Suitability is not scored.'
+        : (payload?.error || 'The visible dossiers could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('appointment-dossier-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

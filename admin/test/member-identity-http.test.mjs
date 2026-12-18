@@ -14170,6 +14170,44 @@ test('recorded appointment dossier is read after the dossier POST', async () => 
   });
   assert.equal(emptyPurpose.response.status, 400);
   assert.equal(await dossierTotal(), 0);
+  const buyerOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerOpen.response.status, 403);
+  const emptyOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT', {
+    token: login.payload.token
+  });
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.suitability_scored, false);
+  assert.equal(emptyOpen.payload.confession_content, false);
+  const photoOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoOpen.response.status, 400);
+  const extraOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extraOpen.response.status, 404);
+  const readyOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=READY', {
+    token: login.payload.token
+  });
+  assert.equal(readyOpen.response.status, 400);
+  const paidOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidOpen.response.status, 400);
+  const duplicateOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT&status=INTAKE', {
+    token: login.payload.token
+  });
+  assert.equal(duplicateOpen.response.status, 404);
+  assert.equal(await dossierTotal(), 0);
   const created = await call(env, '/api/app/appointment-dossiers/dossiers', {
     method: 'POST',
     token: login.payload.token,
@@ -14238,6 +14276,43 @@ test('recorded appointment dossier is read after the dossier POST', async () => 
   assert.equal(hidden.includes('Sandbox process'), false);
   assert.equal(hidden.includes('Sandbox class'), false);
   assert.equal(hidden.includes('Sandbox authority'), false);
+  const open = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=DRAFT', {
+    token: login.payload.token
+  });
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'DRAFT');
+  assert.equal(open.payload.items[0].suitability_scored, false);
+  assert.equal(open.payload.items[0].suitability_inferred, false);
+  assert.equal(open.payload.items[0].conclusion_exposed, false);
+  assert.equal(open.payload.items[0].autonomous, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].confession_content, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email, false);
+  assert.equal(open.payload.items[0].live_payment, false);
+  assert.equal(open.payload.items[0].kyc_live, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  const openHidden = JSON.stringify(open.payload);
+  assert.equal(openHidden.includes('dos-doss-'), false);
+  assert.equal(openHidden.includes('dos-ref-'), false);
+  assert.equal(openHidden.includes('Sandbox purpose'), false);
+  assert.equal(openHidden.includes('Sandbox process'), false);
+  assert.equal(openHidden.includes('Sandbox class'), false);
+  assert.equal(openHidden.includes('Sandbox authority'), false);
+  assert.equal(openHidden.includes('does not constitute legal advice'), false);
+  const intakeOpen = await call(env, '/api/app/appointment-dossiers/dossiers/open?status=INTAKE', {
+    token: login.payload.token
+  });
+  assert.equal(intakeOpen.response.status, 200);
+  assert.equal(intakeOpen.payload.items.length, 0);
+  const listed = await call(env, '/api/app/appointment-dossiers/dossiers', {
+    token: login.payload.token
+  });
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Sandbox process'), true);
   const command = await call(env, '/api/app/appointment-dossiers/dossiers/command?request_id=doss-art-http1', {
     token: login.payload.token
   });

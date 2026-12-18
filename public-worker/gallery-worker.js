@@ -1622,6 +1622,7 @@ function publicRoute(pathname, method) {
       '/api/app/archive-rights/checks/recorded': ['GET'],
       '/api/app/archive-rights/checks/open': ['GET'],
       '/api/app/archive-rights/check': ['GET'],
+      '/api/app/appointment-dossiers/dossiers/open': ['GET'],
       '/api/app/appointment-dossiers/dossiers': ['GET', 'POST'],
       '/api/app/appointment-dossiers/dossiers/command': ['GET'],
       '/api/app/appointment-dossiers/dossiers/recorded': ['GET'],
@@ -5021,6 +5022,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/appointment-dossiers/dossiers/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && ![
+      'DRAFT', 'INTAKE', 'INCOMPLETE', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'REVIEW_COMPLETE',
+      'DECISION_RECORDED', 'SEALED', 'ARCHIVED', 'NEEDS_INFORMATION', 'RETURNED', 'ON_HOLD', 'WITHDRAWN', 'CANCELLED'
+    ].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/appointment-dossiers/dossiers/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

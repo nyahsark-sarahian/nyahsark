@@ -8173,6 +8173,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.location_published || payload.live_email) {
       throw new Error('Native app refused website reunion locations.');
     }
+    if (payload.location_published === '') {
+      throw new Error('Native app refused website reunion locations.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website reunion locations.');
+    }
+    const reunionLocationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (reunionLocationItems.some((item) => item?.location_published || item?.live_email)) {
+      throw new Error('Native app refused website reunion locations.');
+    }
+    if (reunionLocationItems.some((item) => item?.location_published === '')) {
+      throw new Error('Native app refused website reunion locations.');
+    }
+    if (reunionLocationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website reunion locations.');
+    }
     return {route: 'website-reunion-locations', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-financial-anomalies') {

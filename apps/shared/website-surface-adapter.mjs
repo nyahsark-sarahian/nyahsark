@@ -8460,6 +8460,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.publication_sent || payload.live_email) {
       throw new Error('Native app refused website language publications.');
     }
+    if (payload.publication_sent === '') {
+      throw new Error('Native app refused website language publications.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website language publications.');
+    }
+    const languagePublicationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (languagePublicationItems.some((item) => item?.publication_sent || item?.live_email)) {
+      throw new Error('Native app refused website language publications.');
+    }
+    if (languagePublicationItems.some((item) => item?.publication_sent === '')) {
+      throw new Error('Native app refused website language publications.');
+    }
+    if (languagePublicationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website language publications.');
+    }
     return {route: 'website-language-publications', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-language-reviews') {

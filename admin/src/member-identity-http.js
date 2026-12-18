@@ -2208,6 +2208,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/canon-law/flags',
   '/api/app/canon-law/flags/command',
   '/api/app/canon-law/flags/recorded',
+  '/api/app/canon-law/flags/open',
   '/api/app/canon-law/flag',
   '/api/app/canon-law/dispose',
   '/api/app/canon-law/dispose/command',
@@ -3278,6 +3279,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/canon-law/matters/recorded',
   '/api/app/canon-law/flags/command',
   '/api/app/canon-law/flags/recorded',
+  '/api/app/canon-law/flags/open',
   '/api/app/canon-law/dispose/command',
   '/api/app/homily-research/editions/command',
   '/api/app/homily-research/editions/recorded',
@@ -51933,6 +51935,47 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('flag_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/canon-law/flags/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const statuses = new Set(['OPEN', 'ACCEPTED', 'EDITED', 'DISMISSED', 'ESCALATED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !statuses.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberCanonFlags(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        is_finding: false,
+        legal_advice: false,
+        outcome_predicted: false,
+        emergency_dispatch: false,
+        live_email: false,
+        autonomous_theology: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/canon-law/flags/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

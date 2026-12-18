@@ -407,6 +407,27 @@ document.getElementById('matter-form')?.addEventListener('submit', async (event)
   }, 'flag-result', 'Opening matter…', 'The matter could not be opened.', null, 'matter_id');
 });
 
+document.getElementById('canon-flag-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('canon-flag-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/canon-law/flags/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'OPEN' && item?.is_finding === false && item?.legal_advice === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible canon flags keep the issue hidden.'
+        : (payload?.error || 'Visible canon flags could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('canon-flag-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -10716,6 +10716,16 @@ test('recorded canon flag is read after the flag POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await flagTotal(), 0);
+  const canonFlagEmpty = await call(env, '/api/app/canon-law/flags/open?status=OPEN', {token: login.payload.token});
+  assert.equal(canonFlagEmpty.response.status, 200);
+  assert.deepEqual(canonFlagEmpty.payload.items, []);
+  assert.equal(canonFlagEmpty.payload.identity_verification.enabled, false);
+  const canonFlagBad = await call(env, '/api/app/canon-law/flags/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(canonFlagBad.response.status, 400);
+  const canonFlagPhoto = await call(env, '/api/app/canon-law/flags/open?photo=1', {token: login.payload.token});
+  assert.equal(canonFlagPhoto.response.status, 400);
+  const canonFlagStorefront = await call(env, '/api/app/canon-law/flags/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(canonFlagStorefront.response.status, 404);
   const matter = await call(env, '/api/app/canon-law/matters', {
     method: 'POST',
     token: login.payload.token,
@@ -10810,6 +10820,35 @@ test('recorded canon flag is read after the flag POST', async () => {
   ).bind(created.payload.flag_id).first();
   assert.equal(storedFlag?.status, 'OPEN');
   assert.equal(Number(storedFlag?.is_finding), 0);
+  const canonFlagBuyer = await call(env, '/api/app/canon-law/flags/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(canonFlagBuyer.response.status, 403);
+  const canonFlagAccepted = await call(env, '/api/app/canon-law/flags/open?status=ACCEPTED', {token: login.payload.token});
+  assert.equal(canonFlagAccepted.response.status, 200);
+  assert.deepEqual(canonFlagAccepted.payload.items, []);
+  const canonFlagOpen = await call(env, '/api/app/canon-law/flags/open?status=OPEN', {token: login.payload.token});
+  assert.equal(canonFlagOpen.response.status, 200);
+  assert.equal(canonFlagOpen.payload.items.length, 1);
+  assert.equal(canonFlagOpen.payload.items[0].status, 'OPEN');
+  assert.equal(canonFlagOpen.payload.items[0].is_finding, false);
+  assert.equal(canonFlagOpen.payload.items[0].legal_advice, false);
+  assert.equal(canonFlagOpen.payload.items[0].outcome_predicted, false);
+  assert.equal(canonFlagOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(canonFlagOpen.payload.items[0].live_email, false);
+  assert.equal(canonFlagOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(canonFlagOpen.payload.items[0].live_payment, false);
+  assert.equal(canonFlagOpen.payload.identity_verification.enabled, false);
+  assert.equal(canonFlagOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(canonFlagOpen.payload.payment_executed, false);
+  assert.equal(canonFlagOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const canonFlagText = JSON.stringify(canonFlagOpen.payload);
+  assert.equal(canonFlagText.includes('Sandbox issue'), false);
+  assert.equal(canonFlagText.includes('Sandbox evidence'), false);
+  assert.equal(canonFlagText.includes('can-flg-'), false);
+  assert.equal(canonFlagText.includes('can-mat-'), false);
+  assert.equal(canonFlagText.includes('legal advice'), false);
+  const canonFlagsStill = await call(env, '/api/app/canon-law/flags', {token: login.payload.token});
+  assert.equal(canonFlagsStill.response.status, 200);
+  assert.equal(JSON.stringify(canonFlagsStill.payload).includes('can-flg-'), true);
 });
 
 test('recorded canon matter is read after the matter POST', async () => {

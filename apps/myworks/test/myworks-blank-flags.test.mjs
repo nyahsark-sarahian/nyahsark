@@ -406,3 +406,142 @@ test('MyWorks charity handoff keeps an uncharged handoff when the fields stay cl
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No payment instrument is stored/i);
 });
+
+function signupRow(status, extra = {}) {
+  const row = {
+    signup_id: 'signup-aaaaaaaa',
+    dispatch: false,
+    live_email: false,
+    served: false,
+    faith_scope: 'CATHOLIC',
+    human_confirmed: status === 'CONFIRMED'
+  };
+  if (status !== 'OMIT') row.status = status;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function cancelSignupCase(status, extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async cancelSignup() { return signupRow(status, extra); },
+      async getSignup() { return signupRow('CANCELLED', {human_confirmed: false}); }
+    }
+  });
+  return shell.cancelSignup('signup-aaaaaaaa');
+}
+
+async function confirmSignupCase(status, extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async confirmSignup() { return signupRow(status, extra); },
+      async getSignup() { return signupRow('CONFIRMED', {human_confirmed: true}); }
+    }
+  });
+  return shell.confirmSignup('signup-aaaaaaaa');
+}
+
+function laySettingsRow(extra = {}) {
+  const row = {
+    profile_id: 'profile-aaaaaaaa',
+    preferred_language: 'en',
+    faith_scope: 'CATHOLIC',
+    status: 'ACTIVE',
+    privacy_level: 'PRIVATE',
+    large_text: true,
+    high_contrast: true,
+    reduce_motion: true,
+    live_email: false,
+    dispatch: false,
+    hebrew_yiddish_approved: false,
+    pwa_installed: false,
+    clergy_profile_inferred: false,
+    shopping_grant: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function laySettingsCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async saveSettings() { return laySettingsRow(extra); },
+      async getSettings() { return laySettingsRow(); }
+    }
+  });
+  return shell.saveSettings();
+}
+
+test('MyWorks signup cancel refuses an empty status', async () => {
+  const done = await cancelSignupCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks signup cancel refuses an empty faith scope', async () => {
+  const done = await cancelSignupCase('CANCELLED', {faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks signup cancel stays cancelled when the fields are omitted', async () => {
+  const done = await cancelSignupCase('OMIT', {faith_scope: 'OMIT', human_confirmed: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /cancelled/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks signup confirm refuses an empty status', async () => {
+  const done = await confirmSignupCase('', {human_confirmed: true});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks signup confirm refuses an empty faith scope', async () => {
+  const done = await confirmSignupCase('CONFIRMED', {faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks signup confirm stays confirmed when the fields are omitted', async () => {
+  const done = await confirmSignupCase('OMIT', {faith_scope: 'OMIT', human_confirmed: true});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks settings save refuses an empty language', async () => {
+  const done = await laySettingsCase({preferred_language: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks settings save refuses an empty faith scope', async () => {
+  const done = await laySettingsCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks settings save refuses an empty profile status', async () => {
+  const done = await laySettingsCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks settings save keeps email off when the fields are omitted', async () => {
+  const done = await laySettingsCase({
+    preferred_language: 'OMIT',
+    faith_scope: 'OMIT',
+    status: 'OMIT'
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});

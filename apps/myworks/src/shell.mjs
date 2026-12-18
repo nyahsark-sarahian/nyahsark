@@ -85,6 +85,9 @@ function rejectCancelledSignup(row) {
   if (row?.status && row.status !== 'CANCELLED') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.status === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.human_confirmed === true) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
@@ -94,11 +97,17 @@ function rejectCancelledSignup(row) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.faith_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   return row;
 }
 
 function rejectConfirmedSignup(row) {
   if (row?.status && row.status !== 'CONFIRMED') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.status === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.human_confirmed === false) {
@@ -110,6 +119,9 @@ function rejectConfirmedSignup(row) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.faith_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   return row;
 }
 
@@ -117,10 +129,19 @@ function rejectLaySettings(row) {
   if (row?.preferred_language && row.preferred_language !== 'en') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.preferred_language === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.faith_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.status && row.status !== 'ACTIVE') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.status === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {

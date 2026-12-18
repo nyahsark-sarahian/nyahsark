@@ -8341,6 +8341,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.segment_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website archive verification segments.');
     }
+    if (payload.segment_published === '') {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    const verificationSegmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (verificationSegmentItems.some((item) => item?.segment_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (verificationSegmentItems.some((item) => item?.segment_published === '')) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (verificationSegmentItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (verificationSegmentItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (verificationSegmentItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
+    if (verificationSegmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website archive verification segments.');
+    }
     return {route: 'website-verification-segments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-heritage-inventories') {

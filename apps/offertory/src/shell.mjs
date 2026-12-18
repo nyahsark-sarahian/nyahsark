@@ -4746,6 +4746,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (listed?.faith_scope != null && listed.faith_scope !== 'CATHOLIC') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.donor_subject && listed?.donor_subject && listed.donor_subject !== created.donor_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

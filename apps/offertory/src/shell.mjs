@@ -2166,6 +2166,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.fund_id && created.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fund_id != null && selectedFundId != null && created.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const sentStart = '2026-12-01';
         if (created.next_due_date != null && created.next_due_date !== sentStart) {
           throw new Error('Offertory app refused a charged or emailed response');

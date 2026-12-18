@@ -1584,6 +1584,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /charity-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/charity/);
   assert.match(charities, /\/api\/app\/catholic-charities\/programs/);
+  assert.match(charities, /charity-program-open-read-form/);
   assert.match(charities, /charity-program-recorded-read-form/);
   assert.match(charities, /program-command-read-form/);
   assert.match(charities, /\/api\/app\/catholic-charities\/program/);
@@ -6279,6 +6280,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(charityProgramsKind.status, 200);
   assert.equal(new URL(observed.url).search, '?program_kind=ASSISTANCE');
   assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/programs?request_id=http-chn-prg-0000001'), env)).status, 404);
+  const charityProgramOpen = await proxyPublicRequest(request('/api/app/catholic-charities/programs/open?status=PUBLISHED'), env);
+  assert.equal(charityProgramOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catholic-charities/programs/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/catholic-charities/programs/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const charityProgramRecord = await proxyPublicRequest(
     request('/api/app/catholic-charities/programs/recorded?request_id=cprg-art-http1'),
     env

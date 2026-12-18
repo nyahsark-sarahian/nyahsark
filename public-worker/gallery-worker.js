@@ -1089,6 +1089,7 @@ function publicRoute(pathname, method) {
       '/api/app/catholic-charities/recorded': ['GET'],
       '/api/app/catholic-charities/charity': ['GET'],
       '/api/app/catholic-charities/programs': ['GET', 'POST'],
+      '/api/app/catholic-charities/programs/open': ['GET'],
       '/api/app/catholic-charities/programs/command': ['GET'],
       '/api/app/catholic-charities/programs/recorded': ['GET'],
       '/api/app/catholic-charities/program': ['GET'],
@@ -7033,6 +7034,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/catholic-charities/programs/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/catholic-charities/programs/recorded') {
     if (!params.has('request_id')) return null;

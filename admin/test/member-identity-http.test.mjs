@@ -9973,6 +9973,16 @@ test('recorded homily work is read after the work POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await workTotal(), 0);
+  const homilyWorkEmpty = await call(env, '/api/app/homily-research/works/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(homilyWorkEmpty.response.status, 200);
+  assert.deepEqual(homilyWorkEmpty.payload.items, []);
+  assert.equal(homilyWorkEmpty.payload.identity_verification.enabled, false);
+  const homilyWorkBad = await call(env, '/api/app/homily-research/works/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(homilyWorkBad.response.status, 400);
+  const homilyWorkPhoto = await call(env, '/api/app/homily-research/works/open?photo=1', {token: login.payload.token});
+  assert.equal(homilyWorkPhoto.response.status, 400);
+  const homilyWorkStorefront = await call(env, '/api/app/homily-research/works/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(homilyWorkStorefront.response.status, 404);
   const created = await call(env, '/api/app/homily-research/works', {
     method: 'POST',
     token: login.payload.token,
@@ -10068,6 +10078,39 @@ test('recorded homily work is read after the work POST', async () => {
   ).bind(created.payload.work_id).first();
   assert.equal(storedWork?.status, 'PUBLISHED');
   assert.equal(storedWork?.rights_class, 'PUBLIC_DOMAIN');
+  const homilyWorkBuyer = await call(env, '/api/app/homily-research/works/open?status=PUBLISHED', {token: buyerLogin.payload.token});
+  assert.equal(homilyWorkBuyer.response.status, 403);
+  const homilyWorkWithdrawn = await call(env, '/api/app/homily-research/works/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(homilyWorkWithdrawn.response.status, 200);
+  assert.deepEqual(homilyWorkWithdrawn.payload.items, []);
+  const homilyWorkOpen = await call(env, '/api/app/homily-research/works/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(homilyWorkOpen.response.status, 200);
+  assert.equal(homilyWorkOpen.payload.items.length, 2);
+  assert.equal(homilyWorkOpen.payload.items.filter((item) => item.rights_class === 'PUBLIC_DOMAIN').length, 1);
+  assert.equal(homilyWorkOpen.payload.items.filter((item) => item.rights_class === 'LICENSED').length, 1);
+  assert.equal(homilyWorkOpen.payload.items.every((item) => item.status === 'PUBLISHED'), true);
+  assert.equal(homilyWorkOpen.payload.items[0].presented_as_doctrine, false);
+  assert.equal(homilyWorkOpen.payload.items[0].invented_or_conflated, false);
+  assert.equal(homilyWorkOpen.payload.items[0].final_homily, false);
+  assert.equal(homilyWorkOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(homilyWorkOpen.payload.items[0].live_email, false);
+  assert.equal(homilyWorkOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(homilyWorkOpen.payload.items[0].live_payment, false);
+  assert.equal(homilyWorkOpen.payload.identity_verification.enabled, false);
+  assert.equal(homilyWorkOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(homilyWorkOpen.payload.payment_executed, false);
+  assert.equal(homilyWorkOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const homilyWorkText = JSON.stringify(homilyWorkOpen.payload);
+  assert.equal(homilyWorkText.includes('Sandbox work'), false);
+  assert.equal(homilyWorkText.includes('sandbox-work'), false);
+  assert.equal(homilyWorkText.includes('Sandbox author'), false);
+  assert.equal(homilyWorkText.includes('Sandbox edition'), false);
+  assert.equal(homilyWorkText.includes('sandbox-licensed'), false);
+  assert.equal(homilyWorkText.includes('hom-pat-'), false);
+  assert.equal(homilyWorkText.includes('legal advice'), false);
+  const homilyWorksStill = await call(env, '/api/app/homily-research/works', {token: login.payload.token});
+  assert.equal(homilyWorksStill.response.status, 200);
+  assert.equal(JSON.stringify(homilyWorksStill.payload).includes('Sandbox work'), true);
 });
 
 test('recorded homily passage is read after the passage POST', async () => {

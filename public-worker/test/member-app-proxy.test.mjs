@@ -2156,6 +2156,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(homilyPages, /edition-command-read-form/);
   assert.match(homilyPages, /homily-passage-recorded-read-form/);
   assert.match(homilyPages, /passage-command-read-form/);
+  assert.match(homilyPages, /homily-work-open-read-form/);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/works\/open\?status=PUBLISHED/);
   assert.match(homilyPages, /homily-work-recorded-read-form/);
   assert.match(homilyPages, /work-command-read-form/);
   assert.match(homilyPages, /homily-patristic-open-read-form/);
@@ -9877,6 +9879,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/works/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=hpat-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/works/recorded?request_id=hpat-art-http1&foo=1'), env)).status, 404);
+  const homilyWorkOpen = await proxyPublicRequest(request('/api/app/homily-research/works/open?status=PUBLISHED'), env);
+  assert.equal(homilyWorkOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/works/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/works/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const homilyWorkCommand = await proxyPublicRequest(request('/api/app/homily-research/works/command?request_id=http-hom-pat-000000001'), env);
   assert.equal(homilyWorkCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/works/command');

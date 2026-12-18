@@ -276,6 +276,27 @@ document.getElementById('scripture-search-form')?.addEventListener('submit', asy
   paintSurface(panel, 'ready', items.map((item) => item.citation_label).join('; ') + '. Scripture is never invented.');
 });
 
+document.getElementById('homily-work-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('homily-work-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/homily-research/works/open?status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PUBLISHED' && (item?.rights_class === 'PUBLIC_DOMAIN' || item?.rights_class === 'LICENSED') && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible patristic works keep the title hidden.'
+        : (payload?.error || 'Visible patristic works could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('homily-work-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

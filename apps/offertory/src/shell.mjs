@@ -1187,6 +1187,9 @@ export function createOffertoryShell({client, session} = {}) {
         schedule = null;
         posts = [];
         campaigns = [];
+        if (selectedParish.giving_eligible === '') {
+          throw new Error('This parish is in the directory and is not giving-eligible.');
+        }
         if (selectedParish.giving_eligible) {
           const payload = await client.listFunds(slug);
           funds = Array.isArray(payload.items) ? payload.items : [];
@@ -1203,6 +1206,9 @@ export function createOffertoryShell({client, session} = {}) {
     async attachParishCampaigns() {
       return run(async () => {
         if (!selectedParish?.public_slug) throw new Error('Choose a parish first.');
+        if (selectedParish.giving_eligible === '') {
+          throw new Error('This parish is in the directory and is not giving-eligible.');
+        }
         const stay = selectedParish.giving_eligible ? 'give' : 'parish';
         route = stay;
         if (typeof client.getCampaigns === 'function') {
@@ -3888,6 +3894,9 @@ export function createOffertoryShell({client, session} = {}) {
     },
     async refuseUnsupportedPayment() {
       return run(async () => {
+        if (selectedParish?.giving_eligible === '') {
+          throw new Error('This parish is in the directory and is not giving-eligible.');
+        }
         route = selectedParish?.giving_eligible ? 'give' : 'parish';
         const payload = rejectCharged(await client.refusePaymentMethod({
           requestId: newRequestId('ofr'),
@@ -4072,6 +4081,9 @@ export function createOffertoryShell({client, session} = {}) {
     },
     backToGive() {
       if (!selectedParish) throw new Error('Choose a parish first.');
+      if (selectedParish.giving_eligible === '') {
+        throw new Error('This parish is in the directory and is not giving-eligible.');
+      }
       route = selectedParish.giving_eligible ? 'give' : 'parish';
       phase = 'success';
       error = null;

@@ -107780,3 +107780,188 @@ test('Offertory plan receipt keeps the plan when the last payment status is none
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Scheduled charge stays disabled/i);
 });
+
+function eligibilityParish(flag) {
+  const parish = {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox'};
+  if (flag !== undefined) parish.giving_eligible = flag;
+  return parish;
+}
+
+async function openEligibilityCase(flag) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const parish = eligibilityParish(flag);
+  let funds = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return parish; },
+      async listFunds() {
+        funds += 1;
+        return {items: []};
+      }
+    }
+  });
+  const done = await shell.openParish('local-sandbox');
+  return {done, funds, parish, shell};
+}
+
+test('Offertory parish open refuses an empty giving eligibility flag', async () => {
+  const {done, funds} = await openEligibilityCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'directory');
+  assert.equal(funds, 0);
+  assert.match(done.error, /not giving-eligible/i);
+});
+
+test('Offertory parish open keeps the parish off give when eligibility is omitted', async () => {
+  const {done, funds} = await openEligibilityCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.equal(funds, 0);
+  assert.match(done.status, /not giving-eligible/i);
+});
+
+test('Offertory parish open keeps the parish off give when eligibility is false', async () => {
+  const {done, funds} = await openEligibilityCase(false);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.equal(funds, 0);
+  assert.match(done.status, /not giving-eligible/i);
+});
+
+async function attachEligibilityCase(flag) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const parish = eligibilityParish(false);
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return parish; }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  if (flag === undefined) delete parish.giving_eligible;
+  else parish.giving_eligible = flag;
+  return shell.attachParishCampaigns();
+}
+
+test('Offertory parish campaigns refuse an empty giving eligibility flag', async () => {
+  const done = await attachEligibilityCase('');
+  assert.equal(done.phase, 'error');
+  assert.notEqual(done.route, 'give');
+  assert.match(done.error, /not giving-eligible/i);
+});
+
+test('Offertory parish campaigns keep the parish off give when eligibility is omitted', async () => {
+  const done = await attachEligibilityCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /not giving-eligible/i);
+});
+
+test('Offertory parish campaigns keep the parish off give when eligibility is false', async () => {
+  const done = await attachEligibilityCase(false);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /not giving-eligible/i);
+});
+
+async function paymentEligibilityShell(flag) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const parish = eligibilityParish(false);
+  let refusals = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return parish; },
+      async refusePaymentMethod() {
+        refusals += 1;
+        return {
+          supported: false,
+          blocked: true,
+          pan_stored: false,
+          charged: false,
+          payment_attempted: false,
+          hosted_charge: false,
+          hosted_checkout_pending: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  if (flag === undefined) delete parish.giving_eligible;
+  else parish.giving_eligible = flag;
+  return {shell, refusals: () => refusals};
+}
+
+test('Offertory payment block refuses an empty giving eligibility flag', async () => {
+  const {shell, refusals} = await paymentEligibilityShell('');
+  const done = await shell.refuseUnsupportedPayment();
+  assert.equal(done.phase, 'error');
+  assert.notEqual(done.route, 'give');
+  assert.equal(refusals(), 0);
+  assert.match(done.error, /not giving-eligible/i);
+});
+
+test('Offertory payment block keeps the parish off give when eligibility is omitted', async () => {
+  const {shell} = await paymentEligibilityShell(undefined);
+  const done = await shell.refuseUnsupportedPayment();
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /Unsupported payment method blocked/i);
+});
+
+test('Offertory payment block keeps the parish off give when eligibility is false', async () => {
+  const {shell} = await paymentEligibilityShell(false);
+  const done = await shell.refuseUnsupportedPayment();
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+async function backEligibilityShell(flag) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const parish = eligibilityParish(false);
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return parish; }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  if (flag === undefined) delete parish.giving_eligible;
+  else parish.giving_eligible = flag;
+  return shell;
+}
+
+test('Offertory give return refuses an empty giving eligibility flag', async () => {
+  const shell = await backEligibilityShell('');
+  let done;
+  try {
+    done = shell.backToGive();
+  } catch (error) {
+    assert.match(error.message, /not giving-eligible/i);
+    assert.notEqual(shell.getView().route, 'give');
+    return;
+  }
+  assert.equal(done.phase, 'error');
+});
+
+test('Offertory give return keeps the parish off give when eligibility is omitted', async () => {
+  const shell = await backEligibilityShell(undefined);
+  const done = shell.backToGive();
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /not giving-eligible/i);
+});
+
+test('Offertory give return keeps the parish off give when eligibility is false', async () => {
+  const shell = await backEligibilityShell(false);
+  const done = shell.backToGive();
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'parish');
+  assert.match(done.status, /not giving-eligible/i);
+});

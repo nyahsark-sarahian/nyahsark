@@ -24,6 +24,7 @@ import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
 import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
 import {createOffertoryRecurringPlan} from '../src/offertory-recurring-plan-service.js';
+import {createOffertoryPolicyRecord} from '../src/offertory-policy-oversight-service.js';
 import {
   buildCheckoutContext,
   upsertCheckoutShippingOption,
@@ -55182,4 +55183,76 @@ test('recorded recurring plan is listed after the plan', async () => {
   assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded policy record is listed after the record', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'policy-open-buyer', role: 'BUYER', prefix: 'pol-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const policyTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_policy_records'
+  ).first())?.n || 0);
+  assert.equal(await policyTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/policy-records/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_provider_bound, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/policy-records/open', {token: buyer.token})).response.status, 403);
+  const created = await createOffertoryPolicyRecord(env.DB, {
+    requestId: 'pol-open-http1',
+    policyKind: 'FEE',
+    publicCode: 'recorded-fee',
+    title: 'Recorded fee policy',
+    summary: 'Recorded fee summary',
+    jurisdictionCode: 'IE'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'DRAFT');
+  assert.equal(created.live_provider_bound, false);
+  assert.equal(created.accessibility_suite_claimed, false);
+  assert.equal(await policyTotal(), 1);
+  const open = await call(env, '/api/app/offertory/policy-records/open?status=DRAFT', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].policy_kind, 'FEE');
+  assert.equal(open.payload.items[0].status, 'DRAFT');
+  assert.equal(open.payload.items[0].jurisdiction_code, 'IE');
+  assert.equal(open.payload.items[0].version, 1);
+  assert.equal(open.payload.items[0].live_provider_bound, false);
+  assert.equal(open.payload.items[0].accessibility_suite_claimed, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_provider_bound, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.policy_id), false);
+  assert.equal(hidden.includes('offpol-'), false);
+  assert.equal(hidden.includes('recorded-fee'), false);
+  assert.equal(hidden.includes('Recorded fee policy'), false);
+  assert.equal(hidden.includes('Recorded fee summary'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT title, summary, public_code, status FROM offertory_policy_records WHERE id=?'
+  ).bind(created.policy_id).first();
+  assert.equal(stored.title, 'Recorded fee policy');
+  assert.equal(stored.summary, 'Recorded fee summary');
+  assert.equal(stored.public_code, 'recorded-fee');
+  assert.equal(stored.status, 'DRAFT');
+  const approved = await call(env, '/api/app/offertory/policy-records/open?status=APPROVED', {token: ownerToken});
+  assert.equal(approved.response.status, 200);
+  assert.equal(approved.payload.items.length, 0);
+  const retired = await call(env, '/api/app/offertory/policy-records/open?status=RETIRED', {token: ownerToken});
+  assert.equal(retired.response.status, 200);
+  assert.equal(retired.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/policy-records/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/policy-records/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/policy-records/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/policy-records/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

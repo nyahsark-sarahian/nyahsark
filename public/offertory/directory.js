@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('policy-record-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const policyForm = event.currentTarget;
+  const button = policyForm.querySelector('button[type="submit"]');
+  const policyStatus = document.getElementById('policy-record-open-status');
+  button.disabled = true;
+  try {
+    const selected = policyForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/policy-records/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (policyStatus) {
+      policyStatus.textContent = response.ok
+        ? 'Stored policy records listed. The title and the summary stay hidden. Nothing was approved from this list.'
+        : (payload?.error || 'Stored policy records could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('recurring-plan-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const planForm = event.currentTarget;

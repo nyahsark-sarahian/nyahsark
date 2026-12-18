@@ -6399,6 +6399,69 @@ for (const [key, label] of facilitiesOrderFlags) {
   });
 }
 
+function synodalConsultationRow(overrides = {}, omit = []) {
+  const row = {
+    consultation_id: 'synod-aaaaaaaa',
+    response_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function synodalConsultationPayload(overrides = {}, omit = [], item = synodalConsultationRow()) {
+  const row = {
+    items: item ? [item] : [],
+    response_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function synodalConsultationCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSynodalConsultations() { return payload; }
+    }
+  });
+  return shell.openSynodalConsultations();
+}
+
+const synodalConsultationFlags = [
+  ['response_sent', 'response'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of synodalConsultationFlags) {
+  test(`Rosary synodal consultation refuses an empty ${label} flag`, async () => {
+    const done = await synodalConsultationCase(synodalConsultationPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal consultation/i);
+  });
+  test(`Rosary synodal consultation keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await synodalConsultationCase(synodalConsultationPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal consultation stays on the website Worker/i);
+  });
+  test(`Rosary synodal consultation refuses an empty ${label} flag on a consultation row`, async () => {
+    const done = await synodalConsultationCase(synodalConsultationPayload({}, [], synodalConsultationRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal consultation/i);
+  });
+  test(`Rosary synodal consultation keeps the overlay when a consultation row ${label} flag is omitted`, async () => {
+    const done = await synodalConsultationCase(synodalConsultationPayload({}, [], synodalConsultationRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal consultation stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -4892,6 +4892,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.response_sent || payload.live_email) {
       throw new Error('Native app refused website synodal consultation.');
     }
+    if (payload.response_sent === '') {
+      throw new Error('Native app refused website synodal consultation.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website synodal consultation.');
+    }
+    const synodItems = Array.isArray(payload.items) ? payload.items : [];
+    if (synodItems.some((item) => item?.response_sent || item?.live_email)) {
+      throw new Error('Native app refused website synodal consultation.');
+    }
+    if (synodItems.some((item) => item?.response_sent === '')) {
+      throw new Error('Native app refused website synodal consultation.');
+    }
+    if (synodItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website synodal consultation.');
+    }
     return {route: 'website-synod', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-crisis') {

@@ -730,6 +730,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/invitations/accept': ['GET', 'POST'],
       '/api/app/family/invitations/decline': ['GET', 'POST'],
       '/api/app/family/tree': ['GET'],
+      '/api/app/family/tree/open': ['GET'],
       '/api/app/family/calendar': ['GET', 'POST'],
       '/api/app/family/calendar/recorded': ['GET'],
       '/api/app/family/calendar/open': ['GET'],
@@ -6493,6 +6494,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/tree/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const livingStatus = params.get('living_status');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('living_status').length > 1) return null;
+    if (livingStatus && !['LIVING', 'DECEASED', 'UNKNOWN'].includes(livingStatus)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'living_status')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (livingStatus) query.set('living_status', livingStatus);
+    return `?${query}`;
   }
   if (['/api/app/family/tree', '/api/app/family/calendar', '/api/app/family/forum', '/api/app/family/reunions', '/api/app/family/proposals', '/api/app/family/archive', '/api/app/family/media', '/api/app/family/occasions', '/api/app/family/memorials', '/api/app/family/timelines', '/api/app/family/ballots'].includes(url.pathname)) {
     const familyId = params.get('family_id');

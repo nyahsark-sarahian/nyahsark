@@ -40937,6 +40937,18 @@ test('recorded family person is read after the person POST', async () => {
   });
   assert.equal(space.response.status, 201);
   const familyId = space.payload.family_id;
+  const emptyOpen = await call(env, `/api/app/family/tree/open?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.people, []);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  const shortFamily = await call(env, '/api/app/family/tree/open?family_id=short', {token: login.payload.token});
+  assert.equal(shortFamily.response.status, 404);
+  const badLiving = await call(env, `/api/app/family/tree/open?family_id=${familyId}&living_status=PAYMENT`, {token: login.payload.token});
+  assert.equal(badLiving.response.status, 400);
+  const openPhoto = await call(env, `/api/app/family/tree/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/family/tree/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const body = {
     request_id: 'per-fam-http01',
     family_id: familyId,
@@ -41066,6 +41078,29 @@ test('recorded family person is read after the person POST', async () => {
   assert.equal(commandStill.payload.living_status, 'UNKNOWN');
   assert.equal(commandStill.payload.privacy_level, 'FAMILY_ONLY');
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.display_name), false);
+  const buyerOpen = await call(env, `/api/app/family/tree/open?family_id=${familyId}&living_status=UNKNOWN`, {token: buyerLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const missingOpen = await call(env, '/api/app/family/tree/open?family_id=per-fam-miss01', {token: login.payload.token});
+  assert.equal(missingOpen.response.status, 200);
+  assert.deepEqual(missingOpen.payload.people, []);
+  const living = await call(env, `/api/app/family/tree/open?family_id=${familyId}&living_status=LIVING`, {token: login.payload.token});
+  assert.equal(living.response.status, 200);
+  assert.deepEqual(living.payload.people, []);
+  const openList = await call(env, `/api/app/family/tree/open?family_id=${familyId}&living_status=UNKNOWN`, {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.people.length, 1);
+  assert.equal(openList.payload.people[0].living_status, 'UNKNOWN');
+  assert.equal(openList.payload.people[0].privacy_level, 'FAMILY_ONLY');
+  assert.equal(openList.payload.people[0].faith_inferred, false);
+  assert.deepEqual(openList.payload.relationships, []);
+  assert.equal(openList.payload.live_email_sent, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openText = JSON.stringify(openList.payload);
+  assert.equal(openText.includes(stored.display_name), false);
+  assert.equal(openText.includes('family-person-'), false);
+  const treeStill = await call(env, `/api/app/family/tree?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(treeStill.response.status, 200);
+  assert.equal(JSON.stringify(treeStill.payload).includes(stored.display_name), true);
 });
 
 test('recorded family media is read after the media POST', async () => {

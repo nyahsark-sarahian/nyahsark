@@ -2190,6 +2190,28 @@ document.getElementById('family-relationship-command-read-form')?.addEventListen
   }
 });
 
+document.getElementById('family-tree-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-tree-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/tree/open?family_id=${encodeURIComponent(familyId)}&living_status=UNKNOWN`);
+    if (!requireSession(response, payload)) return;
+    const people = Array.isArray(payload?.people) ? payload.people : null;
+    const safe = people?.every((person) => person?.living_status === 'UNKNOWN' && person.privacy_level === 'FAMILY_ONLY' && person.faith_inferred === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'The visible family tree keeps the name and the notes hidden.'
+        : (payload?.error || 'The visible family tree could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-person-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

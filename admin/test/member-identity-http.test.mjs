@@ -20922,6 +20922,16 @@ test('recorded manuscript transcription is read after the transcription POST', a
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await transcriptionTotal(), 0);
+  const transcriptionEmpty = await call(env, '/api/app/manuscript-transcription/transcriptions/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(transcriptionEmpty.response.status, 200);
+  assert.deepEqual(transcriptionEmpty.payload.items, []);
+  assert.equal(transcriptionEmpty.payload.identity_verification.enabled, false);
+  const transcriptionBad = await call(env, '/api/app/manuscript-transcription/transcriptions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(transcriptionBad.response.status, 400);
+  const transcriptionPhoto = await call(env, '/api/app/manuscript-transcription/transcriptions/open?photo=1', {token: login.payload.token});
+  assert.equal(transcriptionPhoto.response.status, 400);
+  const transcriptionStorefront = await call(env, '/api/app/manuscript-transcription/transcriptions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(transcriptionStorefront.response.status, 404);
   const created = await call(env, '/api/app/manuscript-transcription/transcriptions', {
     method: 'POST',
     token: login.payload.token,
@@ -21024,6 +21034,36 @@ test('recorded manuscript transcription is read after the transcription POST', a
   const pagesStill = await call(env, '/api/app/manuscript-transcription/pages', {token: login.payload.token});
   assert.equal(pagesStill.response.status, 200);
   assert.equal(JSON.stringify(pagesStill.payload).includes('Sandbox color'), true);
+  const transcriptionBuyer = await call(env, '/api/app/manuscript-transcription/transcriptions/open?status=DRAFT', {token: buyerLogin.payload.token});
+  assert.equal(transcriptionBuyer.response.status, 403);
+  const transcriptionVerified = await call(env, '/api/app/manuscript-transcription/transcriptions/open?status=VERIFIED', {token: login.payload.token});
+  assert.equal(transcriptionVerified.response.status, 200);
+  assert.deepEqual(transcriptionVerified.payload.items, []);
+  const transcriptionOpen = await call(env, '/api/app/manuscript-transcription/transcriptions/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(transcriptionOpen.response.status, 200);
+  assert.equal(transcriptionOpen.payload.items.length, 1);
+  assert.equal(transcriptionOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(transcriptionOpen.payload.items[0].machine_suggestion_only, true);
+  assert.equal(transcriptionOpen.payload.items[0].human_verified, false);
+  assert.equal(transcriptionOpen.payload.items[0].source_altered, false);
+  assert.equal(transcriptionOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(transcriptionOpen.payload.items[0].live_email, false);
+  assert.equal(transcriptionOpen.payload.items[0].live_payment, false);
+  assert.equal(transcriptionOpen.payload.identity_verification.enabled, false);
+  assert.equal(transcriptionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(transcriptionOpen.payload.payment_executed, false);
+  assert.equal(transcriptionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const transcriptionText = JSON.stringify(transcriptionOpen.payload);
+  assert.equal(transcriptionText.includes('Sandbox diplomatic'), false);
+  assert.equal(transcriptionText.includes('Sandbox normalized'), false);
+  assert.equal(transcriptionText.includes('Sandbox uncertainty'), false);
+  assert.equal(transcriptionText.includes('mss-tr-'), false);
+  assert.equal(transcriptionText.includes('mss-pg-'), false);
+  assert.equal(transcriptionText.includes('legal advice'), false);
+  const transcriptionsStill = await call(env, '/api/app/manuscript-transcription/transcriptions', {token: login.payload.token});
+  assert.equal(transcriptionsStill.response.status, 200);
+  assert.equal(JSON.stringify(transcriptionsStill.payload).includes('mss-tr-'), true);
+  assert.equal(JSON.stringify(transcriptionsStill.payload).includes('Sandbox diplomatic'), false);
 });
 
 test('recorded manuscript translation is read after the translation POST', async () => {

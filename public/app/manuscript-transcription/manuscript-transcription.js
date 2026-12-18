@@ -235,6 +235,27 @@ document.getElementById('page-form')?.addEventListener('submit', async (event) =
   'page_id');
 });
 
+document.getElementById('manuscript-transcription-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('manuscript-transcription-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/manuscript-transcription/transcriptions/open?status=DRAFT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'DRAFT' && item?.machine_suggestion_only === true && item?.human_verified === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible transcriptions keep the text hidden.'
+        : (payload?.error || 'Visible transcriptions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('manuscript-transcription-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

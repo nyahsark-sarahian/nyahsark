@@ -108,6 +108,12 @@
       <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
       <button class="button" type="submit">Record transcription</button>
     </form>
+    <form id="manuscript-transcription-open-read-form" class="panel">
+      <h2>Read visible transcriptions</h2>
+      <p>Owner only. Lists draft transcriptions. The diplomatic text stays hidden. Machine text stays a suggestion and nothing is sent.</p>
+      <button class="button" type="submit">Read visible transcriptions</button>
+      <p id="manuscript-transcription-open-status" role="status"></p>
+    </form>
     <form id="manuscript-transcription-recorded-read-form" class="panel">
       <h2>Read a stored transcription</h2>
       <p>Owner only. Reads the stored draft. The text stays hidden. The draft is not human verified.</p>

@@ -2364,6 +2364,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(manuscriptPages, /manuscript-work-recorded-read-form/);
   assert.match(manuscriptPages, /work-command-read-form/);
   assert.match(manuscriptPages, /page-command-read-form/);
+  assert.match(manuscriptPages, /manuscript-transcription-open-read-form/);
+  assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/transcriptions\/open\?status=DRAFT/);
   assert.match(manuscriptPages, /manuscript-transcription-recorded-read-form/);
   assert.match(manuscriptPages, /transcription-command-read-form/);
   assert.match(manuscriptPages, /verify-command-read-form/);
@@ -10826,6 +10828,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/transcriptions/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=mstr-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/transcriptions/recorded?request_id=mstr-art-http1&foo=1'), env)).status, 404);
+  const manuscriptTranscriptionOpen = await proxyPublicRequest(request('/api/app/manuscript-transcription/transcriptions/open?status=DRAFT'), env);
+  assert.equal(manuscriptTranscriptionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/transcriptions/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/transcriptions/open?status=DRAFT&foo=1'), env)).status, 404);
   const manuscriptTranscriptionCommand = await proxyPublicRequest(request('/api/app/manuscript-transcription/transcriptions/command?request_id=http-mss-tr-000000001'), env);
   assert.equal(manuscriptTranscriptionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/transcriptions/command');

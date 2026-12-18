@@ -9063,6 +9063,69 @@ test('Rosary cyber checks keeps the overlay when the closed flags are false', as
   assert.match(done.status, /Cyber checks stay on the website Worker/i);
 });
 
+function disabilityPlanRow(overrides = {}, omit = []) {
+  const row = {
+    plan_id: 'plan-aaaaaaaa',
+    plan_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function disabilityPlanPayload(overrides = {}, omit = [], item = disabilityPlanRow()) {
+  const row = {
+    items: item ? [item] : [],
+    plan_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function disabilityPlanCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectDisabilityPlans() { return payload; }
+    }
+  });
+  return shell.openDisabilityPlans();
+}
+
+const disabilityPlanFlags = [
+  ['plan_published', 'plan'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of disabilityPlanFlags) {
+  test(`Rosary disability plans refuses an empty ${label} flag`, async () => {
+    const done = await disabilityPlanCase(disabilityPlanPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability plans/i);
+  });
+  test(`Rosary disability plans keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await disabilityPlanCase(disabilityPlanPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability plans stay on the website Worker/i);
+  });
+  test(`Rosary disability plans refuses an empty ${label} flag on a plan row`, async () => {
+    const done = await disabilityPlanCase(disabilityPlanPayload({}, [], disabilityPlanRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability plans/i);
+  });
+  test(`Rosary disability plans keeps the overlay when a plan row ${label} flag is omitted`, async () => {
+    const done = await disabilityPlanCase(disabilityPlanPayload({}, [], disabilityPlanRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability plans stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

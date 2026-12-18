@@ -5908,6 +5908,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.plan_published || payload.live_email) {
       throw new Error('Native app refused website disability plans.');
     }
+    if (payload.plan_published === '') {
+      throw new Error('Native app refused website disability plans.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website disability plans.');
+    }
+    const disabilityPlanItems = Array.isArray(payload.items) ? payload.items : [];
+    if (disabilityPlanItems.some((item) => item?.plan_published || item?.live_email)) {
+      throw new Error('Native app refused website disability plans.');
+    }
+    if (disabilityPlanItems.some((item) => item?.plan_published === '')) {
+      throw new Error('Native app refused website disability plans.');
+    }
+    if (disabilityPlanItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website disability plans.');
+    }
     return {route: 'website-disability-plans', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-evangelization-resources') {

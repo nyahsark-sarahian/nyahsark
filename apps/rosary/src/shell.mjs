@@ -260,6 +260,9 @@ function rejectMemorialClosed(row) {
   if (row?.cadence && row.cadence !== 'ONE_TIME') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }
+  if (row?.cadence != null && row.cadence !== 'ONE_TIME') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
   if (row?.visibility && row.visibility !== 'NAMED') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }

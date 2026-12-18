@@ -3456,6 +3456,69 @@ for (const [key, label] of schedulingFlags) {
   });
 }
 
+function factCheckerRow(overrides = {}, omit = []) {
+  const row = {
+    claim_id: 'claim-aaaaaaaa',
+    verdict_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function factCheckerPayload(overrides = {}, omit = [], item = factCheckerRow()) {
+  const row = {
+    items: item ? [item] : [],
+    verdict_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function factCheckerCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFactChecker() { return payload; }
+    }
+  });
+  return shell.openFactChecker();
+}
+
+const factCheckerFlags = [
+  ['verdict_published', 'verdict'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of factCheckerFlags) {
+  test(`Rosary fact checker refuses an empty ${label} flag`, async () => {
+    const done = await factCheckerCase(factCheckerPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website fact-checker claims/i);
+  });
+  test(`Rosary fact checker keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await factCheckerCase(factCheckerPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Fact-checker claims stay on the website Worker/i);
+  });
+  test(`Rosary fact checker refuses an empty ${label} flag on a claim row`, async () => {
+    const done = await factCheckerCase(factCheckerPayload({}, [], factCheckerRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website fact-checker claims/i);
+  });
+  test(`Rosary fact checker keeps the overlay when a claim row ${label} flag is omitted`, async () => {
+    const done = await factCheckerCase(factCheckerPayload({}, [], factCheckerRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Fact-checker claims stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -3756,6 +3756,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.verdict_published || payload.live_email) {
       throw new Error('Native app refused website fact-checker claims.');
     }
+    if (payload.verdict_published === '') {
+      throw new Error('Native app refused website fact-checker claims.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website fact-checker claims.');
+    }
+    const factItems = Array.isArray(payload.items) ? payload.items : [];
+    if (factItems.some((item) => item?.verdict_published || item?.live_email)) {
+      throw new Error('Native app refused website fact-checker claims.');
+    }
+    if (factItems.some((item) => item?.verdict_published === '')) {
+      throw new Error('Native app refused website fact-checker claims.');
+    }
+    if (factItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website fact-checker claims.');
+    }
     return {route: 'website-fact-checker', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ethics') {

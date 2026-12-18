@@ -4091,6 +4091,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.identity_changed || payload.live_email) {
       throw new Error('Native app refused website member identity.');
     }
+    if (payload.identity_changed === '') {
+      throw new Error('Native app refused website member identity.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website member identity.');
+    }
+    const memberItems = Array.isArray(payload.items) ? payload.items : [];
+    if (memberItems.some((item) => item?.identity_changed || item?.live_email)) {
+      throw new Error('Native app refused website member identity.');
+    }
+    if (memberItems.some((item) => item?.identity_changed === '')) {
+      throw new Error('Native app refused website member identity.');
+    }
+    if (memberItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website member identity.');
+    }
     return {route: 'website-members', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-password') {

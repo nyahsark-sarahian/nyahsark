@@ -4293,6 +4293,69 @@ for (const [key, label] of familyBallotFlags) {
   });
 }
 
+function websiteMemberRow(overrides = {}, omit = []) {
+  const row = {
+    member_id: 'member-aaaaaaaa',
+    identity_changed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function websiteMemberPayload(overrides = {}, omit = [], item = websiteMemberRow()) {
+  const row = {
+    items: item ? [item] : [],
+    identity_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function websiteMemberCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectWebsiteMembers() { return payload; }
+    }
+  });
+  return shell.openWebsiteMembers();
+}
+
+const websiteMemberFlags = [
+  ['identity_changed', 'identity'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of websiteMemberFlags) {
+  test(`Rosary website members refuses an empty ${label} flag`, async () => {
+    const done = await websiteMemberCase(websiteMemberPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website member identity/i);
+  });
+  test(`Rosary website members keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await websiteMemberCase(websiteMemberPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Website member records stay on the Worker/i);
+  });
+  test(`Rosary website members refuses an empty ${label} flag on a member row`, async () => {
+    const done = await websiteMemberCase(websiteMemberPayload({}, [], websiteMemberRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website member identity/i);
+  });
+  test(`Rosary website members keeps the overlay when a member row ${label} flag is omitted`, async () => {
+    const done = await websiteMemberCase(websiteMemberPayload({}, [], websiteMemberRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Website member records stay on the Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

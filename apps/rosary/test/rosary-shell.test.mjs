@@ -14895,6 +14895,81 @@ test('Rosary family household members keeps the overlay when the closed flags ar
   assert.match(done.status, /Family household members stay on the website Worker/i);
 });
 
+function curialPrecedentRow(overrides = {}, omit = []) {
+  const row = {
+    precedent_id: 'precedent-aaaaaaaa',
+    precedent_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function curialPrecedentPayload(overrides = {}, omit = [], item = curialPrecedentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    precedent_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function curialPrecedentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCurialPrecedents() { return payload; }
+    }
+  });
+  return shell.openCurialPrecedents();
+}
+
+const curialPrecedentFlags = [
+  ['precedent_published', 'precedent'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of curialPrecedentFlags) {
+  test(`Rosary curial precedents refuses an empty ${label} flag`, async () => {
+    const done = await curialPrecedentCase(curialPrecedentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website curial precedents/i);
+  });
+  test(`Rosary curial precedents keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await curialPrecedentCase(curialPrecedentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Curial precedents stay on the website Worker/i);
+  });
+  test(`Rosary curial precedents refuses an empty ${label} flag on a precedent row`, async () => {
+    const done = await curialPrecedentCase(curialPrecedentPayload({}, [], curialPrecedentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website curial precedents/i);
+  });
+  test(`Rosary curial precedents keeps the overlay when a precedent row ${label} flag is omitted`, async () => {
+    const done = await curialPrecedentCase(curialPrecedentPayload({}, [], curialPrecedentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Curial precedents stay on the website Worker/i);
+  });
+}
+
+test('Rosary curial precedents keeps the overlay when the closed flags are false', async () => {
+  const done = await curialPrecedentCase(curialPrecedentPayload({
+    precedent_published: false,
+    live_email: false
+  }, [], curialPrecedentRow({
+    precedent_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Curial precedents stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

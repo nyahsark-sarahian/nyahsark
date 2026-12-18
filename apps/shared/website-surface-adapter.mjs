@@ -8027,6 +8027,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.precedent_published || payload.live_email) {
       throw new Error('Native app refused website curial precedents.');
     }
+    if (payload.precedent_published === '') {
+      throw new Error('Native app refused website curial precedents.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website curial precedents.');
+    }
+    const curialPrecedentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (curialPrecedentItems.some((item) => item?.precedent_published || item?.live_email)) {
+      throw new Error('Native app refused website curial precedents.');
+    }
+    if (curialPrecedentItems.some((item) => item?.precedent_published === '')) {
+      throw new Error('Native app refused website curial precedents.');
+    }
+    if (curialPrecedentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website curial precedents.');
+    }
     return {route: 'website-curial-precedents', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-curial-revisions') {

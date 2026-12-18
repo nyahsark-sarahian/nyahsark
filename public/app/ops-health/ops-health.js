@@ -273,6 +273,27 @@ statusFlagsForm?.addEventListener('submit', async (event) => {
   }
 });
 
+const rollbackOpenForm = document.getElementById('ops-rollback-open-read-form');
+if (rollbackOpenForm) {
+  rollbackOpenForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = rollbackOpenForm.querySelector('button[type="submit"]');
+    const rollbackStatus = document.getElementById('ops-rollback-open-status');
+    button.disabled = true;
+    try {
+      const {response, payload} = await authorizedJson('/api/app/ops-health/rollback-smoke/open');
+      if (!requireSession(response, payload)) return;
+      if (rollbackStatus) {
+        rollbackStatus.textContent = response.ok && payload?.dual_entry_retained === true && payload.catholic_only_root === false
+          ? 'Stored rollback smokes listed. The summary stays hidden. Both choices stay in place.'
+          : (payload?.error || 'Stored rollback smokes could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const rollbackLatestForm = document.getElementById('ops-rollback-latest-read-form');
 if (rollbackLatestForm) {
   rollbackLatestForm.addEventListener('submit', async (event) => {

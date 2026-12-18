@@ -670,3 +670,33 @@ export async function listHealthSnapshots(database, actor) {
     }))
   };
 }
+
+export async function listRollbackSmokes(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Production health is temporarily unavailable');
+  const subject = requireOwner(actor);
+  const rows = await database.prepare(
+    `SELECT id,summary,dual_entry_retained,catholic_only_root,live_deploy_executed,live_email_sent,religious_profiling
+     FROM commerce_rollback_smokes
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(subject).all();
+  return {
+    dual_entry_retained: true,
+    catholic_only_root: false,
+    live_deploy_executed: false,
+    live_email_sent: false,
+    religious_profiling: false,
+    faith_inferred: false,
+    payment_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      smoke_id: row.id,
+      summary: row.summary,
+      dual_entry_retained: Number(row.dual_entry_retained) === 1,
+      catholic_only_root: false,
+      live_deploy_executed: false,
+      live_email_sent: false,
+      religious_profiling: false
+    }))
+  };
+}

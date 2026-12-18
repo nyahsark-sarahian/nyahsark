@@ -7,6 +7,7 @@ import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
+import {recordRollbackSmoke} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
 import {
   reserveMtoCapacity,
@@ -55425,4 +55426,64 @@ test('recorded health snapshot is listed after the snapshot', async () => {
   assert.equal((await call(env, '/api/app/ops-health/snapshots/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/ops-health/snapshots/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/ops-health/snapshots/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded rollback smoke is listed after the smoke', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'smoke-open-buyer', role: 'BUYER', prefix: 'smoke-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const smokeTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_rollback_smokes'
+  ).first())?.n || 0);
+  assert.equal(await smokeTotal(), 0);
+  const empty = await call(env, '/api/app/ops-health/rollback-smoke/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.dual_entry_retained, true);
+  assert.equal(empty.payload.catholic_only_root, false);
+  assert.equal(empty.payload.live_deploy_executed, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open', {token: buyer.token})).response.status, 403);
+  const created = await recordRollbackSmoke(env.DB, {
+    requestId: 'hsmk-open-http1',
+    summary: 'Recorded rollback shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.dual_entry_retained, true);
+  assert.equal(created.catholic_only_root, false);
+  assert.equal(created.live_deploy_executed, false);
+  assert.equal(created.live_email_sent, false);
+  assert.equal(created.religious_profiling, false);
+  assert.equal(await smokeTotal(), 1);
+  const open = await call(env, '/api/app/ops-health/rollback-smoke/open', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].dual_entry_retained, true);
+  assert.equal(open.payload.items[0].catholic_only_root, false);
+  assert.equal(open.payload.items[0].live_deploy_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].religious_profiling, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.smoke_id), false);
+  assert.equal(hidden.includes('chsmoke-'), false);
+  assert.equal(hidden.includes('Recorded rollback shelf'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT account_subject, summary, dual_entry_retained, catholic_only_root, live_deploy_executed FROM commerce_rollback_smokes WHERE id=?'
+  ).bind(created.smoke_id).first();
+  assert.equal(stored.account_subject, ownerSubject);
+  assert.equal(stored.summary, 'Recorded rollback shelf');
+  assert.equal(Number(stored.dual_entry_retained), 1);
+  assert.equal(Number(stored.catholic_only_root), 0);
+  assert.equal(Number(stored.live_deploy_executed), 0);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/rollback-smoke/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

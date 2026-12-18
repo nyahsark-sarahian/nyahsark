@@ -556,6 +556,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
       '/api/app/ops-health/rollback-smoke/command': ['GET'],
       '/api/app/ops-health/rollback-smoke/recorded': ['GET'],
+      '/api/app/ops-health/rollback-smoke/open': ['GET'],
       '/api/app/ops-health/rollback-smoke/latest': ['GET'],
       '/api/app/catalog': ['GET'],
       '/api/app/catalog/legacy-count': ['GET'],
@@ -3822,6 +3823,10 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/ops-health/status/flags') {
+    if (method !== 'GET') return null;
+    return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/ops-health/rollback-smoke/open') {
     if (method !== 'GET') return null;
     return [...params].length === 0 ? '' : null;
   }

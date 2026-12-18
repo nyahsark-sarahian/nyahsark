@@ -162,6 +162,27 @@ async function loadVerified() {
   if (query.get('review_id')) await showReview(query.get('review_id'));
 }
 
+document.getElementById('announcement-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('announcement-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/verified/announcements/open?status=ACTIVE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['ACTIVE', 'REVOKED'].includes(item?.status) && item?.status === 'ACTIVE' && item?.live === false && item?.payments_enabled === false && item?.kyc_live === false && item?.public === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible announcements keep the title hidden.'
+        : (payload?.error || 'Visible announcements could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('announcement-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

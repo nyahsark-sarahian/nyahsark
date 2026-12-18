@@ -1508,6 +1508,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(verified, /review-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/review/);
   assert.match(verified, /\/api\/app\/verified\/announcements/);
+  assert.match(verified, /announcement-open-read-form/);
   assert.match(verified, /announcement-recorded-read-form/);
   assert.match(verified, /announcement-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/announcement/);
@@ -5821,6 +5822,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(verifiedAnnouncementPost.status, 200);
+  const verifiedAnnouncementOpen = await proxyPublicRequest(request('/api/app/verified/announcements/open?status=ACTIVE'), env);
+  assert.equal(verifiedAnnouncementOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/announcements/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/announcements/open?status=ACTIVE&foo=1'), env)).status, 404);
   const verifiedAnnouncementRecord = await proxyPublicRequest(
     request('/api/app/verified/announcements/recorded?request_id=vann-art-http1'),
     env

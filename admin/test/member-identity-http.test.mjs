@@ -5207,6 +5207,23 @@ test('recorded verified announcement is read after the announcement POST', async
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await announcementTotal(), 0);
+  assert.equal((await call(env, '/api/app/verified/announcements/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?status=ACTIVE&status=REVOKED', {token: login.payload.token})).response.status, 404);
+  const emptyAnnouncementOpen = await call(env, '/api/app/verified/announcements/open', {token: login.payload.token});
+  assert.equal(emptyAnnouncementOpen.response.status, 200);
+  assert.equal(emptyAnnouncementOpen.payload.items.length, 0);
+  assert.equal(emptyAnnouncementOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyAnnouncementOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyAnnouncementOpen.payload.faith_inferred, false);
+  assert.equal(emptyAnnouncementOpen.payload.live_email_sent, false);
+  assert.equal(emptyAnnouncementOpen.payload.payment_executed, false);
+  assert.equal(emptyAnnouncementOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/verified/announcements', {
     method: 'POST',
     token: login.payload.token,
@@ -5286,6 +5303,28 @@ test('recorded verified announcement is read after the announcement POST', async
   assert.equal(storedAnnouncement?.title, 'Sandbox announcement');
   assert.equal(storedAnnouncement?.faith_scope, 'CATHOLIC');
   assert.equal(storedAnnouncement?.body_hash, storedResult.body_hash);
+  const announcementOpen = await call(env, '/api/app/verified/announcements/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(announcementOpen.response.status, 200);
+  assert.equal(announcementOpen.payload.items.length, 1);
+  assert.equal(announcementOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.live === false && item.payments_enabled === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const announcementOpenText = JSON.stringify(announcementOpen.payload);
+  assert.equal(announcementOpenText.includes('Sandbox announcement'), false);
+  assert.equal(announcementOpenText.includes('Sandbox body text'), false);
+  assert.equal(announcementOpenText.includes('Sandbox channel'), false);
+  assert.equal(announcementOpenText.includes('vann-code-0001'), false);
+  assert.equal(announcementOpenText.includes('vcc-ann-'), false);
+  assert.equal((await call(env, '/api/app/verified/announcements/open?status=REVOKED', {token: login.payload.token})).payload.items.length, 0);
+  const existingAnnouncements = await call(env, '/api/app/verified/announcements', {token: login.payload.token});
+  const existingAnnouncementText = JSON.stringify(existingAnnouncements.payload);
+  assert.equal(existingAnnouncementText.includes('Sandbox announcement'), true);
+  assert.equal(existingAnnouncementText.includes('vann-code-0001'), true);
+  assert.equal(existingAnnouncementText.includes('Sandbox channel'), true);
+  assert.equal(announcementOpen.payload.identity_verification.enabled, false);
+  assert.equal(announcementOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(announcementOpen.payload.faith_inferred, false);
+  assert.equal(announcementOpen.payload.live_email_sent, false);
+  assert.equal(announcementOpen.payload.payment_executed, false);
+  assert.equal(announcementOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded educational resource is read after the resource POST', async () => {

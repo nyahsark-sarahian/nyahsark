@@ -5562,6 +5562,84 @@ for (const [key, label] of familyPersonFlags) {
   });
 }
 
+function vaultDocumentRow(overrides = {}, omit = []) {
+  const row = {
+    document_id: 'vault-aaaaaaaa',
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_storage: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function vaultDocumentPayload(overrides = {}, omit = [], item = vaultDocumentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_storage: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function vaultDocumentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVaultDocuments() { return payload; }
+    }
+  });
+  return shell.openVaultDocuments();
+}
+
+const vaultDocumentFlags = [
+  ['file_bytes_stored', 'stored'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_storage', 'storage'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of vaultDocumentFlags) {
+  test(`Rosary vault documents refuse an empty ${label} flag`, async () => {
+    const done = await vaultDocumentCase(vaultDocumentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vault documents/i);
+  });
+  test(`Rosary vault documents keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await vaultDocumentCase(vaultDocumentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vault document lists stay on the website Worker/i);
+  });
+  test(`Rosary vault documents refuse an empty ${label} flag on a document row`, async () => {
+    const done = await vaultDocumentCase(vaultDocumentPayload({}, [], vaultDocumentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vault documents/i);
+  });
+  test(`Rosary vault documents keep the overlay when a document row ${label} flag is omitted`, async () => {
+    const done = await vaultDocumentCase(vaultDocumentPayload({}, [], vaultDocumentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vault document lists stay on the website Worker/i);
+  });
+}
+
+test('Rosary vault documents keeps the overlay when stored bytes are zero', async () => {
+  const done = await vaultDocumentCase(vaultDocumentPayload({file_bytes_stored: 0}, [], vaultDocumentRow({file_bytes_stored: 0})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Vault document lists stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

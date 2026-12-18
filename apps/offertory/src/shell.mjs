@@ -2610,7 +2610,8 @@ export function createOffertoryShell({client, session} = {}) {
           currencyCode: recorded.currency_code,
           faithScope: recorded.faith_scope,
           charged: recorded.charged,
-          paymentAttempted: recorded.payment_attempted
+          paymentAttempted: recorded.payment_attempted,
+          scheduledChargeEnabled: recorded.scheduled_charge_enabled
         });
         if (selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== 'FAILED') {
           throw new Error('Offertory app refused a charged or emailed response');

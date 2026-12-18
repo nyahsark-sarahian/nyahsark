@@ -19631,6 +19631,16 @@ test('recorded formation journal entry is read after the entry POST', async () =
   });
   assert.equal(buyerPost.response.status, 201);
   assert.equal(await entryTotal(), 1);
+  const entryEmpty = await call(env, '/api/app/formation-journal/entries/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(entryEmpty.response.status, 200);
+  assert.deepEqual(entryEmpty.payload.items, []);
+  assert.equal(entryEmpty.payload.identity_verification.enabled, false);
+  const entryBad = await call(env, '/api/app/formation-journal/entries/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(entryBad.response.status, 400);
+  const entryPhoto = await call(env, '/api/app/formation-journal/entries/open?photo=1', {token: login.payload.token});
+  assert.equal(entryPhoto.response.status, 400);
+  const entryStorefront = await call(env, '/api/app/formation-journal/entries/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(entryStorefront.response.status, 404);
   const created = await call(env, '/api/app/formation-journal/entries', {
     method: 'POST',
     token: login.payload.token,
@@ -19714,6 +19724,41 @@ test('recorded formation journal entry is read after the entry POST', async () =
   assert.equal(storedResult.server_can_read_plaintext, false);
   assert.equal(storedResult.ciphertext_blob, undefined);
   assert.equal(storedResult.key_envelope, undefined);
+  const entryBuyer = await call(env, '/api/app/formation-journal/entries/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(entryBuyer.response.status, 403);
+  const entrySealed = await call(env, '/api/app/formation-journal/entries/open?status=SEALED', {token: login.payload.token});
+  assert.equal(entrySealed.response.status, 200);
+  assert.deepEqual(entrySealed.payload.items, []);
+  const entryOpen = await call(env, '/api/app/formation-journal/entries/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(entryOpen.response.status, 200);
+  assert.equal(entryOpen.payload.items.length, 1);
+  assert.equal(entryOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(entryOpen.payload.items[0].sealed, false);
+  assert.equal(entryOpen.payload.items[0].self, true);
+  assert.equal(entryOpen.payload.items[0].plaintext_retained, false);
+  assert.equal(entryOpen.payload.items[0].server_can_read_plaintext, false);
+  assert.equal(entryOpen.payload.items[0].public_metadata_leaked, false);
+  assert.equal(entryOpen.payload.items[0].punitive_streak, false);
+  assert.equal(entryOpen.payload.items[0].spiritual_state_inferred, false);
+  assert.equal(entryOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(entryOpen.payload.items[0].live_email, false);
+  assert.equal(entryOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(entryOpen.payload.items[0].live_payment, false);
+  assert.equal(entryOpen.payload.identity_verification.enabled, false);
+  assert.equal(entryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(entryOpen.payload.payment_executed, false);
+  assert.equal(entryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const entryText = JSON.stringify(entryOpen.payload);
+  assert.equal(entryText.includes('cipherblob1'), false);
+  assert.equal(entryText.includes('buyercipher1'), false);
+  assert.equal(entryText.includes('keyenvelop1'), false);
+  assert.equal(entryText.includes('buyerenvelop'), false);
+  assert.equal(entryText.includes('frm-ent-'), false);
+  assert.equal(entryText.includes('legal advice'), false);
+  const entriesStill = await call(env, '/api/app/formation-journal/entries', {token: login.payload.token});
+  assert.equal(entriesStill.response.status, 200);
+  assert.equal(JSON.stringify(entriesStill.payload).includes('frm-ent-'), true);
+  assert.equal(JSON.stringify(entriesStill.payload).includes('cipherblob1'), false);
 });
 
 test('recorded sacred music rehearsal is read after the rehearsal POST', async () => {

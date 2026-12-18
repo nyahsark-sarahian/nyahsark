@@ -20864,6 +20864,16 @@ test('recorded manuscript transcription is read after the transcription POST', a
     }
   });
   assert.equal(work.response.status, 201);
+  const pageEmpty = await call(env, '/api/app/manuscript-transcription/pages/open?status=CAPTURED', {token: login.payload.token});
+  assert.equal(pageEmpty.response.status, 200);
+  assert.deepEqual(pageEmpty.payload.items, []);
+  assert.equal(pageEmpty.payload.identity_verification.enabled, false);
+  const pageBad = await call(env, '/api/app/manuscript-transcription/pages/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(pageBad.response.status, 400);
+  const pagePhoto = await call(env, '/api/app/manuscript-transcription/pages/open?photo=1', {token: login.payload.token});
+  assert.equal(pagePhoto.response.status, 400);
+  const pageStorefront = await call(env, '/api/app/manuscript-transcription/pages/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(pageStorefront.response.status, 404);
   const page = await call(env, '/api/app/manuscript-transcription/pages', {
     method: 'POST',
     token: login.payload.token,
@@ -20988,6 +20998,32 @@ test('recorded manuscript transcription is read after the transcription POST', a
   assert.equal(commandText.includes('Sandbox diplomatic'), false);
   assert.equal(commandText.includes('Sandbox normalized'), false);
   assert.equal(commandText.includes('Sandbox uncertainty'), false);
+  const pageBuyer = await call(env, '/api/app/manuscript-transcription/pages/open?status=CAPTURED', {token: buyerLogin.payload.token});
+  assert.equal(pageBuyer.response.status, 403);
+  const pageFailed = await call(env, '/api/app/manuscript-transcription/pages/open?status=QC_FAILED', {token: login.payload.token});
+  assert.equal(pageFailed.response.status, 200);
+  assert.deepEqual(pageFailed.payload.items, []);
+  const pageOpen = await call(env, '/api/app/manuscript-transcription/pages/open?status=CAPTURED', {token: login.payload.token});
+  assert.equal(pageOpen.response.status, 200);
+  assert.equal(pageOpen.payload.items.length, 1);
+  assert.equal(pageOpen.payload.items[0].status, 'CAPTURED');
+  assert.equal(pageOpen.payload.items[0].source_altered, false);
+  assert.equal(pageOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(pageOpen.payload.items[0].live_email, false);
+  assert.equal(pageOpen.payload.items[0].live_payment, false);
+  assert.equal(pageOpen.payload.identity_verification.enabled, false);
+  assert.equal(pageOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(pageOpen.payload.payment_executed, false);
+  assert.equal(pageOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const pageText = JSON.stringify(pageOpen.payload);
+  assert.equal(pageText.includes('Sandbox color'), false);
+  assert.equal(pageText.includes('Sandbox scale'), false);
+  assert.equal(pageText.includes('mss-pg-'), false);
+  assert.equal(pageText.includes('mss-wrk-'), false);
+  assert.equal(pageText.includes('legal advice'), false);
+  const pagesStill = await call(env, '/api/app/manuscript-transcription/pages', {token: login.payload.token});
+  assert.equal(pagesStill.response.status, 200);
+  assert.equal(JSON.stringify(pagesStill.payload).includes('Sandbox color'), true);
 });
 
 test('recorded manuscript translation is read after the translation POST', async () => {

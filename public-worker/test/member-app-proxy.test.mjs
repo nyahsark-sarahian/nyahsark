@@ -2359,6 +2359,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(facilitiesPages), false);
   assert.match(manuscriptPages, /manuscript-work-open-read-form/);
   assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/works\/open\?status=INGESTING/);
+  assert.match(manuscriptPages, /manuscript-page-open-read-form/);
+  assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/pages\/open\?status=CAPTURED/);
   assert.match(manuscriptPages, /manuscript-work-recorded-read-form/);
   assert.match(manuscriptPages, /work-command-read-form/);
   assert.match(manuscriptPages, /page-command-read-form/);
@@ -10838,6 +10840,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/pages/command?request_id=http-mss-pg-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/pages/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/pages?request_id=http-mss-pg-000000001'), env)).status, 404);
+  const manuscriptPageOpen = await proxyPublicRequest(request('/api/app/manuscript-transcription/pages/open?status=CAPTURED'), env);
+  assert.equal(manuscriptPageOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/pages/open');
+  assert.equal(new URL(observed.url).search, '?status=CAPTURED');
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/pages/open?status=CAPTURED&foo=1'), env)).status, 404);
   const manuscriptWorkRecord = await proxyPublicRequest(
     request('/api/app/manuscript-transcription/works/recorded?request_id=mwrk-art-http1'),
     env

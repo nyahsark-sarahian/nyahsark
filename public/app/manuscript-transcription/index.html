@@ -70,6 +70,12 @@
       <label>Image hash <input name="image_hash" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}"></label>
       <button class="button" type="submit">Capture page</button>
     </form>
+    <form id="manuscript-page-open-read-form" class="panel">
+      <h2>Read visible manuscript pages</h2>
+      <p>Owner only. Lists captured manuscript pages. The color, the scale, and the page stay hidden. The source stays unaltered and nothing is sent.</p>
+      <button class="button" type="submit">Read visible manuscript pages</button>
+      <p id="manuscript-page-open-status" role="status"></p>
+    </form>
     <form id="page-command-read-form" class="panel">
       <label>Page request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

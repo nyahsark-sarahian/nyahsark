@@ -2095,6 +2095,10 @@ export function createRosaryShell({session, client} = {}) {
         if (
           payload.individual_enumeration
           || payload.crucifix_counts
+          || payload.hardware
+          || payload.live_email
+          || payload.participants
+          || payload.lighting
           || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names || item.hardware || item.crucifix_counts || item.live_email)
         ) {
           throw new Error('Rosary app refused individual enumeration.');
@@ -2103,6 +2107,18 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused individual enumeration.');
         }
         if (payload.crucifix_counts === '') {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (payload.hardware === '') {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (payload.live_email === '') {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (payload.participants === '') {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (payload.lighting === '') {
           throw new Error('Rosary app refused individual enumeration.');
         }
         if (liveSessions.some((item) => item?.individual_enumeration === '')) {
@@ -3330,19 +3346,52 @@ export function createRosaryShell({session, client} = {}) {
         if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (devices.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.lighting === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.illuminated === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (typeof client.listCapabilities === 'function') {
           const matrix = await client.listCapabilities();
           if (matrix?.hardware || matrix?.lighting || matrix?.illuminated) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (matrix?.hardware === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (matrix?.lighting === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (matrix?.illuminated === '') {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
           capabilities = Array.isArray(matrix?.items) ? matrix.items : [];
           if (capabilities.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
+          if (capabilities.some((item) => item?.hardware === '')) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (capabilities.some((item) => item?.lighting === '')) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (capabilities.some((item) => item?.illuminated === '')) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
         }
         groups = Array.isArray(groupPayload?.items) ? groupPayload.items : [];
         openGroups = Array.isArray(openPayload?.items) ? openPayload.items : [];
         if (groups.some((item) => item?.hardware) || openGroups.some((item) => item?.hardware)) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (groups.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (openGroups.some((item) => item?.hardware === '')) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         if (typeof client.listLiveSessions === 'function') {

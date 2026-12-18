@@ -6147,6 +6147,69 @@ for (const [key, label] of liturgicalPlanFlags) {
   });
 }
 
+function instituteCollectionRow(overrides = {}, omit = []) {
+  const row = {
+    record_id: 'institute-aaaaaaaa',
+    record_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function instituteCollectionPayload(overrides = {}, omit = [], item = instituteCollectionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    record_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function instituteCollectionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectInstituteCollections() { return payload; }
+    }
+  });
+  return shell.openInstituteCollections();
+}
+
+const instituteCollectionFlags = [
+  ['record_published', 'record'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of instituteCollectionFlags) {
+  test(`Rosary institute knowledge refuses an empty ${label} flag`, async () => {
+    const done = await instituteCollectionCase(instituteCollectionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website institute knowledge/i);
+  });
+  test(`Rosary institute knowledge keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await instituteCollectionCase(instituteCollectionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Institute knowledge stays on the website Worker/i);
+  });
+  test(`Rosary institute knowledge refuses an empty ${label} flag on a record row`, async () => {
+    const done = await instituteCollectionCase(instituteCollectionPayload({}, [], instituteCollectionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website institute knowledge/i);
+  });
+  test(`Rosary institute knowledge keeps the overlay when a record row ${label} flag is omitted`, async () => {
+    const done = await instituteCollectionCase(instituteCollectionPayload({}, [], instituteCollectionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Institute knowledge stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

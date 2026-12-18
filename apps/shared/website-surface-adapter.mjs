@@ -4800,6 +4800,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.record_published || payload.live_email) {
       throw new Error('Native app refused website institute knowledge.');
     }
+    if (payload.record_published === '') {
+      throw new Error('Native app refused website institute knowledge.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website institute knowledge.');
+    }
+    const instituteItems = Array.isArray(payload.items) ? payload.items : [];
+    if (instituteItems.some((item) => item?.record_published || item?.live_email)) {
+      throw new Error('Native app refused website institute knowledge.');
+    }
+    if (instituteItems.some((item) => item?.record_published === '')) {
+      throw new Error('Native app refused website institute knowledge.');
+    }
+    if (instituteItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website institute knowledge.');
+    }
     return {route: 'website-institute', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-heritage') {

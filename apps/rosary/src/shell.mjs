@@ -1993,6 +1993,12 @@ export function createRosaryShell({session, client} = {}) {
         if ((queued.status && queued.status !== 'QUEUED') || (queued.kind && queued.kind !== 'MAINTENANCE')) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (queued.status != null && queued.status !== 'QUEUED') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (queued.kind != null && queued.kind !== 'MAINTENANCE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         const queuedItems = Array.isArray(queued.items) ? queued.items : [];
         if (queuedItems.some((item) => item?.live_email || item?.hardware || item?.delivery_guaranteed || (item?.channel && item.channel !== 'IN_APP_QUEUED') || item?.status === 'SENT' || (item?.status && item.status !== 'QUEUED') || (item?.kind && item.kind !== 'MAINTENANCE'))) {
           throw new Error('Rosary app refused a live reminder channel.');

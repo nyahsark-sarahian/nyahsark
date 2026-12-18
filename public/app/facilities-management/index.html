@@ -100,6 +100,21 @@
       <label>Note <textarea name="note_text" required minlength="1" maxlength="400">Vendor on site</textarea></label>
       <button class="button" type="submit">Record transition</button>
     </form>
+    <form id="facilities-transition-open-read-form" class="panel">
+      <h2>List visible work order transitions</h2>
+      <p>Owner only. Lists stored in-progress work order transitions. The note stays hidden. The work order stays in progress. Emergency dispatch stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OPEN">Open</option>
+          <option value="IN_PROGRESS">In progress</option>
+          <option value="INSPECTING">Inspecting</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List in-progress transitions</button>
+      <p id="facilities-transition-open-status" role="status"></p>
+    </form>
     <form id="transition-command-read-form" class="panel">
       <label>Transition request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

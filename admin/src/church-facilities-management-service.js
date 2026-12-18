@@ -191,6 +191,31 @@ export async function transitionFacilitiesWorkOrder(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listFacilitiesWorkOrderTransitions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Work order transitions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,work_order_id,from_status,to_status,actor_subject,note_text
+     FROM facilities_work_order_transitions
+     WHERE actor_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      transition_id: row.id,
+      work_order_id: row.work_order_id,
+      from_status: row.from_status,
+      to_status: row.to_status,
+      actor_subject: row.actor_subject,
+      note_text: row.note_text,
+      status: row.to_status
+    }))
+  };
+}
+
 export async function registerFacilitiesMeter(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Facility meters are temporarily unavailable');
   requireOwner(actor);

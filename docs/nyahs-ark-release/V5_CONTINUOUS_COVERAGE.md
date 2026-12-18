@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Facilities transition open list | Facilities transition open list | LOCAL_TESTED |
 | Facilities work order open list | Facilities work order open list | LOCAL_TESTED |
 | Family membership open list | Family membership open list | LOCAL_TESTED |
 | Dossier document open list | Dossier document open list | LOCAL_TESTED |

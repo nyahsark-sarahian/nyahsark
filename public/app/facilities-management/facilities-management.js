@@ -248,6 +248,27 @@ document.getElementById('work-order-form')?.addEventListener('submit', async (ev
   'work_order_id');
 });
 
+document.getElementById('facilities-transition-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('facilities-transition-open-status');
+  button.disabled = true;
+  try {
+    const transitionStatus = form.elements.status.value;
+    const query = transitionStatus ? `?status=${encodeURIComponent(transitionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/transitions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored work order transitions listed. The note stays hidden.'
+        : (payload?.error || 'Stored work order transitions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('transition-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -2744,6 +2744,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(facilitiesPages, /report-command-read-form/);
   assert.match(facilitiesPages, /work-order-command-read-form/);
   assert.match(facilitiesPages, /id="facilities-work-order-open-read-form"/);
+  assert.match(facilitiesPages, /id="facilities-transition-open-read-form"/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/transitions\/open/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/work-orders\/open/);
   assert.match(facilitiesPages, /transition-command-read-form/);
   assert.match(facilitiesPages, /facilities-meter-open-read-form/);
@@ -12365,6 +12367,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters/command?request_id=http-fac-mtr-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/meters?request_id=http-fac-mtr-000000001'), env)).status, 404);
+  const facilitiesTransitionOpen = await proxyPublicRequest(request('/api/app/facilities-management/transitions/open?status=IN_PROGRESS'), env);
+  assert.equal(facilitiesTransitionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/transitions/open');
+  assert.equal(new URL(observed.url).search, '?status=IN_PROGRESS');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/transitions/open?foo=1'), env)).status, 404);
   const facilitiesTransitionCommand = await proxyPublicRequest(request('/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001'), env);
   assert.equal(facilitiesTransitionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/transitions/command');

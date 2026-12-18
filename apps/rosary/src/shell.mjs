@@ -864,6 +864,9 @@ export function createRosaryShell({session, client} = {}) {
         if (advanced.account_id && prayer?.account_id && prayer.account_id !== advanced.account_id) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (advanced.account_id != null && prayer?.account_id != null && prayer.account_id !== advanced.account_id) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'pray';
         phase = 'success';
         const guide = describeBead(prayer.bead_index, mystery);

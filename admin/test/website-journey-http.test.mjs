@@ -10,6 +10,7 @@ import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {createArtisanAgreement} from '../src/artisan-earnings-service.js';
+import {createMyWorksProfile} from '../src/myworks-profile-service.js';
 import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
 import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js';
 import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
@@ -56215,4 +56216,73 @@ test('recorded artisan agreement is listed after the agreement', async () => {
   assert.equal((await call(env, '/api/app/artisan/agreements/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/agreements/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/agreements/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded MyWorks profile is listed after the profile', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'profile-mw-buyer', role: 'BUYER', prefix: 'profile-mw'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const profileTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_profiles'
+  ).first())?.n || 0);
+  assert.equal(await profileTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/profile/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.storefront_inferred, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/myworks/profile/open', {token: buyer.token})).response.status, 403);
+  const created = await createMyWorksProfile(env.DB, {
+    requestId: 'mwpr-open-http1',
+    displayName: 'Owner works shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerProfile = await createMyWorksProfile(env.DB, {
+    requestId: 'mwpr-open-buyer1',
+    displayName: 'Buyer works shelf'
+  }, {subject: buyerSubject, ownerSubject: buyerSubject});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.privacy_level, 'PRIVATE');
+  assert.equal(created.storefront_inferred, false);
+  assert.equal(await profileTotal(), 2);
+  const open = await call(env, '/api/app/myworks/profile/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].privacy_level, 'PRIVATE');
+  assert.equal(open.payload.items[0].storefront_inferred, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.profile_id), false);
+  assert.equal(hidden.includes(buyerProfile.profile_id), false);
+  assert.equal(hidden.includes('myworks-prof-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Owner works shelf'), false);
+  assert.equal(hidden.includes('Buyer works shelf'), false);
+  const stored = await env.DB.prepare(
+    'SELECT account_subject, display_name, privacy_level, status FROM myworks_profiles WHERE id=?'
+  ).bind(created.profile_id).first();
+  assert.equal(stored.account_subject, ownerSubject);
+  assert.equal(stored.display_name, 'Owner works shelf');
+  assert.equal(stored.privacy_level, 'PRIVATE');
+  assert.equal(stored.status, 'ACTIVE');
+  const suspended = await call(env, '/api/app/myworks/profile/open?status=SUSPENDED', {token: ownerToken});
+  assert.equal(suspended.response.status, 200);
+  assert.equal(suspended.payload.items.length, 0);
+  const closed = await call(env, '/api/app/myworks/profile/open?status=CLOSED', {token: ownerToken});
+  assert.equal(closed.response.status, 200);
+  assert.equal(closed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/profile/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/profile/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/profile/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/profile/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

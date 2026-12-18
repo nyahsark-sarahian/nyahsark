@@ -1008,6 +1008,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(prayerIntentions, /\/api\/app\/myworks\/intentions\/command\?request_id=/);
   const profileSettings = readFileSync(new URL('../../public/myworks/settings/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/settings/settings.js', import.meta.url), 'utf8');
+  assert.match(profileSettings, /id="profile-open-read-form"/);
+  assert.match(profileSettings, /\/api\/app\/myworks\/profile\/open/);
   assert.match(profileSettings, /id="profile-command-read-form"/);
   assert.match(profileSettings, /\/api\/app\/myworks\/profile\/command\?request_id=/);
   const parishAssistance = readFileSync(new URL('../../public/parish-assistance/index.html', import.meta.url), 'utf8')
@@ -3984,6 +3986,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/intentions/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-member-intention-create-01');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01&foo=1'), env)).status, 404);
+  const myworksProfileOpen = await proxyPublicRequest(request('/api/app/myworks/profile/open?status=ACTIVE'), env);
+  assert.equal(myworksProfileOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/profile/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/profile/open?foo=1'), env)).status, 404);
   const myworksProfileCommand = await proxyPublicRequest(request('/api/app/myworks/profile/command?request_id=myworks-http-profile-create-1'), env);
   assert.equal(myworksProfileCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/profile/command');

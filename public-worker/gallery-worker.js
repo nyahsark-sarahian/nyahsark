@@ -874,6 +874,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/ballots/votes/recorded': ['GET'],
       '/api/app/family/ballots/vote': ['GET'],
       '/api/app/myworks/profile': ['GET', 'POST'],
+      '/api/app/myworks/profile/open': ['GET'],
       '/api/app/myworks/profile/command': ['GET'],
       '/api/app/myworks/profile/detail': ['GET'],
       '/api/app/myworks/requests/open': ['GET'],
@@ -2716,6 +2717,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
       : null
   );
 
+  if (pathname === '/api/app/myworks/profile/open') {
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'SUSPENDED', 'CLOSED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
+  }
   if (pathname === '/api/app/myworks/profile/command') {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;

@@ -33,6 +33,20 @@
     </ul>
     <p>Owner and self-authorized profile commands are available on the Worker. This settings page stays readable without JavaScript.</p>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
+    <form id="profile-open-read-form" class="panel">
+      <h2>List visible MyWorks profiles</h2>
+      <p>Owner only. Lists this account's stored MyWorks profile. The name and the person stay hidden. Storefront choice stays explicit. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List MyWorks profiles</button>
+      <p id="profile-open-status" role="status"></p>
+    </form>
     <form id="profile-command-read-form" class="panel">
       <h2>Read a recorded profile</h2>
       <p>Owner only. Reads a Catholic MyWorks profile that was already recorded. The profile, the account, and the display name stay hidden. Storefront choice is not inferred. Live email stays off. Payments stay off. Faith is not inferred.</p>

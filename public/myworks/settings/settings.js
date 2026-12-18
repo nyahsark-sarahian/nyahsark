@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('profile-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const profileStatus = document.getElementById('profile-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/myworks/profile/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (profileStatus) {
+      profileStatus.textContent = response.ok
+        ? 'Stored MyWorks profiles listed. The name and the person stay hidden. Storefront choice stays explicit.'
+        : (payload?.error || 'Stored MyWorks profiles could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('profile-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -5054,6 +5054,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.help_sent || payload.live_email) {
       throw new Error('Native app refused website artisan helps.');
     }
+    if (payload.help_sent === '') {
+      throw new Error('Native app refused website artisan helps.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan helps.');
+    }
+    const artisanHelpItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanHelpItems.some((item) => item?.help_sent || item?.live_email)) {
+      throw new Error('Native app refused website artisan helps.');
+    }
+    if (artisanHelpItems.some((item) => item?.help_sent === '')) {
+      throw new Error('Native app refused website artisan helps.');
+    }
+    if (artisanHelpItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan helps.');
+    }
     return {route: 'website-artisan-helps', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-schedules') {

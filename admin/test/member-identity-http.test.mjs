@@ -19907,6 +19907,16 @@ test('recorded sacred music rehearsal is read after the rehearsal POST', async (
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await rehearsalTotal(), 0);
+  const musicRehearsalEmpty = await call(env, '/api/app/sacred-music/rehearsals/open?status=OPEN', {token: login.payload.token});
+  assert.equal(musicRehearsalEmpty.response.status, 200);
+  assert.deepEqual(musicRehearsalEmpty.payload.items, []);
+  assert.equal(musicRehearsalEmpty.payload.identity_verification.enabled, false);
+  const musicRehearsalBad = await call(env, '/api/app/sacred-music/rehearsals/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(musicRehearsalBad.response.status, 400);
+  const musicRehearsalPhoto = await call(env, '/api/app/sacred-music/rehearsals/open?photo=1', {token: login.payload.token});
+  assert.equal(musicRehearsalPhoto.response.status, 400);
+  const musicRehearsalStorefront = await call(env, '/api/app/sacred-music/rehearsals/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(musicRehearsalStorefront.response.status, 404);
   const created = await call(env, '/api/app/sacred-music/rehearsals', {
     method: 'POST',
     token: login.payload.token,
@@ -19993,6 +20003,37 @@ test('recorded sacred music rehearsal is read after the rehearsal POST', async (
   assert.equal(storedResult.ensemble_id, ensemble.payload.ensemble_id);
   assert.equal(storedResult.plan_id, plan.payload.plan_id);
   assert.equal(storedResult.voice_biometrics, undefined);
+  const musicRehearsalBuyer = await call(env, '/api/app/sacred-music/rehearsals/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(musicRehearsalBuyer.response.status, 403);
+  const musicRehearsalClosed = await call(env, '/api/app/sacred-music/rehearsals/open?status=CLOSED', {token: login.payload.token});
+  assert.equal(musicRehearsalClosed.response.status, 200);
+  assert.deepEqual(musicRehearsalClosed.payload.items, []);
+  const musicRehearsalOpen = await call(env, '/api/app/sacred-music/rehearsals/open?status=OPEN', {token: login.payload.token});
+  assert.equal(musicRehearsalOpen.response.status, 200);
+  assert.equal(musicRehearsalOpen.payload.items.length, 1);
+  assert.equal(musicRehearsalOpen.payload.items[0].status, 'OPEN');
+  assert.equal(musicRehearsalOpen.payload.items[0].readiness_status, 'SCHEDULED');
+  assert.equal(musicRehearsalOpen.payload.items[0].performance_scored, false);
+  assert.equal(musicRehearsalOpen.payload.items[0].public_roster, false);
+  assert.equal(musicRehearsalOpen.payload.items[0].voice_biometrics, false);
+  assert.equal(musicRehearsalOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(musicRehearsalOpen.payload.items[0].live_email, false);
+  assert.equal(musicRehearsalOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(musicRehearsalOpen.payload.items[0].live_payment, false);
+  assert.equal(musicRehearsalOpen.payload.identity_verification.enabled, false);
+  assert.equal(musicRehearsalOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(musicRehearsalOpen.payload.payment_executed, false);
+  assert.equal(musicRehearsalOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const musicRehearsalText = JSON.stringify(musicRehearsalOpen.payload);
+  assert.equal(musicRehearsalText.includes('Sandbox schedule'), false);
+  assert.equal(musicRehearsalText.includes('Sandbox part'), false);
+  assert.equal(musicRehearsalText.includes('mus-reh-'), false);
+  assert.equal(musicRehearsalText.includes('mus-ens-'), false);
+  assert.equal(musicRehearsalText.includes('mus-pln-'), false);
+  assert.equal(musicRehearsalText.includes('legal advice'), false);
+  const rehearsalsStill = await call(env, '/api/app/sacred-music/rehearsals', {token: login.payload.token});
+  assert.equal(rehearsalsStill.response.status, 200);
+  assert.equal(JSON.stringify(rehearsalsStill.payload).includes('Sandbox schedule'), true);
 });
 
 test('recorded sacred music ensemble is read after the ensemble POST', async () => {

@@ -27,6 +27,21 @@
     <p class="eyebrow">Prayer groups</p>
     <h1>Rosary groups</h1>
     <p>Create private prayer groups or join parish and organization groups when signed in with a Rosary account. Groups stay Catholic-scoped and never claim unsupported hardware features.</p>
+    <form id="memorial-campaign-open-read-form" class="panel">
+      <h2>List visible memorial campaigns</h2>
+      <p>Owner only. Lists stored memorial campaign drafts. The title, the beneficiary, and the organization stay hidden. Prayer is not charged. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="REVIEW">Review</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List memorial campaigns</button>
+      <p id="memorial-campaign-open-status" role="status"></p>
+    </form>
     <form id="rosary-membership-open-read-form" class="panel">
       <h2>List visible group memberships</h2>
       <p>Owner only. Lists parish group memberships recorded for this account. The group and the account stay hidden.</p>

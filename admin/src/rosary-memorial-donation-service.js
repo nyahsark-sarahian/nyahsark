@@ -108,6 +108,31 @@ export async function createRosaryMemorialCampaign(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listMemorialCampaigns(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary memorial campaigns are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,beneficiary_label,purpose,organization_id,status,live_eligible
+     FROM rosary_memorial_campaigns
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      campaign_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      beneficiary_label: row.beneficiary_label,
+      purpose: row.purpose,
+      organization_id: row.organization_id,
+      live_eligible: Number(row.live_eligible) === 1,
+      status: row.status
+    }))
+  };
+}
+
 export async function publishRosaryMemorialCampaign(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Rosary memorial campaigns are temporarily unavailable');

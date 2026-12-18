@@ -740,6 +740,7 @@ function publicRoute(pathname, method) {
       '/api/app/rosary/account': ['GET'],
       '/api/app/rosary/accounts': ['POST'],
       '/api/app/rosary/accounts/open': ['GET'],
+      '/api/app/rosary/memorial-campaigns/open': ['GET'],
       '/api/app/rosary/groups/memberships/open': ['GET'],
       '/api/app/rosary/capabilities/open': ['GET'],
       '/api/app/rosary/reminders/open': ['GET'],
@@ -3490,6 +3491,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const status = params.get('status');
     if (params.getAll('status').length > 1) return null;
     if (status && !['SUPPORTED', 'DEPRECATED', 'UNSUPPORTED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
+  }
+  if (url.pathname === '/api/app/rosary/memorial-campaigns/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'REVIEW', 'PUBLISHED', 'RETIRED'].includes(status)) return null;
     if ([...params.keys()].some((key) => key !== 'status')) return null;
     if (!status) return '';
     return `?status=${encodeURIComponent(status)}`;

@@ -10856,6 +10856,204 @@ async function noticeCase(notice) {
   return {done, laterReads};
 }
 
+function diagnosticDevice(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    hardware_claim_verified: false,
+    live_email: false,
+    connection_status: 'REGISTERED',
+    maintenance_notices: [noticeBody()],
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function diagnosticCase(first, reload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  let queued = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        reads += 1;
+        return reads === 1 ? first : reload;
+      },
+      async queueDeviceNotice() {
+        queued += 1;
+        return noticeBody();
+      }
+    }
+  });
+  const done = await shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  return {done, reads, queued};
+}
+
+test('Rosary device diagnostic refuses an empty hardware claim flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({hardware_claim_verified: ''}), diagnosticDevice());
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+  assert.equal(queued, 0);
+});
+
+test('Rosary device diagnostic keeps the notice when the hardware claim flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({}, ['hardware_claim_verified']), diagnosticDevice());
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic refuses an empty lighting flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({lighting: ''}), diagnosticDevice());
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+  assert.equal(queued, 0);
+});
+
+test('Rosary device diagnostic keeps the notice when the lighting flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({}, ['lighting']), diagnosticDevice());
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic refuses an empty illumination flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({illuminated: ''}), diagnosticDevice());
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+  assert.equal(queued, 0);
+});
+
+test('Rosary device diagnostic keeps the notice when the illumination flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({}, ['illuminated']), diagnosticDevice());
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic refuses an empty hardware flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({hardware: ''}), diagnosticDevice());
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+  assert.equal(queued, 0);
+});
+
+test('Rosary device diagnostic keeps the notice when the hardware flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({}, ['hardware']), diagnosticDevice());
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic refuses an empty email flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({live_email: ''}), diagnosticDevice());
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+  assert.equal(queued, 0);
+});
+
+test('Rosary device diagnostic keeps the notice when the email flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice({}, ['live_email']), diagnosticDevice());
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload refuses an empty hardware claim flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({hardware_claim_verified: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload keeps the notice when the hardware claim flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({}, ['hardware_claim_verified']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload refuses an empty lighting flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({lighting: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload keeps the notice when the lighting flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({}, ['lighting']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload refuses an empty illumination flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload keeps the notice when the illumination flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({}, ['illuminated']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload refuses an empty hardware flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload keeps the notice when the hardware flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload refuses an empty email flag', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
+test('Rosary device diagnostic reload keeps the notice when the email flag is omitted', async () => {
+  const {done, reads, queued} = await diagnosticCase(diagnosticDevice(), diagnosticDevice({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(reads, 2);
+  assert.equal(queued, 1);
+});
+
 function noticeBody(overrides = {}, omit = []) {
   const row = {
     notice_id: 'ros-notice-aaaaaaaa',

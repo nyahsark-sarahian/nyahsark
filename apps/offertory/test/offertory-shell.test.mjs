@@ -32725,6 +32725,153 @@ test('Offertory daily plan reload refuses a different content hash', async () =>
   assert.equal(reads, 1);
 });
 
+test('Offertory daily plan list refuses an empty timezone', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          timezone: '',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-08',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'DAILY',
+          weekday: null,
+          month_day: null,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            timezone: 'America/Chicago',
+            fund_id: 'fund-aaaaaaaa',
+            amount_cents: 2500,
+            next_due_date: '2026-12-08',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            currency_code: 'USD',
+            cadence: 'DAILY',
+            weekday: null,
+            month_day: null,
+            charged: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          timezone: '',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-08',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'DAILY',
+          weekday: null,
+          month_day: null,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.createDailyPlan();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory daily plan list keeps the plan when the timezone is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-08',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'DAILY',
+          weekday: null,
+          month_day: null,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          faith_scope: 'CATHOLIC',
+          charged: false,
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            timezone: 'America/Chicago',
+            fund_id: 'fund-aaaaaaaa',
+            amount_cents: 2500,
+            next_due_date: '2026-12-08',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            currency_code: 'USD',
+            cadence: 'DAILY',
+            weekday: null,
+            month_day: null,
+            charged: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          timezone: 'America/Chicago',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-08',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'DAILY',
+          weekday: null,
+          month_day: null,
+          charged: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.createDailyPlan();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged daily plan/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory daily plan list refuses a different timezone', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

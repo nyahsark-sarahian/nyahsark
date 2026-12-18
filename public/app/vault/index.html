@@ -356,6 +356,19 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save document metadata</button>
     </form>
+    <form id="vault-document-open-read-form" class="panel">
+      <h2>List visible vault documents</h2>
+      <p>Owner only. Lists stored active documents for the account. The title and storage key stay hidden. The document stays active. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="ARCHIVED">Archived</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List vault documents</button>
+      <p id="vault-document-open-status" role="status"></p>
+    </form>
     <form id="document-command-read-form" class="panel">
       <h2>Read a vault document command</h2>
       <p>Owner only. Reads a sandbox document command that was already recorded. The document list stays on the project. A submitted version stays off this read. The document, version, project, folder, title, and storage key stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

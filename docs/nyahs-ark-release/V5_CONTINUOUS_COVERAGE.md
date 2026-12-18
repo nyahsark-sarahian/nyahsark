@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Vault document open list | Vault document open list | LOCAL_TESTED |
 | Taxonomy version open list | Taxonomy version open list | LOCAL_TESTED |
 | Translation project open list | Translation project open list | LOCAL_TESTED |
 | Instruction pack open list | Instruction pack open list | LOCAL_TESTED |

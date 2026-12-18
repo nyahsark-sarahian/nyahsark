@@ -634,6 +634,27 @@ async function loadVault() {
   if (params.get('record_id')) await openIpRecord(params.get('record_id'));
 }
 
+document.getElementById('vault-document-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('vault-document-open-status');
+  button.disabled = true;
+  try {
+    const documentStatus = form.elements.status.value;
+    const query = documentStatus ? `?status=${encodeURIComponent(documentStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/vault/documents/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored vault documents listed. The title and storage key stay hidden.'
+        : (payload?.error || 'Stored vault documents could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('document-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

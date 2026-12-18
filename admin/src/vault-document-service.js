@@ -136,6 +136,31 @@ export async function createVaultDocument(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerVaultDocuments(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Project Vault documents are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT d.id,d.title,d.status,v.object_key,v.uploaded_by_subject
+     FROM vault_documents d
+     JOIN vault_document_versions v
+       ON v.document_id=d.id AND v.version_number=d.current_version
+     WHERE v.uploaded_by_subject=?
+     ORDER BY d.created_at DESC,d.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      document_id: row.id,
+      title: row.title,
+      status: row.status,
+      object_key: row.object_key,
+      uploaded_by_subject: row.uploaded_by_subject
+    }))
+  };
+}
+
 export async function submitVaultDocumentVersion(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Project Vault documents are temporarily unavailable');

@@ -61,6 +61,7 @@ import {createArtisanIndependentArrangement} from '../src/artisan-independent-se
 import {grantOffertoryPastoralRole} from '../src/offertory-pastoral-workflow-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {createParishServiceTime} from '../src/offertory-parish-content-service.js';
+import {saveAssetObservation} from '../src/compliance.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -59282,4 +59283,89 @@ test('recorded service time is listed after the time', async () => {
   assert.equal((await call(env, '/api/app/offertory/service-times/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/service-times/open?status=ACTIVE&status=RETIRED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/service-times/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded asset observation is listed after the observation', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'obs-buyer', role: 'BUYER', prefix: 'obs-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const observationTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM catalog_asset_observations'
+  ).first())?.n || 0);
+  await env.DB.prepare(
+    `INSERT INTO catalog_artworks(id, stable_id) VALUES('bench-art-obs1', 'bench-art-obs-stable')`
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO catalog_media_assets(id, artwork_id, source_kind, mime_type, checksum, state)
+     VALUES('bench-asset-obs1', 'bench-art-obs1', 'managed', 'image/png', '0123456789abcdef', 'ready')`
+  ).run();
+  assert.equal(await observationTotal(), 0);
+  const empty = await call(env, '/api/app/catalog/observations/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/catalog/observations/open', {token: buyer.token})).response.status, 403);
+  const created = await saveAssetObservation(env.DB, {
+    id: 'obs-open-owner1',
+    assetId: 'bench-asset-obs1',
+    assetChecksum: '0123456789abcdef',
+    model: 'local-bench-model',
+    promptVersion: 'bench-v1',
+    state: 'completed',
+    observation: {note: 'Local bench note'}
+  }, ownerSubject);
+  await saveAssetObservation(env.DB, {
+    id: 'obs-open-buyer1',
+    assetId: 'bench-asset-obs1',
+    assetChecksum: '0123456789abcdef',
+    model: 'local-bench-model',
+    promptVersion: 'bench-v1',
+    state: 'completed',
+    observation: {note: 'Buyer bench note'}
+  }, buyerSubject);
+  assert.equal(created.state, 'completed');
+  assert.equal(created.id, 'obs-open-owner1');
+  assert.equal(await observationTotal(), 2);
+  const open = await call(env, '/api/app/catalog/observations/open?status=completed', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'completed');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('obs-open-owner1'), false);
+  assert.equal(hidden.includes('obs-open-buyer1'), false);
+  assert.equal(hidden.includes('bench-asset-obs1'), false);
+  assert.equal(hidden.includes('bench-art-obs'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('local-bench-model'), false);
+  assert.equal(hidden.includes('bench-v1'), false);
+  assert.equal(hidden.includes('0123456789abcdef'), false);
+  assert.equal(hidden.includes('Local bench note'), false);
+  assert.equal(hidden.includes('Buyer bench note'), false);
+  const stored = await env.DB.prepare(
+    'SELECT asset_id, asset_checksum, state, model_id, prompt_version, observation_json, actor FROM catalog_asset_observations WHERE id=?'
+  ).bind('obs-open-owner1').first();
+  assert.equal(stored.asset_id, 'bench-asset-obs1');
+  assert.equal(stored.asset_checksum, '0123456789abcdef');
+  assert.equal(stored.state, 'completed');
+  assert.equal(stored.model_id, 'local-bench-model');
+  assert.equal(stored.prompt_version, 'bench-v1');
+  assert.equal(String(stored.observation_json).includes('Local bench note'), true);
+  assert.equal(stored.actor, ownerSubject);
+  const pending = await call(env, '/api/app/catalog/observations/open?status=pending', {token: ownerToken});
+  assert.equal(pending.response.status, 200);
+  assert.equal(pending.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/catalog/observations/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/observations/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catalog/observations/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/observations/open?status=completed&status=pending', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catalog/observations/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -724,6 +724,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(technology, /No payment was taken/);
   const listShell = readFileSync(new URL('../../public/catholic/list-shell/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/catholic/list-shell/list-shell.js', import.meta.url), 'utf8');
+  assert.match(listShell, /id="asset-observation-open-read-form"/);
+  assert.match(listShell, /\/api\/app\/catalog\/observations\/open/);
   assert.match(listShell, /list-shell-form/);
   assert.match(listShell, /\/api\/app\/catalog\/list-shell/);
   assert.match(listShell, /Carts stay separate/);
@@ -3941,6 +3943,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/donation-refunds/open');
   assert.equal(new URL(observed.url).search, '?status=REQUESTED');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/donation-refunds/open?foo=1'), env)).status, 404);
+  const assetObservationOpen = await proxyPublicRequest(request('/api/app/catalog/observations/open?status=completed'), env);
+  assert.equal(assetObservationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/catalog/observations/open');
+  assert.equal(new URL(observed.url).search, '?status=completed');
+  assert.equal((await proxyPublicRequest(request('/api/app/catalog/observations/open?foo=1'), env)).status, 404);
   const serviceTimeOpen = await proxyPublicRequest(request('/api/app/offertory/service-times/open?status=ACTIVE'), env);
   assert.equal(serviceTimeOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/service-times/open');

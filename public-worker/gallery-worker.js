@@ -567,6 +567,7 @@ function publicRoute(pathname, method) {
       '/api/app/catalog/search-scope': ['GET'],
       '/api/app/catalog/item': ['GET'],
       '/api/app/catalog/tags': ['GET', 'POST'],
+      '/api/app/catalog/observations/open': ['GET'],
       '/api/app/catalog/list-shell': ['GET', 'POST'],
       '/api/app/catalog/list-shell/command': ['GET'],
       '/api/app/catalog/list-shell/withdraw': ['GET', 'POST'],
@@ -8789,6 +8790,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?interest_id=${encodeURIComponent(interestId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?interest_id=${encodeURIComponent(interestId)}`;
+  }
+  if (url.pathname === '/api/app/catalog/observations/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['pending', 'completed', 'error'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/catalog/list-shell') {
     return [...params].length === 0 ? '' : null;

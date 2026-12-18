@@ -421,6 +421,33 @@ export async function saveAssetObservation(database, input, actor) {
   return getLatestAssetObservation(database, assetId);
 }
 
+export async function listAssetObservations(database, actor) {
+  const subject = typeof actor === 'string' ? actor : actor?.subject;
+  const owner = typeof actor === 'string' ? actor : actor?.ownerSubject;
+  if (!database?.prepare) throw new HttpError(503, 'Listing compliance is temporarily unavailable');
+  if (!subject || subject !== owner) throw new HttpError(403, 'Owner authorization required');
+  const rows = await database.prepare(
+    `SELECT id,asset_id,asset_checksum,state,model_id,prompt_version,observation_json,error_code,actor
+     FROM catalog_asset_observations
+     WHERE actor=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      observation_id: row.id,
+      asset_id: row.asset_id,
+      asset_checksum: row.asset_checksum,
+      model_id: row.model_id,
+      prompt_version: row.prompt_version,
+      observation_json: row.observation_json,
+      error_code: row.error_code,
+      actor: row.actor,
+      status: row.state
+    }))
+  };
+}
+
 export async function getAssessment(database, revisionId, policyVersion = POLICY_VERSION) {
   const row = await database.prepare(assessmentSelect(false)).bind(revisionId, policyVersion).first();
   return row ? assessmentShape(row, reviewFromAssessmentRow(row)) : null;

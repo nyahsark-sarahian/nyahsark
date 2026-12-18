@@ -93,4 +93,24 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('asset-observation-open-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const observationForm = event.currentTarget;
+    const button = observationForm.querySelector('button[type="submit"]');
+    const observationStatus = document.getElementById('asset-observation-open-status');
+    button.disabled = true;
+    try {
+      const selected = observationForm.elements.status.value;
+      const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+      const {response, payload} = await authorizedJson(`/api/app/catalog/observations/open${query}`);
+      if (!requireSession(response, payload)) return;
+      if (observationStatus) {
+        observationStatus.textContent = response.ok
+          ? 'Stored observations listed. The asset and the note stay hidden.'
+          : (payload?.error || 'Stored observations could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
 }

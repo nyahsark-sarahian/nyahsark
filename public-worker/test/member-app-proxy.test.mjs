@@ -2106,6 +2106,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ecumenical, /ecumenical-source-recorded-read-form/);
   assert.match(ecumenical, /source-command-read-form/);
   assert.match(ecumenical, /review-command-read-form/);
+  assert.match(ecumenical, /id="ecumenical-review-open-read-form"/);
+  assert.match(ecumenical, /\/api\/app\/ecumenical-research\/reviews\/open/);
   assert.match(ecumenical, /This is not autonomous theology/);
   assert.match(ecumenical, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(ecumenical, /data-app-state="empty"/);
@@ -9030,6 +9032,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(ecumenicalReviews.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/reviews');
   assert.equal(new URL(observed.url).search, '');
+  const ecumenicalReviewOpen = await proxyPublicRequest(request('/api/app/ecumenical-research/reviews/open?status=RECORDED'), env);
+  assert.equal(ecumenicalReviewOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/reviews/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/reviews/open?foo=1'), env)).status, 404);
   const ecumenicalReviewCommand = await proxyPublicRequest(request('/api/app/ecumenical-research/reviews/command?request_id=http-ecu-rev-000000001'), env);
   assert.equal(ecumenicalReviewCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/reviews/command');

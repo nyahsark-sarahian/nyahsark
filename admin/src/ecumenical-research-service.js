@@ -260,3 +260,28 @@ export async function recordEcumenicalReview(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listEcumenicalReviews(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Ecumenical reviews are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,project_id,reviewer_subject,tradition_scope,decision,rationale,status
+     FROM ecumenical_reviews
+     WHERE reviewer_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      review_id: row.id,
+      project_id: row.project_id,
+      reviewer_subject: row.reviewer_subject,
+      tradition_scope: row.tradition_scope,
+      decision: row.decision,
+      rationale: row.rationale,
+      status: row.status
+    }))
+  };
+}

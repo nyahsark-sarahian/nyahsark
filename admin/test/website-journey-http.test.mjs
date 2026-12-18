@@ -72,6 +72,7 @@ import {createMyWorksTestimony} from '../src/myworks-learn-service.js';
 import {createMyWorksParticipatingChurch} from '../src/myworks-church-service.js';
 import {recordSeminaryFormationReview} from '../src/seminary-formation-companion-service.js';
 import {submitSeminaryAssignment} from '../src/seminary-formation-companion-service.js';
+import {recordEcumenicalReview} from '../src/ecumenical-research-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -60504,4 +60505,77 @@ test('recorded formation submission is listed after the submission', async () =>
   assert.equal((await call(env, '/api/app/seminary-formation/submissions/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/seminary-formation/submissions/open?status=SUBMITTED&status=RETURNED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/seminary-formation/submissions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded ecumenical review is listed after the review', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'er-buyer', role: 'BUYER', prefix: 'er-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'cd'.repeat(32);
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM ecumenical_reviews'
+  ).first())?.n || 0);
+  assert.equal(await reviewTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO ecumenical_projects(
+      id,owner_subject,title,topic_summary,traditions_json,status,faith_scope,content_hash
+    ) VALUES('ecu-prj-rev1',?,'Chapel bench topic','Local bench topic','["Catholic"]','OPEN','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/ecumenical-research/reviews/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open', {token: buyer.token})).response.status, 403);
+  const created = await recordEcumenicalReview(env.DB, {
+    requestId: 'ecu-open-http1',
+    projectId: 'ecu-prj-rev1',
+    decision: 'RETURN',
+    traditionScope: 'Catholic',
+    rationale: 'Local bench rationale'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.decision, 'RETURN');
+  assert.equal(created.ranking_or_merge, false);
+  assert.equal(created.project_status, 'IN_REVIEW');
+  assert.equal(await reviewTotal(), 1);
+  const project = await env.DB.prepare(
+    'SELECT status FROM ecumenical_projects WHERE id=?'
+  ).bind('ecu-prj-rev1').first();
+  assert.equal(project.status, 'IN_REVIEW');
+  const open = await call(env, '/api/app/ecumenical-research/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO ecumenical_reviews(
+      id,project_id,reviewer_subject,tradition_scope,decision,rationale,status,faith_scope,content_hash
+    ) VALUES('ecu-rev-other1','ecu-prj-rev1','other-ecu-1','Catholic','RETURN','Other bench rationale','RECORDED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/ecumenical-research/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.review_id), false);
+  assert.equal(hidden.includes('ecu-prj-rev1'), false);
+  assert.equal(hidden.includes('Local bench rationale'), false);
+  assert.equal(hidden.includes('Other bench rationale'), false);
+  assert.equal(hidden.includes('Chapel bench topic'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT rationale, status, decision FROM ecumenical_reviews WHERE id=?'
+  ).bind(created.review_id).first();
+  assert.equal(stored.rationale, 'Local bench rationale');
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(stored.decision, 'RETURN');
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open?status=RETURN', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open?status=RECORDED&status=RECORDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ecumenical-research/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -142,6 +142,18 @@
       </label>
       <button class="button" type="submit">Record review</button>
     </form>
+    <form id="ecumenical-review-open-read-form" class="panel">
+      <h2>List visible ecumenical reviews</h2>
+      <p>Owner only. Lists stored recorded reviews. The rationale stays hidden. The review stays recorded. The project is in review. Ranking is not allowed. Nothing is published. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded reviews</button>
+      <p id="ecumenical-review-open-status" role="status"></p>
+    </form>
     <form id="review-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

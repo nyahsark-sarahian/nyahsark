@@ -302,6 +302,27 @@ document.getElementById('source-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('ecumenical-review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('ecumenical-review-open-status');
+  button.disabled = true;
+  try {
+    const reviewStatus = form.elements.status.value;
+    const query = reviewStatus ? `?status=${encodeURIComponent(reviewStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/ecumenical-research/reviews/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored ecumenical reviews listed. The rationale stays hidden.'
+        : (payload?.error || 'Stored ecumenical reviews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('review-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

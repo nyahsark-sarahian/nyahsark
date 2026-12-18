@@ -140,6 +140,9 @@ function rejectGroupKind(row, expected) {
   if (row?.group_kind && row.group_kind !== expected) {
     throw new Error('Rosary app refused a hardware pairing claim.');
   }
+  if (row?.group_kind != null && row.group_kind !== expected) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
   return row;
 }
 

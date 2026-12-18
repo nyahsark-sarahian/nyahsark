@@ -2127,6 +2127,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(synodPages), false);
   assert.match(canonPages, /\/api\/app\/canon-law\/sources/);
+  assert.match(canonPages, /canon-source-open-read-form/);
+  assert.match(canonPages, /\/api\/app\/canon-law\/sources\/open\?status=VERIFIED/);
   assert.match(canonPages, /canon-source-recorded-read-form/);
   assert.match(canonPages, /source-command-read-form/);
   assert.match(canonPages, /canon-provision-open-read-form/);
@@ -9793,6 +9795,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/sources/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=csrc-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/sources/recorded?request_id=csrc-art-http1&foo=1'), env)).status, 404);
+  const canonSourceOpen = await proxyPublicRequest(request('/api/app/canon-law/sources/open?status=VERIFIED'), env);
+  assert.equal(canonSourceOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/sources/open');
+  assert.equal(new URL(observed.url).search, '?status=VERIFIED');
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/sources/open?status=VERIFIED&foo=1'), env)).status, 404);
   const canonSourceCommand = await proxyPublicRequest(request('/api/app/canon-law/sources/command?request_id=http-can-src-000000001'), env);
   assert.equal(canonSourceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/sources/command');

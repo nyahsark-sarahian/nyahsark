@@ -13464,6 +13464,81 @@ test('Rosary archive-rights assertions keeps the overlay when the closed flags a
   assert.match(done.status, /Archive-rights assertions stay on the website Worker/i);
 });
 
+function artisanInstructionRow(overrides = {}, omit = []) {
+  const row = {
+    instruction_id: 'instruction-aaaaaaaa',
+    instruction_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanInstructionPayload(overrides = {}, omit = [], item = artisanInstructionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    instruction_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanInstructionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanInstructions() { return payload; }
+    }
+  });
+  return shell.openArtisanInstructions();
+}
+
+const artisanInstructionFlags = [
+  ['instruction_sent', 'instruction'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanInstructionFlags) {
+  test(`Rosary artisan instructions refuses an empty ${label} flag`, async () => {
+    const done = await artisanInstructionCase(artisanInstructionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan instructions/i);
+  });
+  test(`Rosary artisan instructions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanInstructionCase(artisanInstructionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan instructions stay on the website Worker/i);
+  });
+  test(`Rosary artisan instructions refuses an empty ${label} flag on an instruction row`, async () => {
+    const done = await artisanInstructionCase(artisanInstructionPayload({}, [], artisanInstructionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan instructions/i);
+  });
+  test(`Rosary artisan instructions keeps the overlay when an instruction row ${label} flag is omitted`, async () => {
+    const done = await artisanInstructionCase(artisanInstructionPayload({}, [], artisanInstructionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan instructions stay on the website Worker/i);
+  });
+}
+
+test('Rosary artisan instructions keeps the overlay when the closed flags are false', async () => {
+  const done = await artisanInstructionCase(artisanInstructionPayload({
+    instruction_sent: false,
+    live_email: false
+  }, [], artisanInstructionRow({
+    instruction_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan instructions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -978,6 +978,7 @@ import {
   submitPastoralRequest as submitMemberOffertoryPastoralRequest
 } from './offertory-pastoral-resource-service.js';
 import {getRosaryAccount} from './rosary-account-service.js';
+import {createRosaryAccount} from './rosary-account-service.js';
 import {createRosaryCoordinatedSession} from './rosary-coordinated-session-service.js';
 import {
   getPrivateRosaryPrayerSession,
@@ -1101,6 +1102,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/privacy-preferences/revoke',
   '/api/app/offertory/privacy-preferences/revoke/command',
   '/api/app/rosary/account',
+  '/api/app/rosary/accounts',
+  '/api/app/rosary/accounts/recorded',
+  '/api/app/rosary/accounts/command',
   '/api/app/rosary/prayer-sessions',
   '/api/app/rosary/prayer-sessions/command',
   '/api/app/rosary/prayer-session',
@@ -2369,6 +2373,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/rosary/prayer-session',
   '/api/app/rosary/coordinated-sessions/recorded',
   '/api/app/rosary/coordinated-sessions/command',
+  '/api/app/rosary/accounts/recorded',
+  '/api/app/rosary/accounts/command',
   '/api/app/offertory/saved-parish',
   '/api/app/offertory/saved-parishes/command',
   '/api/app/offertory/saved-parishes/remove/command',
@@ -5686,6 +5692,126 @@ async function dispatchMember(request, env, url) {
       faithScope: 'CATHOLIC'
     }, {subject: principal.subject, ownerSubject: principal.subject});
     return publicJson(offertoryPrivacyMemberProjection(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/accounts/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT a.status, a.preferred_language, a.content_version
+       FROM rosary_accounts a
+       JOIN rosary_account_commands k ON k.request_id=? AND k.action='CREATE'
+        AND json_extract(k.result_json,'$.account_id')=a.id
+        AND json_extract(k.result_json,'$.account_subject')=a.account_subject
+        AND json_extract(k.result_json,'$.display_name')=a.display_name
+        AND json_extract(k.result_json,'$.preferred_language')=a.preferred_language
+        AND json_extract(k.result_json,'$.faith_scope')=a.faith_scope
+        AND json_extract(k.result_json,'$.status')=a.status
+        AND json_extract(k.result_json,'$.content_version')=a.content_version
+        AND json_extract(k.result_json,'$.content_hash')=a.content_hash
+        AND json_extract(k.result_json,'$.storefront_inferred')=0
+       WHERE a.status='ACTIVE' AND a.faith_scope='CATHOLIC' AND a.preferred_language='en' AND a.content_version=1`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Rosary account not found');
+    return publicJson({
+      status: 'ACTIVE',
+      preferred_language: 'en',
+      content_version: 1,
+      storefront_inferred: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/accounts/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM rosary_account_commands WHERE request_id=? AND action='CREATE'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || prior?.action !== 'CREATE'
+      || saved.status !== 'ACTIVE'
+      || saved.faith_scope !== 'CATHOLIC'
+      || saved.preferred_language !== 'en'
+      || saved.content_version !== 1
+      || saved.storefront_inferred !== false
+      || typeof saved.display_name !== 'string'
+      || saved.display_name.length < 1
+    ) {
+      throw new HttpError(404, 'Rosary account command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'ACTIVE',
+      preferred_language: 'en',
+      content_version: 1,
+      storefront_inferred: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/rosary/accounts') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 4 * 1024), [
+      'request_id', 'account_subject', 'display_name', 'preferred_language'
+    ]);
+    const result = await createRosaryAccount(env.DB, {
+      requestId: body.request_id,
+      accountSubject: body.account_subject,
+      displayName: body.display_name,
+      preferredLanguage: body.preferred_language
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      account_id: result.account_id,
+      status: result.status,
+      preferred_language: result.preferred_language,
+      content_version: result.content_version,
+      storefront_inferred: false,
+      faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/rosary/account') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

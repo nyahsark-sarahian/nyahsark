@@ -974,6 +974,216 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded Rosary account is read after the account POST', async () => {
+  const {env} = await fixture();
+  const accountTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM rosary_accounts`
+  ).first())?.n || 0);
+  const accountBody = (requestId, accountSubject, extra = {}) => ({
+    request_id: requestId,
+    account_subject: accountSubject,
+    display_name: 'Sandbox rosary',
+    preferred_language: 'en',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'racc-boot-001', handle: 'racc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'racc-login-01', handle: 'racc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'racc-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'racc-buyer-01', handle: 'racc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'racc-blogin01', handle: 'racc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'racc-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerSubject = (await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('racc-buyer').first())?.account_subject;
+  assert.equal(typeof buyerSubject, 'string');
+  const query = await call(env, '/api/app/rosary/accounts?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-qry-0001', 'racc-person-01')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await accountTotal(), 0);
+  const shortRequest = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('short', 'racc-person-01')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await accountTotal(), 0);
+  const emptyName = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-nam-0001', 'racc-person-01', {display_name: '   '})
+  });
+  assert.equal(emptyName.response.status, 400);
+  assert.equal(await accountTotal(), 0);
+  const badLanguage = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-lng-0001', 'racc-person-01', {preferred_language: 'english'})
+  });
+  assert.equal(badLanguage.response.status, 400);
+  assert.equal(await accountTotal(), 0);
+  const photo = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-pic-0001', 'racc-person-01', {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await accountTotal(), 0);
+  const storefront = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-str-0001', 'racc-person-01', {storefront: 'HEBREW_JEWISH'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await accountTotal(), 0);
+  const buyerForOwner = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: accountBody('racc-buyer-02', 'racc-person-01')
+  });
+  assert.equal(buyerForOwner.response.status, 403);
+  assert.equal(await accountTotal(), 0);
+  const created = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-acc-0001', 'racc-person-01')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.preferred_language, 'en');
+  assert.equal(created.payload.content_version, 1);
+  assert.equal(created.payload.storefront_inferred, false);
+  assert.equal(await accountTotal(), 1);
+  const replay = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-acc-0001', 'racc-person-01')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await accountTotal(), 1);
+  const changedName = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-acc-0001', 'racc-person-01', {display_name: 'Changed rosary'})
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await accountTotal(), 1);
+  const sameSubject = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: accountBody('racc-acc-0002', 'racc-person-01')
+  });
+  assert.equal(sameSubject.response.status, 409);
+  assert.equal(await accountTotal(), 1);
+  const buyerSelf = await call(env, '/api/app/rosary/accounts', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: accountBody('racc-self-001', buyerSubject, {display_name: 'Buyer rosary'})
+  });
+  assert.equal(buyerSelf.response.status, 201);
+  assert.equal(await accountTotal(), 2);
+  const buyerOwn = await call(env, '/api/app/rosary/account', {token: buyerLogin.payload.token});
+  assert.equal(buyerOwn.response.status, 200);
+  assert.equal(buyerOwn.payload.status, 'ACTIVE');
+  const ownerOwn = await call(env, '/api/app/rosary/account', {token: login.payload.token});
+  assert.equal(ownerOwn.response.status, 404);
+  const buyerRead = await call(env, '/api/app/rosary/accounts/recorded?request_id=racc-acc-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/rosary/accounts/recorded?request_id=racc-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/rosary/accounts/recorded?request_id=racc-acc-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/rosary/accounts/recorded?request_id=racc-acc-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.preferred_language, 'en');
+  assert.equal(read.payload.content_version, 1);
+  assert.equal(read.payload.storefront_inferred, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rosary-acct-'), false);
+  assert.equal(hidden.includes('racc-person-01'), false);
+  assert.equal(hidden.includes('Sandbox rosary'), false);
+  const command = await call(env, '/api/app/rosary/accounts/command?request_id=racc-acc-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.preferred_language, 'en');
+  assert.equal(command.payload.content_version, 1);
+  assert.equal(command.payload.storefront_inferred, false);
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json FROM rosary_account_commands WHERE request_id=?`
+  ).bind('racc-acc-0001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'CREATE');
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.account_subject, 'racc-person-01');
+  assert.equal(storedResult.display_name, 'Sandbox rosary');
+  assert.equal(storedResult.preferred_language, 'en');
+  assert.equal(storedResult.content_version, 1);
+  assert.equal(storedResult.storefront_inferred, false);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedAccount = await env.DB.prepare(
+    `SELECT status, account_subject, display_name, preferred_language, faith_scope, content_version
+     FROM rosary_accounts WHERE id=?`
+  ).bind(created.payload.account_id).first();
+  assert.equal(storedAccount?.status, 'ACTIVE');
+  assert.equal(storedAccount?.account_subject, 'racc-person-01');
+  assert.equal(storedAccount?.display_name, 'Sandbox rosary');
+  assert.equal(storedAccount?.preferred_language, 'en');
+  assert.equal(storedAccount?.faith_scope, 'CATHOLIC');
+  assert.equal(Number(storedAccount?.content_version), 1);
+});
+
 test('recorded participating church is read after the church POST', async () => {
   const {env} = await fixture();
   const churchTotal = async () => Number((await env.DB.prepare(

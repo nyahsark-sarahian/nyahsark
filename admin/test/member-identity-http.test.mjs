@@ -19136,6 +19136,16 @@ test('recorded formation goal is read after the goal POST', async () => {
   });
   assert.equal(buyerPost.response.status, 201);
   assert.equal(await goalTotal(), 1);
+  const goalEmpty = await call(env, '/api/app/formation-journal/goals/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(goalEmpty.response.status, 200);
+  assert.deepEqual(goalEmpty.payload.items, []);
+  assert.equal(goalEmpty.payload.identity_verification.enabled, false);
+  const goalBad = await call(env, '/api/app/formation-journal/goals/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(goalBad.response.status, 400);
+  const goalPhoto = await call(env, '/api/app/formation-journal/goals/open?photo=1', {token: login.payload.token});
+  assert.equal(goalPhoto.response.status, 400);
+  const goalStorefront = await call(env, '/api/app/formation-journal/goals/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(goalStorefront.response.status, 404);
   const created = await call(env, '/api/app/formation-journal/goals', {
     method: 'POST',
     token: login.payload.token,
@@ -19217,6 +19227,38 @@ test('recorded formation goal is read after the goal POST', async () => {
   assert.equal(storedResult.punitive_streak, false);
   assert.equal(storedResult.spiritual_state_inferred, false);
   assert.equal(storedResult.spiritual_state, undefined);
+  const goalBuyer = await call(env, '/api/app/formation-journal/goals/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(goalBuyer.response.status, 403);
+  const goalPaused = await call(env, '/api/app/formation-journal/goals/open?status=PAUSED', {token: login.payload.token});
+  assert.equal(goalPaused.response.status, 200);
+  assert.deepEqual(goalPaused.payload.items, []);
+  const goalOpen = await call(env, '/api/app/formation-journal/goals/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(goalOpen.response.status, 200);
+  assert.equal(goalOpen.payload.items.length, 1);
+  assert.equal(goalOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(goalOpen.payload.items[0].self, true);
+  assert.equal(goalOpen.payload.items[0].punitive_streak, false);
+  assert.equal(goalOpen.payload.items[0].spiritual_state_inferred, false);
+  assert.equal(goalOpen.payload.items[0].plaintext_retained, false);
+  assert.equal(goalOpen.payload.items[0].server_can_read_plaintext, false);
+  assert.equal(goalOpen.payload.items[0].public_metadata_leaked, false);
+  assert.equal(goalOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(goalOpen.payload.items[0].live_email, false);
+  assert.equal(goalOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(goalOpen.payload.items[0].live_payment, false);
+  assert.equal(goalOpen.payload.identity_verification.enabled, false);
+  assert.equal(goalOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(goalOpen.payload.payment_executed, false);
+  assert.equal(goalOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const goalText = JSON.stringify(goalOpen.payload);
+  assert.equal(goalText.includes('Sandbox goal'), false);
+  assert.equal(goalText.includes('Buyer goal'), false);
+  assert.equal(goalText.includes('frm-gol-'), false);
+  assert.equal(goalText.includes('legal advice'), false);
+  const goalsStill = await call(env, '/api/app/formation-journal/goals', {token: login.payload.token});
+  assert.equal(goalsStill.response.status, 200);
+  assert.equal(JSON.stringify(goalsStill.payload).includes('Sandbox goal'), true);
+  assert.equal(JSON.stringify(goalsStill.payload).includes('Buyer goal'), false);
 });
 
 test('recorded formation reading item is read after the reading POST', async () => {

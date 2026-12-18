@@ -333,6 +333,27 @@ document.getElementById('progress-form')?.addEventListener('submit', async (even
   }, 'progress-result', 'Recording progress…', 'The progress could not be recorded.', showProgress, 'progress_id');
 });
 
+document.getElementById('formation-goal-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('formation-goal-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/formation-journal/goals/open?status=ACTIVE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'ACTIVE' && item?.self === true && item?.spiritual_state_inferred === false && item?.punitive_streak === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible formation goals keep the title hidden.'
+        : (payload?.error || 'Visible formation goals could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('formation-journal-goal-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

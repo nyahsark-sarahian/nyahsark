@@ -1136,6 +1136,7 @@ function publicRoute(pathname, method) {
       '/api/app/volunteer/completions/command': ['GET'],
       '/api/app/volunteer/completion': ['GET'],
       '/api/app/volunteer/notifications': ['GET', 'POST'],
+      '/api/app/volunteer/notifications/open': ['GET'],
       '/api/app/volunteer/notifications/command': ['GET'],
       '/api/app/volunteer/notifications/recorded': ['GET'],
       '/api/app/volunteer/notification': ['GET'],
@@ -6729,6 +6730,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/volunteer/notifications/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['QUEUED', 'RECORDED', 'CANCELLED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/volunteer/notifications/recorded') {
     if (!params.has('request_id')) return null;

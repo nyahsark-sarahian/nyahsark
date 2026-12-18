@@ -382,6 +382,27 @@ document.getElementById('complete-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('volunteer-notice-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('volunteer-notice-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/volunteer/notifications/open?status=QUEUED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['QUEUED', 'RECORDED', 'CANCELLED'].includes(item?.status) && item?.status === 'QUEUED' && ['EMAIL', 'IN_APP'].includes(item?.channel) && item?.email_sent === false && item?.live_email === false && item?.safeguarding_guaranteed === false && item?.employment_decision === false && item?.background_check_adjudicated === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible notices keep the module hidden.'
+        : (payload?.error || 'Visible notices could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('volunteer-notice-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

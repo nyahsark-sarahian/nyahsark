@@ -35164,6 +35164,23 @@ test('recorded volunteer renewal notice is read after the notice POST', async ()
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?status=QUEUED&status=RECORDED', {token: login.payload.token})).response.status, 404);
+  const emptyNoticeOpen = await call(env, '/api/app/volunteer/notifications/open', {token: login.payload.token});
+  assert.equal(emptyNoticeOpen.response.status, 200);
+  assert.equal(emptyNoticeOpen.payload.items.length, 0);
+  assert.equal(emptyNoticeOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyNoticeOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyNoticeOpen.payload.faith_inferred, false);
+  assert.equal(emptyNoticeOpen.payload.live_email_sent, false);
+  assert.equal(emptyNoticeOpen.payload.payment_executed, false);
+  assert.equal(emptyNoticeOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/volunteer/notifications', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -35225,6 +35242,25 @@ test('recorded volunteer renewal notice is read after the notice POST', async ()
   assert.equal(command.payload.status, 'QUEUED');
   assert.equal(command.payload.email_sent, false);
   assert.equal(JSON.stringify(command.payload).includes('vol-trn-'), false);
+  const noticeOpen = await call(env, '/api/app/volunteer/notifications/open?status=QUEUED', {token: login.payload.token});
+  assert.equal(noticeOpen.response.status, 200);
+  assert.equal(noticeOpen.payload.items.length, 1);
+  assert.equal(noticeOpen.payload.items.every((item) => item.status === 'QUEUED' && item.channel === 'IN_APP' && item.email_sent === false && item.safeguarding_guaranteed === false && item.employment_decision === false && item.background_check_adjudicated === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const noticeOpenText = JSON.stringify(noticeOpen.payload);
+  assert.equal(noticeOpenText.includes('vol-ntf-'), false);
+  assert.equal(noticeOpenText.includes('vol-trn-'), false);
+  assert.equal(noticeOpenText.includes('sandbox-notice'), false);
+  assert.equal((await call(env, '/api/app/volunteer/notifications/open?status=RECORDED', {token: login.payload.token})).payload.items.length, 0);
+  const existingNotices = await call(env, '/api/app/volunteer/notifications', {token: login.payload.token});
+  const existingNoticeText = JSON.stringify(existingNotices.payload);
+  assert.equal(existingNoticeText.includes('IN_APP'), true);
+  assert.equal(existingNoticeText.includes('vol-trn-'), true);
+  assert.equal(noticeOpen.payload.identity_verification.enabled, false);
+  assert.equal(noticeOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(noticeOpen.payload.faith_inferred, false);
+  assert.equal(noticeOpen.payload.live_email_sent, false);
+  assert.equal(noticeOpen.payload.payment_executed, false);
+  assert.equal(noticeOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded volunteer application is read after the application POST', async () => {

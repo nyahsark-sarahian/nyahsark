@@ -2474,6 +2474,115 @@ test('Rosary website orders keep the overlay when an order row return-review fla
   assert.match(done.status, /Website order care stays on the Worker/i);
 });
 
+function technologyOfferingRow(overrides = {}, omit = []) {
+  const row = {
+    offering_id: 'offer-aaaaaaaa',
+    native_apps_listed: false,
+    live_payment_executed: false,
+    hebrew_goods_invented: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function technologyOfferingPayload(overrides = {}, omit = [], item = technologyOfferingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    native_apps_listed: false,
+    live_payment_executed: false,
+    hebrew_goods_invented: false,
+    website_slice: '0169',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function technologyOfferingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectTechnologyOfferings() { return payload; }
+    }
+  });
+  return shell.openTechnologyOfferings();
+}
+
+test('Rosary technology offerings refuse an empty native-apps flag', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({native_apps_listed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website technology offerings/i);
+});
+
+test('Rosary technology offerings keep the overlay when the native-apps flag is omitted', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, ['native_apps_listed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic technology offerings stay on the website/i);
+});
+
+test('Rosary technology offerings refuse an empty payment flag', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({live_payment_executed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website technology offerings/i);
+});
+
+test('Rosary technology offerings keep the overlay when the payment flag is omitted', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, ['live_payment_executed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic technology offerings stay on the website/i);
+});
+
+test('Rosary technology offerings refuse an empty Hebrew-goods flag', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({hebrew_goods_invented: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website technology offerings/i);
+});
+
+test('Rosary technology offerings keep the overlay when the Hebrew-goods flag is omitted', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, ['hebrew_goods_invented']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic technology offerings stay on the website/i);
+});
+
+test('Rosary technology offerings refuse an empty native-apps flag on an offering row', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, [], technologyOfferingRow({native_apps_listed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website technology offerings/i);
+});
+
+test('Rosary technology offerings keep the overlay when an offering row native-apps flag is omitted', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, [], technologyOfferingRow({}, ['native_apps_listed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic technology offerings stay on the website/i);
+});
+
+test('Rosary technology offerings refuse an empty payment flag on an offering row', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, [], technologyOfferingRow({live_payment_executed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website technology offerings/i);
+});
+
+test('Rosary technology offerings keep the overlay when an offering row payment flag is omitted', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, [], technologyOfferingRow({}, ['live_payment_executed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic technology offerings stay on the website/i);
+});
+
+test('Rosary technology offerings refuse an empty Hebrew-goods flag on an offering row', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, [], technologyOfferingRow({hebrew_goods_invented: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website technology offerings/i);
+});
+
+test('Rosary technology offerings keep the overlay when an offering row Hebrew-goods flag is omitted', async () => {
+  const done = await technologyOfferingCase(technologyOfferingPayload({}, [], technologyOfferingRow({}, ['hebrew_goods_invented'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic technology offerings stay on the website/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

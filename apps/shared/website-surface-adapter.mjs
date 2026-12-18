@@ -3360,6 +3360,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.native_apps_listed || payload.live_payment_executed || payload.hebrew_goods_invented) {
       throw new Error('Native app refused website technology offerings.');
     }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website technology offerings.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website technology offerings.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website technology offerings.');
+    }
+    const offeringItems = Array.isArray(payload.items) ? payload.items : [];
+    if (offeringItems.some((item) => item?.native_apps_listed || item?.live_payment_executed || item?.hebrew_goods_invented)) {
+      throw new Error('Native app refused website technology offerings.');
+    }
+    if (offeringItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website technology offerings.');
+    }
+    if (offeringItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website technology offerings.');
+    }
+    if (offeringItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website technology offerings.');
+    }
     return {route: 'technology-offerings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'artisan-recognition') {

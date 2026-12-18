@@ -46,6 +46,20 @@
       <button class="button" type="submit">Publish guide</button>
       <p id="resource-status" role="status"></p>
     </form>
+    <form id="testimony-open-read-form" class="panel">
+      <h2>List visible testimonies</h2>
+      <p>Owner only. Lists stored published testimonies. The title, the speaker, and the media reference stay hidden. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="ARCHIVED">Archived</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List testimonies</button>
+      <p id="testimony-open-status" role="status"></p>
+    </form>
     <form id="learn-resource-open-read-form" class="panel">
       <h2>List visible guides</h2>
       <p>Owner only. Lists stored published guides. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered. Live email stays off. Payments stay off.</p>

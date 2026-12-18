@@ -151,6 +151,30 @@ export async function createMyWorksTestimony(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listMyWorksTestimonies(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'MyWorks testimonies are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,public_slug,title,subject_tags,speaker_role,media_ref,status
+     FROM myworks_testimonies
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      testimony_id: row.id,
+      public_slug: row.public_slug,
+      title: row.title,
+      subject_tags: row.subject_tags,
+      speaker_role: row.speaker_role,
+      media_ref: row.media_ref,
+      status: row.status
+    }))
+  };
+}
+
 export async function listMyWorksEducationalResources(database) {
   if (!database?.prepare) throw new HttpError(503, 'MyWorks educational resources are temporarily unavailable');
   const rows = await database.prepare(

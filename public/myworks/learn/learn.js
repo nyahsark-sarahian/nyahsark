@@ -1,5 +1,26 @@
 import {authorizedJson, requestId, requireSession} from '../../app/journey.js';
 
+document.getElementById('testimony-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const testimonyStatus = document.getElementById('testimony-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/myworks/testimonies/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (testimonyStatus) {
+      testimonyStatus.textContent = response.ok
+        ? 'Stored testimonies listed. The title stays hidden.'
+        : (payload?.error || 'Stored testimonies could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('learn-resource-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -8483,6 +8483,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.review_published || payload.live_email) {
       throw new Error('Native app refused website language reviews.');
     }
+    if (payload.review_published === '') {
+      throw new Error('Native app refused website language reviews.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website language reviews.');
+    }
+    const languageReviewItems = Array.isArray(payload.items) ? payload.items : [];
+    if (languageReviewItems.some((item) => item?.review_published || item?.live_email)) {
+      throw new Error('Native app refused website language reviews.');
+    }
+    if (languageReviewItems.some((item) => item?.review_published === '')) {
+      throw new Error('Native app refused website language reviews.');
+    }
+    if (languageReviewItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website language reviews.');
+    }
     return {route: 'website-language-reviews', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-liturgical-items') {

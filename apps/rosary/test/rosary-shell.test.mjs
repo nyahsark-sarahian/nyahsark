@@ -16089,6 +16089,81 @@ test('Rosary language publications keeps the overlay when the closed flags are f
   assert.match(done.status, /Language publications stay on the website Worker/i);
 });
 
+function languageReviewRow(overrides = {}, omit = []) {
+  const row = {
+    review_id: 'review-aaaaaaaa',
+    review_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function languageReviewPayload(overrides = {}, omit = [], item = languageReviewRow()) {
+  const row = {
+    items: item ? [item] : [],
+    review_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function languageReviewCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectLanguageReviews() { return payload; }
+    }
+  });
+  return shell.openLanguageReviews();
+}
+
+const languageReviewFlags = [
+  ['review_published', 'review'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of languageReviewFlags) {
+  test(`Rosary language reviews refuses an empty ${label} flag`, async () => {
+    const done = await languageReviewCase(languageReviewPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website language reviews/i);
+  });
+  test(`Rosary language reviews keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await languageReviewCase(languageReviewPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Language reviews stay on the website Worker/i);
+  });
+  test(`Rosary language reviews refuses an empty ${label} flag on a review row`, async () => {
+    const done = await languageReviewCase(languageReviewPayload({}, [], languageReviewRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website language reviews/i);
+  });
+  test(`Rosary language reviews keeps the overlay when a review row ${label} flag is omitted`, async () => {
+    const done = await languageReviewCase(languageReviewPayload({}, [], languageReviewRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Language reviews stay on the website Worker/i);
+  });
+}
+
+test('Rosary language reviews keeps the overlay when the closed flags are false', async () => {
+  const done = await languageReviewCase(languageReviewPayload({
+    review_published: false,
+    live_email: false
+  }, [], languageReviewRow({
+    review_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Language reviews stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

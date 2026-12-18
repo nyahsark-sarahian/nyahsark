@@ -330,6 +330,27 @@ document.getElementById('withdraw-form')?.addEventListener('submit', async (even
   }, 'response-result', 'Withdrawing response…', 'The response could not be withdrawn.', showResponse, 'response_id');
 });
 
+document.getElementById('synod-material-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('synod-material-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/synodal-consultation/materials/open?status=APPROVED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'APPROVED' && Number.isInteger(item?.version_number) && item?.version_number >= 1 && item?.ai_final_conclusion === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible synod materials keep the title hidden.'
+        : (payload?.error || 'Visible synod materials could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('synod-material-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

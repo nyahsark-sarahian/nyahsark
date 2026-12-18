@@ -12144,6 +12144,16 @@ test('recorded synod material is read after the material POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await materialTotal(), 0);
+  const synodMaterialEmpty = await call(env, '/api/app/synodal-consultation/materials/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(synodMaterialEmpty.response.status, 200);
+  assert.deepEqual(synodMaterialEmpty.payload.items, []);
+  assert.equal(synodMaterialEmpty.payload.identity_verification.enabled, false);
+  const synodMaterialBad = await call(env, '/api/app/synodal-consultation/materials/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(synodMaterialBad.response.status, 400);
+  const synodMaterialPhoto = await call(env, '/api/app/synodal-consultation/materials/open?photo=1', {token: login.payload.token});
+  assert.equal(synodMaterialPhoto.response.status, 400);
+  const synodMaterialStorefront = await call(env, '/api/app/synodal-consultation/materials/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(synodMaterialStorefront.response.status, 404);
   const consultation = await call(env, '/api/app/synodal-consultation/consultations', {
     method: 'POST',
     token: login.payload.token,
@@ -12248,6 +12258,36 @@ test('recorded synod material is read after the material POST', async () => {
   assert.equal(storedMaterial?.language_tag, 'en');
   assert.equal(storedMaterial?.version_number, 1);
   assert.equal(storedMaterial?.body_summary, 'Sandbox body');
+  const synodMaterialBuyer = await call(env, '/api/app/synodal-consultation/materials/open?status=APPROVED', {token: buyerLogin.payload.token});
+  assert.equal(synodMaterialBuyer.response.status, 403);
+  const synodMaterialDraft = await call(env, '/api/app/synodal-consultation/materials/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(synodMaterialDraft.response.status, 200);
+  assert.deepEqual(synodMaterialDraft.payload.items, []);
+  const synodMaterialOpen = await call(env, '/api/app/synodal-consultation/materials/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(synodMaterialOpen.response.status, 200);
+  assert.equal(synodMaterialOpen.payload.items.length, 1);
+  assert.equal(synodMaterialOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(synodMaterialOpen.payload.items[0].version_number, 1);
+  assert.equal(synodMaterialOpen.payload.items[0].ai_final_conclusion, false);
+  assert.equal(synodMaterialOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(synodMaterialOpen.payload.items[0].live_email, false);
+  assert.equal(synodMaterialOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(synodMaterialOpen.payload.items[0].live_payment, false);
+  assert.equal(synodMaterialOpen.payload.identity_verification.enabled, false);
+  assert.equal(synodMaterialOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(synodMaterialOpen.payload.payment_executed, false);
+  assert.equal(synodMaterialOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const synodMaterialText = JSON.stringify(synodMaterialOpen.payload);
+  assert.equal(synodMaterialText.includes('Sandbox material'), false);
+  assert.equal(synodMaterialText.includes('sandbox-material'), false);
+  assert.equal(synodMaterialText.includes('Sandbox source'), false);
+  assert.equal(synodMaterialText.includes('Sandbox body'), false);
+  assert.equal(synodMaterialText.includes('syn-mat-'), false);
+  assert.equal(synodMaterialText.includes('syn-con-'), false);
+  assert.equal(synodMaterialText.includes('legal advice'), false);
+  const synodMaterialsStill = await call(env, '/api/app/synodal-consultation/materials', {token: login.payload.token});
+  assert.equal(synodMaterialsStill.response.status, 200);
+  assert.equal(JSON.stringify(synodMaterialsStill.payload).includes('Sandbox material'), true);
 });
 
 test('recorded synod response is read after the response POST', async () => {

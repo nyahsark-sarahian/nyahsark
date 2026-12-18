@@ -91,6 +91,12 @@
       </label>
       <button class="button" type="submit">Publish directive</button>
     </form>
+    <form id="health-directive-open-read-form" class="panel">
+      <h2>List visible healthcare directives</h2>
+      <p>Owner only. Lists published directives that are inside the effective window. The title stays hidden. A superseded directive stays off this list. This is not an uploaded file. Clinical advice is not given.</p>
+      <button class="button" type="submit">List visible directives</button>
+      <p id="health-directive-open-status" role="status"></p>
+    </form>
     <form id="health-directive-recorded-read-form" class="panel">
       <h2>Read a stored healthcare directive</h2>
       <p>Owner only. Reads the stored published directive. The directive, slug, title, issuer, and checksum stay hidden. This is not an uploaded file. Clinical advice is not given.</p>

@@ -32035,6 +32035,22 @@ test('recorded healthcare directive is read after the directive POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await directiveTotal(), 0);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?status=PUBLISHED&status=SUPERSEDED', {token: login.payload.token})).response.status, 404);
+  const emptyDirectiveOpen = await call(env, '/api/app/healthcare-ethics/directives/open', {token: login.payload.token});
+  assert.equal(emptyDirectiveOpen.response.status, 200);
+  assert.equal(emptyDirectiveOpen.payload.items.length, 0);
+  assert.equal(emptyDirectiveOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyDirectiveOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyDirectiveOpen.payload.faith_inferred, false);
+  assert.equal(emptyDirectiveOpen.payload.live_email_sent, false);
+  assert.equal(emptyDirectiveOpen.payload.payment_executed, false);
+  assert.equal(emptyDirectiveOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/healthcare-ethics/directives', {
     method: 'POST',
     token: login.payload.token,
@@ -32100,6 +32116,29 @@ test('recorded healthcare directive is read after the directive POST', async () 
   assert.equal(command.payload.clinical_advice, false);
   assert.equal(command.payload.file_uploaded, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox directive'), false);
+  const directiveOpen = await call(env, '/api/app/healthcare-ethics/directives/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(directiveOpen.response.status, 200);
+  assert.equal(directiveOpen.payload.items.length, 1);
+  assert.equal(directiveOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.applicable === true && item.superseded_or_inapplicable === false && item.clinical_advice === false && item.diagnosis_or_treatment === false && item.moral_verdict === false && item.personalized_advice === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const directiveOpenText = JSON.stringify(directiveOpen.payload);
+  assert.equal(directiveOpenText.includes('Sandbox directive'), false);
+  assert.equal(directiveOpenText.includes('sandbox-directive'), false);
+  assert.equal(directiveOpenText.includes('Sandbox issuer'), false);
+  assert.equal(directiveOpenText.includes('Sandbox edition'), false);
+  assert.equal(directiveOpenText.includes(checksum), false);
+  assert.equal(directiveOpenText.includes('20200101'), false);
+  assert.equal(directiveOpenText.includes('"US"'), false);
+  assert.equal(directiveOpenText.includes('hlth-dir-'), false);
+  assert.equal(directiveOpenText.includes('buyer-directive'), false);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/directives/open?status=SUPERSEDED', {token: login.payload.token})).payload.items.length, 0);
+  const existingDirectives = await call(env, '/api/app/healthcare-ethics/directives', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingDirectives.payload).includes('Sandbox directive'), true);
+  assert.equal(directiveOpen.payload.identity_verification.enabled, false);
+  assert.equal(directiveOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(directiveOpen.payload.faith_inferred, false);
+  assert.equal(directiveOpen.payload.live_email_sent, false);
+  assert.equal(directiveOpen.payload.payment_executed, false);
+  assert.equal(directiveOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded healthcare project is read after the project POST', async () => {

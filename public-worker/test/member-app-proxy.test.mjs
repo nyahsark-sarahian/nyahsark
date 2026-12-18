@@ -1767,6 +1767,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(healthcare, /health-project-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/project/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directives/);
+  assert.match(healthcare, /health-directive-open-read-form/);
   assert.match(healthcare, /health-directive-recorded-read-form/);
   assert.match(healthcare, /directive-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directive/);
@@ -7430,6 +7431,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const healthDirectives = await proxyPublicRequest(request('/api/app/healthcare-ethics/directives'), env);
   assert.equal(healthDirectives.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/directives?request_id=http-hlth-dir-00000001'), env)).status, 404);
+  const healthDirectiveOpen = await proxyPublicRequest(request('/api/app/healthcare-ethics/directives/open?status=PUBLISHED'), env);
+  assert.equal(healthDirectiveOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/directives/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/directives/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const healthDirectiveRecord = await proxyPublicRequest(
     request('/api/app/healthcare-ethics/directives/recorded?request_id=hdir-art-http1'),
     env

@@ -153,6 +153,20 @@
       </label>
       <button class="button" type="submit">Record finding</button>
     </form>
+    <form id="health-finding-open-read-form" class="panel">
+      <h2>List visible healthcare ethics findings</h2>
+      <p>Owner only. Lists stored recorded findings. The citation and the summary stay hidden. The finding stays recorded. The project is in review. This is not clinical advice. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="BLOCKED">Blocked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded findings</button>
+      <p id="health-finding-open-status" role="status"></p>
+    </form>
     <form id="finding-command-read-form" class="panel">
       <h2>Read a finding command</h2>
       <p>Owner only. Reads a sandbox healthcare ethics finding that was already recorded. A published directive stays off this read. The finding list stays a list. The finding, project, directive, citation, summary, and uncertainty note stay hidden. This blocked record is not a published directive and it is not clinical advice. Unresolved review stays blocked. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

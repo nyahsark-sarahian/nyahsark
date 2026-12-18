@@ -75,6 +75,7 @@ import {createEvangelResearchPacket} from '../src/catholic-evangelization-assist
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
 import {recordFactReview} from '../src/catholic-fact-checker-service.js';
+import {recordHealthEthicsFinding} from '../src/catholic-healthcare-ethics-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -60336,4 +60337,92 @@ test('recorded fact review is listed after the review', async () => {
   assert.equal((await call(env, '/api/app/fact-checker/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/fact-checker/reviews/open?status=RECORDED&status=DRAFT', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/fact-checker/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded healthcare ethics finding is listed after the finding', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'hf-buyer', role: 'BUYER', prefix: 'hf-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'cd'.repeat(32);
+  const findingTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM health_ethics_findings'
+  ).first())?.n || 0);
+  assert.equal(await findingTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO health_ethics_projects(
+      id,owner_subject,title,question_summary,deidentified,clinical_advice,boundary_note,status,faith_scope,content_hash
+    ) VALUES('hlth-prj-fnd1',?,'Chapel bench question','Local bench question',1,0,'Local bench boundary','OPEN','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/healthcare-ethics/findings/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open', {token: buyer.token})).response.status, 403);
+  const created = await recordHealthEthicsFinding(env.DB, {
+    requestId: 'finding-open-http1',
+    projectId: 'hlth-prj-fnd1',
+    teachingCitation: 'Local bench citation',
+    findingSummary: 'Local bench finding note',
+    uncertaintyNote: 'Local bench uncertainty'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'RECORDED');
+  assert.equal(created.clinical_advice, false);
+  assert.equal(created.diagnosis_or_treatment, false);
+  assert.equal(await findingTotal(), 1);
+  const project = await env.DB.prepare(
+    'SELECT status, clinical_advice, deidentified FROM health_ethics_projects WHERE id=?'
+  ).bind('hlth-prj-fnd1').first();
+  assert.equal(project.status, 'IN_REVIEW');
+  assert.equal(Number(project.clinical_advice), 0);
+  assert.equal(Number(project.deidentified), 1);
+  const open = await call(env, '/api/app/healthcare-ethics/findings/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO health_ethics_projects(
+      id,owner_subject,title,question_summary,deidentified,clinical_advice,boundary_note,status,faith_scope,content_hash
+    ) VALUES('hlth-prj-oth1','other-hlth-1','Other bench question','Other bench question',1,0,'Other bench boundary','OPEN','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO health_ethics_findings(
+      id,project_id,teaching_citation,finding_summary,uncertainty_note,unresolved_review,status,faith_scope,content_hash
+    ) VALUES('hlth-fnd-oth1','hlth-prj-oth1','Other bench citation','Other bench finding','Other bench note',0,'RECORDED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/healthcare-ethics/findings/open?status=RECORDED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.finding_id), false);
+  assert.equal(hidden.includes('hlth-prj-fnd1'), false);
+  assert.equal(hidden.includes('Local bench citation'), false);
+  assert.equal(hidden.includes('Local bench finding note'), false);
+  assert.equal(hidden.includes('Local bench uncertainty'), false);
+  assert.equal(hidden.includes('Other bench citation'), false);
+  assert.equal(hidden.includes('Other bench finding'), false);
+  assert.equal(hidden.includes('Chapel bench question'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT finding_summary, status, unresolved_review FROM health_ethics_findings WHERE id=?'
+  ).bind(created.finding_id).first();
+  assert.equal(stored.finding_summary, 'Local bench finding note');
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(Number(stored.unresolved_review), 0);
+  const draft = await call(env, '/api/app/healthcare-ethics/findings/open?status=DRAFT', {token: ownerToken});
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open?status=RECORDED&status=DRAFT', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/healthcare-ethics/findings/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });

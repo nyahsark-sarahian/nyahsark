@@ -1994,6 +1994,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/directive/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/findings/);
   assert.match(healthcare, /finding-command-read-form/);
+  assert.match(healthcare, /id="health-finding-open-read-form"/);
+  assert.match(healthcare, /\/api\/app\/healthcare-ethics\/findings\/open/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/finding/);
   assert.match(healthcare, /This is not clinical advice/);
   assert.match(healthcare, /This is not autonomous theology/);
@@ -8345,6 +8347,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const healthFindings = await proxyPublicRequest(request('/api/app/healthcare-ethics/findings'), env);
   assert.equal(healthFindings.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings?request_id=http-hlth-fnd-00000001'), env)).status, 404);
+  const healthFindingOpen = await proxyPublicRequest(request('/api/app/healthcare-ethics/findings/open?status=RECORDED'), env);
+  assert.equal(healthFindingOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/findings/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/findings/open?foo=1'), env)).status, 404);
   const healthFindingCommand = await proxyPublicRequest(
     request('/api/app/healthcare-ethics/findings/command?request_id=http-hlth-fnd-00000001'),
     env

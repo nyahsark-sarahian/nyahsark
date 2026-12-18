@@ -305,3 +305,28 @@ export async function recordHealthEthicsFinding(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listHealthEthicsFindings(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Healthcare ethics findings are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT f.id,f.project_id,f.teaching_citation,f.finding_summary,f.uncertainty_note,f.status
+     FROM health_ethics_findings f
+     JOIN health_ethics_projects p ON p.id=f.project_id
+     WHERE p.owner_subject=?
+     ORDER BY f.created_at DESC,f.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      finding_id: row.id,
+      project_id: row.project_id,
+      teaching_citation: row.teaching_citation,
+      finding_summary: row.finding_summary,
+      uncertainty_note: row.uncertainty_note,
+      status: row.status
+    }))
+  };
+}

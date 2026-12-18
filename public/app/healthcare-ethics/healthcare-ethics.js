@@ -309,6 +309,27 @@ document.getElementById('directive-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('health-finding-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('health-finding-open-status');
+  button.disabled = true;
+  try {
+    const findingStatus = form.elements.status.value;
+    const query = findingStatus ? `?status=${encodeURIComponent(findingStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/healthcare-ethics/findings/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored healthcare ethics findings listed. The citation and the summary stay hidden.'
+        : (payload?.error || 'Stored healthcare ethics findings could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('finding-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

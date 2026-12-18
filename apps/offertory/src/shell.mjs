@@ -1463,6 +1463,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (recordedHome?.account_subject != null && homeParish?.account_subject != null && homeParish.account_subject !== recordedHome.account_subject) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (recordedHome?.grants_staff_access != null && homeParish?.grants_staff_access != null && homeParish.grants_staff_access !== recordedHome.grants_staff_access) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         const saved = rejectParishWrite(await client.listSavedParishes());
         savedParishes = Array.isArray(saved.items) ? saved.items : [];
         savedParishes.forEach((item) => rejectParishWrite(item));

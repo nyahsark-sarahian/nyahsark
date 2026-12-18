@@ -8606,6 +8606,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.signup_sent || payload.native_apps_listed || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website MyWorks opportunities.');
     }
+    if (payload.signup_sent === '') {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    const myworksOpportunityItems = Array.isArray(payload.items) ? payload.items : [];
+    if (myworksOpportunityItems.some((item) => item?.signup_sent || item?.native_apps_listed || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (myworksOpportunityItems.some((item) => item?.signup_sent === '')) {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (myworksOpportunityItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (myworksOpportunityItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
+    if (myworksOpportunityItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website MyWorks opportunities.');
+    }
     return {route: 'website-myworks-opportunities', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ocia-topics') {

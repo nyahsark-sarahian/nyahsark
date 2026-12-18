@@ -1747,6 +1747,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/search/hit': ['GET'],
       '/api/app/vault/ip': ['GET'],
       '/api/app/vault/ip/records': ['GET', 'POST'],
+      '/api/app/vault/ip/records/recorded': ['GET'],
       '/api/app/vault/ip/record': ['GET'],
       '/api/app/vault/project': ['GET']
     };
@@ -5674,6 +5675,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/contractor/applications/recorded') {
+    if (method !== 'GET') return null;
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/ip/records/recorded') {
     if (method !== 'GET') return null;
     if (!params.has('request_id')) return null;
     const requestId = params.get('request_id');

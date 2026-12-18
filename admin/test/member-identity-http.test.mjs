@@ -6,6 +6,7 @@ import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
+import {createVaultDocument} from '../src/vault-document-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -970,6 +971,225 @@ test('recorded parish assistance request is read after the request POST', async 
     `SELECT status FROM parish_service_categories WHERE id=?`
   ).bind(category.category_id).first();
   assert.equal(categoryRow?.status, 'ACTIVE');
+});
+
+test('recorded vault IP record is read after the IP POST', async () => {
+  const {env} = await fixture();
+  const ipTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vault_ip_records`
+  ).first())?.n || 0);
+  const ipBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    document_id: 'vipr-miss-0001',
+    ip_type: 'TECHNICAL_DOC',
+    evidence_ref: 'sandbox-evidence',
+    jurisdiction: 'US',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vipr-boot-001', handle: 'vipr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vipr-login-01', handle: 'vipr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vipr-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortDocument = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-doc-short', {document_id: 'short'})
+  });
+  assert.equal(shortDocument.response.status, 400);
+  assert.equal(await ipTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vipr-buyer-01', handle: 'vipr-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vipr-blogin01', handle: 'vipr-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vipr-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: ipBody('vipr-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await ipTotal(), 0);
+  const owner = await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('vipr-owner').first();
+  const actor = {subject: owner.account_subject, ownerSubject: owner.account_subject};
+  const project = await createVaultProject(env.DB, {
+    requestId: 'vipr-set-0001',
+    publicSlug: 'sandbox-ip-project',
+    displayName: 'Sandbox vault project'
+  }, actor);
+  assert.equal(project.status, 'ACTIVE');
+  const document = await createVaultDocument(env.DB, {
+    requestId: 'vipr-doc-0001',
+    projectId: project.project_id,
+    title: 'Sandbox technical note',
+    objectKey: 'sandbox/ip-notes.txt',
+    mimeType: 'text/plain',
+    byteSize: 32
+  }, actor);
+  assert.equal(document.status, 'ACTIVE');
+  assert.equal(document.approval_state, 'DRAFT');
+  const missing = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-mis-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await ipTotal(), 0);
+  const unknownType = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-typ-0001', {document_id: document.document_id, ip_type: 'PAYMENT'})
+  });
+  assert.equal(unknownType.response.status, 400);
+  assert.equal(await ipTotal(), 0);
+  const shortEvidence = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-evd-0001', {document_id: document.document_id, evidence_ref: 'short'})
+  });
+  assert.equal(shortEvidence.response.status, 400);
+  assert.equal(await ipTotal(), 0);
+  const shortRequest = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('short', {document_id: document.document_id})
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await ipTotal(), 0);
+  const created = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-art-http1', {document_id: document.document_id})
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'RESTRICTED');
+  assert.equal(created.payload.ip_type, 'TECHNICAL_DOC');
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(created.payload.live_storage, false);
+  assert.equal(await ipTotal(), 1);
+  const replay = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-art-http1', {document_id: document.document_id})
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await ipTotal(), 1);
+  const changedType = await call(env, '/api/app/vault/ip/records', {
+    method: 'POST',
+    token: login.payload.token,
+    body: ipBody('vipr-art-http1', {document_id: document.document_id, ip_type: 'FIRMWARE'})
+  });
+  assert.equal(changedType.response.status, 409);
+  assert.equal(await ipTotal(), 1);
+  const setupRead = await call(env, '/api/app/vault/ip/records/recorded?request_id=vipr-doc-0001', {
+    token: login.payload.token
+  });
+  assert.equal(setupRead.response.status, 404);
+  const projectRead = await call(env, '/api/app/vault/ip/records/recorded?request_id=vipr-set-0001', {
+    token: login.payload.token
+  });
+  assert.equal(projectRead.response.status, 404);
+  const buyerRead = await call(env, '/api/app/vault/ip/records/recorded?request_id=vipr-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/vault/ip/records/recorded?request_id=vipr-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/vault/ip/records/recorded?request_id=vipr-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/vault/ip/records/recorded?request_id=vipr-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RESTRICTED');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.live_storage, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vault-ip-'), false);
+  assert.equal(hidden.includes('vault-doc-'), false);
+  assert.equal(hidden.includes('vault-proj-'), false);
+  assert.equal(hidden.includes('sandbox-evidence'), false);
+  assert.equal(hidden.includes('TECHNICAL_DOC'), false);
+  const command = await call(env, '/api/app/vault/ip/records?request_id=vipr-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RESTRICTED');
+  assert.equal(command.payload.file_uploaded, false);
+  assert.equal(command.payload.live_storage, false);
+  const documentCommand = await call(env, '/api/app/vault/documents/command?request_id=vipr-doc-0001', {
+    token: login.payload.token
+  });
+  assert.equal(documentCommand.response.status, 200);
+  assert.equal(documentCommand.payload.status, 'ACTIVE');
+  assert.equal(documentCommand.payload.approval_state, 'DRAFT');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM vault_ip_commands WHERE request_id=? AND action='CREATE_IP_RECORD'`
+  ).bind('vipr-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'RESTRICTED');
+  assert.equal(storedResult.ip_type, 'TECHNICAL_DOC');
+  assert.equal(storedResult.evidence_ref, 'sandbox-evidence');
+  assert.equal(storedResult.jurisdiction, 'US');
+  const storedRecord = await env.DB.prepare(
+    `SELECT status, ip_type, evidence_ref FROM vault_ip_records WHERE id=?`
+  ).bind(created.payload.record_id).first();
+  assert.equal(storedRecord?.status, 'RESTRICTED');
+  assert.equal(storedRecord?.ip_type, 'TECHNICAL_DOC');
+  assert.equal(storedRecord?.evidence_ref, 'sandbox-evidence');
+  const documentRow = await env.DB.prepare(
+    `SELECT status FROM vault_documents WHERE id=?`
+  ).bind(document.document_id).first();
+  assert.equal(documentRow?.status, 'ACTIVE');
+  const versionRow = await env.DB.prepare(
+    `SELECT approval_state FROM vault_document_versions WHERE id=?`
+  ).bind(document.version_id).first();
+  assert.equal(versionRow?.approval_state, 'DRAFT');
+  const projectRow = await env.DB.prepare(
+    `SELECT status FROM vault_projects WHERE id=?`
+  ).bind(project.project_id).first();
+  assert.equal(projectRow?.status, 'ACTIVE');
 });
 
 test('recorded vault backup is read after the backup POST', async () => {

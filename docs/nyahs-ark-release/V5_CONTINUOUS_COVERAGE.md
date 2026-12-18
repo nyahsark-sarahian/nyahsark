@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Vault IP record read | Vault IP record read | LOCAL_TESTED |
 | Parish assistance request read | Parish assistance request read | LOCAL_TESTED |
 | Vault backup read | Vault backup read | LOCAL_TESTED |
 | Vault folder read | Vault folder read | LOCAL_TESTED |

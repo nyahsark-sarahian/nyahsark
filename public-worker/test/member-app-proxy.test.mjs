@@ -1517,6 +1517,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(verified, /can_register/);
   assert.match(accessibility, /\/api\/app\/accessibility\/parish/);
   assert.match(accessibility, /\/api\/app\/accessibility\/facts/);
+  assert.match(accessibility, /fact-open-read-form/);
+  assert.match(accessibility, /\/api\/app\/accessibility\/facts\/open\?parish_public_id=acc-parish-01&feature_category=ENTRANCE/);
   assert.match(accessibility, /fact-recorded-read-form/);
   assert.match(accessibility, /fact-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/fact/);
@@ -5674,6 +5676,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/facts/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=acc-art-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/accessibility/facts/recorded?request_id=acc-art-http01&foo=1'), env)).status, 404);
+  const accessibilityFactOpen = await proxyPublicRequest(request('/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=ENTRANCE'), env);
+  assert.equal(accessibilityFactOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/facts/open');
+  assert.equal(new URL(observed.url).search, '?parish_public_id=acc-parish-01&feature_category=ENTRANCE');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=ENTRANCE&foo=1'), env)).status, 404);
   const accessibilityFactCommand = await proxyPublicRequest(
     request('/api/app/accessibility/facts/command?request_id=http-acc-fact-00000002'),
     env

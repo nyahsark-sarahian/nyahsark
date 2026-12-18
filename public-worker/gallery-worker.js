@@ -1049,6 +1049,7 @@ function publicRoute(pathname, method) {
       '/api/app/accessibility/facts': ['POST'],
       '/api/app/accessibility/facts/command': ['GET'],
       '/api/app/accessibility/facts/recorded': ['GET'],
+      '/api/app/accessibility/facts/open': ['GET'],
       '/api/app/accessibility/fact': ['GET'],
       '/api/app/accessibility/media': ['GET', 'POST'],
       '/api/app/accessibility/media/command': ['GET'],
@@ -5836,6 +5837,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/accessibility/facts/open') {
+    if (method !== 'GET') return null;
+    const parishPublicId = params.get('parish_public_id');
+    const featureCategory = params.get('feature_category');
+    if (params.getAll('parish_public_id').length !== 1) return null;
+    if (!parishPublicId || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(parishPublicId)) return null;
+    if (params.getAll('feature_category').length > 1) return null;
+    if (featureCategory && !['ENTRANCE', 'SEATING', 'RESTROOM', 'SENSORY', 'COMMUNICATION', 'CONTACT', 'PARKING', 'OTHER'].includes(featureCategory)) return null;
+    if ([...params.keys()].some((key) => key !== 'parish_public_id' && key !== 'feature_category')) return null;
+    if (!featureCategory) return `?parish_public_id=${encodeURIComponent(parishPublicId)}`;
+    return `?parish_public_id=${encodeURIComponent(parishPublicId)}&feature_category=${encodeURIComponent(featureCategory)}`;
   }
   if (url.pathname === '/api/app/accessibility/facts/recorded') {
     if (!params.has('request_id')) return null;

@@ -34179,6 +34179,16 @@ test('recorded accessibility fact is read after the fact POST', async () => {
   });
   assert.equal(parish.response.status, 400);
   assert.equal(await factTotal(), 0);
+  const factEmpty = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=ENTRANCE', {token: login.payload.token});
+  assert.equal(factEmpty.response.status, 200);
+  assert.deepEqual(factEmpty.payload.items, []);
+  assert.equal(factEmpty.payload.identity_verification.enabled, false);
+  const factBad = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=PAYMENT', {token: login.payload.token});
+  assert.equal(factBad.response.status, 400);
+  const factPhoto = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&photo=1', {token: login.payload.token});
+  assert.equal(factPhoto.response.status, 400);
+  const factStorefront = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&storefront=hebrew', {token: login.payload.token});
+  assert.equal(factStorefront.response.status, 404);
   const created = await call(env, '/api/app/accessibility/facts', {
     method: 'POST',
     token: login.payload.token,
@@ -34272,6 +34282,29 @@ test('recorded accessibility fact is read after the fact POST', async () => {
   assert.equal(command.payload.status, 'PUBLISHED');
   assert.equal(command.payload.feature_category, 'ENTRANCE');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const factBuyer = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=ENTRANCE', {token: buyerLogin.payload.token});
+  assert.equal(factBuyer.response.status, 403);
+  const factSeating = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=SEATING', {token: login.payload.token});
+  assert.equal(factSeating.response.status, 200);
+  assert.deepEqual(factSeating.payload.items, []);
+  const factOpen = await call(env, '/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=ENTRANCE', {token: login.payload.token});
+  assert.equal(factOpen.response.status, 200);
+  assert.equal(factOpen.payload.items.length, 1);
+  assert.equal(factOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(factOpen.payload.items[0].feature_category, 'ENTRANCE');
+  assert.equal(factOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(factOpen.payload.items[0].file_uploaded, false);
+  assert.equal(factOpen.payload.identity_verification.enabled, false);
+  assert.equal(factOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(factOpen.payload.payment_executed, false);
+  assert.equal(factOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const factText = JSON.stringify(factOpen.payload);
+  assert.equal(factText.includes('Sandbox fact'), false);
+  assert.equal(factText.includes('2026-12-17'), false);
+  assert.equal(factText.includes('acc-parish'), false);
+  const parishStill = await call(env, '/api/app/accessibility/parish?parish_public_id=acc-parish-01', {token: login.payload.token});
+  assert.equal(parishStill.response.status, 200);
+  assert.equal(JSON.stringify(parishStill.payload).includes('Sandbox fact'), true);
 });
 
 test('recorded artisan work progress is read after the progress POST', async () => {

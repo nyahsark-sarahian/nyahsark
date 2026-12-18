@@ -197,6 +197,27 @@ document.getElementById('parish-form')?.addEventListener('submit', async (event)
   await loadParish(form.elements.parish_public_id.value);
 });
 
+document.getElementById('fact-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('fact-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/accessibility/facts/open?parish_public_id=acc-parish-01&feature_category=ENTRANCE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.feature_category === 'ENTRANCE' && item?.file_uploaded === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible parish facts keep the summary hidden.'
+        : (payload?.error || 'Visible parish facts could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('fact-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

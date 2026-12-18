@@ -1678,6 +1678,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/accessibility/facts',
   '/api/app/accessibility/facts/command',
   '/api/app/accessibility/facts/recorded',
+  '/api/app/accessibility/facts/open',
   '/api/app/accessibility/fact',
   '/api/app/accessibility/media',
   '/api/app/accessibility/media/command',
@@ -2926,6 +2927,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/accessibility/fact',
   '/api/app/accessibility/facts/command',
   '/api/app/accessibility/facts/recorded',
+  '/api/app/accessibility/facts/open',
   '/api/app/accessibility/media',
   '/api/app/accessibility/media/command',
   '/api/app/accessibility/media/recorded',
@@ -30301,6 +30303,45 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/accessibility/facts/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['parish_public_id', 'feature_category', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const categories = new Set(['ENTRANCE', 'SEATING', 'RESTROOM', 'SENSORY', 'COMMUNICATION', 'CONTACT', 'PARKING', 'OTHER']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const parishPublicId = url.searchParams.get('parish_public_id');
+    if (url.searchParams.getAll('parish_public_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!parishPublicId || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(parishPublicId)) throw new HttpError(404, 'Not found');
+    const featureCategory = url.searchParams.get('feature_category');
+    if (url.searchParams.getAll('feature_category').length > 1) throw new HttpError(404, 'Not found');
+    if (featureCategory && !categories.has(featureCategory)) throw new HttpError(400, 'Feature category is invalid');
+    const listed = await listMemberAccessibilityFacts(env.DB, principal, parishPublicId);
+    const items = (listed.items || [])
+      .filter((item) => !featureCategory || item.feature_category === featureCategory)
+      .map((item) => ({
+        status: item.status,
+        feature_category: item.feature_category,
+        faith_scope: 'CATHOLIC',
+        file_uploaded: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/accessibility/facts/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Formation topic open list | Formation topic open list | LOCAL_TESTED |
 | OCIA program open list | OCIA program open list | LOCAL_TESTED |
 | Formation plan open list | Formation plan open list | LOCAL_TESTED |
 | OCIA inquiry open list | OCIA inquiry open list | LOCAL_TESTED |

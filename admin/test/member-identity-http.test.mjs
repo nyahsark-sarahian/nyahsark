@@ -31823,6 +31823,22 @@ test('recorded formation topic is read after the topic POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await topicTotal(), 0);
+  assert.equal((await call(env, '/api/app/ocia/topics/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyTopicOpen = await call(env, '/api/app/ocia/topics/open', {token: login.payload.token});
+  assert.equal(emptyTopicOpen.response.status, 200);
+  assert.equal(emptyTopicOpen.payload.items.length, 0);
+  assert.equal(emptyTopicOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyTopicOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyTopicOpen.payload.faith_inferred, false);
+  assert.equal(emptyTopicOpen.payload.live_email_sent, false);
+  assert.equal(emptyTopicOpen.payload.payment_executed, false);
+  assert.equal(emptyTopicOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/ocia/topics', {
     method: 'POST',
     token: login.payload.token,
@@ -31889,6 +31905,27 @@ test('recorded formation topic is read after the topic POST', async () => {
   assert.equal(command.payload.account_required, false);
   assert.equal(command.payload.faith_inference, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox topic'), false);
+  const topicOpen = await call(env, '/api/app/ocia/topics/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(topicOpen.response.status, 200);
+  assert.equal(topicOpen.payload.items.length, 1);
+  assert.equal(topicOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.automatic_enrollment === false && item.cross_parish_sharing === false && item.account_required === false && item.faith_inference === false && item.location_retained === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const topicOpenText = JSON.stringify(topicOpen.payload);
+  assert.equal(topicOpenText.includes('Sandbox topic'), false);
+  assert.equal(topicOpenText.includes('sandbox-topic'), false);
+  assert.equal(topicOpenText.includes('Sandbox summary'), false);
+  assert.equal(topicOpenText.includes('Sandbox sources'), false);
+  assert.equal(topicOpenText.includes('Sandbox formats'), false);
+  assert.equal(topicOpenText.includes('buyer-topic'), false);
+  assert.equal(topicOpenText.includes('ocia-top-'), false);
+  assert.equal((await call(env, '/api/app/ocia/topics/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingTopics = await call(env, '/api/app/ocia/topics', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingTopics.payload).includes('Sandbox topic'), true);
+  assert.equal(topicOpen.payload.identity_verification.enabled, false);
+  assert.equal(topicOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(topicOpen.payload.faith_inferred, false);
+  assert.equal(topicOpen.payload.live_email_sent, false);
+  assert.equal(topicOpen.payload.payment_executed, false);
+  assert.equal(topicOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded healthcare directive is read after the directive POST', async () => {

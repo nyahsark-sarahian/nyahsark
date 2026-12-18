@@ -630,6 +630,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.contentHash && listedPlan?.content_hash && listedPlan.content_hash !== expected.contentHash) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.contentHash != null && listedPlan?.content_hash != null && listedPlan.content_hash !== expected.contentHash) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (expected.timezone && listedPlan?.timezone && listedPlan.timezone !== expected.timezone) {
       throw new Error('Offertory app refused a charged or emailed response');
     }

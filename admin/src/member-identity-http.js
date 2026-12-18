@@ -1702,6 +1702,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodians/command',
   '/api/app/sacramental-records/custodians/recorded',
+  '/api/app/sacramental-records/custodians/open',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/requests',
   '/api/app/sacramental-records/requests/command',
@@ -2941,6 +2942,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/sacramental-records/custodians',
   '/api/app/sacramental-records/custodians/command',
   '/api/app/sacramental-records/custodians/recorded',
+  '/api/app/sacramental-records/custodians/open',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/requests/command',
   '/api/app/sacramental-records/requests/recorded',
@@ -31145,6 +31147,46 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/custodians/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['register_coverage', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const coverages = new Set(['BAPTISM', 'CONFIRMATION', 'MARRIAGE', 'DEATH', 'MULTI']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const coverage = url.searchParams.get('register_coverage');
+    if (url.searchParams.getAll('register_coverage').length > 1) throw new HttpError(404, 'Not found');
+    if (coverage && !coverages.has(coverage)) throw new HttpError(400, 'Register coverage is invalid');
+    const listed = await listMemberSacramentalCustodians(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !coverage || item.register_coverage === coverage)
+      .map((item) => ({
+        status: item.status,
+        region_code: item.region_code,
+        register_coverage: item.register_coverage,
+        faith_scope: 'CATHOLIC',
+        person_match_returned: false,
+        dispatch_promised: false,
+        file_uploaded: false,
+        kyc_live: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/custodians') {
     if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

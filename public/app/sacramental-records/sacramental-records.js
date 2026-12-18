@@ -116,6 +116,27 @@ async function loadSacramentalRecords() {
   if (query.get('record_request_id')) await showRequest(query.get('record_request_id'));
 }
 
+document.getElementById('custodian-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('custodian-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/sacramental-records/custodians/open?register_coverage=BAPTISM');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.register_coverage === 'BAPTISM' && item?.kyc_live === false && item?.dispatch_promised === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible custodians keep the contact note hidden.'
+        : (payload?.error || 'Visible custodians could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('custodian-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

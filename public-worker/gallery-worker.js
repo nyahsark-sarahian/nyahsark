@@ -1071,6 +1071,7 @@ function publicRoute(pathname, method) {
       '/api/app/safeguarding/referrals/command': ['GET'],
       '/api/app/safeguarding/referral': ['GET'],
       '/api/app/sacramental-records/custodians': ['GET', 'POST'],
+      '/api/app/sacramental-records/custodians/open': ['GET'],
       '/api/app/sacramental-records/custodians/command': ['GET'],
       '/api/app/sacramental-records/custodians/recorded': ['GET'],
       '/api/app/sacramental-records/custodian': ['GET'],
@@ -8619,6 +8620,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?referral_id=${encodeURIComponent(referralId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?referral_id=${encodeURIComponent(referralId)}`;
+  }
+  if (url.pathname === '/api/app/sacramental-records/custodians/open') {
+    if (method !== 'GET') return null;
+    const coverage = params.get('register_coverage');
+    if (params.getAll('register_coverage').length > 1) return null;
+    if (coverage && !['BAPTISM', 'CONFIRMATION', 'MARRIAGE', 'DEATH', 'MULTI'].includes(coverage)) return null;
+    if ([...params.keys()].some((key) => key !== 'register_coverage')) return null;
+    if (!coverage) return '';
+    return `?register_coverage=${encodeURIComponent(coverage)}`;
   }
   if (url.pathname === '/api/app/sacramental-records/custodians') {
     const allowed = new Set(['region_code', 'register_coverage', 'storefront_key', 'storefront']);

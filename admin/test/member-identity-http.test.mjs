@@ -33138,6 +33138,16 @@ test('recorded sacramental custodian is read after the custodian POST', async ()
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await custodianTotal(), 0);
+  const custodianEmpty = await call(env, '/api/app/sacramental-records/custodians/open?register_coverage=BAPTISM', {token: login.payload.token});
+  assert.equal(custodianEmpty.response.status, 200);
+  assert.deepEqual(custodianEmpty.payload.items, []);
+  assert.equal(custodianEmpty.payload.identity_verification.enabled, false);
+  const custodianBad = await call(env, '/api/app/sacramental-records/custodians/open?register_coverage=FUNERAL', {token: login.payload.token});
+  assert.equal(custodianBad.response.status, 400);
+  const custodianPhoto = await call(env, '/api/app/sacramental-records/custodians/open?photo=1', {token: login.payload.token});
+  assert.equal(custodianPhoto.response.status, 400);
+  const custodianStorefront = await call(env, '/api/app/sacramental-records/custodians/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(custodianStorefront.response.status, 404);
   const created = await call(env, '/api/app/sacramental-records/custodians', {
     method: 'POST',
     token: login.payload.token,
@@ -33202,6 +33212,32 @@ test('recorded sacramental custodian is read after the custodian POST', async ()
   assert.equal(command.payload.register_coverage, 'BAPTISM');
   assert.equal(command.payload.person_match_returned, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const custodianBuyer = await call(env, '/api/app/sacramental-records/custodians/open?register_coverage=BAPTISM', {token: buyerLogin.payload.token});
+  assert.equal(custodianBuyer.response.status, 403);
+  const custodianOther = await call(env, '/api/app/sacramental-records/custodians/open?register_coverage=CONFIRMATION', {token: login.payload.token});
+  assert.equal(custodianOther.response.status, 200);
+  assert.deepEqual(custodianOther.payload.items, []);
+  const custodianOpen = await call(env, '/api/app/sacramental-records/custodians/open?register_coverage=BAPTISM', {token: login.payload.token});
+  assert.equal(custodianOpen.response.status, 200);
+  assert.equal(custodianOpen.payload.items.length, 1);
+  assert.equal(custodianOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(custodianOpen.payload.items[0].region_code, 'US');
+  assert.equal(custodianOpen.payload.items[0].register_coverage, 'BAPTISM');
+  assert.equal(custodianOpen.payload.items[0].kyc_live, false);
+  assert.equal(custodianOpen.payload.items[0].dispatch_promised, false);
+  assert.equal(custodianOpen.payload.identity_verification.enabled, false);
+  assert.equal(custodianOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(custodianOpen.payload.payment_executed, false);
+  assert.equal(custodianOpen.payload.live_email_sent, false);
+  assert.equal(custodianOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const custodianText = JSON.stringify(custodianOpen.payload);
+  assert.equal(custodianText.includes('Sandbox custodian'), false);
+  assert.equal(custodianText.includes('Sandbox diocese'), false);
+  assert.equal(custodianText.includes('Sandbox contact'), false);
+  assert.equal(custodianText.includes('sandbox-custodian'), false);
+  const custodiansStill = await call(env, '/api/app/sacramental-records/custodians?register_coverage=BAPTISM', {token: login.payload.token});
+  assert.equal(custodiansStill.response.status, 200);
+  assert.equal(JSON.stringify(custodiansStill.payload).includes('Sandbox contact'), true);
 });
 
 test('recorded safeguarding resource is read after the resource POST', async () => {

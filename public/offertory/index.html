@@ -28,6 +28,22 @@
     <p>This is a Catholic parish-giving and pastoral-services entry. It is not a Jewish service, not merchandise checkout, and not part of Inclusive Artisan wages.</p>
     <p>Directory records show their verification source and date. Unverified or suspended parishes are labeled honestly. Giving eligibility is separate from directory listing.</p>
     <p><a href="/offertory/give/">Anonymous gift</a> · <a href="/offertory/confirmation/">Confirmation</a> · <a href="/offertory/statements/">Annual statement</a> · <a href="/offertory/announcements/">Announcements</a> · <a href="/offertory/calendar/">Calendar</a> · <a href="/offertory/schedules/">Mass and confession</a></p>
+    <form id="parish-open-read-form" class="panel">
+      <h2>List visible directory parishes</h2>
+      <p>Owner only. Lists stored directory parishes that are verified for the directory. The name, the slug, the city, and the source stay hidden. An unverified parish stays off this list. Live email stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any listed status</option>
+          <option value="DIRECTORY_VERIFIED">Directory verified</option>
+          <option value="GIVING_PENDING">Giving pending</option>
+          <option value="GIVING_ELIGIBLE">Giving eligible</option>
+          <option value="UNVERIFIED">Unverified</option>
+          <option value="SUSPENDED">Suspended</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List directory parishes</button>
+      <p id="parish-open-status" role="status"></p>
+    </form>
     <form id="policy-record-open-read-form" class="panel">
       <h2>List visible policy records</h2>
       <p>Owner only. Lists stored draft records. The title, the summary, and the public code stay hidden. Approval stays off this list. Live provider binding stays off. Live email stays off.</p>

@@ -1069,6 +1069,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/myworks/assistance/new/assistance.js', import.meta.url), 'utf8');
   const offertoryDirectory = readFileSync(new URL('../../public/offertory/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/offertory/directory.js', import.meta.url), 'utf8');
+  assert.match(offertoryDirectory, /id="parish-open-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/parishes\/open/);
   assert.match(offertoryDirectory, /id="policy-record-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/policy-records\/open/);
   assert.match(offertoryDirectory, /id="recurring-plan-open-read-form"/);
@@ -3749,6 +3751,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/travel-visits/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-travel-http-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/travel-visits/command?request_id=offertory-travel-http-0001&foo=1'), env)).status, 404);
+  const parishOpen = await proxyPublicRequest(request('/api/app/offertory/parishes/open?status=DIRECTORY_VERIFIED'), env);
+  assert.equal(parishOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/parishes/open');
+  assert.equal(new URL(observed.url).search, '?status=DIRECTORY_VERIFIED');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/parishes/open?foo=1'), env)).status, 404);
   const policyOpen = await proxyPublicRequest(request('/api/app/offertory/policy-records/open?status=DRAFT'), env);
   assert.equal(policyOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/policy-records/open');

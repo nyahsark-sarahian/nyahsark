@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('parish-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const parishForm = event.currentTarget;
+  const button = parishForm.querySelector('button[type="submit"]');
+  const parishStatus = document.getElementById('parish-open-status');
+  button.disabled = true;
+  try {
+    const selected = parishForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/parishes/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (parishStatus) {
+      parishStatus.textContent = response.ok
+        ? 'Stored directory parishes listed. The name and the city stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored directory parishes could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('policy-record-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const policyForm = event.currentTarget;

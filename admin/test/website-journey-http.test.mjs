@@ -55256,3 +55256,102 @@ test('recorded policy record is listed after the record', async () => {
   assert.equal((await call(env, '/api/app/offertory/policy-records/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/policy-records/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
+
+test('recorded directory parish is listed after the parish', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'parish-open-buyer', role: 'BUYER', prefix: 'par-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const parishTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_parishes'
+  ).first())?.n || 0);
+  assert.equal(await parishTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/parishes/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/parishes/open', {token: buyer.token})).response.status, 403);
+  const created = await createOffertoryParish(env.DB, {
+    requestId: 'par-open-http1',
+    publicSlug: 'recorded-directory-parish',
+    displayName: 'Recorded directory parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'DIRECTORY_VERIFIED',
+    sourceLabel: 'Recorded directory source',
+    sourceAsOf: 1734480000
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.directory_status, 'DIRECTORY_VERIFIED');
+  assert.equal(created.giving_eligible, false);
+  assert.equal(await parishTotal(), 1);
+  const hiddenParish = await createOffertoryParish(env.DB, {
+    requestId: 'par-open-hidden1',
+    publicSlug: 'hidden-unverified-parish',
+    displayName: 'Hidden unverified parish',
+    city: 'Cork',
+    region: 'Munster',
+    countryCode: 'US',
+    directoryStatus: 'UNVERIFIED',
+    sourceLabel: 'Hidden directory source',
+    sourceAsOf: 1734566400
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(hiddenParish.directory_status, 'UNVERIFIED');
+  assert.equal(await parishTotal(), 2);
+  const open = await call(env, '/api/app/offertory/parishes/open?status=DIRECTORY_VERIFIED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].directory_status, 'DIRECTORY_VERIFIED');
+  assert.equal(open.payload.items[0].country_code, 'IE');
+  assert.equal(open.payload.items[0].giving_eligible, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.parish_id), false);
+  assert.equal(hidden.includes(hiddenParish.parish_id), false);
+  assert.equal(hidden.includes('offertory-parish-'), false);
+  assert.equal(hidden.includes('recorded-directory-parish'), false);
+  assert.equal(hidden.includes('Recorded directory parish'), false);
+  assert.equal(hidden.includes('hidden-unverified-parish'), false);
+  assert.equal(hidden.includes('Hidden unverified parish'), false);
+  assert.equal(hidden.includes('Dublin'), false);
+  assert.equal(hidden.includes('Leinster'), false);
+  assert.equal(hidden.includes('Cork'), false);
+  assert.equal(hidden.includes('Munster'), false);
+  assert.equal(hidden.includes('US'), false);
+  assert.equal(hidden.includes('Recorded directory source'), false);
+  assert.equal(hidden.includes('Hidden directory source'), false);
+  assert.equal(hidden.includes('1734480000'), false);
+  assert.equal(hidden.includes('1734566400'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT public_slug, display_name, city, directory_status FROM offertory_parishes WHERE id=?'
+  ).bind(created.parish_id).first();
+  assert.equal(stored.public_slug, 'recorded-directory-parish');
+  assert.equal(stored.display_name, 'Recorded directory parish');
+  assert.equal(stored.city, 'Dublin');
+  assert.equal(stored.directory_status, 'DIRECTORY_VERIFIED');
+  const pending = await call(env, '/api/app/offertory/parishes/open?status=GIVING_PENDING', {token: ownerToken});
+  assert.equal(pending.response.status, 200);
+  assert.equal(pending.payload.items.length, 0);
+  const eligible = await call(env, '/api/app/offertory/parishes/open?status=GIVING_ELIGIBLE', {token: ownerToken});
+  assert.equal(eligible.response.status, 200);
+  assert.equal(eligible.payload.items.length, 0);
+  const unverified = await call(env, '/api/app/offertory/parishes/open?status=UNVERIFIED', {token: ownerToken});
+  assert.equal(unverified.response.status, 200);
+  assert.equal(unverified.payload.items.length, 0);
+  const suspended = await call(env, '/api/app/offertory/parishes/open?status=SUSPENDED', {token: ownerToken});
+  assert.equal(suspended.response.status, 200);
+  assert.equal(suspended.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/parishes/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/parishes/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/parishes/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/parishes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

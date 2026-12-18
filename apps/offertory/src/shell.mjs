@@ -1136,6 +1136,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (subscribed.post_id && subscribed.post_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (subscribed.post_id != null && subscribed.post_id !== value) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedPost = rejectCharged(await client.getPost(value));
         if (selectedPost.subscribed === false || selectedPost.canceled === true) {
           throw new Error('Offertory app refused a charged or emailed response');

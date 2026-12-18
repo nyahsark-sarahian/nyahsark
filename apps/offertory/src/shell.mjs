@@ -3436,6 +3436,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.emergency_guidance && selectedPastoral?.emergency_guidance && selectedPastoral.emergency_guidance !== created.emergency_guidance) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (created.emergency_guidance != null && selectedPastoral?.emergency_guidance != null && selectedPastoral.emergency_guidance !== created.emergency_guidance) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         if (created.created_at != null && selectedPastoral?.created_at != null && Number(selectedPastoral.created_at) !== Number(created.created_at)) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }

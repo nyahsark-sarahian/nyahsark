@@ -2191,7 +2191,13 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedLiveSession?.session_id && selectedLiveSession.session_id !== value) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        if (selectedLiveSession?.session_id != null && selectedLiveSession.session_id !== value) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
         if (leftLive?.mystery_set && selectedLiveSession?.mystery_set && selectedLiveSession.mystery_set !== leftLive.mystery_set) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (leftLive?.mystery_set != null && selectedLiveSession?.mystery_set != null && selectedLiveSession.mystery_set !== leftLive.mystery_set) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         if (leftLive?.title && selectedLiveSession?.title && selectedLiveSession.title !== leftLive.title) {

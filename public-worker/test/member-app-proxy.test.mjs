@@ -1901,6 +1901,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /transition-command-read-form/);
   assert.match(heritage, /heritage-inventory-recorded-read-form/);
   assert.match(heritage, /inventory-command-read-form/);
+  assert.match(heritage, /heritage-entry-recorded-read-form/);
   assert.match(heritage, /entry-command-read-form/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/site/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/artifacts/);
@@ -8469,6 +8470,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(heritageInventoryRow.status, 200);
   assert.equal(new URL(observed.url).search, '?run_id=her-inv-invent-000000001');
+  const heritageEntryRecord = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/entries/recorded?request_id=hent-art-http1'),
+    env
+  );
+  assert.equal(heritageEntryRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/entries/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=hent-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/entries/recorded?request_id=hent-art-http1&foo=1'), env)).status, 404);
   const heritageEntryCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/entries/command?request_id=http-her-ent-000000001'), env);
   assert.equal(heritageEntryCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/entries/command');

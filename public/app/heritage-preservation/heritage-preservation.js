@@ -546,6 +546,27 @@ document.getElementById('inventory-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('heritage-entry-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/entries/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('entry-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored inventory entry read. The note stays hidden. Custody stays present.'
+        : (payload?.error || 'The stored inventory entry could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('entry-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

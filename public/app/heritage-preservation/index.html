@@ -244,6 +244,14 @@
       </label>
       <button class="button" type="submit">Add entry</button>
     </form>
+    <form id="heritage-entry-recorded-read-form" class="panel">
+      <h2>Read a stored inventory entry</h2>
+      <p>Owner only. Reads the stored present entry. The note stays hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored inventory entry</button>
+    </form>
     <form id="entry-command-read-form" class="panel">
       <label>Entry request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

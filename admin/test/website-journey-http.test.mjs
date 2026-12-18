@@ -40904,6 +40904,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM synod_consultation_commands WHERE request_id=?'
   ).bind('http-syn-prg-000000002').first(), null);
+  const synodProgressEmpty = await call(env, '/api/app/synodal-consultation/progress/open?status=RECORDED', {token: ownerToken});
+  assert.equal(synodProgressEmpty.response.status, 200);
+  assert.deepEqual(synodProgressEmpty.payload.items, []);
+  assert.equal(synodProgressEmpty.payload.identity_verification.enabled, false);
+  const synodProgressBad = await call(env, '/api/app/synodal-consultation/progress/open?status=PAYMENT', {token: ownerToken});
+  assert.equal(synodProgressBad.response.status, 400);
+  const synodProgressPhoto = await call(env, '/api/app/synodal-consultation/progress/open?photo=1', {token: ownerToken});
+  assert.equal(synodProgressPhoto.response.status, 400);
+  const synodProgressStorefront = await call(env, '/api/app/synodal-consultation/progress/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(synodProgressStorefront.response.status, 404);
   const progressHttp = await call(env, '/api/app/synodal-consultation/progress', {
     method: 'POST',
     token: ownerToken,
@@ -40941,6 +40951,30 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(synodProgressPrior.ai_final_conclusion, undefined);
   assert.equal(synodProgressPrior.human_approved, undefined);
   assert.equal(synodProgressPrior.file_uploaded, undefined);
+  const synodProgressBuyer = await call(env, '/api/app/synodal-consultation/progress/open?status=RECORDED', {token: buyer.token});
+  assert.equal(synodProgressBuyer.response.status, 403);
+  const synodProgressOpen = await call(env, '/api/app/synodal-consultation/progress/open?status=RECORDED', {token: ownerToken});
+  assert.equal(synodProgressOpen.response.status, 200);
+  assert.equal(synodProgressOpen.payload.items.length, 1);
+  assert.equal(synodProgressOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(synodProgressOpen.payload.items[0].progress_percent, 100);
+  assert.equal(synodProgressOpen.payload.items[0].ai_final_conclusion, false);
+  assert.equal(synodProgressOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(synodProgressOpen.payload.items[0].live_email, false);
+  assert.equal(synodProgressOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(synodProgressOpen.payload.items[0].live_payment, false);
+  assert.equal(synodProgressOpen.payload.identity_verification.enabled, false);
+  assert.equal(synodProgressOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(synodProgressOpen.payload.payment_executed, false);
+  assert.equal(synodProgressOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const synodProgressText = JSON.stringify(synodProgressOpen.payload);
+  assert.equal(synodProgressText.includes('participant-subject'), false);
+  assert.equal(synodProgressText.includes('syn-prg-'), false);
+  assert.equal(synodProgressText.includes('syn-mat-'), false);
+  assert.equal(synodProgressText.includes('legal advice'), false);
+  const synodProgressStill = await call(env, '/api/app/synodal-consultation/progress', {token: ownerToken});
+  assert.equal(synodProgressStill.response.status, 200);
+  assert.equal(JSON.stringify(synodProgressStill.payload).includes('syn-prg-'), true);
   assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/synodal-consultation/progress/command?request_id=http-syn-prg-000000001', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/synodal-consultation/progress/command', {token: ownerToken})).response.status, 404);

@@ -68537,6 +68537,58 @@ test('Offertory parish removal list refuses a different account', async () => {
   assert.equal(lists, 1);
 });
 
+test('Offertory parish removal home refuses an empty account', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {account_subject: '', parish_id: 'parish-aaaaaaaa', saved: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-other', home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: '', items: []};
+      }
+    }
+  });
+  const removed = shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await removed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 0);
+});
+
+test('Offertory parish removal home keeps a parish when the account is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-other', home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-other', items: []};
+      }
+    }
+  });
+  const done = await shell.removeSavedParish('parish-aaaaaaaa');
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /Saved parish removed/i);
+  assert.equal(lists, 1);
+});
+
 test('Offertory parish removal home refuses a different account', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

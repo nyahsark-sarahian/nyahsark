@@ -1,0 +1,428 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
+import {createParishAssistanceShell} from '../src/shell.mjs';
+
+function parishSession() {
+  const session = createLocalSession({appId: 'parish-assistance', storage: memoryStorage()});
+  session.signIn({displayName: 'Ada'});
+  return session;
+}
+
+function parishRow(state, phase, scheduler, extra = {}) {
+  const row = {
+    assignment_id: 'asg-aaaaaaaa',
+    request_id: 'req-aaaaaaaa',
+    state,
+    assignment_phase: phase,
+    faith_scope: 'CATHOLIC',
+    live_email: false,
+    emergency: false,
+    in_service: false,
+    full_notes: false,
+    aid_promised: false,
+    restricted_notes: true,
+    notes_redacted: true
+  };
+  if (scheduler !== undefined) row.scheduler_active = scheduler;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+function parishQueue(item) {
+  return {proposed_assignments: [item], accepted_assignments: [], open_requests: []};
+}
+
+async function parishAssignCase(createdExtra = {}, queueExtra = {}, loadedExtra = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async assign() { return parishRow('PROPOSED', 'PROPOSED', false, createdExtra); },
+      async ministerQueue() { return parishQueue(parishRow('PROPOSED', 'PROPOSED', false, queueExtra)); },
+      async getAssignment() { return parishRow('PROPOSED', 'PROPOSED', false, loadedExtra); }
+    }
+  });
+  return shell.assignOpen('req-aaaaaaaa');
+}
+
+async function parishAcceptCase(decidedExtra = {}, loadedExtra = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async decide() { return parishRow('ACCEPTED', 'ACTIVE', true, decidedExtra); },
+      async ministerQueue() { return {proposed_assignments: [], accepted_assignments: [], open_requests: []}; },
+      async getAssignment() { return parishRow('ACCEPTED', 'ACTIVE', true, loadedExtra); }
+    }
+  });
+  return shell.acceptAssignment('asg-aaaaaaaa');
+}
+
+async function parishActivateCase(activatedExtra = {}, loadedExtra = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async activateAssignment() { return parishRow('ACCEPTED', 'ACTIVE', true, activatedExtra); },
+      async getAssignment() { return parishRow('ACCEPTED', 'ACTIVE', true, loadedExtra); },
+      async ministerQueue() { return {proposed_assignments: [], accepted_assignments: [], open_requests: []}; }
+    }
+  });
+  return shell.activateAssignment('asg-aaaaaaaa');
+}
+
+async function parishDeclineCase(decidedExtra = {}, loadedExtra = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async decide() { return parishRow('REJECTED', 'REJECTED', false, decidedExtra); },
+      async ministerQueue() { return parishQueue(parishRow('REJECTED', 'REJECTED', false)); },
+      async getAssignment() { return parishRow('REJECTED', 'REJECTED', false, loadedExtra); }
+    }
+  });
+  return shell.rejectAssignment('asg-aaaaaaaa');
+}
+
+function parishPreference(extra = {}) {
+  const row = {
+    account_subject: 'ada',
+    language: 'en',
+    notification_channel: 'IN_APP_QUEUED',
+    large_text: true,
+    high_contrast: true,
+    reduce_motion: true,
+    live_email: false,
+    emergency: false,
+    aid_promised: false,
+    hebrew_yiddish_approved: false,
+    module_admin_grant: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function parishSettingsCase(extra) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async savePreferences() { return parishPreference(extra); },
+      async getPreferences() { return parishPreference(); }
+    }
+  });
+  return shell.saveSettings();
+}
+
+function parishRequest(extra = {}) {
+  const row = {
+    request_id: 'req-aaaaaaaa',
+    preferred_contact: 'IN_APP',
+    contact_corrected: true,
+    faith_scope: 'CATHOLIC',
+    live_email: false,
+    aid_promised: false,
+    emergency: false,
+    status: 'SUBMITTED'
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function parishContactCase(correctedExtra = {}, loadedExtra = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async correctContact() { return parishRequest(correctedExtra); },
+      async getRequest() { return parishRequest(loadedExtra); }
+    }
+  });
+  return shell.correctContact('req-aaaaaaaa');
+}
+
+function parishTriage() {
+  return {
+    triage_request_id: 'tri-aaaaaaaa',
+    status: 'SUBMITTED',
+    safe_contact_preference: 'in-app',
+    risk_screen: 'CLEAR',
+    faith_scope: 'CATHOLIC',
+    aid_promised: false,
+    emergency: false,
+    live_email: false,
+    need_summary: 'A parish need.'
+  };
+}
+
+function parishReferral(autonomous) {
+  const row = {
+    referral_id: 'ref-aaaaaaaa',
+    triage_request_id: 'tri-aaaaaaaa',
+    status: 'PENDING_CONSENT',
+    faith_scope: 'CATHOLIC',
+    aid_promised: false,
+    emergency: false,
+    live_email: false,
+    autonomous: false
+  };
+  if (autonomous === 'OMIT') delete row.autonomous;
+  else if (autonomous !== undefined) row.autonomous = autonomous;
+  return row;
+}
+
+async function parishReferralCase(autonomous) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async submitTriage() { return parishTriage(); },
+      async getTriage() { return parishTriage(); },
+      async createReferral() { return parishReferral(autonomous); },
+      async getReferral() { return parishReferral(false); }
+    }
+  });
+  shell.setNotes('A parish need.');
+  const submitted = await shell.submitTriage();
+  if (submitted.phase !== 'success') return submitted;
+  return shell.createReferral();
+}
+
+test('Parish queue refuses an empty restricted notes flag', async () => {
+  const done = await parishAssignCase({}, {restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish queue refuses an empty redacted notes flag', async () => {
+  const done = await parishAssignCase({}, {notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assign save refuses an empty restricted notes flag', async () => {
+  const done = await parishAssignCase({restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assign save refuses an empty redacted notes flag', async () => {
+  const done = await parishAssignCase({notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assign reload refuses an empty restricted notes flag', async () => {
+  const done = await parishAssignCase({}, {}, {restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assign reload refuses an empty redacted notes flag', async () => {
+  const done = await parishAssignCase({}, {}, {notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish assign save keeps notes closed when the flags are omitted', async () => {
+  const done = await parishAssignCase(
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'},
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'},
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'}
+  );
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Email queued, not sent/i);
+});
+
+test('Parish assign save keeps the scheduler off when the flag stays false', async () => {
+  const done = await parishAssignCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Email queued, not sent/i);
+});
+
+test('Parish assign save refuses an empty scheduler flag', async () => {
+  const done = await parishAssignCase({scheduler_active: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish accept save refuses an empty restricted notes flag', async () => {
+  const done = await parishAcceptCase({restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish accept save refuses an empty redacted notes flag', async () => {
+  const done = await parishAcceptCase({notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish accept reload refuses an empty restricted notes flag', async () => {
+  const done = await parishAcceptCase({}, {restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish accept reload refuses an empty redacted notes flag', async () => {
+  const done = await parishAcceptCase({}, {notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish accept save keeps notes closed when the flags are omitted', async () => {
+  const done = await parishAcceptCase(
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'},
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'}
+  );
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Email stays queued/i);
+});
+
+test('Parish accept save refuses an empty scheduler flag', async () => {
+  const done = await parishAcceptCase({scheduler_active: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish activate save refuses an empty restricted notes flag', async () => {
+  const done = await parishActivateCase({restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish activate save refuses an empty redacted notes flag', async () => {
+  const done = await parishActivateCase({notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish activate reload refuses an empty restricted notes flag', async () => {
+  const done = await parishActivateCase({}, {restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish activate reload refuses an empty redacted notes flag', async () => {
+  const done = await parishActivateCase({}, {notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish activate save keeps notes closed when the flags are omitted', async () => {
+  const done = await parishActivateCase(
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'},
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT', scheduler_active: 'OMIT'}
+  );
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /IN_SERVICE is not recorded/i);
+});
+
+test('Parish decline save refuses an empty restricted notes flag', async () => {
+  const done = await parishDeclineCase({restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish decline save refuses an empty redacted notes flag', async () => {
+  const done = await parishDeclineCase({notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish decline reload refuses an empty restricted notes flag', async () => {
+  const done = await parishDeclineCase({}, {restricted_notes: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish decline reload refuses an empty redacted notes flag', async () => {
+  const done = await parishDeclineCase({}, {notes_redacted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish decline save keeps notes closed when the flags are omitted', async () => {
+  const done = await parishDeclineCase(
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT'},
+    {restricted_notes: 'OMIT', notes_redacted: 'OMIT'}
+  );
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human routing/i);
+});
+
+test('Parish settings save refuses an empty large text flag', async () => {
+  const done = await parishSettingsCase({large_text: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish settings save refuses an empty high contrast flag', async () => {
+  const done = await parishSettingsCase({high_contrast: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish settings save refuses an empty reduce motion flag', async () => {
+  const done = await parishSettingsCase({reduce_motion: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish settings save keeps email queued when the display flags are omitted', async () => {
+  const done = await parishSettingsCase({large_text: 'OMIT', high_contrast: 'OMIT', reduce_motion: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Parish settings save keeps email queued when the display flags stay on', async () => {
+  const done = await parishSettingsCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Parish contact save refuses an empty corrected flag', async () => {
+  const done = await parishContactCase({contact_corrected: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish contact reload refuses an empty corrected flag', async () => {
+  const done = await parishContactCase({}, {contact_corrected: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish contact save keeps the correction in-app when the flag stays true', async () => {
+  const done = await parishContactCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Contact corrected in-app/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('Parish contact save keeps the correction in-app when the flag is omitted', async () => {
+  const done = await parishContactCase({contact_corrected: 'OMIT'}, {contact_corrected: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Parish referral save refuses an empty autonomous flag', async () => {
+  const done = await parishReferralCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish referral save keeps aid off when the autonomous flag stays false', async () => {
+  const done = await parishReferralCase(false);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No aid promised/i);
+});
+
+test('Parish referral save keeps aid off when the autonomous flag is omitted', async () => {
+  const done = await parishReferralCase('OMIT');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No aid promised/i);
+});

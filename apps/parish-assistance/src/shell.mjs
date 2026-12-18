@@ -81,6 +81,12 @@ export function createParishAssistanceShell({session, client} = {}) {
     if (rows.some((item) => item?.live_email || item?.emergency || item?.in_service || item?.full_notes || item?.aid_promised || item?.restricted_notes === false || item?.notes_redacted === false)) {
       throw new Error('Parish assistance app refused live email.');
     }
+    if (rows.some((item) => item?.restricted_notes === '')) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (rows.some((item) => item?.notes_redacted === '')) {
+      throw new Error('Parish assistance app refused live email.');
+    }
     return queuePayload;
   }
 
@@ -107,6 +113,9 @@ export function createParishAssistanceShell({session, client} = {}) {
     if (expected.scheduler === true && row?.scheduler_active === false) {
       throw new Error('Parish assistance app refused live email.');
     }
+    if (row?.scheduler_active === '') {
+      throw new Error('Parish assistance app refused live email.');
+    }
     return row;
   }
 
@@ -128,6 +137,9 @@ export function createParishAssistanceShell({session, client} = {}) {
 
   function rejectRecordedStatus(row, expected) {
     if ((row?.status && row.status !== expected) || row?.autonomous === true || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
+      throw new Error('Parish assistance app refused automated aid.');
+    }
+    if (row?.autonomous === '') {
       throw new Error('Parish assistance app refused automated aid.');
     }
     return row;
@@ -158,6 +170,15 @@ export function createParishAssistanceShell({session, client} = {}) {
       throw new Error('Parish assistance app refused live email.');
     }
     if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (row?.large_text === '') {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (row?.high_contrast === '') {
+      throw new Error('Parish assistance app refused live email.');
+    }
+    if (row?.reduce_motion === '') {
       throw new Error('Parish assistance app refused live email.');
     }
     return row;
@@ -800,6 +821,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (corrected.live_email || corrected.aid_promised || corrected.emergency || (corrected.preferred_contact && corrected.preferred_contact !== 'IN_APP') || corrected.contact_corrected === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (corrected.contact_corrected === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (corrected.request_id && corrected.request_id !== value) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -809,6 +833,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         selected = await client.getRequest(value);
         assertRequestClosed(selected);
         if ((selected?.preferred_contact && selected.preferred_contact !== 'IN_APP') || selected?.contact_corrected === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selected?.contact_corrected === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.request_id && selected.request_id !== value) {
@@ -1114,6 +1141,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.live_email || created.emergency || created.in_service || created.full_notes || created.restricted_notes === false || created.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (created.notes_redacted === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         rejectAssignmentShape(created, {state: 'PROPOSED', phase: 'PROPOSED', scheduler: false});
         if (created.request_id && created.request_id !== assistanceRequestId) {
           throw new Error('Parish assistance app refused live email.');
@@ -1142,6 +1175,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         selectedAssignment = await client.getAssignment(created.assignment_id);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.notes_redacted === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         rejectAssignmentShape(selectedAssignment, {state: 'PROPOSED', phase: 'PROPOSED', scheduler: false});
@@ -1188,6 +1227,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decided.live_email || decided.emergency || decided.in_service || decided.full_notes || decided.restricted_notes === false || decided.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (decided.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (decided.notes_redacted === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         rejectAssignmentShape(decided, {state: 'ACCEPTED', phase: 'ACTIVE', scheduler: true});
         if (decided.assignment_id && decided.assignment_id !== assignmentId) {
           throw new Error('Parish assistance app refused live email.');
@@ -1206,6 +1251,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         selectedAssignment = await client.getAssignment(assignmentId);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.notes_redacted === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         rejectAssignmentShape(selectedAssignment, {state: 'ACCEPTED', phase: 'ACTIVE', scheduler: true});
@@ -1266,6 +1317,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (activated.in_service || activated.full_notes || activated.live_email || activated.emergency || activated.restricted_notes === false || activated.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (activated.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (activated.notes_redacted === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         rejectAssignmentShape(activated, {state: 'ACCEPTED', phase: 'ACTIVE', scheduler: true});
         if (activated.assignment_id && activated.assignment_id !== value) {
           throw new Error('Parish assistance app refused live email.');
@@ -1275,6 +1332,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         }
         selectedAssignment = await client.getAssignment(value);
         if (selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.notes_redacted === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         rejectAssignmentShape(selectedAssignment, {state: 'ACCEPTED', phase: 'ACTIVE', scheduler: true});
@@ -1359,6 +1422,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (decided.live_email || decided.emergency || decided.in_service || decided.full_notes || decided.restricted_notes === false || decided.notes_redacted === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (decided.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (decided.notes_redacted === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         rejectAssignmentShape(decided, {state: 'REJECTED', phase: 'REJECTED', scheduler: false});
         if (decided.assignment_id && decided.assignment_id !== assignmentId) {
           throw new Error('Parish assistance app refused live email.');
@@ -1370,6 +1439,12 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (!Array.isArray(queue.accepted_assignments)) queue.accepted_assignments = [];
         selectedAssignment = await client.getAssignment(assignmentId);
         if (selectedAssignment.live_email || selectedAssignment.emergency || selectedAssignment.in_service || selectedAssignment.full_notes || selectedAssignment.restricted_notes === false || selectedAssignment.notes_redacted === false) {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.restricted_notes === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selectedAssignment.notes_redacted === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         rejectAssignmentShape(selectedAssignment, {state: 'REJECTED', phase: 'REJECTED', scheduler: false});

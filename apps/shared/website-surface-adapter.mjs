@@ -8693,6 +8693,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.event_published || payload.notice_sent || payload.live_email) {
       throw new Error('Native app refused website parish status events.');
     }
+    if (payload.event_published === '') {
+      throw new Error('Native app refused website parish status events.');
+    }
+    if (payload.notice_sent === '') {
+      throw new Error('Native app refused website parish status events.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website parish status events.');
+    }
+    const parishStatusEventItems = Array.isArray(payload.items) ? payload.items : [];
+    if (parishStatusEventItems.some((item) => item?.event_published || item?.notice_sent || item?.live_email)) {
+      throw new Error('Native app refused website parish status events.');
+    }
+    if (parishStatusEventItems.some((item) => item?.event_published === '')) {
+      throw new Error('Native app refused website parish status events.');
+    }
+    if (parishStatusEventItems.some((item) => item?.notice_sent === '')) {
+      throw new Error('Native app refused website parish status events.');
+    }
+    if (parishStatusEventItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website parish status events.');
+    }
     return {route: 'website-parish-status-events', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacramental-custodians') {

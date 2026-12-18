@@ -16649,6 +16649,86 @@ test('Rosary privacy preferences keeps the overlay when the closed flags are fal
   assert.match(done.status, /Offertory privacy preferences stay on the website Worker/i);
 });
 
+function parishStatusEventRow(overrides = {}, omit = []) {
+  const row = {
+    event_id: 'event-aaaaaaaa',
+    event_published: false,
+    notice_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function parishStatusEventPayload(overrides = {}, omit = [], item = parishStatusEventRow()) {
+  const row = {
+    items: item ? [item] : [],
+    event_published: false,
+    notice_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function parishStatusEventCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectWebsiteParishStatusEvents() { return payload; }
+    }
+  });
+  return shell.openWebsiteParishStatusEvents();
+}
+
+const parishStatusEventFlags = [
+  ['event_published', 'event'],
+  ['notice_sent', 'notice'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of parishStatusEventFlags) {
+  test(`Rosary parish status events refuses an empty ${label} flag`, async () => {
+    const done = await parishStatusEventCase(parishStatusEventPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website parish status events/i);
+  });
+  test(`Rosary parish status events keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await parishStatusEventCase(parishStatusEventPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Parish status events stay on the website Worker/i);
+  });
+  test(`Rosary parish status events refuses an empty ${label} flag on an event row`, async () => {
+    const done = await parishStatusEventCase(parishStatusEventPayload({}, [], parishStatusEventRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website parish status events/i);
+  });
+  test(`Rosary parish status events keeps the overlay when an event row ${label} flag is omitted`, async () => {
+    const done = await parishStatusEventCase(parishStatusEventPayload({}, [], parishStatusEventRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Parish status events stay on the website Worker/i);
+  });
+}
+
+test('Rosary parish status events keeps the overlay when the closed flags are false', async () => {
+  const done = await parishStatusEventCase(parishStatusEventPayload({
+    event_published: false,
+    notice_sent: false,
+    live_email: false
+  }, [], parishStatusEventRow({
+    event_published: false,
+    notice_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Parish status events stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

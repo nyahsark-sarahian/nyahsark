@@ -375,6 +375,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('finance-anomaly-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('finance-anomaly-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/financial-integrity/anomalies/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'OPEN' && item?.conclusive === false && item?.automated_accusation === false && item?.money_moved === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible anomalies keep the rationale hidden.'
+        : (payload?.error || 'Visible anomalies could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('finance-anomaly-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

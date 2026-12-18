@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Financial anomaly open list | Financial anomaly open list | LOCAL_TESTED |
 | Designated fund open list | Designated fund open list | LOCAL_TESTED |
 | Ecumenical project open list | Ecumenical project open list | LOCAL_TESTED |
 | Ecumenical source open list | Ecumenical source open list | LOCAL_TESTED |

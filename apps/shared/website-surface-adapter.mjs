@@ -7433,6 +7433,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.grant_sent || payload.live_email) {
       throw new Error('Native app refused website appointment grants.');
     }
+    if (payload.grant_sent === '') {
+      throw new Error('Native app refused website appointment grants.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website appointment grants.');
+    }
+    const appointmentGrantItems = Array.isArray(payload.items) ? payload.items : [];
+    if (appointmentGrantItems.some((item) => item?.grant_sent || item?.live_email)) {
+      throw new Error('Native app refused website appointment grants.');
+    }
+    if (appointmentGrantItems.some((item) => item?.grant_sent === '')) {
+      throw new Error('Native app refused website appointment grants.');
+    }
+    if (appointmentGrantItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website appointment grants.');
+    }
     return {route: 'website-appointment-grants', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-assertions') {

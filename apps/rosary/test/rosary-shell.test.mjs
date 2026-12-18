@@ -13299,6 +13299,81 @@ test('Rosary AI literacy attempts keeps the overlay when the closed flags are fa
   assert.match(done.status, /AI literacy attempts stay on the website Worker/i);
 });
 
+function appointmentGrantRow(overrides = {}, omit = []) {
+  const row = {
+    grant_id: 'grant-aaaaaaaa',
+    grant_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function appointmentGrantPayload(overrides = {}, omit = [], item = appointmentGrantRow()) {
+  const row = {
+    items: item ? [item] : [],
+    grant_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function appointmentGrantCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAppointmentGrants() { return payload; }
+    }
+  });
+  return shell.openAppointmentGrants();
+}
+
+const appointmentGrantFlags = [
+  ['grant_sent', 'grant'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of appointmentGrantFlags) {
+  test(`Rosary appointment grants refuses an empty ${label} flag`, async () => {
+    const done = await appointmentGrantCase(appointmentGrantPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website appointment grants/i);
+  });
+  test(`Rosary appointment grants keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await appointmentGrantCase(appointmentGrantPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Appointment grants stay on the website Worker/i);
+  });
+  test(`Rosary appointment grants refuses an empty ${label} flag on a grant row`, async () => {
+    const done = await appointmentGrantCase(appointmentGrantPayload({}, [], appointmentGrantRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website appointment grants/i);
+  });
+  test(`Rosary appointment grants keeps the overlay when a grant row ${label} flag is omitted`, async () => {
+    const done = await appointmentGrantCase(appointmentGrantPayload({}, [], appointmentGrantRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Appointment grants stay on the website Worker/i);
+  });
+}
+
+test('Rosary appointment grants keeps the overlay when the closed flags are false', async () => {
+  const done = await appointmentGrantCase(appointmentGrantPayload({
+    grant_sent: false,
+    live_email: false
+  }, [], appointmentGrantRow({
+    grant_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Appointment grants stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

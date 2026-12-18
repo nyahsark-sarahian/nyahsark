@@ -5607,6 +5607,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.reading_submitted || payload.work_dispatched || payload.live_email) {
       throw new Error('Native app refused website facilities meters.');
     }
+    if (payload.reading_submitted === '') {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    if (payload.work_dispatched === '') {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    const facilitiesMeterItems = Array.isArray(payload.items) ? payload.items : [];
+    if (facilitiesMeterItems.some((item) => item?.reading_submitted || item?.work_dispatched || item?.live_email)) {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    if (facilitiesMeterItems.some((item) => item?.reading_submitted === '')) {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    if (facilitiesMeterItems.some((item) => item?.work_dispatched === '')) {
+      throw new Error('Native app refused website facilities meters.');
+    }
+    if (facilitiesMeterItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website facilities meters.');
+    }
     return {route: 'website-facilities-meters', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-formation-goals') {

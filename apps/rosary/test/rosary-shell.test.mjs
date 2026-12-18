@@ -8280,6 +8280,86 @@ for (const [key, label] of adorationPreferenceFlags) {
   });
 }
 
+function facilitiesMeterRow(overrides = {}, omit = []) {
+  const row = {
+    meter_id: 'meter-aaaaaaaa',
+    reading_submitted: false,
+    work_dispatched: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function facilitiesMeterPayload(overrides = {}, omit = [], item = facilitiesMeterRow()) {
+  const row = {
+    items: item ? [item] : [],
+    reading_submitted: false,
+    work_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function facilitiesMeterCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFacilitiesMeters() { return payload; }
+    }
+  });
+  return shell.openFacilitiesMeters();
+}
+
+const facilitiesMeterFlags = [
+  ['reading_submitted', 'reading'],
+  ['work_dispatched', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of facilitiesMeterFlags) {
+  test(`Rosary facilities meters refuses an empty ${label} flag`, async () => {
+    const done = await facilitiesMeterCase(facilitiesMeterPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities meters/i);
+  });
+  test(`Rosary facilities meters keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await facilitiesMeterCase(facilitiesMeterPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities meters stay on the website Worker/i);
+  });
+  test(`Rosary facilities meters refuses an empty ${label} flag on a meter row`, async () => {
+    const done = await facilitiesMeterCase(facilitiesMeterPayload({}, [], facilitiesMeterRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities meters/i);
+  });
+  test(`Rosary facilities meters keeps the overlay when a meter row ${label} flag is omitted`, async () => {
+    const done = await facilitiesMeterCase(facilitiesMeterPayload({}, [], facilitiesMeterRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities meters stay on the website Worker/i);
+  });
+}
+
+test('Rosary facilities meters keeps the overlay when the closed flags are false', async () => {
+  const done = await facilitiesMeterCase(facilitiesMeterPayload({
+    reading_submitted: false,
+    work_dispatched: false,
+    live_email: false
+  }, [], facilitiesMeterRow({
+    reading_submitted: false,
+    work_dispatched: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Facilities meters stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

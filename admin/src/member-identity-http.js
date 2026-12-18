@@ -2140,6 +2140,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/liturgical-rubrics/norm',
   '/api/app/liturgical-rubrics/passages',
   '/api/app/liturgical-rubrics/passages/command',
+  '/api/app/liturgical-rubrics/passages/recorded',
   '/api/app/liturgical-rubrics/passage',
   '/api/app/liturgical-rubrics/search',
   '/api/app/liturgical-rubrics/applicability',
@@ -3069,6 +3070,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/liturgical-rubrics/norms/command',
   '/api/app/liturgical-rubrics/norms/recorded',
   '/api/app/liturgical-rubrics/passages/command',
+  '/api/app/liturgical-rubrics/passages/recorded',
   '/api/app/liturgical-rubrics/applicability/command',
   '/api/app/liturgical-rubrics/confirm/command',
   '/api/app/liturgical-rubrics/plans/command',
@@ -49584,6 +49586,83 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('passage_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/passages/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.status, p.faith_scope, n.status AS norm_status
+       FROM liturgy_rubric_passages p
+       JOIN liturgy_norms n ON n.id=p.norm_id
+       JOIN liturgy_rubrics_commands k
+         ON k.action='ADD_RUBRIC_PASSAGE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.passage_id')=p.id
+        AND json_extract(k.result_json, '$.norm_id')=p.norm_id
+        AND json_extract(k.result_json, '$.locator_label')=p.locator_label
+        AND json_extract(k.result_json, '$.passage_summary')=p.passage_summary
+        AND json_extract(k.result_json, '$.limitations_summary')=p.limitations_summary
+        AND json_extract(k.result_json, '$.content_hash')=p.content_hash
+        AND IFNULL(json_extract(k.result_json, '$.silent_jurisdiction'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.validity_guaranteed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.sacrament_validity'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.is_finding'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.autonomous'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.autonomous_theology'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.confession_content'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.faith_inferred'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.public'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.payment_executed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.live_email'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+       WHERE p.status='ACTIVE'
+         AND p.faith_scope='CATHOLIC'
+         AND n.status='VERIFIED'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'ACTIVE'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || rows[0].norm_status !== 'VERIFIED'
+    ) {
+      throw new HttpError(404, 'Liturgical rubric passage not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      silent_jurisdiction: false,
+      validity_guaranteed: false,
+      sacrament_validity: false,
+      is_finding: false,
+      faith_inferred: false,
+      autonomous: false,
+      autonomous_theology: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/liturgical-rubrics/passages/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

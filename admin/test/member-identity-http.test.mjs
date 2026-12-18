@@ -762,6 +762,225 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded liturgy passage is read after the passage POST', async () => {
+  const {env} = await fixture();
+  const passageTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM liturgy_rubric_passages`
+  ).first())?.n || 0);
+  const passageBody = (requestId, normId, extra = {}) => ({
+    request_id: requestId,
+    norm_id: normId,
+    locator_label: 'Sandbox locator',
+    passage_summary: 'Sandbox summary',
+    limitations_summary: 'Sandbox limits',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'lrbc-boot-0001', handle: 'lrbc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'lrbc-login-001', handle: 'lrbc-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'lrbc-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-cnf-00001', 'lit-nrm-absent0001', {passage_summary: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const shortNorm = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-bad-00001', 'short')
+  });
+  assert.equal(shortNorm.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const missing = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-mis-00001', 'lit-nrm-absent0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await passageTotal(), 0);
+  const hebrew = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-heb-00001', 'lit-nrm-absent0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const yiddish = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-yid-00001', 'lit-nrm-absent0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const photo = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-photo-001', 'lit-nrm-absent0001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const autonomous = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-aut-00001', 'lit-nrm-absent0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'lrbc-buyer-001', handle: 'lrbc-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'lrbc-blogin-001', handle: 'lrbc-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'lrbc-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: passageBody('lrbc-buyer-002', 'lit-nrm-absent0001')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const norm = await call(env, '/api/app/liturgical-rubrics/norms', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'lrbc-nrm-00001',
+      public_slug: 'sandbox-norm',
+      title: 'Sandbox norm',
+      celebration_label: 'Sandbox celebration',
+      rite_label: 'Sandbox rite',
+      jurisdiction_label: 'Sandbox jurisdiction',
+      edition_label: 'Sandbox edition',
+      authority_label: 'Sandbox authority'
+    }
+  });
+  assert.equal(norm.response.status, 201);
+  const emptySummary = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-sum-00001', norm.payload.norm_id, {passage_summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const created = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-art-http1', norm.payload.norm_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(await passageTotal(), 1);
+  const storedNorm = await env.DB.prepare(
+    `SELECT status, effective_status FROM liturgy_norms WHERE id=?`
+  ).bind(norm.payload.norm_id).first();
+  assert.equal(storedNorm?.status, 'VERIFIED');
+  assert.equal(storedNorm?.effective_status, 'EFFECTIVE');
+  const replay = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-art-http1', norm.payload.norm_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await passageTotal(), 1);
+  const changedSummary = await call(env, '/api/app/liturgical-rubrics/passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('lrbc-art-http1', norm.payload.norm_id, {passage_summary: 'Changed summary'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await passageTotal(), 1);
+  const buyerRead = await call(env, '/api/app/liturgical-rubrics/passages/recorded?request_id=lrbc-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/liturgical-rubrics/passages/recorded?request_id=lrbc-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/liturgical-rubrics/passages/recorded?request_id=lrbc-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/liturgical-rubrics/passages/recorded?request_id=lrbc-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.silent_jurisdiction, false);
+  assert.equal(read.payload.validity_guaranteed, false);
+  assert.equal(read.payload.sacrament_validity, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('lit-rbc-'), false);
+  assert.equal(hidden.includes('lit-nrm-'), false);
+  assert.equal(hidden.includes('Sandbox locator'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  assert.equal(hidden.includes('Sandbox limits'), false);
+  const command = await call(env, '/api/app/liturgical-rubrics/passages/command?request_id=lrbc-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.silent_jurisdiction, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM liturgy_rubrics_commands WHERE request_id=? AND action='ADD_RUBRIC_PASSAGE'`
+  ).bind('lrbc-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.norm_id, norm.payload.norm_id);
+  assert.equal(storedResult.locator_label, 'Sandbox locator');
+  assert.equal(storedResult.passage_summary, 'Sandbox summary');
+  assert.equal(storedResult.limitations_summary, 'Sandbox limits');
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.silent_jurisdiction, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedPassage = await env.DB.prepare(
+    `SELECT status FROM liturgy_rubric_passages WHERE id=?`
+  ).bind(created.payload.passage_id).first();
+  assert.equal(storedPassage?.status, 'ACTIVE');
+});
+
 test('recorded liturgy norm is read after the norm POST', async () => {
   const {env} = await fixture();
   const normTotal = async () => Number((await env.DB.prepare(

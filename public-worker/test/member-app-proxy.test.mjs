@@ -934,6 +934,10 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/myworks/settings/settings.js', import.meta.url), 'utf8');
   assert.match(profileSettings, /id="profile-command-read-form"/);
   assert.match(profileSettings, /\/api\/app\/myworks\/profile\/command\?request_id=/);
+  const parishAssistance = readFileSync(new URL('../../public/parish-assistance/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../../public/parish-assistance/assistance.js', import.meta.url), 'utf8');
+  assert.match(parishAssistance, /id="delegation-recorded-read-form"/);
+  assert.match(parishAssistance, /\/api\/app\/parish-assistance\/delegations\/recorded\?request_id=/);
   const assistanceRequest = readFileSync(new URL('../../public/parish-assistance/request/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/parish-assistance/request/request.js', import.meta.url), 'utf8');
   assert.match(assistanceRequest, /id="parish-request-recorded-read-form"/);
@@ -3346,6 +3350,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(assistanceRequestRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/requests/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=preq-art-http1');
+  const delegationRecord = await proxyPublicRequest(
+    request('/api/app/parish-assistance/delegations/recorded?request_id=pdel-http01'),
+    env
+  );
+  assert.equal(delegationRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/delegations/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=pdel-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/requests/recorded?request_id=preq-art-http1&foo=1'), env)).status, 404);
   const assistanceRequestCommand = await proxyPublicRequest(request('/api/app/parish-assistance/requests/command?request_id=parish-member-create-command-001'), env);
   assert.equal(assistanceRequestCommand.status, 200);

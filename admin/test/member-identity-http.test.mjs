@@ -975,6 +975,216 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded assistance delegation is read after the delegation POST', async () => {
+  const {env} = await fixture();
+  const delegationTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM parish_assistance_delegations`
+  ).first())?.n || 0);
+  const delegationBody = (requestId, grantor, extra = {}) => ({
+    request_id: requestId,
+    grantor_subject: grantor,
+    delegate_subject: 'pdel-person-02',
+    subject_label: 'Sandbox assistance',
+    expires_at: 1768608000,
+    now: 1766016000,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'pdel-boot-001', handle: 'pdel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'pdel-login-01', handle: 'pdel-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'pdel-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const query = await call(env, '/api/app/parish-assistance/delegations?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-qry-0001', 'pdel-person-01')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await delegationTotal(), 0);
+  const shortRequest = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('short', 'pdel-person-01')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await delegationTotal(), 0);
+  const emptyLabel = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-lbl-0001', 'pdel-person-01', {subject_label: '   '})
+  });
+  assert.equal(emptyLabel.response.status, 400);
+  assert.equal(await delegationTotal(), 0);
+  const samePerson = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-sam-0001', 'pdel-person-02')
+  });
+  assert.equal(samePerson.response.status, 400);
+  assert.equal(await delegationTotal(), 0);
+  const shortDelegate = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-dlg-0001', 'pdel-person-01', {delegate_subject: 'short'})
+  });
+  assert.equal(shortDelegate.response.status, 400);
+  assert.equal(await delegationTotal(), 0);
+  const photo = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-pic-0001', 'pdel-person-01', {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await delegationTotal(), 0);
+  const storefront = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-str-0001', 'pdel-person-01', {storefront: 'HEBREW_JEWISH'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await delegationTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'pdel-buyer-01', handle: 'pdel-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'pdel-blogin01', handle: 'pdel-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'pdel-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerSubject = (await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('pdel-buyer').first())?.account_subject;
+  const buyerOther = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: delegationBody('pdel-buyer-02', 'pdel-person-01')
+  });
+  assert.equal(buyerOther.response.status, 403);
+  assert.equal(await delegationTotal(), 0);
+  const created = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-del-0001', 'pdel-person-01')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.expires_at, 1768608000);
+  assert.equal(created.payload.family_relationship_authority, false);
+  assert.equal(await delegationTotal(), 1);
+  const replay = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-del-0001', 'pdel-person-01')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await delegationTotal(), 1);
+  const changedLabel = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: delegationBody('pdel-del-0001', 'pdel-person-01', {subject_label: 'Changed assistance'})
+  });
+  assert.equal(changedLabel.response.status, 409);
+  assert.equal(await delegationTotal(), 1);
+  const buyerSelf = await call(env, '/api/app/parish-assistance/delegations', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: delegationBody('pdel-self-001', buyerSubject, {subject_label: 'Buyer assistance'})
+  });
+  assert.equal(buyerSelf.response.status, 201);
+  assert.equal(await delegationTotal(), 2);
+  const buyerRead = await call(env, '/api/app/parish-assistance/delegations/recorded?request_id=pdel-del-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/parish-assistance/delegations/recorded?request_id=pdel-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/parish-assistance/delegations/recorded?request_id=pdel-del-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const requestRead = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=pdel-del-0001', {
+    token: login.payload.token
+  });
+  assert.equal(requestRead.response.status, 404);
+  const read = await call(env, '/api/app/parish-assistance/delegations/recorded?request_id=pdel-del-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.expires_at, 1768608000);
+  assert.equal(read.payload.family_relationship_authority, false);
+  assert.equal(read.payload.live_routing_enabled, false);
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('paxdel-'), false);
+  assert.equal(hidden.includes('pdel-person-01'), false);
+  assert.equal(hidden.includes('pdel-person-02'), false);
+  assert.equal(hidden.includes('Sandbox assistance'), false);
+  const command = await call(env, '/api/app/parish-assistance/delegations/command?request_id=pdel-del-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.expires_at, 1768608000);
+  assert.equal(command.payload.family_relationship_authority, false);
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json FROM parish_taxonomy_intake_commands WHERE request_id=?`
+  ).bind('pdel-del-0001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'CREATE_DELEGATION');
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.grantor_subject, 'pdel-person-01');
+  assert.equal(storedResult.delegate_subject, 'pdel-person-02');
+  assert.equal(storedResult.subject_label, 'Sandbox assistance');
+  assert.equal(storedResult.expires_at, 1768608000);
+  assert.equal(storedResult.family_relationship_authority, false);
+  const storedDelegation = await env.DB.prepare(
+    `SELECT status, grantor_subject, delegate_subject, subject_label, expires_at
+     FROM parish_assistance_delegations WHERE id=?`
+  ).bind(created.payload.delegation_id).first();
+  assert.equal(storedDelegation?.status, 'ACTIVE');
+  assert.equal(storedDelegation?.grantor_subject, 'pdel-person-01');
+  assert.equal(storedDelegation?.delegate_subject, 'pdel-person-02');
+  assert.equal(storedDelegation?.subject_label, 'Sandbox assistance');
+  assert.equal(Number(storedDelegation?.expires_at), 1768608000);
+  const intake = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM parish_taxonomy_intake_requests`
+  ).first();
+  assert.equal(Number(intake?.n), 0);
+});
+
 test('recorded organization role is read after the grant POST', async () => {
   const {env} = await fixture();
   const grantTotal = async () => Number((await env.DB.prepare(

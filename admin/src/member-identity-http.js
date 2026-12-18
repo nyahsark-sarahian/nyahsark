@@ -987,6 +987,7 @@ import {
   startPrivateRosaryPrayerSession
 } from './rosary-prayer-service.js';
 import {listParishServiceCategories} from './parish-assistance-category-service.js';
+import {createParishAssistanceDelegation} from './parish-assistance-taxonomy-intake-service.js';
 import {
   cancelParishAssistanceRequest,
   createParishAssistanceRequest,
@@ -1119,6 +1120,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/parish-assistance/requests',
   '/api/app/parish-assistance/requests/command',
   '/api/app/parish-assistance/requests/recorded',
+  '/api/app/parish-assistance/delegations',
+  '/api/app/parish-assistance/delegations/recorded',
+  '/api/app/parish-assistance/delegations/command',
   '/api/app/parish-assistance/request/cancel/command',
   '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/request',
@@ -2418,6 +2422,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/volunteer-signup',
   '/api/app/parish-assistance/requests/command',
   '/api/app/parish-assistance/requests/recorded',
+  '/api/app/parish-assistance/delegations',
+  '/api/app/parish-assistance/delegations/recorded',
+  '/api/app/parish-assistance/delegations/command',
   '/api/app/parish-assistance/request/cancel/command',
   '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/request',
@@ -6151,6 +6158,122 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/categories') {
     await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listParishServiceCategories(env.DB));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/delegations/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT d.status, d.expires_at
+       FROM parish_assistance_delegations d
+       JOIN parish_taxonomy_intake_commands k ON k.request_id=? AND k.action='CREATE_DELEGATION'
+        AND json_extract(k.result_json,'$.delegation_id')=d.id
+        AND json_extract(k.result_json,'$.grantor_subject')=d.grantor_subject
+        AND json_extract(k.result_json,'$.delegate_subject')=d.delegate_subject
+        AND json_extract(k.result_json,'$.subject_label')=d.subject_label
+        AND json_extract(k.result_json,'$.status')=d.status
+        AND json_extract(k.result_json,'$.expires_at')=d.expires_at
+        AND json_extract(k.result_json,'$.content_hash')=d.content_hash
+        AND json_extract(k.result_json,'$.family_relationship_authority')=0
+       WHERE d.status='ACTIVE'`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Assistance delegation not found');
+    return publicJson({
+      status: 'ACTIVE',
+      expires_at: Number(row.expires_at),
+      family_relationship_authority: false,
+      payment_executed: false,
+      live_email_sent: false,
+      live_routing_enabled: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/delegations/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM parish_taxonomy_intake_commands WHERE request_id=? AND action='CREATE_DELEGATION'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || prior?.action !== 'CREATE_DELEGATION'
+      || saved.status !== 'ACTIVE'
+      || saved.family_relationship_authority !== false
+      || !Number.isSafeInteger(saved.expires_at)
+      || saved.expires_at < 0
+      || typeof saved.subject_label !== 'string'
+      || saved.subject_label.length < 1
+    ) {
+      throw new HttpError(404, 'Assistance delegation command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'ACTIVE',
+      expires_at: saved.expires_at,
+      family_relationship_authority: false,
+      payment_executed: false,
+      live_email_sent: false,
+      live_routing_enabled: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/parish-assistance/delegations') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 4 * 1024), [
+      'request_id', 'grantor_subject', 'delegate_subject', 'subject_label', 'expires_at', 'now'
+    ]);
+    const result = await createParishAssistanceDelegation(env.DB, {
+      requestId: body.request_id,
+      grantorSubject: body.grantor_subject,
+      delegateSubject: body.delegate_subject,
+      subjectLabel: body.subject_label,
+      expiresAt: body.expires_at,
+      now: body.now
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      delegation_id: result.delegation_id,
+      status: result.status,
+      expires_at: result.expires_at,
+      family_relationship_authority: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/requests/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

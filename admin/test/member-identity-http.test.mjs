@@ -20130,6 +20130,16 @@ test('recorded sacred music ensemble is read after the ensemble POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await ensembleTotal(), 0);
+  const musicEnsembleEmpty = await call(env, '/api/app/sacred-music/ensembles/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(musicEnsembleEmpty.response.status, 200);
+  assert.deepEqual(musicEnsembleEmpty.payload.items, []);
+  assert.equal(musicEnsembleEmpty.payload.identity_verification.enabled, false);
+  const musicEnsembleBad = await call(env, '/api/app/sacred-music/ensembles/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(musicEnsembleBad.response.status, 400);
+  const musicEnsemblePhoto = await call(env, '/api/app/sacred-music/ensembles/open?photo=1', {token: login.payload.token});
+  assert.equal(musicEnsemblePhoto.response.status, 400);
+  const musicEnsembleStorefront = await call(env, '/api/app/sacred-music/ensembles/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(musicEnsembleStorefront.response.status, 404);
   const created = await call(env, '/api/app/sacred-music/ensembles', {
     method: 'POST',
     token: login.payload.token,
@@ -20205,6 +20215,35 @@ test('recorded sacred music ensemble is read after the ensemble POST', async () 
   assert.equal(storedResult.public_roster, false);
   assert.equal(storedResult.performance_scored, undefined);
   assert.equal(storedResult.voice_biometrics, undefined);
+  const musicEnsembleBuyer = await call(env, '/api/app/sacred-music/ensembles/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(musicEnsembleBuyer.response.status, 403);
+  const musicEnsembleArchived = await call(env, '/api/app/sacred-music/ensembles/open?status=ARCHIVED', {token: login.payload.token});
+  assert.equal(musicEnsembleArchived.response.status, 200);
+  assert.deepEqual(musicEnsembleArchived.payload.items, []);
+  const musicEnsembleOpen = await call(env, '/api/app/sacred-music/ensembles/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(musicEnsembleOpen.response.status, 200);
+  assert.equal(musicEnsembleOpen.payload.items.length, 1);
+  assert.equal(musicEnsembleOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(musicEnsembleOpen.payload.items[0].public_roster, false);
+  assert.equal(musicEnsembleOpen.payload.items[0].performance_scored, false);
+  assert.equal(musicEnsembleOpen.payload.items[0].voice_biometrics, false);
+  assert.equal(musicEnsembleOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(musicEnsembleOpen.payload.items[0].live_email, false);
+  assert.equal(musicEnsembleOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(musicEnsembleOpen.payload.items[0].live_payment, false);
+  assert.equal(musicEnsembleOpen.payload.identity_verification.enabled, false);
+  assert.equal(musicEnsembleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(musicEnsembleOpen.payload.payment_executed, false);
+  assert.equal(musicEnsembleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const musicEnsembleText = JSON.stringify(musicEnsembleOpen.payload);
+  assert.equal(musicEnsembleText.includes('Sandbox ensemble'), false);
+  assert.equal(musicEnsembleText.includes('sandbox-ensemble'), false);
+  assert.equal(musicEnsembleText.includes('Buyer ensemble'), false);
+  assert.equal(musicEnsembleText.includes('mus-ens-'), false);
+  assert.equal(musicEnsembleText.includes('legal advice'), false);
+  const ensemblesStill = await call(env, '/api/app/sacred-music/ensembles', {token: login.payload.token});
+  assert.equal(ensemblesStill.response.status, 200);
+  assert.equal(JSON.stringify(ensemblesStill.payload).includes('Sandbox ensemble'), true);
 });
 
 test('recorded sacred music resource is read after the resource POST', async () => {

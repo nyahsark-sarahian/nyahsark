@@ -467,6 +467,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(opsHealth, /\/api\/app\/ops-health\/snapshots\/command\?request_id=/);
   assert.match(opsHealth, /The summary stays hidden/);
   assert.match(opsHealth, /\/api\/app\/ops-health\/snapshots/);
+  assert.match(opsHealth, /ops-snapshot-open-read-form/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/snapshots\/open/);
   assert.match(opsHealth, /ops-alert-open-read-form/);
   assert.match(opsHealth, /\/api\/app\/ops-health\/alerts\/open/);
   assert.match(opsHealth, /ops-alert-recorded-read-form/);
@@ -5661,6 +5663,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/ops-health/alerts/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=halrt-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/ops-health/alerts/recorded?request_id=halrt-art-http1&foo=1'), env)).status, 404);
+  const snapshotOpen = await proxyPublicRequest(request('/api/app/ops-health/snapshots/open?status=HEALTHY'), env);
+  assert.equal(snapshotOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ops-health/snapshots/open');
+  assert.equal(new URL(observed.url).search, '?status=HEALTHY');
+  assert.equal((await proxyPublicRequest(request('/api/app/ops-health/snapshots/open?foo=1'), env)).status, 404);
   const opsAlertOpen = await proxyPublicRequest(request('/api/app/ops-health/alerts/open'), env);
   assert.equal(opsAlertOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ops-health/alerts/open');

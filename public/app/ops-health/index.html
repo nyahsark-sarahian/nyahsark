@@ -91,6 +91,20 @@
       <label>Summary <input name="summary" maxlength="240" required value="Unauthorized cross-store access is refused."></label>
       <button class="button light" type="submit">Record alert</button>
     </form>
+    <form id="ops-snapshot-open-read-form" class="panel">
+      <h2>List visible health snapshots</h2>
+      <p>Owner only. Lists this account's stored snapshots. The summary stays hidden. Live deploy, live email, and live payment stay off. Dual entry stays in place.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="HEALTHY">Healthy</option>
+          <option value="DEGRADED">Degraded</option>
+          <option value="ROLLBACK_READY">Rollback ready</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List health snapshots</button>
+      <p id="ops-snapshot-open-status" role="status"></p>
+    </form>
     <form id="ops-alert-open-read-form" class="panel">
       <h2>Read open health alerts</h2>
       <p>Owner only. Lists recorded alert kinds. Summaries and alert ids stay hidden. Live email stays off.</p>

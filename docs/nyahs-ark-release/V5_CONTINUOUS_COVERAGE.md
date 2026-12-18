@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Health snapshot open list | Health snapshot open list | LOCAL_TESTED |
 | Directory parish open list | Directory parish open list | LOCAL_TESTED |
 | Policy record open list | Policy record open list | LOCAL_TESTED |
 | Recurring plan open list | Recurring plan open list | LOCAL_TESTED |

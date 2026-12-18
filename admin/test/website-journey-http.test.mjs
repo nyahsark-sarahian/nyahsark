@@ -6,6 +6,7 @@ import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
+import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
 import {
   reserveMtoCapacity,
@@ -55354,4 +55355,74 @@ test('recorded directory parish is listed after the parish', async () => {
   assert.equal((await call(env, '/api/app/offertory/parishes/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/parishes/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/parishes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded health snapshot is listed after the snapshot', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'snap-open-buyer', role: 'BUYER', prefix: 'snap-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const snapshotTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_health_snapshots'
+  ).first())?.n || 0);
+  assert.equal(await snapshotTotal(), 0);
+  const empty = await call(env, '/api/app/ops-health/snapshots/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.dual_entry_retained, true);
+  assert.equal(empty.payload.catholic_only_root, false);
+  assert.equal(empty.payload.live_deploy_executed, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/open', {token: buyer.token})).response.status, 403);
+  const created = await recordHealthSnapshot(env.DB, {
+    requestId: 'hsnap-open-http1',
+    status: 'HEALTHY',
+    summary: 'Recorded health shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'HEALTHY');
+  assert.equal(created.live_deploy_executed, false);
+  assert.equal(created.live_payment_executed, false);
+  assert.equal(created.catholic_only_root, false);
+  assert.equal(created.dual_entry_retained, true);
+  assert.equal(await snapshotTotal(), 1);
+  const open = await call(env, '/api/app/ops-health/snapshots/open?status=HEALTHY', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'HEALTHY');
+  assert.equal(open.payload.items[0].religious_profiling, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_deploy_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].live_payment_executed, false);
+  assert.equal(open.payload.items[0].dual_entry_retained, true);
+  assert.equal(open.payload.items[0].catholic_only_root, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.snapshot_id), false);
+  assert.equal(hidden.includes('chsnap-'), false);
+  assert.equal(hidden.includes('Recorded health shelf'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT account_subject, summary, status, live_deploy_executed, catholic_only_root FROM commerce_health_snapshots WHERE id=?'
+  ).bind(created.snapshot_id).first();
+  assert.equal(stored.account_subject, ownerSubject);
+  assert.equal(stored.summary, 'Recorded health shelf');
+  assert.equal(stored.status, 'HEALTHY');
+  assert.equal(Number(stored.live_deploy_executed), 0);
+  assert.equal(Number(stored.catholic_only_root), 0);
+  const degraded = await call(env, '/api/app/ops-health/snapshots/open?status=DEGRADED', {token: ownerToken});
+  assert.equal(degraded.response.status, 200);
+  assert.equal(degraded.payload.items.length, 0);
+  const rollback = await call(env, '/api/app/ops-health/snapshots/open?status=ROLLBACK_READY', {token: ownerToken});
+  assert.equal(rollback.response.status, 200);
+  assert.equal(rollback.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ops-health/snapshots/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

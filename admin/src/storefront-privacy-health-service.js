@@ -637,3 +637,36 @@ export async function getRollbackSmoke(database, actor) {
     religious_profiling: false
   };
 }
+
+export async function listHealthSnapshots(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Production health is temporarily unavailable');
+  const subject = requireOwner(actor);
+  const rows = await database.prepare(
+    `SELECT id,status,summary,dual_entry_retained
+     FROM commerce_health_snapshots
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(subject).all();
+  return {
+    religious_profiling: false,
+    faith_inferred: false,
+    live_deploy_executed: false,
+    live_email_sent: false,
+    live_payment_executed: false,
+    dual_entry_retained: true,
+    catholic_only_root: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      snapshot_id: row.id,
+      status: row.status,
+      summary: row.summary,
+      religious_profiling: false,
+      faith_inferred: false,
+      live_deploy_executed: false,
+      live_email_sent: false,
+      live_payment_executed: false,
+      dual_entry_retained: Number(row.dual_entry_retained) === 1,
+      catholic_only_root: false
+    }))
+  };
+}

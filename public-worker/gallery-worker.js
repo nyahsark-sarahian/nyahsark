@@ -550,6 +550,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/alerts': ['GET', 'POST'],
       '/api/app/ops-health/alerts/command': ['GET'],
       '/api/app/ops-health/alerts/recorded': ['GET'],
+      '/api/app/ops-health/snapshots/open': ['GET'],
       '/api/app/ops-health/alerts/open': ['GET'],
       '/api/app/ops-health/alert': ['GET'],
       '/api/app/ops-health/rollback-smoke': ['GET', 'POST'],
@@ -3838,6 +3839,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/ops-health/snapshots/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['HEALTHY', 'DEGRADED', 'ROLLBACK_READY'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/ops-health/alerts/open') {
     return [...params].length === 0 ? '' : null;

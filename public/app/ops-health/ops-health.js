@@ -135,6 +135,29 @@ if (snapshotForm) {
   });
 }
 
+const snapshotOpenForm = document.getElementById('ops-snapshot-open-read-form');
+if (snapshotOpenForm) {
+  snapshotOpenForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = snapshotOpenForm.querySelector('button[type="submit"]');
+    const snapshotStatus = document.getElementById('ops-snapshot-open-status');
+    button.disabled = true;
+    try {
+      const selected = snapshotOpenForm.elements.status.value;
+      const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/snapshots/open${query}`);
+      if (!requireSession(response, payload)) return;
+      if (snapshotStatus) {
+        snapshotStatus.textContent = response.ok
+          ? 'Stored health snapshots listed. The summary stays hidden. Nothing was deployed.'
+          : (payload?.error || 'Stored health snapshots could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const alertOpenForm = document.getElementById('ops-alert-open-read-form');
 if (alertOpenForm) {
   alertOpenForm.addEventListener('submit', async (event) => {

@@ -33115,6 +33115,22 @@ test('recorded tribunal grant is read after the grant POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await grantTotal(), 0);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?status=ACTIVE&status=REVOKED', {token: login.payload.token})).response.status, 404);
+  const emptyGrantOpen = await call(env, '/api/app/tribunal/grants/open', {token: login.payload.token});
+  assert.equal(emptyGrantOpen.response.status, 200);
+  assert.equal(emptyGrantOpen.payload.items.length, 0);
+  assert.equal(emptyGrantOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyGrantOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyGrantOpen.payload.faith_inferred, false);
+  assert.equal(emptyGrantOpen.payload.live_email_sent, false);
+  assert.equal(emptyGrantOpen.payload.payment_executed, false);
+  assert.equal(emptyGrantOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/tribunal/grants', {
     method: 'POST',
     token: login.payload.token,
@@ -33178,6 +33194,27 @@ test('recorded tribunal grant is read after the grant POST', async () => {
   assert.equal(command.payload.role, 'PARTY');
   assert.equal(command.payload.canonical_outcome, false);
   assert.equal(JSON.stringify(command.payload).includes('tgrn-sub-'), false);
+  const grantOpen = await call(env, '/api/app/tribunal/grants/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(grantOpen.response.status, 200);
+  assert.equal(grantOpen.payload.items.length, 1);
+  assert.equal(grantOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.role === 'PARTY' && item.canonical_outcome === false && item.internal_notes_exposed === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const grantOpenText = JSON.stringify(grantOpen.payload);
+  assert.equal(grantOpenText.includes('tgrn-sub-'), false);
+  assert.equal(grantOpenText.includes('tgrn-buy-'), false);
+  assert.equal(grantOpenText.includes('tri-grn-'), false);
+  assert.equal(grantOpenText.includes('tri-case-'), false);
+  assert.equal(grantOpenText.includes('Sandbox'), false);
+  assert.equal((await call(env, '/api/app/tribunal/grants/open?status=REVOKED', {token: login.payload.token})).payload.items.length, 0);
+  const existingGrants = await call(env, '/api/app/tribunal/grants', {token: login.payload.token});
+  const existingGrantText = JSON.stringify(existingGrants.payload);
+  assert.equal(existingGrantText.includes('PARTY'), true);
+  assert.equal(existingGrantText.includes('tri-case-'), true);
+  assert.equal(grantOpen.payload.identity_verification.enabled, false);
+  assert.equal(grantOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(grantOpen.payload.faith_inferred, false);
+  assert.equal(grantOpen.payload.live_email_sent, false);
+  assert.equal(grantOpen.payload.payment_executed, false);
+  assert.equal(grantOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded tribunal case is read after the case POST', async () => {

@@ -1726,6 +1726,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(tribunal, /case-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/case/);
   assert.match(tribunal, /\/api\/app\/tribunal\/grants/);
+  assert.match(tribunal, /tribunal-grant-open-read-form/);
   assert.match(tribunal, /tribunal-grant-recorded-read-form/);
   assert.match(tribunal, /grant-command-read-form/);
   assert.match(tribunal, /\/api\/app\/tribunal\/documents/);
@@ -7153,6 +7154,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const tribunalGrants = await proxyPublicRequest(request('/api/app/tribunal/grants'), env);
   assert.equal(tribunalGrants.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/tribunal/grants?request_id=http-tri-grn-00000001'), env)).status, 404);
+  const tribunalGrantOpen = await proxyPublicRequest(request('/api/app/tribunal/grants/open?status=ACTIVE'), env);
+  assert.equal(tribunalGrantOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/tribunal/grants/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/tribunal/grants/open?status=ACTIVE&foo=1'), env)).status, 404);
   const tribunalGrantRecord = await proxyPublicRequest(
     request('/api/app/tribunal/grants/recorded?request_id=tgrn-art-http1'),
     env

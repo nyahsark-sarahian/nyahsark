@@ -95,6 +95,12 @@
       </label>
       <button class="button" type="submit">Grant access</button>
     </form>
+    <form id="tribunal-grant-open-read-form" class="panel">
+      <h2>List visible tribunal grants</h2>
+      <p>Owner only. Lists active grants. The case and the grantee stay hidden. A revoked grant stays off this list. No canonical outcome is given.</p>
+      <button class="button" type="submit">List visible grants</button>
+      <p id="tribunal-grant-open-status" role="status"></p>
+    </form>
     <form id="tribunal-grant-recorded-read-form" class="panel">
       <h2>Read a stored tribunal grant</h2>
       <p>Owner only. Reads the stored active party grant. The grant, case, and grantee stay hidden. A canonical outcome is not implied. No file is uploaded.</p>

@@ -9126,6 +9126,69 @@ for (const [key, label] of disabilityPlanFlags) {
   });
 }
 
+function evangelizationResourceRow(overrides = {}, omit = []) {
+  const row = {
+    resource_id: 'resource-aaaaaaaa',
+    resource_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function evangelizationResourcePayload(overrides = {}, omit = [], item = evangelizationResourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    resource_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function evangelizationResourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEvangelizationResources() { return payload; }
+    }
+  });
+  return shell.openEvangelizationResources();
+}
+
+const evangelizationResourceFlags = [
+  ['resource_sent', 'resource'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of evangelizationResourceFlags) {
+  test(`Rosary evangelization resources refuses an empty ${label} flag`, async () => {
+    const done = await evangelizationResourceCase(evangelizationResourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website evangelization resources/i);
+  });
+  test(`Rosary evangelization resources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await evangelizationResourceCase(evangelizationResourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Evangelization resources stay on the website Worker/i);
+  });
+  test(`Rosary evangelization resources refuses an empty ${label} flag on a resource row`, async () => {
+    const done = await evangelizationResourceCase(evangelizationResourcePayload({}, [], evangelizationResourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website evangelization resources/i);
+  });
+  test(`Rosary evangelization resources keeps the overlay when a resource row ${label} flag is omitted`, async () => {
+    const done = await evangelizationResourceCase(evangelizationResourcePayload({}, [], evangelizationResourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Evangelization resources stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

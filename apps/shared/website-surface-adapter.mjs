@@ -5931,6 +5931,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.resource_sent || payload.live_email) {
       throw new Error('Native app refused website evangelization resources.');
     }
+    if (payload.resource_sent === '') {
+      throw new Error('Native app refused website evangelization resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website evangelization resources.');
+    }
+    const evangelizationResourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (evangelizationResourceItems.some((item) => item?.resource_sent || item?.live_email)) {
+      throw new Error('Native app refused website evangelization resources.');
+    }
+    if (evangelizationResourceItems.some((item) => item?.resource_sent === '')) {
+      throw new Error('Native app refused website evangelization resources.');
+    }
+    if (evangelizationResourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website evangelization resources.');
+    }
     return {route: 'website-evangelization-resources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-formation-checkins') {

@@ -2602,6 +2602,28 @@ forumForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-reunion-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/open?family_id=${encodeURIComponent(familyId)}&status=PLANNING`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PLANNING' && item.charged === false && item.payment_moved === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.charged === false
+        ? 'Visible family reunions keep the title and the expenses hidden.'
+        : (payload?.error || 'Visible family reunions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

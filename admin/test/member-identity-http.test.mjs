@@ -43622,6 +43622,18 @@ test('recorded family reunion is read after the reunion POST', async () => {
   });
   assert.equal(space.response.status, 201);
   const familyId = space.payload.family_id;
+  const emptyOpen = await call(env, `/api/app/family/reunions/open?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.items, []);
+  assert.equal(emptyOpen.payload.charged, false);
+  const shortFamily = await call(env, '/api/app/family/reunions/open?family_id=short', {token: login.payload.token});
+  assert.equal(shortFamily.response.status, 404);
+  const badStatus = await call(env, `/api/app/family/reunions/open?family_id=${familyId}&status=PAYMENT`, {token: login.payload.token});
+  assert.equal(badStatus.response.status, 400);
+  const openPhoto = await call(env, `/api/app/family/reunions/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/family/reunions/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const body = {request_id: 'reun-http-0001', family_id: familyId, title: 'Sandbox reunion'};
   const hebrew = await call(env, '/api/app/family/reunions', {
     method: 'POST',
@@ -43737,6 +43749,30 @@ test('recorded family reunion is read after the reunion POST', async () => {
   assert.equal(commandStill.response.status, 200);
   assert.equal(commandStill.payload.status, 'PLANNING');
   assert.equal(JSON.stringify(commandStill.payload).includes('Sandbox reunion'), false);
+  const buyerOpen = await call(env, `/api/app/family/reunions/open?family_id=${familyId}&status=PLANNING`, {token: buyerLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const missingOpen = await call(env, '/api/app/family/reunions/open?family_id=reun-fam-miss1', {token: login.payload.token});
+  assert.equal(missingOpen.response.status, 404);
+  const completed = await call(env, `/api/app/family/reunions/open?family_id=${familyId}&status=COMPLETED`, {token: login.payload.token});
+  assert.equal(completed.response.status, 200);
+  assert.deepEqual(completed.payload.items, []);
+  const openList = await call(env, `/api/app/family/reunions/open?family_id=${familyId}&status=PLANNING`, {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.equal(openList.payload.items[0].status, 'PLANNING');
+  assert.equal(openList.payload.items[0].charged, false);
+  assert.equal(openList.payload.items[0].payment_moved, false);
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openText = JSON.stringify(openList.payload);
+  assert.equal(openText.includes('Sandbox reunion'), false);
+  assert.equal(openText.includes(stored.created_by_subject), false);
+  assert.equal(openText.includes('fam-reu-'), false);
+  assert.equal(openText.includes('location_label'), false);
+  assert.equal(openText.includes('amount_cents'), false);
+  const reunionsStill = await call(env, `/api/app/family/reunions?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(reunionsStill.response.status, 200);
+  assert.equal(JSON.stringify(reunionsStill.payload).includes('Sandbox reunion'), true);
 });
 
 test('recorded family invitation is read after the invite POST', async () => {

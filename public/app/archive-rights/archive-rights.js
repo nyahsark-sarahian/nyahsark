@@ -493,6 +493,27 @@ document.getElementById('license-form')?.addEventListener('submit', async (event
   }, 'license-result', 'Registering license…', 'The license could not be registered.', loadArchiveRights, showLicense, 'license_id');
 });
 
+document.getElementById('archive-rights-term-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/terms/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('license-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored license term read. The summary and the clause stay hidden. No legal ownership is claimed.'
+        : (payload?.error || 'The stored license term could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('term-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

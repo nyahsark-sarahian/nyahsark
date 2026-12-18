@@ -8719,6 +8719,69 @@ test('Rosary contractor listings keeps the overlay when the closed flags are fal
   assert.match(done.status, /Contractor listings stay on the website Worker/i);
 });
 
+function adorationCommitmentRow(overrides = {}, omit = []) {
+  const row = {
+    commitment_id: 'commit-aaaaaaaa',
+    commitment_booked: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function adorationCommitmentPayload(overrides = {}, omit = [], item = adorationCommitmentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    commitment_booked: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function adorationCommitmentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAdorationCommitments() { return payload; }
+    }
+  });
+  return shell.openAdorationCommitments();
+}
+
+const adorationCommitmentFlags = [
+  ['commitment_booked', 'commitment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of adorationCommitmentFlags) {
+  test(`Rosary adoration commitments refuses an empty ${label} flag`, async () => {
+    const done = await adorationCommitmentCase(adorationCommitmentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration commitments/i);
+  });
+  test(`Rosary adoration commitments keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await adorationCommitmentCase(adorationCommitmentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration commitments stay on the website Worker/i);
+  });
+  test(`Rosary adoration commitments refuses an empty ${label} flag on a commitment row`, async () => {
+    const done = await adorationCommitmentCase(adorationCommitmentPayload({}, [], adorationCommitmentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration commitments/i);
+  });
+  test(`Rosary adoration commitments keeps the overlay when a commitment row ${label} flag is omitted`, async () => {
+    const done = await adorationCommitmentCase(adorationCommitmentPayload({}, [], adorationCommitmentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration commitments stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

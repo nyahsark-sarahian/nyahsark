@@ -1089,6 +1089,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (subscribed.title && selectedPost?.title && selectedPost.title !== subscribed.title) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (subscribed.title != null && selectedPost?.title != null && selectedPost.title !== subscribed.title) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (subscribed.event_date != null && selectedPost?.event_date != null && selectedPost.event_date !== subscribed.event_date) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

@@ -3082,6 +3082,17 @@ test('recorded artisan profile is read after the profile POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await profileTotal(), 0);
+  const workspaceEmpty = await call(env, '/api/app/artisan/workspace/open?privacy_level=PRIVATE', {token: login.payload.token});
+  assert.equal(workspaceEmpty.response.status, 200);
+  assert.equal(workspaceEmpty.payload.state, 'empty');
+  assert.equal(workspaceEmpty.payload.identity_verification.enabled, false);
+  assert.deepEqual(workspaceEmpty.payload.assignments, []);
+  const workspaceBad = await call(env, '/api/app/artisan/workspace/open?privacy_level=PAYMENT', {token: login.payload.token});
+  assert.equal(workspaceBad.response.status, 400);
+  const workspacePhoto = await call(env, '/api/app/artisan/workspace/open?photo=1', {token: login.payload.token});
+  assert.equal(workspacePhoto.response.status, 400);
+  const workspaceStorefront = await call(env, '/api/app/artisan/workspace/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(workspaceStorefront.response.status, 404);
   const created = await call(env, '/api/app/artisan/profile', {
     method: 'POST',
     token: login.payload.token,
@@ -3169,6 +3180,33 @@ test('recorded artisan profile is read after the profile POST', async () => {
   assert.equal(storedProfile?.preferred_language, 'en');
   assert.equal(storedProfile?.communication_preference, 'email');
   assert.equal(Number(storedProfile?.content_version), 1);
+  const workspaceBuyer = await call(env, '/api/app/artisan/workspace/open?privacy_level=PRIVATE', {token: buyerLogin.payload.token});
+  assert.equal(workspaceBuyer.response.status, 403);
+  const workspaceConsent = await call(env, '/api/app/artisan/workspace/open?privacy_level=CONSENT_REQUIRED', {token: login.payload.token});
+  assert.equal(workspaceConsent.response.status, 200);
+  assert.equal(workspaceConsent.payload.state, 'empty');
+  assert.equal(JSON.stringify(workspaceConsent.payload).includes('Sandbox artisan'), false);
+  const workspaceOpen = await call(env, '/api/app/artisan/workspace/open?privacy_level=PRIVATE', {token: login.payload.token});
+  assert.equal(workspaceOpen.response.status, 200);
+  assert.equal(workspaceOpen.payload.state, 'ready');
+  assert.equal(workspaceOpen.payload.privacy_level, 'PRIVATE');
+  assert.equal(workspaceOpen.payload.identity_verification.enabled, false);
+  assert.equal(workspaceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(workspaceOpen.payload.faith_inferred, false);
+  assert.equal(workspaceOpen.payload.payment_executed, false);
+  assert.equal(workspaceOpen.payload.live_email_sent, false);
+  assert.deepEqual(workspaceOpen.payload.assignments, []);
+  assert.deepEqual(workspaceOpen.payload.submissions, []);
+  assert.deepEqual(workspaceOpen.payload.time_entries, []);
+  assert.equal(workspaceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const workspaceText = JSON.stringify(workspaceOpen.payload);
+  assert.equal(workspaceText.includes('Sandbox artisan'), false);
+  assert.equal(workspaceText.includes('preferred_language'), false);
+  assert.equal(workspaceText.includes('communication_preference'), false);
+  assert.equal(workspaceText.includes(created.payload.participant_id), false);
+  const workspaceStill = await call(env, '/api/app/artisan/workspace', {token: login.payload.token});
+  assert.equal(workspaceStill.response.status, 200);
+  assert.equal(JSON.stringify(workspaceStill.payload).includes('Sandbox artisan'), true);
 });
 
 test('recorded benefits resource is read after the benefits POST', async () => {

@@ -877,6 +877,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/volunteer-signup/cancel': ['POST'],
       '/api/app/myworks/volunteer-signup/cancel/command': ['GET'],
       '/api/app/artisan/workspace': ['GET'],
+      '/api/app/artisan/workspace/open': ['GET'],
       '/api/app/artisan/assignments': ['GET', 'POST'],
       '/api/app/artisan/assignments/recorded': ['GET'],
       '/api/app/artisan/assignments/respond': ['GET', 'POST'],
@@ -3003,6 +3004,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = params.get('request_id');
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/workspace/open') {
+    if (method !== 'GET') return null;
+    const privacyLevel = params.get('privacy_level');
+    if (params.getAll('privacy_level').length > 1) return null;
+    if (privacyLevel && !['PRIVATE', 'CONSENT_REQUIRED'].includes(privacyLevel)) return null;
+    if ([...params.keys()].some((key) => key !== 'privacy_level')) return null;
+    if (!privacyLevel) return '';
+    return `?privacy_level=${encodeURIComponent(privacyLevel)}`;
   }
   if (url.pathname === '/api/app/artisan/profile/recorded') {
     if (method !== 'GET') return null;

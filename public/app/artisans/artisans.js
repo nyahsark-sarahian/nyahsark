@@ -218,6 +218,29 @@ async function loadProfile() {
   );
 }
 
+document.getElementById('artisan-workspace-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('artisan-workspace-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/workspace/open?privacy_level=PRIVATE');
+    if (!requireSession(response, payload)) return;
+    const safe = payload?.state === 'ready'
+      && payload.privacy_level === 'PRIVATE'
+      && payload.identity_verification?.enabled === false
+      && payload.faith_inferred === false;
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'The visible workspace keeps the display name hidden.'
+        : (payload?.error || 'The visible workspace could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('artisan-profile-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

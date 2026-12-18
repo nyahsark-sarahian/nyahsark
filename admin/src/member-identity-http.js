@@ -1508,6 +1508,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/schedules/change',
   '/api/app/artisan/profile',
   '/api/app/artisan/profile/recorded',
+  '/api/app/artisan/workspace/open',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessment',
@@ -2765,6 +2766,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/schedules/changes/recorded',
   '/api/app/artisan/profile',
   '/api/app/artisan/profile/recorded',
+  '/api/app/artisan/workspace/open',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessments/submit/command',
@@ -21784,6 +21786,51 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/workspace/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['privacy_level', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const privacyLevels = new Set(['PRIVATE', 'CONSENT_REQUIRED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const privacyLevel = url.searchParams.get('privacy_level');
+    if (url.searchParams.getAll('privacy_level').length > 1) throw new HttpError(404, 'Not found');
+    if (privacyLevel && !privacyLevels.has(privacyLevel)) throw new HttpError(400, 'Privacy level is invalid');
+    const workspace = await getMemberArtisanWorkspace(env.DB, principal);
+    const participant = workspace.participant;
+    const matched = participant && (!privacyLevel || participant.privacy_level === privacyLevel);
+    const stripped = {
+      state: matched ? 'ready' : 'empty',
+      privacy_level: matched ? participant.privacy_level : undefined,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      assignments: matched ? (workspace.assignments || []).map((item) => ({
+        status: item.status,
+        support_needed: item.support_needed === true
+      })) : [],
+      submissions: matched ? (workspace.submissions || []).map((item) => ({
+        status: item.status,
+        assisted: item.assisted === true,
+        media_scan_state: item.media_scan_state
+      })) : [],
+      time_entries: matched ? (workspace.time_entries || []).map((item) => ({
+        status: item.status
+      })) : []
+    };
+    if (!matched) delete stripped.privacy_level;
+    return publicJson(stripped, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/workspace') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

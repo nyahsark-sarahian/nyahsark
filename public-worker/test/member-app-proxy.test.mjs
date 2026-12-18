@@ -1982,6 +1982,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /\/api\/app\/archive-verification\/archives/);
   assert.match(archive, /archive-recorded-read-form/);
   assert.match(archive, /archive-command-read-form/);
+  assert.match(archive, /archive-document-open-read-form/);
   assert.match(archive, /archive-document-recorded-read-form/);
   assert.match(archive, /document-command-read-form/);
   assert.match(archive, /archive-segment-recorded-read-form/);
@@ -8869,6 +8870,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(archiveDocuments.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents');
   assert.equal(new URL(observed.url).search, '');
+  const eavDocumentOpen = await proxyPublicRequest(request('/api/app/archive-verification/documents/open?status=RESTRICTED'), env);
+  assert.equal(eavDocumentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/documents/open');
+  assert.equal(new URL(observed.url).search, '?status=RESTRICTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/documents/open?status=RESTRICTED&foo=1'), env)).status, 404);
   const eavDocumentRecord = await proxyPublicRequest(
     request('/api/app/archive-verification/documents/recorded?request_id=edoc-art-http1'),
     env

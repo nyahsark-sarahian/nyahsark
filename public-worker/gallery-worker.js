@@ -1412,6 +1412,7 @@ function publicRoute(pathname, method) {
       '/api/app/archive-verification/archives/recorded': ['GET'],
       '/api/app/archive-verification/archive': ['GET'],
       '/api/app/archive-verification/documents': ['GET', 'POST'],
+      '/api/app/archive-verification/documents/open': ['GET'],
       '/api/app/archive-verification/documents/command': ['GET'],
       '/api/app/archive-verification/documents/recorded': ['GET'],
       '/api/app/archive-verification/document': ['GET'],
@@ -5351,6 +5352,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/archive-verification/documents/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'VERIFIED_PUBLIC', 'RESTRICTED', 'WITHDRAWN'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/archive-verification/documents/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

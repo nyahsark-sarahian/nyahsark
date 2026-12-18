@@ -16913,6 +16913,21 @@ test('recorded archive document is read after the document POST', async () => {
   });
   assert.equal(publicUnverified.response.status, 400);
   assert.equal(await documentTotal(), 0);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open?status=RESTRICTED&status=VERIFIED_PUBLIC', {token: login.payload.token})).response.status, 404);
+  const emptyDocumentOpen = await call(env, '/api/app/archive-verification/documents/open', {token: login.payload.token});
+  assert.equal(emptyDocumentOpen.response.status, 200);
+  assert.equal(emptyDocumentOpen.payload.items.length, 0);
+  assert.equal(emptyDocumentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyDocumentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyDocumentOpen.payload.faith_inferred, false);
+  assert.equal(emptyDocumentOpen.payload.live_email_sent, false);
+  assert.equal(emptyDocumentOpen.payload.payment_executed, false);
+  assert.equal(emptyDocumentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/archive-verification/documents', {
     method: 'POST',
     token: login.payload.token,
@@ -17007,6 +17022,25 @@ test('recorded archive document is read after the document POST', async () => {
   assert.equal(storedResult.version, 1);
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
   assert.equal(storedResult.public, undefined);
+  const documentOpen = await call(env, '/api/app/archive-verification/documents/open?status=RESTRICTED', {token: login.payload.token});
+  assert.equal(documentOpen.response.status, 200);
+  assert.equal(documentOpen.payload.items.length, 1);
+  assert.equal(documentOpen.payload.items.every((item) => item.status === 'RESTRICTED' && item.access_class === 'AUTHORIZED' && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(documentOpen.payload).includes('Sandbox archive document'), false);
+  assert.equal(JSON.stringify(documentOpen.payload).includes('sandbox-document'), false);
+  assert.equal(JSON.stringify(documentOpen.payload).includes('Sandbox provenance'), false);
+  assert.equal(JSON.stringify(documentOpen.payload).includes('eav-doc-'), false);
+  assert.equal(JSON.stringify(documentOpen.payload).includes('eav-arc-'), false);
+  assert.equal(JSON.stringify(documentOpen.payload).includes(imageHash), false);
+  assert.equal((await call(env, '/api/app/archive-verification/documents/open?status=VERIFIED_PUBLIC', {token: login.payload.token})).payload.items.length, 0);
+  const existingDocuments = await call(env, '/api/app/archive-verification/documents', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingDocuments.payload).includes('Sandbox archive document'), true);
+  assert.equal(documentOpen.payload.identity_verification.enabled, false);
+  assert.equal(documentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(documentOpen.payload.faith_inferred, false);
+  assert.equal(documentOpen.payload.live_email_sent, false);
+  assert.equal(documentOpen.payload.payment_executed, false);
+  assert.equal(documentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded ecclesiastical archive is read after the archive POST', async () => {

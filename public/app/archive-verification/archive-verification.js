@@ -236,6 +236,28 @@ document.getElementById('archive-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('archive-document-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('archive-document-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/archive-verification/documents/open?status=RESTRICTED');
+    if (!requireSession(response, payload)) return;
+    const access = new Set(['PUBLIC', 'AUTHORIZED', 'RESTRICTED']);
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RESTRICTED' && access.has(item?.access_class) && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible documents keep the title hidden.'
+        : (payload?.error || 'Visible documents could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('archive-document-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

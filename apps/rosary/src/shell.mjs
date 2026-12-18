@@ -890,6 +890,9 @@ export function createRosaryShell({session, client} = {}) {
         if (completed?.session_id && completed.session_id !== prayerId) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (completed?.session_id != null && completed.session_id !== prayerId) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (completed?.mystery_set && expectedMystery && completed.mystery_set !== expectedMystery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -901,6 +904,9 @@ export function createRosaryShell({session, client} = {}) {
         }
         prayer = rejectPrayerShape(rejectPrayerHardware(await client.getPrayer(completed.session_id || prayerId)), {status: 'COMPLETED', offline: true, advanced: true});
         if (prayer?.session_id && prayer.session_id !== prayerId) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer?.session_id != null && prayer.session_id !== prayerId) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer?.mystery_set && expectedMystery && prayer.mystery_set !== expectedMystery) {

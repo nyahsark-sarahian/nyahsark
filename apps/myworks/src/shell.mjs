@@ -2844,6 +2844,9 @@ export function createMyWorksShell({
         if (created.biographical === false || (created.status && created.status !== 'DRAFT')) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        if (created.status === '') {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         if (created.biographical === '') {
           throw new Error('MyWorks app refused a published interview.');
         }
@@ -2872,6 +2875,9 @@ export function createMyWorksShell({
         if (interviews.some((item) => item?.biographical === false || (item?.status && item.status !== 'DRAFT'))) {
           throw new Error('MyWorks app refused a published interview.');
         }
+        if (interviews.some((item) => item?.status === '')) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
         if (interviews.some((item) => item?.biographical === '')) {
           throw new Error('MyWorks app refused a published interview.');
         }
@@ -2890,6 +2896,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused an interview without consent.');
         }
         if (selectedInterview.biographical === false || (selectedInterview.status && selectedInterview.status !== 'DRAFT')) {
+          throw new Error('MyWorks app refused a published interview.');
+        }
+        if (selectedInterview.status === '') {
           throw new Error('MyWorks app refused a published interview.');
         }
         if (selectedInterview.biographical === '') {

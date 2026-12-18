@@ -1310,3 +1310,40 @@ test('MyWorks event unsubscribe keeps an announcement in app when the post type 
   assert.match(done.status, /Unsubscribed in-app/i);
   assert.match(done.status, /Not dispatched/i);
 });
+
+test('MyWorks interview save refuses an empty status', async () => {
+  const done = await interviewCase({createdExtra: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview item refuses an empty status', async () => {
+  const done = await interviewCase({itemExtra: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview reload refuses an empty status', async () => {
+  const done = await interviewCase({loadedExtra: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /published interview/i);
+});
+
+test('MyWorks interview save stays unpublished when the status is omitted', async () => {
+  const omitted = {status: 'OMIT'};
+  const done = await interviewCase({
+    createdExtra: omitted,
+    itemExtra: omitted,
+    loadedExtra: omitted
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unpublished/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks interview save stays unpublished when the status stays draft', async () => {
+  const done = await interviewCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unpublished/i);
+  assert.match(done.status, /Not dispatched/i);
+});

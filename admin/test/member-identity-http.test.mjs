@@ -36108,6 +36108,23 @@ test('recorded toolkit guide is read after the guide POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await guideTotal(), 0);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyGuideOpen = await call(env, '/api/app/support-toolkit/guides/open', {token: login.payload.token});
+  assert.equal(emptyGuideOpen.response.status, 200);
+  assert.equal(emptyGuideOpen.payload.items.length, 0);
+  assert.equal(emptyGuideOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyGuideOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyGuideOpen.payload.faith_inferred, false);
+  assert.equal(emptyGuideOpen.payload.live_email_sent, false);
+  assert.equal(emptyGuideOpen.payload.payment_executed, false);
+  assert.equal(emptyGuideOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/support-toolkit/guides', {
     method: 'POST',
     token: login.payload.token,
@@ -36172,6 +36189,29 @@ test('recorded toolkit guide is read after the guide POST', async () => {
   assert.equal(command.payload.law_evasion, false);
   assert.equal(command.payload.safety_guaranteed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const guideOpen = await call(env, '/api/app/support-toolkit/guides/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(guideOpen.response.status, 200);
+  assert.equal(guideOpen.payload.items.length, 1);
+  assert.equal(guideOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.law_evasion === false && item.safety_guaranteed === false && item.anonymity_promised === false && item.dispatch_promised === false && item.can_publish === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const guideOpenText = JSON.stringify(guideOpen.payload);
+  assert.equal(guideOpenText.includes('Sandbox guide'), false);
+  assert.equal(guideOpenText.includes('Sandbox summary'), false);
+  assert.equal(guideOpenText.includes('Sandbox body'), false);
+  assert.equal(guideOpenText.includes('sandbox-guide'), false);
+  assert.equal(guideOpenText.includes('pct-gde-'), false);
+  assert.equal((await call(env, '/api/app/support-toolkit/guides/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingGuides = await call(env, '/api/app/support-toolkit/guides', {token: login.payload.token});
+  const existingGuideText = JSON.stringify(existingGuides.payload);
+  assert.equal(existingGuideText.includes('Sandbox guide'), true);
+  assert.equal(existingGuideText.includes('Sandbox body'), true);
+  assert.equal(existingGuideText.includes('sandbox-guide'), true);
+  assert.equal(existingGuideText.includes('pct-gde-'), true);
+  assert.equal(guideOpen.payload.identity_verification.enabled, false);
+  assert.equal(guideOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(guideOpen.payload.faith_inferred, false);
+  assert.equal(guideOpen.payload.live_email_sent, false);
+  assert.equal(guideOpen.payload.payment_executed, false);
+  assert.equal(guideOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded toolkit resource is read after the resource POST', async () => {

@@ -1623,6 +1623,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(toolkit, /resource-command-read-form/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/resource/);
   assert.match(toolkit, /\/api\/app\/support-toolkit\/guides/);
+  assert.match(toolkit, /toolkit-guide-open-read-form/);
   assert.match(toolkit, /toolkit-guide-recorded-read-form/);
   assert.match(toolkit, /guide-command-read-form/);
   assert.match(toolkit, /toolkit-support-open-read-form/);
@@ -6543,6 +6544,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const toolkitGuides = await proxyPublicRequest(request('/api/app/support-toolkit/guides'), env);
   assert.equal(toolkitGuides.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/guides?request_id=http-pct-gde-0000001'), env)).status, 404);
+  const toolkitGuideOpen = await proxyPublicRequest(request('/api/app/support-toolkit/guides/open?status=PUBLISHED'), env);
+  assert.equal(toolkitGuideOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/support-toolkit/guides/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/support-toolkit/guides/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const toolkitGuideRecord = await proxyPublicRequest(
     request('/api/app/support-toolkit/guides/recorded?request_id=tgde-art-http1'),
     env

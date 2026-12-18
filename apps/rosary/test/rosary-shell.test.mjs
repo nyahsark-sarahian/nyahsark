@@ -9780,6 +9780,86 @@ for (const [key, label] of artisanAssessmentFlags) {
   });
 }
 
+function assistanceReferralRow(overrides = {}, omit = []) {
+  const row = {
+    referral_id: 'assist-aaaaaaaa',
+    referral_sent: false,
+    aid_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function assistanceReferralPayload(overrides = {}, omit = [], item = assistanceReferralRow()) {
+  const row = {
+    items: item ? [item] : [],
+    referral_sent: false,
+    aid_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function assistanceReferralCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAssistanceReferrals() { return payload; }
+    }
+  });
+  return shell.openAssistanceReferrals();
+}
+
+const assistanceReferralFlags = [
+  ['referral_sent', 'referral'],
+  ['aid_promised', 'aid'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of assistanceReferralFlags) {
+  test(`Rosary assistance referrals refuses an empty ${label} flag`, async () => {
+    const done = await assistanceReferralCase(assistanceReferralPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance referrals/i);
+  });
+  test(`Rosary assistance referrals keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await assistanceReferralCase(assistanceReferralPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance referrals stay on the website Worker/i);
+  });
+  test(`Rosary assistance referrals refuses an empty ${label} flag on a referral row`, async () => {
+    const done = await assistanceReferralCase(assistanceReferralPayload({}, [], assistanceReferralRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance referrals/i);
+  });
+  test(`Rosary assistance referrals keeps the overlay when a referral row ${label} flag is omitted`, async () => {
+    const done = await assistanceReferralCase(assistanceReferralPayload({}, [], assistanceReferralRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance referrals stay on the website Worker/i);
+  });
+}
+
+test('Rosary assistance referrals keeps the overlay when the closed flags are false', async () => {
+  const done = await assistanceReferralCase(assistanceReferralPayload({
+    referral_sent: false,
+    aid_promised: false,
+    live_email: false
+  }, [], assistanceReferralRow({
+    referral_sent: false,
+    aid_promised: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Assistance referrals stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

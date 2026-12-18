@@ -6173,6 +6173,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.referral_sent || payload.aid_promised || payload.live_email) {
       throw new Error('Native app refused website assistance referrals.');
     }
+    if (payload.referral_sent === '') {
+      throw new Error('Native app refused website assistance referrals.');
+    }
+    if (payload.aid_promised === '') {
+      throw new Error('Native app refused website assistance referrals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website assistance referrals.');
+    }
+    const assistanceReferralItems = Array.isArray(payload.items) ? payload.items : [];
+    if (assistanceReferralItems.some((item) => item?.referral_sent || item?.aid_promised || item?.live_email)) {
+      throw new Error('Native app refused website assistance referrals.');
+    }
+    if (assistanceReferralItems.some((item) => item?.referral_sent === '')) {
+      throw new Error('Native app refused website assistance referrals.');
+    }
+    if (assistanceReferralItems.some((item) => item?.aid_promised === '')) {
+      throw new Error('Native app refused website assistance referrals.');
+    }
+    if (assistanceReferralItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website assistance referrals.');
+    }
     return {route: 'website-assistance-referrals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-charity-inquiries') {

@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('donation-intent-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const intentForm = event.currentTarget;
+  const button = intentForm.querySelector('button[type="submit"]');
+  const intentStatus = document.getElementById('donation-intent-open-status');
+  button.disabled = true;
+  try {
+    const selected = intentForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/donation-intents/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (intentStatus) {
+      intentStatus.textContent = response.ok
+        ? 'Stored donation intents listed. The parish and the donor stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored donation intents could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('travel-visit-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const visitForm = event.currentTarget;

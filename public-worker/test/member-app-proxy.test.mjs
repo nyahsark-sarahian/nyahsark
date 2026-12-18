@@ -1069,6 +1069,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/myworks/assistance/new/assistance.js', import.meta.url), 'utf8');
   const offertoryDirectory = readFileSync(new URL('../../public/offertory/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/offertory/directory.js', import.meta.url), 'utf8');
+  assert.match(offertoryDirectory, /id="donation-intent-open-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/donation-intents\/open/);
   assert.match(offertoryDirectory, /id="travel-visit-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/travel-visits\/open/);
   assert.match(offertoryDirectory, /id="home-clear-command-read-form"/);
@@ -3746,6 +3748,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/memorial-gifts/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-memorial-http-01');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/memorial-gifts/command?request_id=offertory-memorial-http-01&foo=1'), env)).status, 404);
+  const donationOpen = await proxyPublicRequest(request('/api/app/offertory/donation-intents/open?status=INTENT_RECORDED'), env);
+  assert.equal(donationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/donation-intents/open');
+  assert.equal(new URL(observed.url).search, '?status=INTENT_RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/donation-intents/open?foo=1'), env)).status, 404);
   const donationIntentCommand = await proxyPublicRequest(request('/api/app/offertory/donation-intents/command?request_id=offertory-anon-http-0001'), env);
   assert.equal(donationIntentCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/donation-intents/command');

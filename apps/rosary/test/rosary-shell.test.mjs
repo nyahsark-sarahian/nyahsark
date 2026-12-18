@@ -14608,6 +14608,366 @@ test('Rosary device notice refuses live email on the notice list', async () => {
   assert.equal(laterReads, 0);
 });
 
+function disconnectResult(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    connection_status: 'DISCONNECTED',
+    paired: false,
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    hardware_claim_verified: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function disconnectItem(overrides = {}, omit = []) {
+  return disconnectResult(overrides, omit);
+}
+
+function disconnectList(overrides = {}, omit = [], item) {
+  const row = {
+    items: item ? [item] : [],
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function disconnectCase({result, list, device} = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let lists = 0;
+  let reloads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async disconnectDevice() { return result || disconnectResult(); },
+      async listDevices() {
+        lists += 1;
+        return list || disconnectList();
+      },
+      async getDevice() {
+        reloads += 1;
+        return device || disconnectResult();
+      }
+    }
+  });
+  const done = await shell.disconnectDevice('ros-device-aaaaaaaa');
+  return {done, lists, reloads};
+}
+
+test('Rosary device disconnect refuses an empty hardware claim flag', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({hardware_claim_verified: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 0);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the hardware claim flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({}, ['hardware_claim_verified'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty lighting flag', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 0);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the lighting flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty illumination flag', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 0);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the illumination flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty hardware flag', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 0);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the hardware flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty email flag', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 0);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the email flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({result: disconnectResult({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty hardware flag on the list', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the list hardware flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty lighting flag on the list', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the list lighting flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty illumination flag on the list', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the list illumination flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty email flag on the list', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when the list email flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty hardware flag on a listed device', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({hardware: ''}))});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when a listed device hardware flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({}, ['hardware']))});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty lighting flag on a listed device', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({lighting: ''}))});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when a listed device lighting flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({}, ['lighting']))});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty illumination flag on a listed device', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({illuminated: ''}))});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when a listed device illumination flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({}, ['illuminated']))});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty hardware claim flag on a listed device', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({hardware_claim_verified: ''}))});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when a listed device hardware claim flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({}, ['hardware_claim_verified']))});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty email flag on a listed device', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({live_email: ''}))});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 0);
+});
+
+test('Rosary device disconnect keeps the device when a listed device email flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({list: disconnectList({}, [], disconnectItem({}, ['live_email']))});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty hardware claim flag on the reloaded device', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({hardware_claim_verified: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect keeps the device when the reloaded hardware claim flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({}, ['hardware_claim_verified'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty lighting flag on the reloaded device', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect keeps the device when the reloaded lighting flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty illumination flag on the reloaded device', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect keeps the device when the reloaded illumination flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty hardware flag on the reloaded device', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect keeps the device when the reloaded hardware flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect refuses an empty email flag on the reloaded device', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
+test('Rosary device disconnect keeps the device when the reloaded email flag is omitted', async () => {
+  const {done, lists, reloads} = await disconnectCase({device: disconnectResult({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Device disconnected/i);
+  assert.equal(lists, 1);
+  assert.equal(reloads, 1);
+});
+
 test('Rosary device disconnect refuses an empty connection status', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

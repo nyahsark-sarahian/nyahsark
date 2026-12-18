@@ -2649,6 +2649,21 @@ export function createRosaryShell({session, client} = {}) {
         if (disconnected.hardware_claim_verified || disconnected.lighting || disconnected.illuminated || disconnected.hardware || disconnected.live_email || disconnected.paired === true || (disconnected.connection_status && disconnected.connection_status !== 'DISCONNECTED')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (disconnected.hardware_claim_verified === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (disconnected.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (disconnected.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (disconnected.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (disconnected.live_email === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (disconnected.connection_status != null && disconnected.connection_status !== 'DISCONNECTED') {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -2656,8 +2671,35 @@ export function createRosaryShell({session, client} = {}) {
         if (payload.hardware || payload.lighting || payload.illuminated || payload.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (payload.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.live_email === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         devices = Array.isArray(payload.items) ? payload.items : [];
         if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated || item?.hardware_claim_verified || item?.live_email)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.lighting === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.illuminated === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.hardware_claim_verified === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.live_email === '')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         const listed = devices.find((item) => item?.device_id === value);
@@ -2669,6 +2711,21 @@ export function createRosaryShell({session, client} = {}) {
         }
         selectedDevice = await client.getDevice(value);
         if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email || selectedDevice.paired === true || (selectedDevice.connection_status && selectedDevice.connection_status !== 'DISCONNECTED')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.hardware_claim_verified === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.live_email === '') {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (selectedDevice?.connection_status != null && selectedDevice.connection_status !== 'DISCONNECTED') {

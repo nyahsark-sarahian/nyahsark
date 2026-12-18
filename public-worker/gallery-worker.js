@@ -709,6 +709,7 @@ function publicRoute(pathname, method) {
       '/api/app/rosary/prayer-session': ['GET'],
       '/api/app/rosary/coordinated-sessions': ['POST'],
       '/api/app/rosary/coordinated-sessions/recorded': ['GET'],
+      '/api/app/rosary/coordinated-sessions/live': ['GET'],
       '/api/app/rosary/coordinated-sessions/command': ['GET'],
       '/api/app/parish-assistance/categories': ['GET'],
       '/api/app/parish-assistance/requests': ['GET', 'POST'],
@@ -2959,6 +2960,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   if (url.pathname === '/api/app/rosary/coordinated-sessions') {
     if (method !== 'POST' || [...params].length !== 0) return null;
     return '';
+  }
+  if (url.pathname === '/api/app/rosary/coordinated-sessions/live') {
+    if (method !== 'GET') return null;
+    const mysterySet = params.get('mystery_set');
+    if (params.getAll('mystery_set').length > 1) return null;
+    if (mysterySet && !['JOYFUL', 'SORROWFUL', 'GLORIOUS', 'LUMINOUS'].includes(mysterySet)) return null;
+    if ([...params.keys()].some((key) => key !== 'mystery_set')) return null;
+    return mysterySet ? `?mystery_set=${encodeURIComponent(mysterySet)}` : '';
   }
   if (url.pathname === '/api/app/rosary/coordinated-sessions/recorded' || url.pathname === '/api/app/rosary/coordinated-sessions/command') {
     if (method !== 'GET') return null;

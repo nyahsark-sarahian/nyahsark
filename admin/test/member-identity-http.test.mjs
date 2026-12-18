@@ -2780,6 +2780,16 @@ test('recorded live Rosary session is read after the session POST', async () => 
     }
   });
   assert.equal(changed.response.status, 200);
+  const emptyLive = await call(env, '/api/app/rosary/coordinated-sessions/live', {token: login.payload.token});
+  assert.equal(emptyLive.response.status, 200);
+  assert.deepEqual(emptyLive.payload.items, []);
+  assert.equal(emptyLive.payload.individual_enumeration, false);
+  const badLiveMystery = await call(env, '/api/app/rosary/coordinated-sessions/live?mystery_set=PAYMENT', {token: login.payload.token});
+  assert.equal(badLiveMystery.response.status, 400);
+  const livePhoto = await call(env, '/api/app/rosary/coordinated-sessions/live?photo=1', {token: login.payload.token});
+  assert.equal(livePhoto.response.status, 400);
+  const liveStorefront = await call(env, '/api/app/rosary/coordinated-sessions/live?storefront=hebrew', {token: login.payload.token});
+  assert.equal(liveStorefront.response.status, 404);
   const query = await call(env, '/api/app/rosary/coordinated-sessions?foo=1', {
     method: 'POST',
     token: login.payload.token,
@@ -2954,6 +2964,26 @@ test('recorded live Rosary session is read after the session POST', async () => 
   assert.equal(Number(storedSession?.participant_count), 0);
   assert.equal(Number(storedSession?.individual_enumeration), 0);
   assert.equal(storedSession?.faith_scope, 'CATHOLIC');
+  const buyerLive = await call(env, '/api/app/rosary/coordinated-sessions/live?mystery_set=JOYFUL', {token: buyerLogin.payload.token});
+  assert.equal(buyerLive.response.status, 403);
+  const sorrowful = await call(env, '/api/app/rosary/coordinated-sessions/live?mystery_set=SORROWFUL', {token: login.payload.token});
+  assert.equal(sorrowful.response.status, 200);
+  assert.deepEqual(sorrowful.payload.items, []);
+  const liveList = await call(env, '/api/app/rosary/coordinated-sessions/live?mystery_set=JOYFUL', {token: login.payload.token});
+  assert.equal(liveList.response.status, 200);
+  assert.equal(liveList.payload.items.length, 1);
+  assert.equal(liveList.payload.items[0].status, 'LIVE');
+  assert.equal(liveList.payload.items[0].mystery_set, 'JOYFUL');
+  assert.equal(liveList.payload.items[0].starts_at, 1766016000);
+  assert.equal(liveList.payload.items[0].participant_count, 0);
+  assert.equal(liveList.payload.items[0].individual_enumeration, false);
+  assert.equal(liveList.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(liveList.payload.payment_executed, false);
+  assert.equal(liveList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const liveBody = JSON.stringify(liveList.payload);
+  assert.equal(liveBody.includes('joyful-sandbox'), false);
+  assert.equal(liveBody.includes('Sandbox live rosary'), false);
+  assert.equal(liveBody.includes('rosary-live-'), false);
 });
 
 test('recorded artisan profile is read after the profile POST', async () => {

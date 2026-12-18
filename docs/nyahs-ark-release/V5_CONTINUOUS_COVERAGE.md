@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Live Rosary participation list | Live Rosary participation list | LOCAL_TESTED |
 | Rollback smoke latest | Rollback smoke latest | LOCAL_TESTED |
 | Health alert open list | Health alert open list | LOCAL_TESTED |
 | Vault IP open list | Vault IP open list | LOCAL_TESTED |

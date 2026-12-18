@@ -106421,3 +106421,49 @@ test('Offertory statement download keeps the record when the closed statement fl
   assert.equal(done.route, 'statement');
   assert.match(done.status, /No live email/i);
 });
+
+async function statementOpenCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getStatement() { return statementDownload(extra); }
+    }
+  });
+  return shell.openStatement('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+}
+
+test('Offertory statement refuses an empty receipt flag', async () => {
+  const done = await statementOpenCase({is_payment_receipt: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'statement');
+  assert.match(done.error, /payment receipt/i);
+});
+
+test('Offertory statement keeps the record when the receipt flag is omitted', async () => {
+  const done = await statementOpenCase({is_payment_receipt: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a payment receipt/i);
+});
+
+test('Offertory statement refuses an empty substantiation flag', async () => {
+  const done = await statementOpenCase({is_tax_substantiation: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /tax substantiation/i);
+});
+
+test('Offertory statement keeps the record when the substantiation flag is omitted', async () => {
+  const done = await statementOpenCase({is_tax_substantiation: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a payment receipt/i);
+});
+
+test('Offertory statement keeps the record when the closed receipt flags stay false', async () => {
+  const done = await statementOpenCase({
+    is_payment_receipt: false,
+    is_tax_substantiation: false
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a payment receipt/i);
+});

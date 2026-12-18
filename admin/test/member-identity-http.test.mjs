@@ -36584,6 +36584,23 @@ test('recorded cyber guidance is read after the guidance POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await guidanceTotal(), 0);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyGuidanceOpen = await call(env, '/api/app/cyber-coach/guidance/open', {token: login.payload.token});
+  assert.equal(emptyGuidanceOpen.response.status, 200);
+  assert.equal(emptyGuidanceOpen.payload.items.length, 0);
+  assert.equal(emptyGuidanceOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyGuidanceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyGuidanceOpen.payload.faith_inferred, false);
+  assert.equal(emptyGuidanceOpen.payload.live_email_sent, false);
+  assert.equal(emptyGuidanceOpen.payload.payment_executed, false);
+  assert.equal(emptyGuidanceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/cyber-coach/guidance', {
     method: 'POST',
     token: login.payload.token,
@@ -36655,6 +36672,29 @@ test('recorded cyber guidance is read after the guidance POST', async () => {
   assert.equal(command.payload.risk_level, 'LOW');
   assert.equal(command.payload.safety_guaranteed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const guidanceOpen = await call(env, '/api/app/cyber-coach/guidance/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(guidanceOpen.response.status, 200);
+  assert.equal(guidanceOpen.payload.items.length, 2);
+  assert.equal(guidanceOpen.payload.items.every((item) => item.status === 'PUBLISHED' && ['LOW', 'HIGH'].includes(item.risk_level) && item.safety_guaranteed === false && item.automated_account_action === false && item.exploit_payload === false && item.dispatch_promised === false && item.can_publish === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const guidanceOpenText = JSON.stringify(guidanceOpen.payload);
+  assert.equal(guidanceOpenText.includes('Sandbox guidance'), false);
+  assert.equal(guidanceOpenText.includes('High guidance'), false);
+  assert.equal(guidanceOpenText.includes('Sandbox body'), false);
+  assert.equal(guidanceOpenText.includes('sandbox-guidance'), false);
+  assert.equal(guidanceOpenText.includes('cyc-gde-'), false);
+  assert.equal((await call(env, '/api/app/cyber-coach/guidance/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingGuidance = await call(env, '/api/app/cyber-coach/guidance', {token: login.payload.token});
+  const existingGuidanceText = JSON.stringify(existingGuidance.payload);
+  assert.equal(existingGuidanceText.includes('Sandbox guidance'), true);
+  assert.equal(existingGuidanceText.includes('Sandbox body'), true);
+  assert.equal(existingGuidanceText.includes('sandbox-guidance'), true);
+  assert.equal(existingGuidanceText.includes('cyc-gde-'), true);
+  assert.equal(guidanceOpen.payload.identity_verification.enabled, false);
+  assert.equal(guidanceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(guidanceOpen.payload.faith_inferred, false);
+  assert.equal(guidanceOpen.payload.live_email_sent, false);
+  assert.equal(guidanceOpen.payload.payment_executed, false);
+  assert.equal(guidanceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded cyber module is read after the module POST', async () => {

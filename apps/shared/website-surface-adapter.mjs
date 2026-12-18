@@ -6969,6 +6969,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.task_dispatched || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website crisis tasks.');
     }
+    if (payload.task_dispatched === '') {
+      throw new Error('Native app refused website crisis tasks.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website crisis tasks.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website crisis tasks.');
+    }
+    const crisisTaskItems = Array.isArray(payload.items) ? payload.items : [];
+    if (crisisTaskItems.some((item) => item?.task_dispatched || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website crisis tasks.');
+    }
+    if (crisisTaskItems.some((item) => item?.task_dispatched === '')) {
+      throw new Error('Native app refused website crisis tasks.');
+    }
+    if (crisisTaskItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website crisis tasks.');
+    }
+    if (crisisTaskItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website crisis tasks.');
+    }
     return {route: 'website-crisis-tasks', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ecumenical-sources') {

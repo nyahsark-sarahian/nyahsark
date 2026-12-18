@@ -9244,6 +9244,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.source_published || payload.live_email) {
       throw new Error('Native app refused website translation sources.');
     }
+    if (payload.source_published === '') {
+      throw new Error('Native app refused website translation sources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website translation sources.');
+    }
+    const translationSourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (translationSourceItems.some((item) => item?.source_published || item?.live_email)) {
+      throw new Error('Native app refused website translation sources.');
+    }
+    if (translationSourceItems.some((item) => item?.source_published === '')) {
+      throw new Error('Native app refused website translation sources.');
+    }
+    if (translationSourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website translation sources.');
+    }
     return {route: 'website-translation-sources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-tribunal-events') {

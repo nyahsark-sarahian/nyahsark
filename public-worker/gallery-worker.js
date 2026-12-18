@@ -777,6 +777,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/relationships/recorded': ['GET'],
       '/api/app/family/forum': ['GET', 'POST'],
       '/api/app/family/forum/recorded': ['GET'],
+      '/api/app/family/forum/open': ['GET'],
       '/api/app/family/comments': ['GET', 'POST'],
       '/api/app/family/comments/recorded': ['GET'],
       '/api/app/family/rsvp': ['GET', 'POST'],
@@ -6292,6 +6293,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/forum/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const postKind = params.get('post_kind');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('post_kind').length > 1) return null;
+    if (postKind && !['DISCUSSION', 'ANNOUNCEMENT'].includes(postKind)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'post_kind')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (postKind) query.set('post_kind', postKind);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/forum/recorded') {
     if (method !== 'GET') return null;

@@ -840,6 +840,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-household-memory-command-read-form/);
   assert.match(family, /family-rsvp-recorded-read-form/);
   assert.match(family, /family-rsvp-command-read-form/);
+  assert.match(family, /family-forum-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/forum\/open\?family_id=/);
   assert.match(family, /family-forum-recorded-read-form/);
   assert.match(family, /family-forum-command-read-form/);
   assert.match(family, /family-comment-recorded-read-form/);
@@ -2693,6 +2695,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/forum/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=pst-fam-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/family/forum/recorded?request_id=pst-fam-http01&foo=1'), env)).status, 404);
+  const familyForumOpen = await proxyPublicRequest(
+    request('/api/app/family/forum/open?family_id=pst-fam-http01&post_kind=DISCUSSION'),
+    env
+  );
+  assert.equal(familyForumOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/forum/open');
+  assert.equal(new URL(observed.url).search, '?family_id=pst-fam-http01&post_kind=DISCUSSION');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/forum/open?family_id=pst-fam-http01&post_kind=DISCUSSION&foo=1'), env)).status, 404);
   const forumCommand = await proxyPublicRequest(
     request('/api/app/family/forum?request_id=http-family-forum-00001'),
     env

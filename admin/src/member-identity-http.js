@@ -987,6 +987,7 @@ import {createRosaryAccount} from './rosary-account-service.js';
 import {grantRosaryOrganizationRole} from './rosary-organization-role-service.js';
 import {createRosaryCoordinatedSession} from './rosary-coordinated-session-service.js';
 import {listLiveRosaryParticipation} from './rosary-coordinated-session-service.js';
+import {listFamilyPosts} from './family-forum-service.js';
 import {
   getPrivateRosaryPrayerSession,
   listPrivateRosaryPrayerSessions,
@@ -1396,6 +1397,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/relationships/recorded',
   '/api/app/family/forum',
   '/api/app/family/forum/recorded',
+  '/api/app/family/forum/open',
   '/api/app/family/comments',
   '/api/app/family/comments/recorded',
   '/api/app/family/rsvp',
@@ -2467,6 +2469,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/household/memories/recorded',
   '/api/app/family/forum',
   '/api/app/family/forum/recorded',
+  '/api/app/family/forum/open',
   '/api/app/family/invitation',
   '/api/app/family/invitations/accept',
   '/api/app/family/person',
@@ -16960,6 +16963,45 @@ async function dispatchMember(request, env, url) {
     }
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyForum(env.DB, principal, url.searchParams.get('family_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/forum/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'post_kind', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const postKind = url.searchParams.get('post_kind');
+    if (url.searchParams.getAll('post_kind').length > 1) throw new HttpError(404, 'Not found');
+    if (postKind && !['DISCUSSION', 'ANNOUNCEMENT'].includes(postKind)) throw new HttpError(400, 'Post kind is invalid');
+    const listed = await listFamilyPosts(env.DB, familyId, {subject: principal.subject, ownerSubject: principal.subject});
+    const items = listed.items
+      .filter((item) => !postKind || item.post_kind === postKind)
+      .map((item) => ({
+        post_kind: item.post_kind,
+        visibility: item.visibility,
+        moderation_state: item.moderation_state,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      has_more: false,
+      faith_inferred: false,
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/forum/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

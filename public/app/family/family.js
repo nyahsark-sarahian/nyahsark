@@ -2444,6 +2444,28 @@ relationshipForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-forum-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-forum-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/forum/open?family_id=${encodeURIComponent(familyId)}&post_kind=DISCUSSION`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.post_kind === 'DISCUSSION' && item.visibility === 'FAMILY_ONLY' && item.moderation_state === 'VISIBLE' && item.faith_inferred === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.faith_inferred === false && payload.payment_executed === false
+        ? 'Visible family posts keep the title and the body hidden.'
+        : (payload?.error || 'Visible family posts could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-forum-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

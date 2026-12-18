@@ -733,6 +733,15 @@
       </label>
       <button class="button" type="submit">Save relationship</button>
     </form>
+    <form id="family-forum-open-read-form" class="panel">
+      <h2>Read visible family posts</h2>
+      <p>Owner only. Lists visible posts for one household. The post, the author, the title, and the body stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible posts</button>
+      <p id="family-forum-open-status" role="status"></p>
+    </form>
     <form id="family-forum-recorded-read-form" class="panel">
       <h2>Read a stored family post</h2>
       <p>Owner only. Reads the stored post. The title, body, and family stay hidden. Faith is not inferred and no payment is taken.</p>

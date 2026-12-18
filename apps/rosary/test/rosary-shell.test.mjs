@@ -23828,6 +23828,94 @@ test('Rosary settings reload refuses a different account', async () => {
   assert.equal(reads, 1);
 });
 
+function settingsChoiceRow(overrides = {}) {
+  return {
+    account_id: 'ros-account-aaaaaaaa',
+    preferred_language: 'en',
+    faith_scope: 'CATHOLIC',
+    large_text: true,
+    high_contrast: true,
+    reduce_motion: true,
+    live_email: false,
+    delivery_guaranteed: false,
+    hardware: false,
+    hebrew_yiddish_approved: false,
+    reminders: {channel: 'NONE', enabled: false},
+    ...overrides
+  };
+}
+
+async function saveSettingsCase(savedRow) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return savedRow;
+      },
+      async getSettings() {
+        reads += 1;
+        return settingsChoiceRow();
+      }
+    }
+  });
+  const done = await shell.saveSettings();
+  return {done, reads};
+}
+
+test('Rosary settings save refuses an empty large-text choice', async () => {
+  const savedRow = settingsChoiceRow({large_text: ''});
+  const {done, reads} = await saveSettingsCase(savedRow);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary settings save keeps the language when the large-text choice is omitted', async () => {
+  const savedRow = settingsChoiceRow();
+  delete savedRow.large_text;
+  const {done, reads} = await saveSettingsCase(savedRow);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Large text on/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary settings save refuses an empty high-contrast choice', async () => {
+  const savedRow = settingsChoiceRow({high_contrast: ''});
+  const {done, reads} = await saveSettingsCase(savedRow);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary settings save keeps the language when the high-contrast choice is omitted', async () => {
+  const savedRow = settingsChoiceRow();
+  delete savedRow.high_contrast;
+  const {done, reads} = await saveSettingsCase(savedRow);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /High contrast on/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary settings save refuses an empty reduce-motion choice', async () => {
+  const savedRow = settingsChoiceRow({reduce_motion: ''});
+  const {done, reads} = await saveSettingsCase(savedRow);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary settings save keeps the language when the reduce-motion choice is omitted', async () => {
+  const savedRow = settingsChoiceRow();
+  delete savedRow.reduce_motion;
+  const {done, reads} = await saveSettingsCase(savedRow);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Reduce motion on/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary settings reload refuses a dropped large-text choice', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -27260,6 +27348,73 @@ test('Rosary prayer complete refuses an empty session id', async () => {
   assert.equal(done.phase, 'error');
   assert.match(done.error, /hardware lighting/i);
   assert.equal(reads, 1);
+});
+
+function completedRows() {
+  const started = {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 1};
+  const completed = {session_id: 'rosary-pry-aaaaaaaa', status: 'COMPLETED', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 2};
+  return {started, completed, reloaded: {...completed}};
+}
+
+async function completePrayCase(completed, reloaded) {
+  const {started} = completedRows();
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return started;
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1 ? started : reloaded;
+      },
+      async completePrayer() {
+        return completed;
+      }
+    }
+  });
+  await shell.startPray();
+  const done = await shell.completePray();
+  return {done, reads};
+}
+
+test('Rosary prayer complete refuses an empty completed bead', async () => {
+  const {completed, reloaded} = completedRows();
+  completed.bead_index = '';
+  const {done, reads} = await completePrayCase(completed, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary prayer complete keeps the prayer when the completed bead is omitted', async () => {
+  const {completed, reloaded} = completedRows();
+  delete completed.bead_index;
+  const {done, reads} = await completePrayCase(completed, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Prayer completed/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary prayer complete reload refuses an empty bead', async () => {
+  const {completed, reloaded} = completedRows();
+  reloaded.bead_index = '';
+  const {done, reads} = await completePrayCase(completed, reloaded);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary prayer complete reload keeps the prayer when the bead is omitted', async () => {
+  const {completed, reloaded} = completedRows();
+  delete reloaded.bead_index;
+  const {done, reads} = await completePrayCase(completed, reloaded);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Prayer completed/i);
+  assert.equal(reads, 2);
 });
 
 test('Rosary prayer complete keeps the session when the session id is omitted', async () => {

@@ -50,6 +50,15 @@ function rejectRosarySettings(row) {
   if (row?.large_text === false || row?.high_contrast === false || row?.reduce_motion === false) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (row?.large_text != null && row.large_text !== true) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.high_contrast != null && row.high_contrast !== true) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.reduce_motion != null && row.reduce_motion !== true) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   return row;
 }
 
@@ -944,6 +953,9 @@ export function createRosaryShell({session, client} = {}) {
         if (completed?.bead_index != null && Number(completed.bead_index) !== priorBead) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (completed?.bead_index === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (completed?.content_version != null && priorVersion != null && Number(completed.content_version) !== Number(priorVersion) + 1) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -964,6 +976,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer?.bead_index != null && Number(prayer.bead_index) !== priorBead) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer?.bead_index === '') {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer?.content_version != null && priorVersion != null && Number(prayer.content_version) !== Number(priorVersion) + 1) {

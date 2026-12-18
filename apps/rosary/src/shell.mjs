@@ -2676,7 +2676,13 @@ export function createRosaryShell({session, client} = {}) {
         if (created.memorial_id && selectedMemorial?.memorial_id && selectedMemorial.memorial_id !== created.memorial_id) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
+        if (created.memorial_id != null && selectedMemorial?.memorial_id != null && selectedMemorial.memorial_id !== created.memorial_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         if (created.intent_id && selectedMemorial?.intent_id && selectedMemorial.intent_id !== created.intent_id) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (created.intent_id != null && selectedMemorial?.intent_id != null && selectedMemorial.intent_id !== created.intent_id) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
         if (selectedMemorial?.amount_cents != null && Number(selectedMemorial.amount_cents) !== sentAmount) {

@@ -31601,6 +31601,22 @@ test('recorded OCIA program is read after the program POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await programTotal(), 0);
+  assert.equal((await call(env, '/api/app/ocia/programs/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyProgramOpen = await call(env, '/api/app/ocia/programs/open', {token: login.payload.token});
+  assert.equal(emptyProgramOpen.response.status, 200);
+  assert.equal(emptyProgramOpen.payload.items.length, 0);
+  assert.equal(emptyProgramOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProgramOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProgramOpen.payload.faith_inferred, false);
+  assert.equal(emptyProgramOpen.payload.live_email_sent, false);
+  assert.equal(emptyProgramOpen.payload.payment_executed, false);
+  assert.equal(emptyProgramOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/ocia/programs', {
     method: 'POST',
     token: login.payload.token,
@@ -31665,6 +31681,49 @@ test('recorded OCIA program is read after the program POST', async () => {
   assert.equal(command.payload.status, 'PUBLISHED');
   assert.equal(command.payload.location_retained, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox parish'), false);
+  const staleProgramOpen = await call(env, '/api/app/ocia/programs/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(staleProgramOpen.response.status, 200);
+  assert.equal(staleProgramOpen.payload.items.length, 0);
+  const visibleProgram = await call(env, '/api/app/ocia/programs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      ...body,
+      request_id: 'oprg-vis-00001',
+      public_slug: 'visible-program',
+      parish_label: 'Visible parish',
+      verified_at: Math.floor(Date.now() / 1000)
+    }
+  });
+  assert.equal(visibleProgram.response.status, 201);
+  const programOpen = await call(env, '/api/app/ocia/programs/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(programOpen.response.status, 200);
+  assert.equal(programOpen.payload.items.length, 1);
+  assert.equal(programOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.automatic_enrollment === false && item.cross_parish_sharing === false && item.account_required === false && item.faith_inference === false && item.location_retained === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const programOpenText = JSON.stringify(programOpen.payload);
+  assert.equal(programOpenText.includes('Visible parish'), false);
+  assert.equal(programOpenText.includes('visible-program'), false);
+  assert.equal(programOpenText.includes('Sandbox parish'), false);
+  assert.equal(programOpenText.includes('sandbox-program'), false);
+  assert.equal(programOpenText.includes('Sandbox schedule'), false);
+  assert.equal(programOpenText.includes('Sandbox contact'), false);
+  assert.equal(programOpenText.includes('Sandbox access'), false);
+  assert.equal(programOpenText.includes('parish_label'), false);
+  assert.equal(programOpenText.includes('verified_at'), false);
+  assert.equal(programOpenText.includes('"US"'), false);
+  assert.equal(programOpenText.includes('1700000000'), false);
+  assert.equal(programOpenText.includes('ocia-prg-'), false);
+  assert.equal((await call(env, '/api/app/ocia/programs/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingPrograms = await call(env, '/api/app/ocia/programs', {token: login.payload.token});
+  const existingProgramText = JSON.stringify(existingPrograms.payload);
+  assert.equal(existingProgramText.includes('Visible parish'), true);
+  assert.equal(existingProgramText.includes('Sandbox parish'), false);
+  assert.equal(programOpen.payload.identity_verification.enabled, false);
+  assert.equal(programOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(programOpen.payload.faith_inferred, false);
+  assert.equal(programOpen.payload.live_email_sent, false);
+  assert.equal(programOpen.payload.payment_executed, false);
+  assert.equal(programOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded formation topic is read after the topic POST', async () => {

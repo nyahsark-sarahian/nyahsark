@@ -2219,6 +2219,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.timezone && recordedMonthly?.timezone && recordedMonthly.timezone !== created.timezone) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.timezone != null && recordedMonthly?.timezone != null && recordedMonthly.timezone !== created.timezone) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.policy_version && recordedMonthly?.policy_version && recordedMonthly.policy_version !== created.policy_version) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

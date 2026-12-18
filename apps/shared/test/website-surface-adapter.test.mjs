@@ -2550,7 +2550,8 @@ test('leftover non-collection /api/app item paths refuse before fetch from one t
     '/api/app/canon-law/jurisprudence/recorded',
     '/api/app/canon-law/matters/recorded',
     '/api/app/canon-law/flags/recorded',
-    '/api/app/homily-research/editions/recorded'
+    '/api/app/homily-research/editions/recorded',
+    '/api/app/homily-research/passages/recorded'
   ]) {
     assert.equal(LEFTOVER_ITEM_PATHS.includes(path), true);
   }

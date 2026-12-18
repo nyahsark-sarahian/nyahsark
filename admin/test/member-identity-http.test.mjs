@@ -763,6 +763,186 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded vault backup is read after the backup POST', async () => {
+  const {env} = await fixture();
+  const backupTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vault_backup_manifests`
+  ).first())?.n || 0);
+  const backupBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    project_id: 'vbak-miss-0001',
+    manifest_ref: 'sandbox-manifest',
+    object_count: 0,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vbak-boot-001', handle: 'vbak-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vbak-login-01', handle: 'vbak-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vbak-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortProject = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-prj-0001', {project_id: 'short'})
+  });
+  assert.equal(shortProject.response.status, 400);
+  assert.equal(await backupTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vbak-buyer-01', handle: 'vbak-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vbak-blogin01', handle: 'vbak-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vbak-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: backupBody('vbak-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await backupTotal(), 0);
+  const owner = await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('vbak-owner').first();
+  const project = await createVaultProject(env.DB, {
+    requestId: 'vbak-set-0001',
+    publicSlug: 'sandbox-backup-project',
+    displayName: 'Sandbox vault project'
+  }, {subject: owner.account_subject, ownerSubject: owner.account_subject});
+  assert.equal(project.status, 'ACTIVE');
+  const missing = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-mis-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await backupTotal(), 0);
+  const shortManifest = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-man-0001', {project_id: project.project_id, manifest_ref: 'short'})
+  });
+  assert.equal(shortManifest.response.status, 400);
+  assert.equal(await backupTotal(), 0);
+  const negativeCount = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-cnt-0001', {project_id: project.project_id, object_count: -1})
+  });
+  assert.equal(negativeCount.response.status, 400);
+  assert.equal(await backupTotal(), 0);
+  const created = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-art-http1', {project_id: project.project_id})
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.verification_state, 'RECORDED');
+  assert.equal(created.payload.object_count, 0);
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(created.payload.live_storage, false);
+  assert.equal(await backupTotal(), 1);
+  const replay = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-art-http1', {project_id: project.project_id})
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await backupTotal(), 1);
+  const changedManifest = await call(env, '/api/app/vault/backups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: backupBody('vbak-art-http1', {project_id: project.project_id, manifest_ref: 'changed-manifest'})
+  });
+  assert.equal(changedManifest.response.status, 409);
+  assert.equal(await backupTotal(), 1);
+  const setupRead = await call(env, '/api/app/vault/backups/recorded?request_id=vbak-set-0001', {
+    token: login.payload.token
+  });
+  assert.equal(setupRead.response.status, 404);
+  const buyerRead = await call(env, '/api/app/vault/backups/recorded?request_id=vbak-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/vault/backups/recorded?request_id=vbak-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/vault/backups/recorded?request_id=vbak-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/vault/backups/recorded?request_id=vbak-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.verification_state, 'RECORDED');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.live_storage, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vault-bak-'), false);
+  assert.equal(hidden.includes('vault-proj-'), false);
+  assert.equal(hidden.includes('sandbox-manifest'), false);
+  const command = await call(env, '/api/app/vault/backups/command?request_id=vbak-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.verification_state, 'RECORDED');
+  assert.equal(command.payload.file_uploaded, false);
+  assert.equal(command.payload.live_storage, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM vault_archive_commands WHERE request_id=? AND action='RECORD_BACKUP'`
+  ).bind('vbak-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.verification_state, 'RECORDED');
+  assert.equal(storedResult.manifest_ref, 'sandbox-manifest');
+  assert.equal(storedResult.object_count, 0);
+  assert.equal(storedResult.verified_at, undefined);
+  const storedBackup = await env.DB.prepare(
+    `SELECT verification_state, object_count, verified_at FROM vault_backup_manifests WHERE id=?`
+  ).bind(created.payload.backup_id).first();
+  assert.equal(storedBackup?.verification_state, 'RECORDED');
+  assert.equal(Number(storedBackup?.object_count), 0);
+  assert.equal(storedBackup?.verified_at, null);
+  const projectRow = await env.DB.prepare(
+    `SELECT status FROM vault_projects WHERE id=?`
+  ).bind(project.project_id).first();
+  assert.equal(projectRow?.status, 'ACTIVE');
+});
+
 test('recorded vault folder is read after the folder POST', async () => {
   const {env} = await fixture();
   const folderTotal = async () => Number((await env.DB.prepare(

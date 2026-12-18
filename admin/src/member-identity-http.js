@@ -1536,6 +1536,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/vault/archive',
   '/api/app/vault/backups',
   '/api/app/vault/backups/command',
+  '/api/app/vault/backups/recorded',
   '/api/app/vault/backup',
   '/api/app/vault/backups/verify',
   '/api/app/vault/approvals',
@@ -2722,6 +2723,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/vault/archive',
   '/api/app/vault/backup',
   '/api/app/vault/backups/command',
+  '/api/app/vault/backups/recorded',
   '/api/app/vault/backups/verify',
   '/api/app/vault/approval',
   '/api/app/vault/approvals/command',
@@ -25623,6 +25625,63 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/vault/backup') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberVaultBackup(env.DB, principal, url.searchParams.get('backup_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/vault/backups/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT b.verification_state, b.object_count
+       FROM vault_backup_manifests b
+       JOIN vault_archive_commands k
+         ON k.action='RECORD_BACKUP'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.backup_id')=b.id
+        AND json_extract(k.result_json, '$.project_id')=b.project_id
+        AND json_extract(k.result_json, '$.manifest_ref')=b.manifest_ref
+        AND json_extract(k.result_json, '$.object_count')=b.object_count
+        AND json_extract(k.result_json, '$.verification_state')=b.verification_state
+        AND json_extract(k.result_json, '$.content_hash')=b.content_hash
+        AND json_extract(k.result_json, '$.verified_at') IS NULL
+        AND b.verified_at IS NULL
+        AND IFNULL(json_extract(k.result_json, '$.payment_executed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.file_uploaded'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.live_storage'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+       WHERE b.verification_state='RECORDED'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].verification_state !== 'RECORDED') {
+      throw new HttpError(404, 'Vault backup not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      verification_state: 'RECORDED',
+      file_uploaded: false,
+      live_storage: false,
+      emergency_dispatch: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/vault/backups/command') {
     if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

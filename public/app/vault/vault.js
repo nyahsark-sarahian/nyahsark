@@ -818,6 +818,27 @@ document.getElementById('restore-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('vault-backup-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vault/backups/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('backup-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored backup read. The backup, project, manifest, and object count stay hidden. No file is uploaded. Live storage stays off.'
+        : (payload?.error || 'The stored backup could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('backup-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

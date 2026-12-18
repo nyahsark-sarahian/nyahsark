@@ -178,6 +178,14 @@
       </label>
       <button class="button" type="submit">Record manifest</button>
     </form>
+    <form id="vault-backup-recorded-read-form" class="panel">
+      <h2>Read a stored backup</h2>
+      <p>Owner only. Reads the stored backup record. The backup, project, manifest, and object count stay hidden. No file is uploaded. Live storage stays off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored backup</button>
+    </form>
     <form id="backup-command-read-form" class="panel">
       <h2>Read a backup command</h2>
       <p>Owner only. Reads a sandbox backup record that was already recorded. An archive, a restore, and a backup check stay off this read. The backup list stays a list. The backup, project, manifest, object count, content hash, and actor stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

@@ -10500,6 +10500,81 @@ test('Rosary adoration substitutes keeps the overlay when the closed flags are f
   assert.match(done.status, /Adoration substitutes stay on the website Worker/i);
 });
 
+function aiLessonRow(overrides = {}, omit = []) {
+  const row = {
+    lesson_id: 'lesson-aaaaaaaa',
+    certificate_issued: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function aiLessonPayload(overrides = {}, omit = [], item = aiLessonRow()) {
+  const row = {
+    items: item ? [item] : [],
+    certificate_issued: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function aiLessonCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAiLessons() { return payload; }
+    }
+  });
+  return shell.openAiLessons();
+}
+
+const aiLessonFlags = [
+  ['certificate_issued', 'certificate'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of aiLessonFlags) {
+  test(`Rosary AI literacy lessons refuses an empty ${label} flag`, async () => {
+    const done = await aiLessonCase(aiLessonPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website AI literacy lessons/i);
+  });
+  test(`Rosary AI literacy lessons keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await aiLessonCase(aiLessonPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /AI literacy lessons stay on the website Worker/i);
+  });
+  test(`Rosary AI literacy lessons refuses an empty ${label} flag on a lesson row`, async () => {
+    const done = await aiLessonCase(aiLessonPayload({}, [], aiLessonRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website AI literacy lessons/i);
+  });
+  test(`Rosary AI literacy lessons keeps the overlay when a lesson row ${label} flag is omitted`, async () => {
+    const done = await aiLessonCase(aiLessonPayload({}, [], aiLessonRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /AI literacy lessons stay on the website Worker/i);
+  });
+}
+
+test('Rosary AI literacy lessons keeps the overlay when the closed flags are false', async () => {
+  const done = await aiLessonCase(aiLessonPayload({
+    certificate_issued: false,
+    live_email: false
+  }, [], aiLessonRow({
+    certificate_issued: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /AI literacy lessons stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

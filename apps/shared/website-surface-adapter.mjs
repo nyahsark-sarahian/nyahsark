@@ -6434,6 +6434,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.certificate_issued || payload.live_email) {
       throw new Error('Native app refused website AI literacy lessons.');
     }
+    if (payload.certificate_issued === '') {
+      throw new Error('Native app refused website AI literacy lessons.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website AI literacy lessons.');
+    }
+    const aiLessonItems = Array.isArray(payload.items) ? payload.items : [];
+    if (aiLessonItems.some((item) => item?.certificate_issued || item?.live_email)) {
+      throw new Error('Native app refused website AI literacy lessons.');
+    }
+    if (aiLessonItems.some((item) => item?.certificate_issued === '')) {
+      throw new Error('Native app refused website AI literacy lessons.');
+    }
+    if (aiLessonItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website AI literacy lessons.');
+    }
     return {route: 'website-ai-lessons', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-appointment-findings') {

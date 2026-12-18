@@ -8869,6 +8869,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.submission_sent || payload.live_email) {
       throw new Error('Native app refused website seminary submissions.');
     }
+    if (payload.submission_sent === '') {
+      throw new Error('Native app refused website seminary submissions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary submissions.');
+    }
+    const seminarySubmissionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminarySubmissionItems.some((item) => item?.submission_sent || item?.live_email)) {
+      throw new Error('Native app refused website seminary submissions.');
+    }
+    if (seminarySubmissionItems.some((item) => item?.submission_sent === '')) {
+      throw new Error('Native app refused website seminary submissions.');
+    }
+    if (seminarySubmissionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary submissions.');
+    }
     return {route: 'website-seminary-submissions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-support-resources') {

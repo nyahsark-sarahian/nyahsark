@@ -17119,6 +17119,81 @@ test('Rosary seminary reviews keeps the overlay when the closed flags are false'
   assert.match(done.status, /Seminary reviews stay on the website Worker/i);
 });
 
+function seminarySubmissionRow(overrides = {}, omit = []) {
+  const row = {
+    submission_id: 'submission-aaaaaaaa',
+    submission_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function seminarySubmissionPayload(overrides = {}, omit = [], item = seminarySubmissionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    submission_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function seminarySubmissionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSeminarySubmissions() { return payload; }
+    }
+  });
+  return shell.openSeminarySubmissions();
+}
+
+const seminarySubmissionFlags = [
+  ['submission_sent', 'submission'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of seminarySubmissionFlags) {
+  test(`Rosary seminary submissions refuses an empty ${label} flag`, async () => {
+    const done = await seminarySubmissionCase(seminarySubmissionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary submissions/i);
+  });
+  test(`Rosary seminary submissions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await seminarySubmissionCase(seminarySubmissionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary submissions stay on the website Worker/i);
+  });
+  test(`Rosary seminary submissions refuses an empty ${label} flag on a submission row`, async () => {
+    const done = await seminarySubmissionCase(seminarySubmissionPayload({}, [], seminarySubmissionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary submissions/i);
+  });
+  test(`Rosary seminary submissions keeps the overlay when a submission row ${label} flag is omitted`, async () => {
+    const done = await seminarySubmissionCase(seminarySubmissionPayload({}, [], seminarySubmissionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary submissions stay on the website Worker/i);
+  });
+}
+
+test('Rosary seminary submissions keeps the overlay when the closed flags are false', async () => {
+  const done = await seminarySubmissionCase(seminarySubmissionPayload({
+    submission_sent: false,
+    live_email: false
+  }, [], seminarySubmissionRow({
+    submission_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Seminary submissions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

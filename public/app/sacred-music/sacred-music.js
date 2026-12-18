@@ -277,6 +277,27 @@ document.getElementById('plan-form')?.addEventListener('submit', async (event) =
   }, 'plan-result', 'Creating plan…', 'The plan could not be created.', showPlan, 'plan_id');
 });
 
+document.getElementById('sacred-music-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('sacred-music-resource-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/sacred-music/resources/open?status=READY');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'READY' && item?.human_reviewed === true && item?.rights_authorized === true && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible rehearsal resources keep the plan hidden.'
+        : (payload?.error || 'Visible rehearsal resources could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('sacred-music-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

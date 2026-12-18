@@ -20384,6 +20384,16 @@ test('recorded sacred music resource is read after the resource POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  const musicResourceEmpty = await call(env, '/api/app/sacred-music/resources/open?status=READY', {token: login.payload.token});
+  assert.equal(musicResourceEmpty.response.status, 200);
+  assert.deepEqual(musicResourceEmpty.payload.items, []);
+  assert.equal(musicResourceEmpty.payload.identity_verification.enabled, false);
+  const musicResourceBad = await call(env, '/api/app/sacred-music/resources/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(musicResourceBad.response.status, 400);
+  const musicResourcePhoto = await call(env, '/api/app/sacred-music/resources/open?photo=1', {token: login.payload.token});
+  assert.equal(musicResourcePhoto.response.status, 400);
+  const musicResourceStorefront = await call(env, '/api/app/sacred-music/resources/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(musicResourceStorefront.response.status, 404);
   const created = await call(env, '/api/app/sacred-music/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -20465,6 +20475,39 @@ test('recorded sacred music resource is read after the resource POST', async () 
   assert.equal(storedResult.performance_scored, undefined);
   assert.equal(storedResult.voice_biometrics, undefined);
   assert.equal(storedResult.file_uploaded, undefined);
+  const musicResourceBuyer = await call(env, '/api/app/sacred-music/resources/open?status=READY', {token: buyerLogin.payload.token});
+  assert.equal(musicResourceBuyer.response.status, 403);
+  const musicResourceDraft = await call(env, '/api/app/sacred-music/resources/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(musicResourceDraft.response.status, 200);
+  assert.deepEqual(musicResourceDraft.payload.items, []);
+  const musicResourceOpen = await call(env, '/api/app/sacred-music/resources/open?status=READY', {token: login.payload.token});
+  assert.equal(musicResourceOpen.response.status, 200);
+  assert.equal(musicResourceOpen.payload.items.length, 1);
+  assert.equal(musicResourceOpen.payload.items[0].status, 'READY');
+  assert.equal(musicResourceOpen.payload.items[0].resource_type, 'PART_PACKET');
+  assert.equal(musicResourceOpen.payload.items[0].rights_authorized, true);
+  assert.equal(musicResourceOpen.payload.items[0].human_reviewed, true);
+  assert.equal(musicResourceOpen.payload.items[0].performance_scored, false);
+  assert.equal(musicResourceOpen.payload.items[0].public_roster, false);
+  assert.equal(musicResourceOpen.payload.items[0].voice_biometrics, false);
+  assert.equal(musicResourceOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(musicResourceOpen.payload.items[0].live_email, false);
+  assert.equal(musicResourceOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(musicResourceOpen.payload.items[0].live_payment, false);
+  assert.equal(musicResourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(musicResourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(musicResourceOpen.payload.payment_executed, false);
+  assert.equal(musicResourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const musicResourceText = JSON.stringify(musicResourceOpen.payload);
+  assert.equal(musicResourceText.includes('mus-res-'), false);
+  assert.equal(musicResourceText.includes('mus-pln-'), false);
+  assert.equal(musicResourceText.includes('Sandbox alternative'), false);
+  assert.equal(musicResourceText.includes('Sandbox watermark'), false);
+  assert.equal(musicResourceText.includes('legal advice'), false);
+  const resourcesStill = await call(env, '/api/app/sacred-music/resources', {token: login.payload.token});
+  assert.equal(resourcesStill.response.status, 200);
+  assert.equal(JSON.stringify(resourcesStill.payload).includes('mus-res-'), true);
+  assert.equal(JSON.stringify(resourcesStill.payload).includes('Sandbox alternative'), false);
 });
 
 test('recorded sacred music plan is read after the plan POST', async () => {

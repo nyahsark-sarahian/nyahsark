@@ -3966,6 +3966,105 @@ test('Rosary coordinated prayer refuses a lighting claim on the write', async ()
   assert.equal(reads, 0);
 });
 
+test('Rosary memorial save refuses an empty dedication visibility', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: '',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          memorial_dedication: true,
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          charged: false,
+          payment_attempted: false,
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], memorial_handoff: true, charged: false, live_email: false, hardware: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          charged: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.submitMemorial();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the dedication visibility is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_consent_recorded: true,
+          memorial_handoff: true,
+          memorial_dedication: true,
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: 'ONE_TIME',
+          visibility: 'NAMED',
+          charged: false,
+          payment_attempted: false,
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [], memorial_handoff: true, charged: false, live_email: false, hardware: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return {
+          memorial_id: 'memorial-aaaaaaaa',
+          amount_cents: 100,
+          status: 'INTENT_RECORDED',
+          dedication_visibility: 'PRIVATE',
+          charged: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const done = await shell.submitMemorial();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Dedication stays private/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary memorial save refuses a non-dollar handoff', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

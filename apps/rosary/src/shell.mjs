@@ -233,6 +233,9 @@ function rejectMemorialClosed(row) {
   if (row?.dedication_visibility && row.dedication_visibility !== 'PRIVATE') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }
+  if (row?.dedication_visibility != null && row.dedication_visibility !== 'PRIVATE') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
   if (row?.dedication_consent_recorded === false || row?.memorial_handoff === false || row?.memorial_dedication === false) {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }

@@ -11206,6 +11206,16 @@ test('recorded canon jurisprudence is read after the jurisprudence POST', async 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await decisionTotal(), 0);
+  const canonJurisprudenceEmpty = await call(env, '/api/app/canon-law/jurisprudence/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(canonJurisprudenceEmpty.response.status, 200);
+  assert.deepEqual(canonJurisprudenceEmpty.payload.items, []);
+  assert.equal(canonJurisprudenceEmpty.payload.identity_verification.enabled, false);
+  const canonJurisprudenceBad = await call(env, '/api/app/canon-law/jurisprudence/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(canonJurisprudenceBad.response.status, 400);
+  const canonJurisprudencePhoto = await call(env, '/api/app/canon-law/jurisprudence/open?photo=1', {token: login.payload.token});
+  assert.equal(canonJurisprudencePhoto.response.status, 400);
+  const canonJurisprudenceStorefront = await call(env, '/api/app/canon-law/jurisprudence/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(canonJurisprudenceStorefront.response.status, 404);
   const created = await call(env, '/api/app/canon-law/jurisprudence', {
     method: 'POST',
     token: login.payload.token,
@@ -11303,6 +11313,45 @@ test('recorded canon jurisprudence is read after the jurisprudence POST', async 
   ).bind(created.payload.jurisprudence_id).first();
   assert.equal(storedDecision?.status, 'PUBLISHED');
   assert.equal(storedDecision?.access_class, 'LICENSED');
+  const canonJurisprudenceBuyer = await call(env, '/api/app/canon-law/jurisprudence/open?status=PUBLISHED', {token: buyerLogin.payload.token});
+  assert.equal(canonJurisprudenceBuyer.response.status, 403);
+  const canonJurisprudenceWithdrawn = await call(env, '/api/app/canon-law/jurisprudence/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(canonJurisprudenceWithdrawn.response.status, 200);
+  assert.deepEqual(canonJurisprudenceWithdrawn.payload.items, []);
+  const canonJurisprudenceOpen = await call(env, '/api/app/canon-law/jurisprudence/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(canonJurisprudenceOpen.response.status, 200);
+  assert.equal(canonJurisprudenceOpen.payload.items.length, 1);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(canonJurisprudenceOpen.payload.items[0].access_class, 'LICENSED');
+  assert.equal(canonJurisprudenceOpen.payload.items[0].is_finding, false);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].legal_advice, false);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].outcome_predicted, false);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].live_email, false);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(canonJurisprudenceOpen.payload.items[0].live_payment, false);
+  const canonJurisprudencePrivate = await call(env, '/api/app/canon-law/jurisprudence/open?status=COMPARTMENTED', {token: login.payload.token});
+  assert.equal(canonJurisprudencePrivate.response.status, 200);
+  assert.equal(canonJurisprudencePrivate.payload.items.length, 1);
+  assert.equal(canonJurisprudencePrivate.payload.items[0].status, 'COMPARTMENTED');
+  assert.equal(canonJurisprudencePrivate.payload.items[0].access_class, 'PRIVATE');
+  assert.equal(canonJurisprudenceOpen.payload.identity_verification.enabled, false);
+  assert.equal(canonJurisprudenceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(canonJurisprudenceOpen.payload.payment_executed, false);
+  assert.equal(canonJurisprudenceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const canonJurisprudenceText = JSON.stringify(canonJurisprudenceOpen.payload) + JSON.stringify(canonJurisprudencePrivate.payload);
+  assert.equal(canonJurisprudenceText.includes('Sandbox tribunal'), false);
+  assert.equal(canonJurisprudenceText.includes('sandbox-decision'), false);
+  assert.equal(canonJurisprudenceText.includes('sandbox-private'), false);
+  assert.equal(canonJurisprudenceText.includes('Sandbox date'), false);
+  assert.equal(canonJurisprudenceText.includes('Sandbox posture'), false);
+  assert.equal(canonJurisprudenceText.includes('Sandbox locator'), false);
+  assert.equal(canonJurisprudenceText.includes('Sandbox treatment'), false);
+  assert.equal(canonJurisprudenceText.includes('can-jur-'), false);
+  assert.equal(canonJurisprudenceText.includes('legal advice'), false);
+  const canonJurisprudenceStill = await call(env, '/api/app/canon-law/jurisprudence', {token: login.payload.token});
+  assert.equal(canonJurisprudenceStill.response.status, 200);
+  assert.equal(JSON.stringify(canonJurisprudenceStill.payload).includes('Sandbox tribunal'), true);
 });
 
 test('recorded canon search is read after the search POST', async () => {

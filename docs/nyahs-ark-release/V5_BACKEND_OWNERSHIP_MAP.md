@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Canon jurisprudence open list | Canon jurisprudence open list | Member HTTP 1/1 |
 | Canon matter open list | Canon matter open list | Member HTTP 1/1 |
 | Canon flag open list | Canon flag open list | Member HTTP 1/1 |
 | Homily edition open list | Homily edition open list | Member HTTP 1/1 |

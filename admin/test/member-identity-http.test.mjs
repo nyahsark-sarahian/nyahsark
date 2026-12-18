@@ -762,6 +762,228 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded vocation director is read after the director POST', async () => {
+  const {env} = await fixture();
+  const directorTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vocation_directors`
+  ).first())?.n || 0);
+  const communityTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vocation_religious_communities`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vocd-boot-0001', handle: 'vocd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vocd-login-001', handle: 'vocd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vocd-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const directorBody = {
+    request_id: 'vocd-art-http1',
+    public_slug: 'sandbox-director',
+    display_name: 'Sandbox director',
+    contact_channel: 'Sandbox parish channel',
+    verified: true
+  };
+  const unverified = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-unv-00001', public_slug: 'sandbox-unverified', community_id: 'voc-com-absent0001', verified: false}
+  });
+  assert.equal(unverified.response.status, 400);
+  assert.equal(await directorTotal(), 0);
+  const missing = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-mis-00001', public_slug: 'sandbox-missing', community_id: 'voc-com-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await directorTotal(), 0);
+  const confession = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-cnf-00001', public_slug: 'sandbox-confession', community_id: 'voc-com-absent0001', display_name: 'Sandbox confession director'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await directorTotal(), 0);
+  const emailed = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-eml-00001', public_slug: 'sandbox-email', community_id: 'voc-com-absent0001', email: 'office@example.test'}
+  });
+  assert.equal(emailed.response.status, 400);
+  assert.equal(await directorTotal(), 0);
+  const hebrew = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-heb-00001', public_slug: 'sandbox-hebrew', community_id: 'voc-com-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await directorTotal(), 0);
+  const yiddish = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-yid-00001', public_slug: 'sandbox-yiddish', community_id: 'voc-com-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await directorTotal(), 0);
+  const photo = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-photo-001', public_slug: 'sandbox-photo', community_id: 'voc-com-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await directorTotal(), 0);
+  const autonomous = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, request_id: 'vocd-aut-00001', public_slug: 'sandbox-auto', community_id: 'voc-com-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await directorTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vocd-buyer-001', handle: 'vocd-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vocd-blogin-001', handle: 'vocd-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vocd-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...directorBody, request_id: 'vocd-buyer-002', public_slug: 'buyer-director', community_id: 'voc-com-absent0001', display_name: 'Buyer director stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await directorTotal(), 0);
+  assert.equal(await communityTotal(), 0);
+  const community = await call(env, '/api/app/vocation-resources/communities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vocd-com-00001',
+      public_slug: 'sandbox-community',
+      identity_label: 'Sandbox community',
+      charism_label: 'Sandbox charism',
+      location_label: 'Sandbox location',
+      eligibility_information: 'Sandbox eligibility',
+      verification_status: 'VERIFIED',
+      honest_gaps_label: 'Sandbox gaps'
+    }
+  });
+  assert.equal(community.response.status, 201);
+  assert.equal(await communityTotal(), 1);
+  const created = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, community_id: community.payload.community_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.verified, true);
+  assert.equal(created.payload.suitability_recommendation, false);
+  assert.equal(await directorTotal(), 1);
+  assert.equal(await communityTotal(), 1);
+  const storedDirector = await env.DB.prepare(
+    `SELECT status, verified, community_id FROM vocation_directors WHERE id=?`
+  ).bind(created.payload.director_id).first();
+  assert.equal(storedDirector?.status, 'ACTIVE');
+  assert.equal(Number(storedDirector?.verified), 1);
+  assert.equal(storedDirector?.community_id, community.payload.community_id);
+  const storedCommunity = await env.DB.prepare(
+    `SELECT status, verification_status FROM vocation_religious_communities WHERE id=?`
+  ).bind(community.payload.community_id).first();
+  assert.equal(storedCommunity?.status, 'ACTIVE');
+  assert.equal(storedCommunity?.verification_status, 'VERIFIED');
+  const replay = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, community_id: community.payload.community_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await directorTotal(), 1);
+  const changedName = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...directorBody, community_id: community.payload.community_id, display_name: 'Changed director'}
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await directorTotal(), 1);
+  const buyerRead = await call(env, '/api/app/vocation-resources/directors/recorded?request_id=vocd-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/vocation-resources/directors/recorded?request_id=vocd-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/vocation-resources/directors/recorded?request_id=vocd-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/vocation-resources/directors/recorded?request_id=vocd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.verified, true);
+  assert.equal(read.payload.suitability_recommendation, false);
+  assert.equal(read.payload.promise_made, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('voc-dir-'), false);
+  assert.equal(hidden.includes('voc-com-'), false);
+  assert.equal(hidden.includes('sandbox-director'), false);
+  assert.equal(hidden.includes('Sandbox director'), false);
+  assert.equal(hidden.includes('Sandbox parish channel'), false);
+  const command = await call(env, '/api/app/vocation-resources/directors/command?request_id=vocd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.verified, true);
+  assert.equal(command.payload.suitability_recommendation, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM vocation_commands WHERE request_id=? AND action='REGISTER_DIRECTOR'`
+  ).bind('vocd-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.community_id, community.payload.community_id);
+  assert.equal(storedResult.public_slug, 'sandbox-director');
+  assert.equal(storedResult.display_name, 'Sandbox director');
+  assert.equal(storedResult.contact_channel, 'Sandbox parish channel');
+  assert.equal(storedResult.verified, true);
+  assert.equal(storedResult.suitability_recommendation, undefined);
+});
+
 test('recorded religious community is read after the community POST', async () => {
   const {env} = await fixture();
   const communityTotal = async () => Number((await env.DB.prepare(

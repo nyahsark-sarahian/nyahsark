@@ -2605,6 +2605,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /version-result/);
   assert.match(vault, /project-result/);
   assert.match(vault, /folder-list/);
+  assert.match(vault, /vault-folder-open-read-form/);
   assert.match(vault, /vault-folder-recorded-read-form/);
   assert.match(vault, /folder-command-read-form/);
   assert.match(vault, /document-list/);
@@ -3880,6 +3881,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(folders.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vault/folders');
   assert.equal(new URL(observed.url).search, '?project_id=vault-prj-project-00000001');
+  const folderOpen = await proxyPublicRequest(request('/api/app/vault/folders/open?status=ACTIVE'), env);
+  assert.equal(folderOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/folders/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/folders/open?status=ACTIVE&foo=1'), env)).status, 404);
   const folderRecord = await proxyPublicRequest(
     request('/api/app/vault/folders/recorded?request_id=vfld-art-http1'),
     env

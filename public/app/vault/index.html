@@ -48,6 +48,12 @@
       <label>Folder name<input name="display_name" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save folder</button>
     </form>
+    <form id="vault-folder-open-read-form" class="panel">
+      <h2>List visible folders</h2>
+      <p>Owner only. Lists active folders on the caller's vault projects. The folder name stays hidden. An archived folder stays off this list.</p>
+      <button class="button" type="submit">List visible folders</button>
+      <p id="vault-folder-open-status" role="status"></p>
+    </form>
     <form id="vault-folder-recorded-read-form" class="panel">
       <h2>Read a stored folder</h2>
       <p>Owner only. Reads the stored folder. The folder, project, and folder name stay hidden. No file is uploaded.</p>

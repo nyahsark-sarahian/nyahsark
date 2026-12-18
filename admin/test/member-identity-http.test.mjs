@@ -6418,6 +6418,23 @@ test('recorded vault folder is read after the folder POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await folderTotal(), 0);
+  assert.equal((await call(env, '/api/app/vault/folders/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/folders/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/folders/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/folders/open?status=ACTIVE&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyFolderOpen = await call(env, '/api/app/vault/folders/open', {token: login.payload.token});
+  assert.equal(emptyFolderOpen.response.status, 200);
+  assert.equal(emptyFolderOpen.payload.items.length, 0);
+  assert.equal(emptyFolderOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyFolderOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyFolderOpen.payload.faith_inferred, false);
+  assert.equal(emptyFolderOpen.payload.live_email_sent, false);
+  assert.equal(emptyFolderOpen.payload.payment_executed, false);
+  assert.equal(emptyFolderOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const project = await createVaultProject(env.DB, {
     requestId: 'vfld-set-0001',
     publicSlug: 'sandbox-folder-project',
@@ -6506,6 +6523,32 @@ test('recorded vault folder is read after the folder POST', async () => {
     `SELECT status FROM vault_projects WHERE id=?`
   ).bind(project.project_id).first();
   assert.equal(projectRow?.status, 'ACTIVE');
+  const account = await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('vfld-owner').first();
+  await env.DB.prepare(
+    `INSERT INTO vault_memberships(id,project_id,account_subject,role,status,content_hash)
+     VALUES(?,?,?,'READER','ACTIVE',?)`
+  ).bind('vfld-mem-open01', project.project_id, account.account_subject, 'a'.repeat(64)).run();
+  const folderOpen = await call(env, '/api/app/vault/folders/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(folderOpen.response.status, 200);
+  assert.equal(folderOpen.payload.items.length, 1);
+  assert.equal(folderOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.live_storage === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const folderOpenText = JSON.stringify(folderOpen.payload);
+  assert.equal(folderOpenText.includes('Sandbox folder'), false);
+  assert.equal(folderOpenText.includes('sandbox-folder-project'), false);
+  assert.equal(folderOpenText.includes('Sandbox vault project'), false);
+  assert.equal(folderOpenText.includes('vault-folder-'), false);
+  assert.equal(folderOpenText.includes('vault-proj-'), false);
+  assert.equal((await call(env, '/api/app/vault/folders/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingFolders = await call(env, `/api/app/vault/folders?project_id=${encodeURIComponent(project.project_id)}`, {token: login.payload.token});
+  assert.equal(JSON.stringify(existingFolders.payload).includes('Sandbox folder'), true);
+  assert.equal(folderOpen.payload.identity_verification.enabled, false);
+  assert.equal(folderOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(folderOpen.payload.faith_inferred, false);
+  assert.equal(folderOpen.payload.live_email_sent, false);
+  assert.equal(folderOpen.payload.payment_executed, false);
+  assert.equal(folderOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded curial revision is read after the revision POST', async () => {

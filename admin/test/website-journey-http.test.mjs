@@ -51782,6 +51782,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   )).payload.provenance_label, 'Parish choir archive');
   assert.equal('provenance_label' in (await call(env, '/api/app/language-preservation/resources', {token: buyer.token})).payload.items[0], false);
+  const publicationEmpty = await call(env, '/api/app/language-preservation/publications/open?status=APPROVED', {token: ownerToken});
+  assert.equal(publicationEmpty.response.status, 200);
+  assert.deepEqual(publicationEmpty.payload.items, []);
+  assert.equal(publicationEmpty.payload.identity_verification.enabled, false);
+  const publicationBad = await call(env, '/api/app/language-preservation/publications/open?status=PAYMENT', {token: ownerToken});
+  assert.equal(publicationBad.response.status, 400);
+  const publicationPhoto = await call(env, '/api/app/language-preservation/publications/open?photo=1', {token: ownerToken});
+  assert.equal(publicationPhoto.response.status, 400);
+  const publicationStorefront = await call(env, '/api/app/language-preservation/publications/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(publicationStorefront.response.status, 404);
   const languagePublicationHttp = await call(env, '/api/app/language-preservation/publications', {
     method: 'POST',
     token: ownerToken,
@@ -52013,6 +52023,31 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(readLanguagePublicationCommand.payload.status === 'PRESERVED', false);
   assert.equal(readLanguagePublicationCommand.payload.action === 'PRESERVE_RESOURCE', false);
   assert.equal(readLanguagePublicationCommand.payload.access_mode === 'COMMUNITY_RESTRICTED', false);
+  const publicationBuyer = await call(env, '/api/app/language-preservation/publications/open?status=APPROVED', {token: buyer.token});
+  assert.equal(publicationBuyer.response.status, 403);
+  const publicationWithdrawn = await call(env, '/api/app/language-preservation/publications/open?status=WITHDRAWN', {token: ownerToken});
+  assert.equal(publicationWithdrawn.response.status, 200);
+  assert.deepEqual(publicationWithdrawn.payload.items, []);
+  const publicationOpen = await call(env, '/api/app/language-preservation/publications/open?status=APPROVED', {token: ownerToken});
+  assert.equal(publicationOpen.response.status, 200);
+  assert.equal(publicationOpen.payload.items.length, 2);
+  assert.equal(publicationOpen.payload.items.every((item) => item.status === 'APPROVED'), true);
+  assert.equal(publicationOpen.payload.items.every((item) => item.source_altered === false && item.public_default === false), true);
+  assert.equal(publicationOpen.payload.items.every((item) => item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  assert.equal(publicationOpen.payload.identity_verification.enabled, false);
+  assert.equal(publicationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(publicationOpen.payload.payment_executed, false);
+  assert.equal(publicationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const publicationText = JSON.stringify(publicationOpen.payload);
+  assert.equal(publicationText.includes('Latin'), false);
+  assert.equal(publicationText.includes('Sample caption'), false);
+  assert.equal(publicationText.includes('Restricted caption'), false);
+  assert.equal(publicationText.includes('PUBLIC_APPROVED'), false);
+  assert.equal(publicationText.includes('lan-pub-'), false);
+  assert.equal(publicationText.includes('legal advice'), false);
+  const publicationsStill = await call(env, '/api/app/language-preservation/publications', {token: ownerToken});
+  assert.equal(publicationsStill.response.status, 200);
+  assert.equal(JSON.stringify(publicationsStill.payload).includes('Latin'), true);
   const languagePublicationAgain = await call(env, '/api/app/language-preservation/publications/command?request_id=http-lan-pub-000000001', {token: ownerToken});
   assert.equal(JSON.stringify(languagePublicationAgain.payload), JSON.stringify(readLanguagePublicationCommand.payload));
   const languageResourceAfterPublication = await call(env, '/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001', {token: ownerToken});

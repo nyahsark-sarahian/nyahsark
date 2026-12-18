@@ -23870,6 +23870,16 @@ test('recorded language contribution is read after the contribution POST', async
   });
   assert.equal(blankAuthority.response.status, 400);
   assert.equal(await contributionTotal(), 0);
+  const contributionEmpty = await call(env, '/api/app/language-preservation/contributions/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(contributionEmpty.response.status, 200);
+  assert.deepEqual(contributionEmpty.payload.items, []);
+  assert.equal(contributionEmpty.payload.identity_verification.enabled, false);
+  const contributionBad = await call(env, '/api/app/language-preservation/contributions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(contributionBad.response.status, 400);
+  const contributionPhoto = await call(env, '/api/app/language-preservation/contributions/open?photo=1', {token: login.payload.token});
+  assert.equal(contributionPhoto.response.status, 400);
+  const contributionStorefront = await call(env, '/api/app/language-preservation/contributions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(contributionStorefront.response.status, 404);
   const body = {
     request_id: 'lctr-art-http1',
     public_slug: 'sandbox-contribution',
@@ -23970,6 +23980,32 @@ test('recorded language contribution is read after the contribution POST', async
   assert.equal(command.payload.status, 'SUBMITTED');
   assert.equal(command.payload.consent_given, true);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox material'), false);
+  const contributionBuyer = await call(env, '/api/app/language-preservation/contributions/open?status=SUBMITTED', {token: buyerLogin.payload.token});
+  assert.equal(contributionBuyer.response.status, 403);
+  const contributionApproved = await call(env, '/api/app/language-preservation/contributions/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(contributionApproved.response.status, 200);
+  assert.deepEqual(contributionApproved.payload.items, []);
+  const contributionOpen = await call(env, '/api/app/language-preservation/contributions/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(contributionOpen.response.status, 200);
+  assert.equal(contributionOpen.payload.items.length, 2);
+  assert.equal(contributionOpen.payload.items.every((item) => item.status === 'SUBMITTED'), true);
+  assert.equal(contributionOpen.payload.items.every((item) => item.consent_given === true), true);
+  assert.equal(contributionOpen.payload.items.every((item) => item.source_altered === false && item.public_default === false), true);
+  assert.equal(contributionOpen.payload.items.every((item) => item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  assert.equal(contributionOpen.payload.identity_verification.enabled, false);
+  assert.equal(contributionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(contributionOpen.payload.payment_executed, false);
+  assert.equal(contributionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const contributionText = JSON.stringify(contributionOpen.payload);
+  assert.equal(contributionText.includes('Sandbox material'), false);
+  assert.equal(contributionText.includes('Buyer material stays hidden'), false);
+  assert.equal(contributionText.includes('sandbox-contribution'), false);
+  assert.equal(contributionText.includes('buyer-contribution'), false);
+  assert.equal(contributionText.includes('lan-ctr-'), false);
+  assert.equal(contributionText.includes('legal advice'), false);
+  const contributionsStill = await call(env, '/api/app/language-preservation/contributions', {token: login.payload.token});
+  assert.equal(contributionsStill.response.status, 200);
+  assert.equal(JSON.stringify(contributionsStill.payload).includes('sandbox-contribution'), true);
 });
 
 test('recorded language resource is read after the resource POST', async () => {

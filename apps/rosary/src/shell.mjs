@@ -666,6 +666,15 @@ export function createRosaryShell({session, client} = {}) {
           if ((account.status && account.status !== 'ACTIVE') || (account.faith_scope && account.faith_scope !== 'CATHOLIC') || (account.preferred_language && account.preferred_language !== 'en')) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
+          if (account.status != null && account.status !== 'ACTIVE') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (account.faith_scope != null && account.faith_scope !== 'CATHOLIC') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (account.preferred_language != null && account.preferred_language !== 'en') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
           if (sentName && account.display_name && account.display_name !== sentName) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }

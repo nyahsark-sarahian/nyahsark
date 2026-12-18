@@ -254,6 +254,27 @@ document.getElementById('register-source-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('translation-project-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('translation-project-open-status');
+  button.disabled = true;
+  try {
+    const projectStatus = form.elements.status.value;
+    const query = projectStatus ? `?status=${encodeURIComponent(projectStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/translation/projects/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored translation projects listed. The title and segment text stay hidden.'
+        : (payload?.error || 'Stored translation projects could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('project-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

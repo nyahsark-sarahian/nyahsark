@@ -1980,6 +1980,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /\/api\/app\/translation\/source/);
   assert.match(translation, /\/api\/app\/translation\/projects/);
   assert.match(translation, /project-command-read-form/);
+  assert.match(translation, /id="translation-project-open-read-form"/);
   assert.match(translation, /\/api\/app\/translation\/project/);
   assert.match(translation, /\/api\/app\/translation\/terms/);
   assert.match(translation, /translation-term-open-read-form/);
@@ -8222,6 +8223,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(translationSourcesStill.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/translation/sources');
   assert.equal(new URL(observed.url).search, '');
+  const translationProjectOpen = await proxyPublicRequest(request('/api/app/translation/projects/open?status=OPEN'), env);
+  assert.equal(translationProjectOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/projects/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/projects/open?foo=1'), env)).status, 404);
   const translationProjects = await proxyPublicRequest(request('/api/app/translation/projects'), env);
   assert.equal(translationProjects.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/translation/projects?request_id=http-trn-prj-00000001'), env)).status, 404);

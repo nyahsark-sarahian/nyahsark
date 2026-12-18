@@ -19,6 +19,7 @@ import {respondToArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanSubmission, reviewArtisanSubmission} from '../src/artisan-submission-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {createArtisanInstructionPack} from '../src/artisan-instruction-service.js';
+import {openTranslationProject, registerTranslationSource} from '../src/ecclesiastical-translation-service.js';
 import {createArtisanAgreement} from '../src/artisan-earnings-service.js';
 import {createMyWorksProfile} from '../src/myworks-profile-service.js';
 import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
@@ -62067,4 +62068,94 @@ test('draft artisan instruction pack is listed for the owner', async () => {
   assert.equal((await call(env, '/api/app/artisan/instructions/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/instructions/open?status=DRAFT&status=PUBLISHED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/instructions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('open translation project is listed for the owner account', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'tr-buyer', role: 'BUYER', prefix: 'tr-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const projectTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM translation_projects'
+  ).first())?.n || 0);
+  assert.equal(await projectTotal(), 0);
+  const empty = await call(env, '/api/app/translation/projects/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/translation/projects/open', {token: buyer.token})).response.status, 403);
+  const source = await registerTranslationSource(env.DB, {
+    requestId: 'trn-src-open1',
+    publicSlug: 'chapel-bench-source',
+    title: 'Chapel source leaf',
+    sourceLanguage: 'la',
+    contentChecksum: hash,
+    rightsStatus: 'CLEARED'
+  }, actor);
+  assert.equal(source.status, 'READY');
+  const created = await openTranslationProject(env.DB, {
+    requestId: 'trn-prj-open1',
+    sourceDocumentId: source.source_document_id,
+    targetLanguage: 'en',
+    title: 'Chapel bench line',
+    ownerSubject,
+    segments: [{sourceText: 'Sand the seat'}]
+  }, actor);
+  assert.equal(created.status, 'OPEN');
+  assert.equal(created.machine_draft, false);
+  assert.equal(created.segments[0].status, 'DRAFT');
+  assert.equal(await projectTotal(), 1);
+  const stored = await env.DB.prepare(
+    'SELECT status, title, machine_draft, owner_subject FROM translation_projects WHERE id=?'
+  ).bind(created.project_id).first();
+  assert.equal(stored.status, 'OPEN');
+  assert.equal(stored.title, 'Chapel bench line');
+  assert.equal(Number(stored.machine_draft), 0);
+  assert.equal(stored.owner_subject, ownerSubject);
+  const segment = await env.DB.prepare(
+    'SELECT status, source_text FROM translation_segments WHERE project_id=?'
+  ).bind(created.project_id).first();
+  assert.equal(segment.status, 'DRAFT');
+  assert.equal(segment.source_text, 'Sand the seat');
+  const sourceRow = await env.DB.prepare(
+    'SELECT status FROM translation_source_documents WHERE id=?'
+  ).bind(source.source_document_id).first();
+  assert.equal(sourceRow.status, 'READY');
+  const open = await call(env, '/api/app/translation/projects/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO translation_projects(
+      id,source_document_id,owner_subject,target_language,title,status,machine_draft,faith_scope,content_hash
+    ) VALUES('trn-other-01',?,'other-trn-1','en','Other bench line','OPEN',0,'CATHOLIC',?)`
+  ).bind(source.source_document_id, hash).run();
+  const still = await call(env, '/api/app/translation/projects/open?status=OPEN', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.project_id), false);
+  assert.equal(hidden.includes('Chapel bench line'), false);
+  assert.equal(hidden.includes('Chapel source leaf'), false);
+  assert.equal(hidden.includes('Sand the seat'), false);
+  assert.equal(hidden.includes('other-trn-1'), false);
+  assert.equal(hidden.includes('Other bench line'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const review = await call(env, '/api/app/translation/projects/open?status=IN_REVIEW', {token: ownerToken});
+  assert.equal(review.response.status, 200);
+  assert.equal(review.payload.items.length, 0);
+  const kept = await env.DB.prepare(
+    'SELECT status, machine_draft FROM translation_projects WHERE id=?'
+  ).bind(created.project_id).first();
+  assert.equal(kept.status, 'OPEN');
+  assert.equal(Number(kept.machine_draft), 0);
+  assert.equal((await call(env, '/api/app/translation/projects/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/projects/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/projects/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/projects/open?status=OPEN&status=IN_REVIEW', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/projects/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

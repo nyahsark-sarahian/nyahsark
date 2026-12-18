@@ -214,6 +214,29 @@ export async function openTranslationProject(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerTranslationProjects(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Translation projects are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,owner_subject,title,status,machine_draft
+     FROM translation_projects
+     WHERE owner_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      project_id: row.id,
+      owner_subject: row.owner_subject,
+      title: row.title,
+      status: row.status,
+      machine_draft: Number(row.machine_draft) === 1
+    }))
+  };
+}
+
 export async function compareTranslationTerminology(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Terminology comparison is temporarily unavailable');

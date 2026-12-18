@@ -106331,3 +106331,93 @@ test('Offertory budget keeps the year when the charge flag stays false', async (
   assert.equal(done.route, 'budget');
   assert.match(done.status, /settled 0.00/i);
 });
+
+function statementDownload(extra = {}) {
+  const row = {
+    downloaded: true,
+    empty: false,
+    charged: false,
+    is_payment_receipt: false,
+    is_tax_substantiation: false,
+    live_email: false,
+    intent_count: 1
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === undefined) delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function statementDownloadCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async downloadStatement() { return statementDownload(extra); }
+    }
+  });
+  return shell.downloadStatement('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+}
+
+test('Offertory statement download refuses an empty receipt flag', async () => {
+  const done = await statementDownloadCase({is_payment_receipt: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'statement');
+  assert.match(done.error, /payment receipt/i);
+});
+
+test('Offertory statement download keeps the record when the receipt flag is omitted', async () => {
+  const done = await statementDownloadCase({is_payment_receipt: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a tax claim/i);
+});
+
+test('Offertory statement download refuses an empty substantiation flag', async () => {
+  const done = await statementDownloadCase({is_tax_substantiation: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /tax substantiation/i);
+});
+
+test('Offertory statement download keeps the record when the substantiation flag is omitted', async () => {
+  const done = await statementDownloadCase({is_tax_substantiation: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a tax claim/i);
+});
+
+test('Offertory statement download refuses an empty email flag', async () => {
+  const done = await statementDownloadCase({live_email: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory statement download keeps the record when the email flag is omitted', async () => {
+  const done = await statementDownloadCase({live_email: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a tax claim/i);
+});
+
+test('Offertory statement download refuses an empty downloaded flag', async () => {
+  const done = await statementDownloadCase({downloaded: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /payment receipt/i);
+});
+
+test('Offertory statement download keeps the record when the downloaded flag is omitted', async () => {
+  const done = await statementDownloadCase({downloaded: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a tax claim/i);
+});
+
+test('Offertory statement download keeps the record when the closed statement flags stay allowed', async () => {
+  const done = await statementDownloadCase({
+    is_payment_receipt: false,
+    is_tax_substantiation: false,
+    live_email: false,
+    downloaded: true
+  });
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'statement');
+  assert.match(done.status, /No live email/i);
+});

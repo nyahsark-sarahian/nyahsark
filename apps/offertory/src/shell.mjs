@@ -3172,6 +3172,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (statement.downloaded === false || statement.is_payment_receipt || statement.is_tax_substantiation || statement.live_email) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
+        if (statement.is_payment_receipt === '') {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
+        if (statement.is_tax_substantiation === '') {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
+        if (statement.downloaded === '') {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
         if (statement.donor_reference && statement.donor_reference !== value) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| AI literacy attempt open list | AI literacy attempt open list | LOCAL_TESTED |
 | Religious institute open list | Religious institute open list | LOCAL_TESTED |
 | Archive collection open list | Archive collection open list | LOCAL_TESTED |
 | Archive record open list | Archive record open list | LOCAL_TESTED |

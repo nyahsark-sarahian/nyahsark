@@ -1884,6 +1884,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /lesson-command-read-form/);
   assert.match(literacy, /literacy-exercise-recorded-read-form/);
   assert.match(literacy, /exercise-command-read-form/);
+  assert.match(literacy, /literacy-attempt-open-read-form/);
   assert.match(literacy, /literacy-attempt-recorded-read-form/);
   assert.match(literacy, /attempt-command-read-form/);
   assert.match(literacy, /This is not autonomous theology/);
@@ -8167,6 +8168,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(literacyAttempts.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts');
   assert.equal(new URL(observed.url).search, '');
+  const literacyAttemptOpen = await proxyPublicRequest(request('/api/app/ai-literacy/attempts/open?status=SUBMITTED'), env);
+  assert.equal(literacyAttemptOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ai-literacy/attempts/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/ai-literacy/attempts/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const literacyAttemptRecord = await proxyPublicRequest(
     request('/api/app/ai-literacy/attempts/recorded?request_id=latt-art-http1'),
     env

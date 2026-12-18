@@ -28424,6 +28424,23 @@ test('recorded literacy attempt is read after the attempt POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal(await attemptTotal(), 0);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?status=SUBMITTED&status=REVIEWED', {token: login.payload.token})).response.status, 404);
+  const emptyAttemptOpen = await call(env, '/api/app/ai-literacy/attempts/open', {token: login.payload.token});
+  assert.equal(emptyAttemptOpen.response.status, 200);
+  assert.equal(emptyAttemptOpen.payload.items.length, 0);
+  assert.equal(emptyAttemptOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyAttemptOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyAttemptOpen.payload.faith_inferred, false);
+  assert.equal(emptyAttemptOpen.payload.live_email_sent, false);
+  assert.equal(emptyAttemptOpen.payload.payment_executed, false);
+  assert.equal(emptyAttemptOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/ai-literacy/attempts', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -28488,6 +28505,26 @@ test('recorded literacy attempt is read after the attempt POST', async () => {
   assert.equal(command.payload.recognized_fabricated_citation, true);
   assert.equal(command.payload.private, true);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox critique'), false);
+  const attemptOpen = await call(env, '/api/app/ai-literacy/attempts/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(attemptOpen.response.status, 200);
+  assert.equal(attemptOpen.payload.items.length, 2);
+  assert.equal(attemptOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.recognized_fabricated_citation === true && item.conformity_score === null && item.private === true && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const attemptOpenText = JSON.stringify(attemptOpen.payload);
+  assert.equal(attemptOpenText.includes('Sandbox critique'), false);
+  assert.equal(attemptOpenText.includes('Sandbox note'), false);
+  assert.equal(attemptOpenText.includes('Buyer critique stays hidden'), false);
+  assert.equal(attemptOpenText.includes('ail-att-'), false);
+  assert.equal(attemptOpenText.includes('ail-ex-'), false);
+  assert.equal(attemptOpenText.includes(exerciseRow.id), false);
+  assert.equal((await call(env, '/api/app/ai-literacy/attempts/open?status=REVIEWED', {token: login.payload.token})).payload.items.length, 0);
+  const existingAttempts = await call(env, '/api/app/ai-literacy/attempts', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingAttempts.payload).includes('ail-att-'), true);
+  assert.equal(attemptOpen.payload.identity_verification.enabled, false);
+  assert.equal(attemptOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(attemptOpen.payload.faith_inferred, false);
+  assert.equal(attemptOpen.payload.live_email_sent, false);
+  assert.equal(attemptOpen.payload.payment_executed, false);
+  assert.equal(attemptOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded literacy exercise is read after the exercise POST', async () => {

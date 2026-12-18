@@ -734,6 +734,9 @@ export function createOffertoryShell({client, session} = {}) {
       if (expected.fundId && selectedPlan?.fund_id && selectedPlan.fund_id !== expected.fundId) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
+      if (expected.fundId != null && selectedPlan?.fund_id != null && selectedPlan.fund_id !== expected.fundId) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
       if (expected.cadence && selectedPlan?.cadence && selectedPlan.cadence !== expected.cadence) {
         throw new Error('Offertory app refused a charged or emailed response');
       }

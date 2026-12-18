@@ -551,6 +551,7 @@ function fundIsClosed(fund) {
 
 function campaignIsClosed(campaign) {
   if (campaign?.accepting_gifts === '') return true;
+  if (campaign?.expired === '') return true;
   return Boolean(campaign && (campaign.accepting_gifts === false || campaign.status === 'CLOSED' || campaign.expired === true));
 }
 

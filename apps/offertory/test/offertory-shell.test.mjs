@@ -107499,3 +107499,21 @@ test('Offertory post unsubscribe keeps the announcement when subscribed stays fa
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Unsubscribed in-app/i);
 });
+
+test('Offertory campaign gift refuses a blank expired flag', async () => {
+  const done = await campaignAcceptCase({expired: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /cannot receive a gift/i);
+});
+
+test('Offertory campaign gift keeps the campaign when the expired flag is omitted', async () => {
+  const done = await campaignAcceptCase({expired: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory campaign gift keeps the campaign when it is not expired', async () => {
+  const done = await campaignAcceptCase({expired: false}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});

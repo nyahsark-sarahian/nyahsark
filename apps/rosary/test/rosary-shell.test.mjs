@@ -15608,6 +15608,207 @@ test('Rosary lighting refusal refuses a verified hardware claim', async () => {
   assert.equal(reads, 0);
 });
 
+function proofRefusal(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    hardware_claim_verified: false,
+    proof_accepted: false,
+    hardware: false,
+    lighting: false,
+    illuminated: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function proofDevice(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    hardware_claim_verified: false,
+    lighting: false,
+    illuminated: false,
+    hardware: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function proofCase({refused, device} = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async refuseClaimProof() { return refused || proofRefusal(); },
+      async getDevice() {
+        reads += 1;
+        return device || proofDevice();
+      }
+    }
+  });
+  const done = await shell.refuseClaimProof('ros-device-aaaaaaaa');
+  return {done, reads};
+}
+
+test('Rosary claim-proof refusal refuses an empty hardware claim flag', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({hardware_claim_verified: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the hardware claim flag is omitted', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({}, ['hardware_claim_verified'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty proof flag', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({proof_accepted: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the proof flag is omitted', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({}, ['proof_accepted'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty hardware flag', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the hardware flag is omitted', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty lighting flag', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the lighting flag is omitted', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty illumination flag', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the illumination flag is omitted', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty email flag', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the email flag is omitted', async () => {
+  const {done, reads} = await proofCase({refused: proofRefusal({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty hardware claim flag on the reloaded device', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({hardware_claim_verified: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the reloaded hardware claim flag is omitted', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({}, ['hardware_claim_verified'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty lighting flag on the reloaded device', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the reloaded lighting flag is omitted', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty illumination flag on the reloaded device', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the reloaded illumination flag is omitted', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty hardware flag on the reloaded device', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the reloaded hardware flag is omitted', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal refuses an empty email flag on the reloaded device', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary claim-proof refusal keeps the refusal when the reloaded email flag is omitted', async () => {
+  const {done, reads} = await proofCase({device: proofDevice({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /claim-proof refused/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary claim-proof refusal refuses live email on the write', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

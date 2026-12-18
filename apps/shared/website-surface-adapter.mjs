@@ -4685,6 +4685,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.appointment_sent || payload.live_email) {
       throw new Error('Native app refused website clergy office.');
     }
+    if (payload.appointment_sent === '') {
+      throw new Error('Native app refused website clergy office.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website clergy office.');
+    }
+    const clergyItems = Array.isArray(payload.items) ? payload.items : [];
+    if (clergyItems.some((item) => item?.appointment_sent || item?.live_email)) {
+      throw new Error('Native app refused website clergy office.');
+    }
+    if (clergyItems.some((item) => item?.appointment_sent === '')) {
+      throw new Error('Native app refused website clergy office.');
+    }
+    if (clergyItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website clergy office.');
+    }
     return {route: 'website-clergy-office', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary') {

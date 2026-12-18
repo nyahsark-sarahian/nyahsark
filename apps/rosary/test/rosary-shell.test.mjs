@@ -5832,6 +5832,69 @@ for (const [key, label] of artisanSkillFlags) {
   });
 }
 
+function clergyOfficeRow(overrides = {}, omit = []) {
+  const row = {
+    appointment_id: 'clergy-aaaaaaaa',
+    appointment_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function clergyOfficePayload(overrides = {}, omit = [], item = clergyOfficeRow()) {
+  const row = {
+    items: item ? [item] : [],
+    appointment_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function clergyOfficeCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectClergyOffice() { return payload; }
+    }
+  });
+  return shell.openClergyOffice();
+}
+
+const clergyOfficeFlags = [
+  ['appointment_sent', 'appointment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of clergyOfficeFlags) {
+  test(`Rosary clergy office refuses an empty ${label} flag`, async () => {
+    const done = await clergyOfficeCase(clergyOfficePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy office/i);
+  });
+  test(`Rosary clergy office keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await clergyOfficeCase(clergyOfficePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy office stays on the website Worker/i);
+  });
+  test(`Rosary clergy office refuses an empty ${label} flag on an appointment row`, async () => {
+    const done = await clergyOfficeCase(clergyOfficePayload({}, [], clergyOfficeRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy office/i);
+  });
+  test(`Rosary clergy office keeps the overlay when an appointment row ${label} flag is omitted`, async () => {
+    const done = await clergyOfficeCase(clergyOfficePayload({}, [], clergyOfficeRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy office stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

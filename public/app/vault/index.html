@@ -62,6 +62,19 @@
       </label>
       <button class="button" type="submit">Read stored folder</button>
     </form>
+    <form id="vault-membership-open-read-form" class="panel">
+      <h2>List visible vault memberships</h2>
+      <p>Owner only. Lists stored active memberships on the owner's vault projects. The member, role, and project stay hidden. The membership stays active. The project stays active. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List active memberships</button>
+      <p id="vault-membership-open-status" role="status"></p>
+    </form>
     <form id="folder-command-read-form" class="panel">
       <h2>Read a vault folder command</h2>
       <p>Owner only. Reads a sandbox folder command that was already recorded. The folder list stays on the project. The folder, project, and folder name stay hidden. No file is uploaded. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

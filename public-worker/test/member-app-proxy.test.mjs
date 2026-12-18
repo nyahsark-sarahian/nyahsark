@@ -2883,6 +2883,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /Open approval run/);
   assert.match(vault, /approval-command-read-form/);
   assert.match(vault, /id="vault-approval-open-read-form"/);
+  assert.match(vault, /id="vault-membership-open-read-form"/);
+  assert.match(vault, /\/api\/app\/vault\/memberships\/open/);
   assert.match(vault, /\/api\/app\/vault\/approvals\/open/);
   assert.match(vault, /\/api\/app\/vault\/approvals/);
   assert.match(vault, /\/api\/app\/vault\/approval/);
@@ -13393,6 +13395,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(approvals.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals');
   assert.equal(new URL(observed.url).search, '');
+  const vaultMembershipOpen = await proxyPublicRequest(request('/api/app/vault/memberships/open?status=ACTIVE'), env);
+  assert.equal(vaultMembershipOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/memberships/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/memberships/open?foo=1'), env)).status, 404);
   const vaultApprovalOpen = await proxyPublicRequest(request('/api/app/vault/approvals/open?status=OPEN'), env);
   assert.equal(vaultApprovalOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vault/approvals/open');

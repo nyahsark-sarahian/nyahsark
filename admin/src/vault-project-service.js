@@ -173,6 +173,34 @@ export async function addVaultMembership(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerVaultMemberships(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Project Vault is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT m.id,m.project_id,m.account_subject,m.role,m.status
+     FROM vault_memberships m
+     JOIN vault_memberships owner_seat
+       ON owner_seat.project_id=m.project_id
+      AND owner_seat.account_subject=?
+      AND owner_seat.role='OWNER'
+      AND owner_seat.status='ACTIVE'
+     WHERE m.role<>'OWNER'
+     ORDER BY m.created_at DESC,m.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      membership_id: row.id,
+      project_id: row.project_id,
+      account_subject: row.account_subject,
+      role: row.role,
+      status: row.status
+    }))
+  };
+}
+
 export async function listVaultProjectsForSubject(database, accountSubject, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Project Vault is temporarily unavailable');
   if (!actor?.subject) throw new HttpError(401, 'Authentication required');

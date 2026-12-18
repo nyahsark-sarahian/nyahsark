@@ -1234,6 +1234,27 @@ document.getElementById('vault-folder-recorded-read-form')?.addEventListener('su
   }
 });
 
+document.getElementById('vault-membership-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('vault-membership-open-status');
+  button.disabled = true;
+  try {
+    const membershipStatus = form.elements.status.value;
+    const query = membershipStatus ? `?status=${encodeURIComponent(membershipStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/vault/memberships/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored vault memberships listed. The member and project stay hidden.'
+        : (payload?.error || 'Stored vault memberships could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('folder-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

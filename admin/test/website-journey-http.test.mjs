@@ -33,6 +33,7 @@ import {grantRosaryOrganizationRole} from '../src/rosary-organization-role-servi
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
 import {recordRollbackSmoke} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
+import {addVaultMembership} from '../src/vault-project-service.js';
 import {
   reserveMtoCapacity,
   setMembershipStockPolicy,
@@ -61791,4 +61792,85 @@ test('requested volunteer signup is listed while the opportunity stays open', as
   assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?status=REQUESTED&status=CONFIRMED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/volunteer-signups/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('active vault membership is listed while the project stays active', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'vm-buyer', role: 'BUYER', prefix: 'vm-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const addedTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vault_memberships WHERE role<>'OWNER'`
+  ).first())?.n || 0);
+  assert.equal(await addedTotal(), 0);
+  const empty = await call(env, '/api/app/vault/memberships/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/memberships/open', {token: buyer.token})).response.status, 403);
+  const project = await createVaultProject(env.DB, {
+    requestId: 'vault-prj-open1',
+    publicSlug: 'chapel-vault-bench',
+    displayName: 'Chapel vault bench'
+  }, actor);
+  assert.equal(project.status, 'ACTIVE');
+  assert.equal(await addedTotal(), 0);
+  const stillEmpty = await call(env, '/api/app/vault/memberships/open', {token: ownerToken});
+  assert.equal(stillEmpty.payload.items.length, 0);
+  const created = await addVaultMembership(env.DB, {
+    requestId: 'vault-mem-open1',
+    projectId: project.project_id,
+    accountSubject: 'vault-member-0001',
+    role: 'MEMBER'
+  }, actor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.role, 'MEMBER');
+  assert.equal(await addedTotal(), 1);
+  const storedProject = await env.DB.prepare(
+    'SELECT status FROM vault_projects WHERE id=?'
+  ).bind(project.project_id).first();
+  assert.equal(storedProject.status, 'ACTIVE');
+  const stored = await env.DB.prepare(
+    'SELECT status, role, account_subject FROM vault_memberships WHERE id=?'
+  ).bind(created.membership_id).first();
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(stored.role, 'MEMBER');
+  assert.equal(stored.account_subject, 'vault-member-0001');
+  const open = await call(env, '/api/app/vault/memberships/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO vault_projects(id,public_slug,display_name,status,content_hash)
+     VALUES('vault-prj-oth1','other-vault-bench','Other vault bench','ACTIVE',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_memberships(id,project_id,account_subject,role,status,content_hash)
+     VALUES('vault-mem-oth1','vault-prj-oth1','other-vault-1','MEMBER','ACTIVE',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/vault/memberships/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.membership_id), false);
+  assert.equal(hidden.includes(project.project_id), false);
+  assert.equal(hidden.includes('Chapel vault bench'), false);
+  assert.equal(hidden.includes('chapel-vault-bench'), false);
+  assert.equal(hidden.includes('vault-member-0001'), false);
+  assert.equal(hidden.includes('other-vault-1'), false);
+  assert.equal(hidden.includes('Other vault bench'), false);
+  assert.equal(hidden.includes('MEMBER'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const revoked = await call(env, '/api/app/vault/memberships/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/memberships/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/memberships/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/memberships/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/memberships/open?status=ACTIVE&status=REVOKED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/memberships/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

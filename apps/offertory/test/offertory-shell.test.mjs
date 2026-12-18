@@ -5533,6 +5533,51 @@ test('Offertory directory search shows loading then empty', async () => {
   assert.match(done.emptyLabel, /directory/i);
 });
 
+async function startFundGift(status, reads) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const fund = {
+    fund_id: 'fund-aaaaaaaa',
+    allocatable: true,
+    payments_processed: false,
+    charged: false,
+    live_email: false
+  };
+  if (status !== undefined) fund.status = status;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getFund() {
+        return fund;
+      },
+      ...namedIntentReceipt({reads})
+    }
+  });
+  await shell.openFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell;
+}
+
+test('Offertory fund gift refuses an empty fund status', async () => {
+  const reads = {count: 0};
+  const shell = await startFundGift('', reads);
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /fund is closed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory fund gift keeps the gift when the fund status is omitted', async () => {
+  const reads = {count: 0};
+  const shell = await startFundGift(undefined, reads);
+  const done = await shell.submitNamedIntent();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory fund screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -85013,6 +85058,65 @@ test('Offertory post subscribe reload refuses a different title', async () => {
   assert.equal(reads, 1);
 });
 
+function subscribedPostClient({subscribeExtra = {}, loadExtra = {}, reads}) {
+  return {
+    async subscribePost() {
+      return {
+        post_id: 'post-aaaaaaaa',
+        subscribed: true,
+        canceled: false,
+        post_type: 'ANNOUNCEMENT',
+        title: 'Parish supper',
+        live_email: false,
+        charged: false,
+        ...subscribeExtra
+      };
+    },
+    async getPost() {
+      reads.count += 1;
+      return {
+        post_id: 'post-aaaaaaaa',
+        subscribed: true,
+        canceled: false,
+        post_type: 'ANNOUNCEMENT',
+        title: 'Parish supper',
+        live_email: false,
+        charged: false,
+        ...loadExtra
+      };
+    }
+  };
+}
+
+async function startSubscribedPost(subscribeExtra, loadExtra, reads) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: subscribedPostClient({subscribeExtra, loadExtra, reads})
+  });
+  return {shell, saved: shell.subscribePost('post-aaaaaaaa')};
+}
+
+test('Offertory post subscribe refuses an empty post type', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startSubscribedPost({post_type: ''}, {post_type: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory post subscribe keeps the announcement when the post type is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startSubscribedPost({post_type: undefined}, {}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory post subscribe reload refuses an empty post type', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -85034,7 +85138,7 @@ test('Offertory post subscribe reload refuses an empty post type', async () => {
   const done = await saved;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /charged or emailed/i);
-  assert.equal(reads, 1);
+  assert.equal(reads, 0);
 });
 
 test('Offertory post subscribe keeps an announcement when the receipt omits the post type', async () => {

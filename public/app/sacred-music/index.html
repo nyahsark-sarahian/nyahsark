@@ -59,6 +59,14 @@
       </label>
       <button class="button" type="submit">Catalog work</button>
     </form>
+    <form id="sacred-music-work-recorded-read-form" class="panel">
+      <h2>Read a stored music work</h2>
+      <p>Owner only. Reads the stored cataloged work. The title stays hidden. No performance score or voice biometrics are recorded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored music work</button>
+    </form>
     <form id="work-command-read-form" class="panel">
       <label>Work request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

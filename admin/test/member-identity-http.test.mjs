@@ -17939,6 +17939,16 @@ test('recorded religious community is read after the community POST', async () =
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await communityTotal(), 0);
+  const communityEmpty = await call(env, '/api/app/vocation-resources/communities/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(communityEmpty.response.status, 200);
+  assert.deepEqual(communityEmpty.payload.items, []);
+  assert.equal(communityEmpty.payload.identity_verification.enabled, false);
+  const communityBad = await call(env, '/api/app/vocation-resources/communities/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(communityBad.response.status, 400);
+  const communityPhoto = await call(env, '/api/app/vocation-resources/communities/open?photo=1', {token: login.payload.token});
+  assert.equal(communityPhoto.response.status, 400);
+  const communityStorefront = await call(env, '/api/app/vocation-resources/communities/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(communityStorefront.response.status, 404);
   const created = await call(env, '/api/app/vocation-resources/communities', {
     method: 'POST',
     token: login.payload.token,
@@ -18019,6 +18029,35 @@ test('recorded religious community is read after the community POST', async () =
   assert.equal(storedResult.honest_gaps_label, 'Sandbox gaps');
   assert.equal(storedResult.verification_status, 'VERIFIED');
   assert.equal(storedResult.suitability_recommendation, undefined);
+  const communityBuyer = await call(env, '/api/app/vocation-resources/communities/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(communityBuyer.response.status, 403);
+  const communityInactive = await call(env, '/api/app/vocation-resources/communities/open?status=INACTIVE', {token: login.payload.token});
+  assert.equal(communityInactive.response.status, 200);
+  assert.deepEqual(communityInactive.payload.items, []);
+  const communityOpen = await call(env, '/api/app/vocation-resources/communities/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(communityOpen.response.status, 200);
+  assert.equal(communityOpen.payload.items.length, 1);
+  assert.equal(communityOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(communityOpen.payload.items[0].suitability_recommendation, false);
+  assert.equal(communityOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(communityOpen.payload.items[0].live_email, false);
+  assert.equal(communityOpen.payload.items[0].live_payment, false);
+  assert.equal(communityOpen.payload.identity_verification.enabled, false);
+  assert.equal(communityOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(communityOpen.payload.payment_executed, false);
+  assert.equal(communityOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const communityText = JSON.stringify(communityOpen.payload);
+  assert.equal(communityText.includes('Sandbox community'), false);
+  assert.equal(communityText.includes('sandbox-community'), false);
+  assert.equal(communityText.includes('Sandbox charism'), false);
+  assert.equal(communityText.includes('Sandbox location'), false);
+  assert.equal(communityText.includes('Sandbox eligibility'), false);
+  assert.equal(communityText.includes('Sandbox gaps'), false);
+  assert.equal(communityText.includes('VERIFIED'), false);
+  assert.equal(communityText.includes('legal advice'), false);
+  const communitiesStill = await call(env, '/api/app/vocation-resources/communities', {token: login.payload.token});
+  assert.equal(communitiesStill.response.status, 200);
+  assert.equal(JSON.stringify(communitiesStill.payload).includes('Sandbox community'), true);
 });
 
 test('recorded vocation path is read after the path POST', async () => {

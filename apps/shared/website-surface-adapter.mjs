@@ -3993,6 +3993,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.grant_paid || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website artisan support grants.');
     }
+    if (payload.grant_paid === '') {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    const grantItems = Array.isArray(payload.items) ? payload.items : [];
+    if (grantItems.some((item) => item?.grant_paid || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    if (grantItems.some((item) => item?.grant_paid === '')) {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    if (grantItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website artisan support grants.');
+    }
+    if (grantItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan support grants.');
+    }
     return {route: 'website-artisan-support', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-calendar') {

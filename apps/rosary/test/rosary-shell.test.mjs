@@ -6021,6 +6021,69 @@ for (const [key, label] of sacredMusicFlags) {
   });
 }
 
+function homilyPacketRow(overrides = {}, omit = []) {
+  const row = {
+    packet_id: 'homily-aaaaaaaa',
+    packet_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function homilyPacketPayload(overrides = {}, omit = [], item = homilyPacketRow()) {
+  const row = {
+    items: item ? [item] : [],
+    packet_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function homilyPacketCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHomilyPackets() { return payload; }
+    }
+  });
+  return shell.openHomilyPackets();
+}
+
+const homilyPacketFlags = [
+  ['packet_published', 'packet'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of homilyPacketFlags) {
+  test(`Rosary homily research refuses an empty ${label} flag`, async () => {
+    const done = await homilyPacketCase(homilyPacketPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website homily research/i);
+  });
+  test(`Rosary homily research keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await homilyPacketCase(homilyPacketPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Homily research stays on the website Worker/i);
+  });
+  test(`Rosary homily research refuses an empty ${label} flag on a packet row`, async () => {
+    const done = await homilyPacketCase(homilyPacketPayload({}, [], homilyPacketRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website homily research/i);
+  });
+  test(`Rosary homily research keeps the overlay when a packet row ${label} flag is omitted`, async () => {
+    const done = await homilyPacketCase(homilyPacketPayload({}, [], homilyPacketRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Homily research stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

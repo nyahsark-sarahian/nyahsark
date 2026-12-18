@@ -13124,6 +13124,101 @@ test('Rosary translation terms keeps the overlay when the closed flags are false
   assert.match(done.status, /Translation terms stay on the website Worker/i);
 });
 
+function accessibilityCaptionRow(overrides = {}, omit = []) {
+  const row = {
+    caption_id: 'caption-aaaaaaaa',
+    caption_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_wcag_claimed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function accessibilityCaptionPayload(overrides = {}, omit = [], item = accessibilityCaptionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    caption_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_wcag_claimed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function accessibilityCaptionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAccessibilityCaptions() { return payload; }
+    }
+  });
+  return shell.openAccessibilityCaptions();
+}
+
+const accessibilityCaptionFlags = [
+  ['caption_published', 'caption'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_wcag_claimed', 'wcag'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of accessibilityCaptionFlags) {
+  test(`Rosary accessibility captions refuses an empty ${label} flag`, async () => {
+    const done = await accessibilityCaptionCase(accessibilityCaptionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website accessibility captions/i);
+  });
+  test(`Rosary accessibility captions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await accessibilityCaptionCase(accessibilityCaptionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Accessibility captions stay on the website Worker/i);
+  });
+  test(`Rosary accessibility captions refuses an empty ${label} flag on a caption row`, async () => {
+    const done = await accessibilityCaptionCase(accessibilityCaptionPayload({}, [], accessibilityCaptionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website accessibility captions/i);
+  });
+  test(`Rosary accessibility captions keeps the overlay when a caption row ${label} flag is omitted`, async () => {
+    const done = await accessibilityCaptionCase(accessibilityCaptionPayload({}, [], accessibilityCaptionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Accessibility captions stay on the website Worker/i);
+  });
+}
+
+test('Rosary accessibility captions keeps the overlay when the closed flags are false', async () => {
+  const done = await accessibilityCaptionCase(accessibilityCaptionPayload({
+    caption_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_wcag_claimed: false,
+    live_email: false
+  }, [], accessibilityCaptionRow({
+    caption_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_wcag_claimed: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Accessibility captions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

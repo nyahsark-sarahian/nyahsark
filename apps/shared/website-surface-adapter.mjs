@@ -7357,6 +7357,46 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.caption_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_wcag_claimed || payload.live_email) {
       throw new Error('Native app refused website accessibility captions.');
     }
+    if (payload.caption_published === '') {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (payload.live_wcag_claimed === '') {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    const accessibilityCaptionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (accessibilityCaptionItems.some((item) => item?.caption_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_wcag_claimed || item?.live_email)) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (accessibilityCaptionItems.some((item) => item?.caption_published === '')) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (accessibilityCaptionItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (accessibilityCaptionItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (accessibilityCaptionItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (accessibilityCaptionItems.some((item) => item?.live_wcag_claimed === '')) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
+    if (accessibilityCaptionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website accessibility captions.');
+    }
     return {route: 'website-accessibility-captions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ai-attempts') {

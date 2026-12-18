@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createRosaryApi} from '../src/client.mjs';
-import {createRosaryShell, describeBead, TOTAL_BEADS} from '../src/shell.mjs';
+import {createRosaryShell, describeBead, rejectPrayerShape, TOTAL_BEADS} from '../src/shell.mjs';
 import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
@@ -27209,6 +27209,41 @@ test('Rosary prayer complete reload keeps the session when the session id is omi
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Prayer completed/i);
   assert.equal(reads, 2);
+});
+
+function prayerShapePhase(row, expected) {
+  try {
+    rejectPrayerShape(row, expected);
+    return {phase: 'success'};
+  } catch (error) {
+    return {phase: 'error', error: error.message};
+  }
+}
+
+test('Rosary prayer shape refuses an empty expected status', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, offline_checkpoint: true, content_version: 1},
+    {status: ''}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary prayer shape keeps the row when the expected status is omitted', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, offline_checkpoint: true, content_version: 1},
+    {}
+  );
+  assert.equal(done.phase, 'success');
+});
+
+test('Rosary prayer shape refuses an empty expected mystery', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, offline_checkpoint: true, content_version: 1},
+    {mystery: ''}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
 });
 
 test('Rosary prayer complete refuses an empty prayer mystery', async () => {

@@ -547,6 +547,27 @@ document.getElementById('term-form')?.addEventListener('submit', async (event) =
   }, 'license-result', 'Recording term…', 'The term could not be recorded.', loadArchiveRights, showLicense, 'license_id');
 });
 
+document.getElementById('archive-rights-check-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/checks/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('check-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored use check read. The proposed use and the cited terms stay hidden. No legal guarantee is recorded.'
+        : (payload?.error || 'The stored use check could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('check-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

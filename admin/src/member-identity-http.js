@@ -2029,6 +2029,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-rights/term',
   '/api/app/archive-rights/checks',
   '/api/app/archive-rights/checks/command',
+  '/api/app/archive-rights/checks/recorded',
   '/api/app/archive-rights/check',
   '/api/app/appointment-dossiers/dossiers',
   '/api/app/appointment-dossiers/dossiers/command',
@@ -2997,6 +2998,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-rights/terms/command',
   '/api/app/archive-rights/terms/recorded',
   '/api/app/archive-rights/checks/command',
+  '/api/app/archive-rights/checks/recorded',
   '/api/app/appointment-dossiers/dossiers/command',
   '/api/app/appointment-dossiers/documents/command',
   '/api/app/appointment-dossiers/grants/command',
@@ -44549,6 +44551,63 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('use_check_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/checks/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT c.status, c.result_status, c.faith_scope
+       FROM archive_rights_use_checks c
+       JOIN archive_rights_commands k
+         ON k.action='RUN_USE_CHECK'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.use_check_id')=c.id
+        AND json_extract(k.result_json, '$.license_id')=c.license_id
+        AND json_extract(k.result_json, '$.proposed_use_summary')=c.proposed_use_summary
+        AND json_extract(k.result_json, '$.cited_terms_summary')=c.cited_terms_summary
+        AND json_extract(k.result_json, '$.result_status')=c.result_status
+        AND json_extract(k.result_json, '$.legal_guarantee')=0
+       WHERE c.status='RECORDED'
+         AND c.result_status='CONDITIONAL'
+         AND c.legal_guarantee=0
+         AND c.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'RECORDED' || rows[0].result_status !== 'CONDITIONAL' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Archive use check not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'RECORDED',
+      result_status: 'CONDITIONAL',
+      legal_guarantee: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/checks/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

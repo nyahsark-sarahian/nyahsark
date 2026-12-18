@@ -4045,6 +4045,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.invitation_sent || payload.live_email) {
       throw new Error('Native app refused website family reunions.');
     }
+    if (payload.invitation_sent === '') {
+      throw new Error('Native app refused website family reunions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family reunions.');
+    }
+    const reunionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (reunionItems.some((item) => item?.invitation_sent || item?.live_email)) {
+      throw new Error('Native app refused website family reunions.');
+    }
+    if (reunionItems.some((item) => item?.invitation_sent === '')) {
+      throw new Error('Native app refused website family reunions.');
+    }
+    if (reunionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family reunions.');
+    }
     return {route: 'website-family-reunions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-ballots') {

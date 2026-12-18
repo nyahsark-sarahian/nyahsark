@@ -4167,6 +4167,69 @@ for (const [key, label] of familyCalendarFlags) {
   });
 }
 
+function familyReunionRow(overrides = {}, omit = []) {
+  const row = {
+    reunion_id: 'reunion-aaaaaaaa',
+    invitation_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyReunionPayload(overrides = {}, omit = [], item = familyReunionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    invitation_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyReunionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyReunions() { return payload; }
+    }
+  });
+  return shell.openFamilyReunions();
+}
+
+const familyReunionFlags = [
+  ['invitation_sent', 'invitation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyReunionFlags) {
+  test(`Rosary family reunions refuses an empty ${label} flag`, async () => {
+    const done = await familyReunionCase(familyReunionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family reunions/i);
+  });
+  test(`Rosary family reunions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyReunionCase(familyReunionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family reunions stay on the website Worker/i);
+  });
+  test(`Rosary family reunions refuses an empty ${label} flag on a reunion row`, async () => {
+    const done = await familyReunionCase(familyReunionPayload({}, [], familyReunionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family reunions/i);
+  });
+  test(`Rosary family reunions keeps the overlay when a reunion row ${label} flag is omitted`, async () => {
+    const done = await familyReunionCase(familyReunionPayload({}, [], familyReunionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family reunions stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

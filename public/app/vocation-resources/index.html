@@ -130,6 +130,14 @@
       <label>Safeguarding note <textarea name="safeguarding_note" required minlength="1" maxlength="400">Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
       <button class="button" type="submit">Submit inquiry</button>
     </form>
+    <form id="vocation-inquiry-recorded-read-form" class="panel">
+      <h2>Read a stored vocation inquiry</h2>
+      <p>Owner only. Reads the stored queued inquiry. The consented summary and the safeguarding note stay hidden. No suitability recommendation is recorded. No outcome is promised.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored vocation inquiry</button>
+    </form>
     <form id="inquiry-command-read-form" class="panel">
       <label>Inquiry request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

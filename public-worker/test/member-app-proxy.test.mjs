@@ -2111,6 +2111,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vocationPages, /community-command-read-form/);
   assert.match(vocationPages, /vocation-director-recorded-read-form/);
   assert.match(vocationPages, /director-command-read-form/);
+  assert.match(vocationPages, /vocation-inquiry-recorded-read-form/);
   assert.match(vocationPages, /inquiry-command-read-form/);
   assert.match(vocationPages, /acknowledge-command-read-form/);
   assert.match(vocationPages, /\/api\/app\/vocation-resources\/path/);
@@ -9469,6 +9470,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/acknowledge/command?request_id=http-voc-ack-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/acknowledge/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/acknowledge?request_id=http-voc-ack-000000001'), env)).status, 404);
+  const vocationInquiryRecord = await proxyPublicRequest(
+    request('/api/app/vocation-resources/inquiries/recorded?request_id=voci-art-http1'),
+    env
+  );
+  assert.equal(vocationInquiryRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vocation-resources/inquiries/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=voci-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/vocation-resources/inquiries/recorded?request_id=voci-art-http1&foo=1'), env)).status, 404);
   const vocationInquiryCommand = await proxyPublicRequest(request('/api/app/vocation-resources/inquiries/command?request_id=http-voc-inq-000000001'), env);
   assert.equal(vocationInquiryCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/vocation-resources/inquiries/command');

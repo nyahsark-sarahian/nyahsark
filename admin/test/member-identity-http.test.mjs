@@ -762,6 +762,249 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded vocation inquiry is read after the inquiry POST', async () => {
+  const {env} = await fixture();
+  const inquiryTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vocation_inquiries`
+  ).first())?.n || 0);
+  const directorTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vocation_directors`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'voci-boot-0001', handle: 'voci-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'voci-login-001', handle: 'voci-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'voci-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const inquiryBody = {
+    request_id: 'voci-art-http1',
+    consented_summary: 'Sandbox consented summary',
+    consent_given: true,
+    safeguarding_note: 'Adult inquiry only. Sandbox note'
+  };
+  const unconsented = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-unc-00001', director_id: 'voc-dir-absent0001', consent_given: false}
+  });
+  assert.equal(unconsented.response.status, 400);
+  assert.equal(await inquiryTotal(), 0);
+  const promised = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-prm-00001', director_id: 'voc-dir-absent0001', promise_made: true}
+  });
+  assert.equal(promised.response.status, 400);
+  assert.equal(await inquiryTotal(), 0);
+  const confession = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-cnf-00001', director_id: 'voc-dir-absent0001', consented_summary: 'Sandbox confession summary'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await inquiryTotal(), 0);
+  const missing = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-mis-00001', director_id: 'voc-dir-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await inquiryTotal(), 0);
+  const hebrew = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-heb-00001', director_id: 'voc-dir-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await inquiryTotal(), 0);
+  const yiddish = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-yid-00001', director_id: 'voc-dir-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await inquiryTotal(), 0);
+  const photo = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-photo-001', director_id: 'voc-dir-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await inquiryTotal(), 0);
+  const autonomous = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...inquiryBody, request_id: 'voci-aut-00001', director_id: 'voc-dir-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await inquiryTotal(), 0);
+  const community = await call(env, '/api/app/vocation-resources/communities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'voci-com-00001',
+      public_slug: 'sandbox-community',
+      identity_label: 'Sandbox community',
+      charism_label: 'Sandbox charism',
+      location_label: 'Sandbox location',
+      eligibility_information: 'Sandbox eligibility',
+      verification_status: 'VERIFIED',
+      honest_gaps_label: 'Sandbox gaps'
+    }
+  });
+  assert.equal(community.response.status, 201);
+  const director = await call(env, '/api/app/vocation-resources/directors', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'voci-dir-00001',
+      community_id: community.payload.community_id,
+      public_slug: 'sandbox-director',
+      display_name: 'Sandbox director',
+      contact_channel: 'Sandbox parish channel',
+      verified: true
+    }
+  });
+  assert.equal(director.response.status, 201);
+  assert.equal(await directorTotal(), 1);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'voci-buyer-001', handle: 'voci-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'voci-blogin-001', handle: 'voci-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'voci-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...inquiryBody, director_id: director.payload.director_id}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(buyerPost.payload.consent_given, true);
+  assert.equal(buyerPost.payload.promise_made, false);
+  assert.equal(buyerPost.payload.suitability_recommendation, false);
+  assert.equal(await inquiryTotal(), 1);
+  const ownerPost = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      ...inquiryBody,
+      request_id: 'voci-own-00001',
+      director_id: director.payload.director_id,
+      consented_summary: 'Owner consented summary'
+    }
+  });
+  assert.equal(ownerPost.response.status, 201);
+  assert.equal(await inquiryTotal(), 2);
+  assert.equal(await directorTotal(), 1);
+  const storedDirector = await env.DB.prepare(
+    `SELECT status, verified FROM vocation_directors WHERE id=?`
+  ).bind(director.payload.director_id).first();
+  assert.equal(storedDirector?.status, 'ACTIVE');
+  assert.equal(Number(storedDirector?.verified), 1);
+  const queued = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vocation_inquiries WHERE status='QUEUED' AND consent_given=1 AND promise_made=0 AND director_id=?`
+  ).bind(director.payload.director_id).first();
+  assert.equal(Number(queued?.n), 2);
+  const replay = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...inquiryBody, director_id: director.payload.director_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await inquiryTotal(), 2);
+  const changedSummary = await call(env, '/api/app/vocation-resources/inquiries', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...inquiryBody, director_id: director.payload.director_id, consented_summary: 'Changed consented summary'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await inquiryTotal(), 2);
+  const buyerRead = await call(env, '/api/app/vocation-resources/inquiries/recorded?request_id=voci-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/vocation-resources/inquiries/recorded?request_id=voci-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/vocation-resources/inquiries/recorded?request_id=voci-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/vocation-resources/inquiries/recorded?request_id=voci-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'QUEUED');
+  assert.equal(read.payload.consent_given, true);
+  assert.equal(read.payload.promise_made, false);
+  assert.equal(read.payload.suitability_recommendation, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('voc-inq-'), false);
+  assert.equal(hidden.includes('voc-dir-'), false);
+  assert.equal(hidden.includes('Sandbox consented summary'), false);
+  assert.equal(hidden.includes('Adult inquiry only. Sandbox note'), false);
+  const command = await call(env, '/api/app/vocation-resources/inquiries/command?request_id=voci-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'QUEUED');
+  assert.equal(command.payload.consent_given, true);
+  assert.equal(command.payload.promise_made, false);
+  assert.equal(command.payload.suitability_recommendation, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM vocation_commands WHERE request_id=? AND action='SUBMIT_INQUIRY'`
+  ).bind('voci-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.director_id, director.payload.director_id);
+  assert.equal(typeof storedResult.inquirer_subject, 'string');
+  assert.equal(storedResult.safeguarding_note, 'Adult inquiry only. Sandbox note');
+  assert.equal(storedResult.consent_given, true);
+  assert.equal(storedResult.promise_made, false);
+  assert.equal(storedResult.consented_summary, undefined);
+  assert.equal(storedResult.suitability_recommendation, undefined);
+  const storedInquiry = await env.DB.prepare(
+    `SELECT consented_summary, status FROM vocation_inquiries WHERE id=?`
+  ).bind(buyerPost.payload.inquiry_id).first();
+  assert.equal(storedInquiry?.status, 'QUEUED');
+  assert.equal(storedInquiry?.consented_summary, 'Sandbox consented summary');
+});
+
 test('recorded vocation director is read after the director POST', async () => {
   const {env} = await fixture();
   const directorTotal = async () => Number((await env.DB.prepare(

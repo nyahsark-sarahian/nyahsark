@@ -1027,6 +1027,25 @@ async function startGiveIntent(createExtra, reads) {
   return {shell, saved: shell.submitGiveIntent()};
 }
 
+test('Offertory give intent save refuses an empty intent status', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startGiveIntent({intent_status: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory give intent save keeps the gift when the intent status is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startGiveIntent({intent_status: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app Offertory record only/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory give intent save refuses an empty cadence', async () => {
   const reads = {count: 0};
   const {shell, saved} = await startGiveIntent({cadence: ''}, reads);

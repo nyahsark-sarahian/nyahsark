@@ -246,6 +246,9 @@ function rejectAnonymousGive(row, expected = {}) {
   if (row?.intent_status && row.intent_status !== 'INTENT_RECORDED') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.intent_status != null && row.intent_status !== 'INTENT_RECORDED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   return row;
 }
 

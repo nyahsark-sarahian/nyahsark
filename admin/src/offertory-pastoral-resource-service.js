@@ -407,3 +407,42 @@ export async function queueUnchargedMemorialGift(database, input, actor = null) 
   ]);
   return result;
 }
+
+export async function listUnchargedMemorialGifts(database, donorReference) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory memorial gifts are temporarily unavailable');
+  if (typeof donorReference !== 'string' || donorReference.length < 8 || donorReference.length > 80) {
+    throw new HttpError(401, 'Authentication required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,parish_id,resource_id,memorial_name,amount_cents,status,payment_executed,tax_receipt,faith_scope
+     FROM offertory_memorial_gift_intents
+     WHERE donor_reference=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(donorReference).all();
+  return {
+    faith_scope: 'CATHOLIC',
+    payment_executed: false,
+    tax_receipt: false,
+    charged: false,
+    items: (rows?.results ?? rows ?? []).map(memorialView)
+  };
+}
+
+export async function getPastoralRequest(database, pastoralRequestId, actor = null) {
+  assertDatabase(database);
+  const requester = requesterFrom({}, actor);
+  const id = idField(pastoralRequestId, 'Pastoral request');
+  const row = await database.prepare(
+    `SELECT id,parish_id,request_kind,summary,preferred_contact,status,version
+     FROM offertory_pastoral_requests
+     WHERE id=? AND requester_key=? AND requester_kind='ACCOUNT'
+     LIMIT 1`
+  ).bind(id, requester.requesterKey).first();
+  if (!row) throw new HttpError(404, 'Pastoral request not found');
+  return requestView(row);
+}
+
+export async function cancelPastoralRequest() {
+  throw new HttpError(503, 'Offertory pastoral requests are temporarily unavailable');
+}

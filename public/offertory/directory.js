@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('memorial-gift-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const giftForm = event.currentTarget;
+  const button = giftForm.querySelector('button[type="submit"]');
+  const giftStatus = document.getElementById('memorial-gift-open-status');
+  button.disabled = true;
+  try {
+    const selected = giftForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/memorial-gifts/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (giftStatus) {
+      giftStatus.textContent = response.ok
+        ? 'Stored memorial gifts listed. The name and the parish stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored memorial gifts could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('donation-intent-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const intentForm = event.currentTarget;

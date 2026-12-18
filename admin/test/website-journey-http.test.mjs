@@ -22,6 +22,7 @@ import {createParishServiceCategory} from '../src/parish-assistance-category-ser
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
+import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
 import {
   buildCheckoutContext,
   upsertCheckoutShippingOption,
@@ -54984,4 +54985,88 @@ test('recorded donation intent is listed after the intent', async () => {
   assert.equal((await call(env, '/api/app/offertory/donation-intents/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/donation-intents/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/donation-intents/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded memorial gift is listed after the gift', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'memorial-open-buyer', role: 'BUYER', prefix: 'mgft-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const giftTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_memorial_gift_intents'
+  ).first())?.n || 0);
+  assert.equal(await giftTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/memorial-gifts/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.charged, false);
+  assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open', {token: buyer.token})).response.status, 403);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'mpar-open-http1',
+    publicSlug: 'recorded-memorial',
+    displayName: 'Recorded memorial parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await queueUnchargedMemorialGift(env.DB, {
+    requestId: 'mgft-open-http1',
+    parishId: parish.parish_id,
+    memorialName: 'Recorded memorial name',
+    amountCents: 150
+  }, {subject: ownerSubject});
+  assert.equal(created.status, 'UNCHARGED_QUEUED');
+  assert.equal(created.payment_executed, false);
+  assert.equal(created.tax_receipt, false);
+  assert.equal(await giftTotal(), 1);
+  assert.equal((await queueUnchargedMemorialGift(env.DB, {
+    requestId: 'mgft-buyer-art1',
+    parishId: parish.parish_id,
+    memorialName: 'Buyer memorial name',
+    amountCents: 400
+  }, {subject: buyerSubject})).status, 'UNCHARGED_QUEUED');
+  const open = await call(env, '/api/app/offertory/memorial-gifts/open?status=UNCHARGED_QUEUED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'UNCHARGED_QUEUED');
+  assert.equal(open.payload.items[0].amount_cents, 150);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].tax_receipt, false);
+  assert.equal(open.payload.items[0].charged, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.charged, false);
+  assert.equal(open.payload.tax_receipt, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.memorial_gift_id), false);
+  assert.equal(hidden.includes('omg-'), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('recorded-memorial'), false);
+  assert.equal(hidden.includes('Recorded memorial parish'), false);
+  assert.equal(hidden.includes('Recorded memorial name'), false);
+  assert.equal(hidden.includes('Buyer memorial name'), false);
+  assert.equal(hidden.includes('400'), false);
+  assert.equal(hidden.includes('not a tax receipt'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const stored = await env.DB.prepare(
+    'SELECT memorial_name, payment_executed, tax_receipt FROM offertory_memorial_gift_intents WHERE id=?'
+  ).bind(created.memorial_gift_id).first();
+  assert.equal(stored.memorial_name, 'Recorded memorial name');
+  assert.equal(Number(stored.payment_executed), 0);
+  assert.equal(Number(stored.tax_receipt), 0);
+  assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

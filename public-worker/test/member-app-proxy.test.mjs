@@ -1069,6 +1069,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/myworks/assistance/new/assistance.js', import.meta.url), 'utf8');
   const offertoryDirectory = readFileSync(new URL('../../public/offertory/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/offertory/directory.js', import.meta.url), 'utf8');
+  assert.match(offertoryDirectory, /id="memorial-gift-open-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/memorial-gifts\/open/);
   assert.match(offertoryDirectory, /id="donation-intent-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/donation-intents\/open/);
   assert.match(offertoryDirectory, /id="travel-visit-open-read-form"/);
@@ -3743,6 +3745,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/travel-visits/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-travel-http-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/travel-visits/command?request_id=offertory-travel-http-0001&foo=1'), env)).status, 404);
+  const memorialOpen = await proxyPublicRequest(request('/api/app/offertory/memorial-gifts/open?status=UNCHARGED_QUEUED'), env);
+  assert.equal(memorialOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/memorial-gifts/open');
+  assert.equal(new URL(observed.url).search, '?status=UNCHARGED_QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/memorial-gifts/open?foo=1'), env)).status, 404);
   const memorialGiftCommand = await proxyPublicRequest(request('/api/app/offertory/memorial-gifts/command?request_id=offertory-memorial-http-01'), env);
   assert.equal(memorialGiftCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/memorial-gifts/command');

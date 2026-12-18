@@ -1691,6 +1691,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/safeguarding/reports',
   '/api/app/safeguarding/reports/command',
   '/api/app/safeguarding/reports/recorded',
+  '/api/app/safeguarding/reports/open',
   '/api/app/safeguarding/report',
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resources/command',
@@ -2934,6 +2935,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/safeguarding/report',
   '/api/app/safeguarding/reports/command',
   '/api/app/safeguarding/reports/recorded',
+  '/api/app/safeguarding/reports/open',
   '/api/app/safeguarding/resources',
   '/api/app/safeguarding/resources/command',
   '/api/app/safeguarding/resources/recorded',
@@ -30742,6 +30744,46 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/reports/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['concern_category', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const categories = new Set(['CHILD', 'VULNERABLE_ADULT', 'CLERGY', 'VOLUNTEER', 'OTHER']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const category = url.searchParams.get('concern_category');
+    if (url.searchParams.getAll('concern_category').length > 1) throw new HttpError(404, 'Not found');
+    if (category && !categories.has(category)) throw new HttpError(400, 'Concern category is invalid');
+    const listed = await listMemberSafeguardingReports(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !category || item.concern_category === category)
+      .map((item) => ({
+        status: item.status,
+        concern_category: item.concern_category,
+        jurisdiction_code: item.jurisdiction_code,
+        immediate_danger_indicated: item.immediate_danger_indicated === true,
+        emergency_response: false,
+        faith_scope: 'CATHOLIC'
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_response: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/safeguarding/reports') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

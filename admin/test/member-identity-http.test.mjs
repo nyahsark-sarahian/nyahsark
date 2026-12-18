@@ -33561,6 +33561,19 @@ test('recorded safeguarding report is read after the report POST', async () => {
   });
   assert.equal(danger.response.status, 400);
   assert.equal(await reportTotal(), 0);
+  const reportEmpty = await call(env, '/api/app/safeguarding/reports/open?concern_category=OTHER', {token: login.payload.token});
+  assert.equal(reportEmpty.response.status, 200);
+  assert.deepEqual(reportEmpty.payload.items, []);
+  assert.equal(reportEmpty.payload.emergency_response, false);
+  assert.equal(reportEmpty.payload.identity_verification.enabled, false);
+  const reportBad = await call(env, '/api/app/safeguarding/reports/open?concern_category=PAYMENT', {token: login.payload.token});
+  assert.equal(reportBad.response.status, 400);
+  const reportPhoto = await call(env, '/api/app/safeguarding/reports/open?photo=1', {token: login.payload.token});
+  assert.equal(reportPhoto.response.status, 400);
+  const reportStorefront = await call(env, '/api/app/safeguarding/reports/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(reportStorefront.response.status, 404);
+  const reportDispatch = await call(env, '/api/app/safeguarding/reports/open?emergency_dispatch=true', {token: login.payload.token});
+  assert.equal(reportDispatch.response.status, 400);
   const created = await call(env, '/api/app/safeguarding/reports', {
     method: 'POST',
     token: login.payload.token,
@@ -33649,6 +33662,31 @@ test('recorded safeguarding report is read after the report POST', async () => {
   assert.equal(command.payload.immediate_danger_indicated, false);
   assert.equal(JSON.stringify(command.payload).includes('safe-tok-'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const reportBuyer = await call(env, '/api/app/safeguarding/reports/open?concern_category=OTHER', {token: buyerLogin.payload.token});
+  assert.equal(reportBuyer.response.status, 403);
+  const reportChild = await call(env, '/api/app/safeguarding/reports/open?concern_category=CHILD', {token: login.payload.token});
+  assert.equal(reportChild.response.status, 200);
+  assert.deepEqual(reportChild.payload.items, []);
+  const reportOpen = await call(env, '/api/app/safeguarding/reports/open?concern_category=OTHER', {token: login.payload.token});
+  assert.equal(reportOpen.response.status, 200);
+  assert.equal(reportOpen.payload.items.length, 1);
+  assert.equal(reportOpen.payload.items[0].status, 'RECEIVED');
+  assert.equal(reportOpen.payload.items[0].concern_category, 'OTHER');
+  assert.equal(reportOpen.payload.items[0].jurisdiction_code, 'US');
+  assert.equal(reportOpen.payload.items[0].immediate_danger_indicated, false);
+  assert.equal(reportOpen.payload.items[0].emergency_response, false);
+  assert.equal(reportOpen.payload.emergency_response, false);
+  assert.equal(reportOpen.payload.identity_verification.enabled, false);
+  assert.equal(reportOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(reportOpen.payload.payment_executed, false);
+  assert.equal(reportOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const reportText = JSON.stringify(reportOpen.payload);
+  assert.equal(reportText.includes('Sandbox concern'), false);
+  assert.equal(reportText.includes('contact local emergency services'), false);
+  assert.equal(reportText.includes('safe-rep-'), false);
+  const reportsStill = await call(env, '/api/app/safeguarding/reports', {token: login.payload.token});
+  assert.equal(reportsStill.response.status, 200);
+  assert.equal(JSON.stringify(reportsStill.payload).includes('contact local emergency services'), true);
 });
 
 test('recorded accommodation request is read after the request POST', async () => {

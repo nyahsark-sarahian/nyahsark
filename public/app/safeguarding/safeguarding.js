@@ -163,6 +163,27 @@ async function loadSafeguarding() {
   return true;
 }
 
+document.getElementById('safeguarding-report-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('safeguarding-report-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/safeguarding/reports/open?concern_category=OTHER');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.concern_category === 'OTHER' && item?.immediate_danger_indicated === false && item?.emergency_response === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.emergency_response === false && payload.identity_verification?.enabled === false
+        ? 'Visible reports keep the concern note hidden.'
+        : (payload?.error || 'Visible reports could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('safeguarding-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

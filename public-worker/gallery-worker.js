@@ -1060,6 +1060,7 @@ function publicRoute(pathname, method) {
       '/api/app/accessibility/parishes': ['GET'],
       '/api/app/accessibility/captions': ['GET'],
       '/api/app/safeguarding/reports': ['GET', 'POST'],
+      '/api/app/safeguarding/reports/open': ['GET'],
       '/api/app/safeguarding/reports/command': ['GET'],
       '/api/app/safeguarding/reports/recorded': ['GET'],
       '/api/app/safeguarding/report': ['GET'],
@@ -5767,6 +5768,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/safeguarding/reports/open') {
+    if (method !== 'GET') return null;
+    const category = params.get('concern_category');
+    if (params.getAll('concern_category').length > 1) return null;
+    if (category && !['CHILD', 'VULNERABLE_ADULT', 'CLERGY', 'VOLUNTEER', 'OTHER'].includes(category)) return null;
+    if ([...params.keys()].some((key) => key !== 'concern_category')) return null;
+    if (!category) return '';
+    return `?concern_category=${encodeURIComponent(category)}`;
   }
   if (url.pathname === '/api/app/safeguarding/reports/recorded') {
     if (!params.has('request_id')) return null;

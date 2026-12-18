@@ -55,6 +55,12 @@
       <input name="consent_version" type="hidden" value="sandbox-v1">
       <button class="button" type="submit" aria-describedby="emergency-notice safeguarding-report-recovery" aria-controls="report-result">Submit report</button>
     </form>
+    <form id="safeguarding-report-open-read-form" class="panel">
+      <h2>Read visible reports</h2>
+      <p>Owner only. Lists reports. The concern note and the emergency notice stay hidden. No payment is taken, no identity check is run, and no emergency response is dispatched.</p>
+      <button class="button" type="submit">Read visible reports</button>
+      <p id="safeguarding-report-open-status" role="status"></p>
+    </form>
     <form id="safeguarding-recorded-read-form" class="panel">
       <h2>Read a stored safeguarding report</h2>
       <p>Owner only. Reads the stored received report. The report, status token, concern, and account stay hidden. Emergency dispatch stays off. No file is uploaded.</p>

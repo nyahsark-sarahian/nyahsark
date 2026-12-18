@@ -69,6 +69,9 @@ function rejectLiveReminder(saved) {
   if (Number.isInteger(saved?.local_hour) && saved.local_hour !== 8) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (saved?.local_hour != null && saved.local_hour !== 8) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   return saved;
 }
 
@@ -2980,6 +2983,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (prayer.mystery_set && expectedMystery && prayer.mystery_set !== expectedMystery) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (prayer.mystery_set != null && expectedMystery != null && prayer.mystery_set !== expectedMystery) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.account_id && prayer?.account_id && prayer.account_id !== reconciled.account_id) {

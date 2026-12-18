@@ -26510,6 +26510,64 @@ test('Rosary offline reconcile keeps the session when the receipt mystery is omi
   assert.equal(reads, 2);
 });
 
+test('Rosary offline reconcile reload refuses an empty mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: '', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload keeps the session when the mystery is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary offline reconcile reload refuses a changed mystery', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -28613,6 +28671,57 @@ test('Rosary quiet hours reload keeps the preference when the timezone is omitte
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Quiet hours saved/i);
   assert.equal(reads, 1);
+});
+
+test('Rosary quiet hours save refuses an empty hour', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 1,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: '',
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          content_version: 1,
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveQuietHours();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
 });
 
 test('Rosary quiet hours reload refuses an empty hour', async () => {

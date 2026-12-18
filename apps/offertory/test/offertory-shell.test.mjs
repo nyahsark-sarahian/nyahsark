@@ -108119,3 +108119,99 @@ test('Offertory pastoral list keeps human routing when a donation is not require
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No payment/i);
 });
+
+async function preferenceGrantCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getPreferences() {
+        return Object.assign({
+          home_parish_id: 'parish-aaaaaaaa',
+          privacy_visibility: 'PRIVATE',
+          live_email: false,
+          charged: false,
+          parish_admin_grant: false,
+          staff_fund_admin: false,
+          grants_staff_access: false,
+          platform_admin: false
+        }, extra);
+      }
+    }
+  });
+  return shell.openPreferences();
+}
+
+test('Offertory preferences refuse an empty parish-admin grant', async () => {
+  const done = await preferenceGrantCase({parish_admin_grant: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'preferences');
+  assert.match(done.error, /parish-admin grant/i);
+});
+
+test('Offertory preferences keep the private preference when the parish-admin grant is omitted', async () => {
+  const done = await preferenceGrantCase({parish_admin_grant: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /not canonical registration/i);
+});
+
+test('Offertory preferences keep the private preference when the parish-admin grant stays off', async () => {
+  const done = await preferenceGrantCase({parish_admin_grant: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Offertory preferences refuse an empty staff-fund grant', async () => {
+  const done = await preferenceGrantCase({staff_fund_admin: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /parish-admin grant/i);
+});
+
+test('Offertory preferences keep the private preference when the staff-fund grant is omitted', async () => {
+  const done = await preferenceGrantCase({staff_fund_admin: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /not canonical registration/i);
+});
+
+test('Offertory preferences keep the private preference when the staff-fund grant stays off', async () => {
+  const done = await preferenceGrantCase({staff_fund_admin: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /PRIVATE/i);
+});
+
+test('Offertory preferences refuse an empty staff-access grant', async () => {
+  const done = await preferenceGrantCase({grants_staff_access: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /parish-admin grant/i);
+});
+
+test('Offertory preferences keep the private preference when the staff-access grant is omitted', async () => {
+  const done = await preferenceGrantCase({grants_staff_access: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /not canonical registration/i);
+});
+
+test('Offertory preferences keep the private preference when staff access stays off', async () => {
+  const done = await preferenceGrantCase({grants_staff_access: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Offertory preferences refuse an empty platform-admin grant', async () => {
+  const done = await preferenceGrantCase({platform_admin: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /parish-admin grant/i);
+});
+
+test('Offertory preferences keep the private preference when the platform-admin grant is omitted', async () => {
+  const done = await preferenceGrantCase({platform_admin: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /not canonical registration/i);
+});
+
+test('Offertory preferences keep the private preference when the platform-admin grant stays off', async () => {
+  const done = await preferenceGrantCase({platform_admin: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /PRIVATE/i);
+});

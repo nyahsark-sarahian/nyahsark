@@ -4640,6 +4640,18 @@ export function createOffertoryShell({client, session} = {}) {
         if (preferences.parish_admin_grant || preferences.staff_fund_admin || preferences.grants_staff_access || preferences.platform_admin) {
           throw new Error('Offertory app refused a parish-admin grant.');
         }
+        if (preferences.parish_admin_grant === '') {
+          throw new Error('Offertory app refused a parish-admin grant.');
+        }
+        if (preferences.staff_fund_admin === '') {
+          throw new Error('Offertory app refused a parish-admin grant.');
+        }
+        if (preferences.grants_staff_access === '') {
+          throw new Error('Offertory app refused a parish-admin grant.');
+        }
+        if (preferences.platform_admin === '') {
+          throw new Error('Offertory app refused a parish-admin grant.');
+        }
         phase = preferences.home_parish_id ? 'success' : 'empty';
         status = preferences.home_parish_id
           ? 'Privacy stays PRIVATE. Home parish is a preference, not canonical registration. No live email.'

@@ -17194,6 +17194,81 @@ test('Rosary seminary submissions keeps the overlay when the closed flags are fa
   assert.match(done.status, /Seminary submissions stay on the website Worker/i);
 });
 
+function supportResourceRow(overrides = {}, omit = []) {
+  const row = {
+    resource_id: 'resource-aaaaaaaa',
+    request_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function supportResourcePayload(overrides = {}, omit = [], item = supportResourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    request_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function supportResourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSupportToolkitResources() { return payload; }
+    }
+  });
+  return shell.openSupportToolkitResources();
+}
+
+const supportResourceFlags = [
+  ['request_sent', 'request'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of supportResourceFlags) {
+  test(`Rosary support resources refuses an empty ${label} flag`, async () => {
+    const done = await supportResourceCase(supportResourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website support resources/i);
+  });
+  test(`Rosary support resources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await supportResourceCase(supportResourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Support resources stay on the website Worker/i);
+  });
+  test(`Rosary support resources refuses an empty ${label} flag on a request row`, async () => {
+    const done = await supportResourceCase(supportResourcePayload({}, [], supportResourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website support resources/i);
+  });
+  test(`Rosary support resources keeps the overlay when a request row ${label} flag is omitted`, async () => {
+    const done = await supportResourceCase(supportResourcePayload({}, [], supportResourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Support resources stay on the website Worker/i);
+  });
+}
+
+test('Rosary support resources keeps the overlay when the closed flags are false', async () => {
+  const done = await supportResourceCase(supportResourcePayload({
+    request_sent: false,
+    live_email: false
+  }, [], supportResourceRow({
+    request_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Support resources stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

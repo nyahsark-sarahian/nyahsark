@@ -8892,6 +8892,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.request_sent || payload.live_email) {
       throw new Error('Native app refused website support resources.');
     }
+    if (payload.request_sent === '') {
+      throw new Error('Native app refused website support resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website support resources.');
+    }
+    const supportResourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (supportResourceItems.some((item) => item?.request_sent || item?.live_email)) {
+      throw new Error('Native app refused website support resources.');
+    }
+    if (supportResourceItems.some((item) => item?.request_sent === '')) {
+      throw new Error('Native app refused website support resources.');
+    }
+    if (supportResourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website support resources.');
+    }
     return {route: 'website-support-resources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-synodal-grants') {

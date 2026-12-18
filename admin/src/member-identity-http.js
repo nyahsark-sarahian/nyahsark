@@ -2147,6 +2147,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/formation-journal/progress-record',
   '/api/app/formation-journal/goals',
   '/api/app/formation-journal/goals/command',
+  '/api/app/formation-journal/goals/recorded',
   '/api/app/formation-journal/goal',
   '/api/app/formation-journal/checkins',
   '/api/app/formation-journal/checkins/command',
@@ -2997,6 +2998,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/formation-journal/reading/recorded',
   '/api/app/formation-journal/progress/command',
   '/api/app/formation-journal/goals/command',
+  '/api/app/formation-journal/goals/recorded',
   '/api/app/formation-journal/checkins/command',
   '/api/app/formation-journal/status/command',
   '/api/app/evangelization/resources/command',
@@ -49261,6 +49263,63 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('goal_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/goals/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT g.status, g.faith_scope
+       FROM formation_goals g
+       JOIN formation_journal_commands k
+         ON k.action='CREATE_GOAL'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.goal_id')=g.id
+        AND json_extract(k.result_json, '$.owner_subject')=g.owner_subject
+        AND json_extract(k.result_json, '$.title')=g.title
+        AND json_extract(k.result_json, '$.goal_summary')=g.goal_summary
+        AND json_extract(k.result_json, '$.punitive_streak')=0
+        AND json_extract(k.result_json, '$.spiritual_state_inferred')=0
+        AND json_extract(k.result_json, '$.spiritual_state') IS NULL
+       WHERE g.status='ACTIVE'
+         AND g.punitive_streak=0
+         AND g.spiritual_state_inferred=0
+         AND g.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Formation goal not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      punitive_streak: false,
+      spiritual_state_inferred: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/goals/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

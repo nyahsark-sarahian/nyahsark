@@ -762,6 +762,197 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded formation goal is read after the goal POST', async () => {
+  const {env} = await fixture();
+  const goalTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM formation_goals`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fjgl-boot-0001', handle: 'fjgl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fjgl-login-001', handle: 'fjgl-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fjgl-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'fjgl-art-http1',
+    title: 'Sandbox goal',
+    goal_summary: 'Sandbox goal summary'
+  };
+  const streak = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-str-00001', title: 'Streak goal', punitive_streak: true}
+  });
+  assert.equal(streak.response.status, 400);
+  assert.equal(await goalTotal(), 0);
+  const inferred = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-inf-00001', title: 'Inferred goal', spiritual_state: 'calm'}
+  });
+  assert.equal(inferred.response.status, 400);
+  assert.equal(await goalTotal(), 0);
+  const confession = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-cnf-00001', title: 'Confession goal', goal_summary: 'Sandbox confession note'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await goalTotal(), 0);
+  const hebrew = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-heb-00001', title: 'Hebrew goal', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await goalTotal(), 0);
+  const yiddish = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-yid-00001', title: 'Yiddish goal', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await goalTotal(), 0);
+  const photo = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-photo-001', title: 'Photo goal', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await goalTotal(), 0);
+  const autonomous = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'fjgl-aut-00001', title: 'Auto goal', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await goalTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fjgl-buyer-001', handle: 'fjgl-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fjgl-blogin-001', handle: 'fjgl-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fjgl-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'fjgl-buyer-002', title: 'Buyer goal', goal_summary: 'Buyer goal summary'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await goalTotal(), 1);
+  const created = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.punitive_streak, false);
+  assert.equal(created.payload.spiritual_state_inferred, false);
+  assert.equal(await goalTotal(), 2);
+  const storedGoal = await env.DB.prepare(
+    `SELECT owner_subject, status, punitive_streak, spiritual_state_inferred FROM formation_goals WHERE id=?`
+  ).bind(created.payload.goal_id).first();
+  assert.equal(storedGoal?.status, 'ACTIVE');
+  assert.equal(Number(storedGoal?.punitive_streak), 0);
+  assert.equal(Number(storedGoal?.spiritual_state_inferred), 0);
+  const buyerGoal = await env.DB.prepare(
+    `SELECT status, punitive_streak, spiritual_state_inferred FROM formation_goals WHERE id=?`
+  ).bind(buyerPost.payload.goal_id).first();
+  assert.equal(buyerGoal?.status, 'ACTIVE');
+  assert.equal(Number(buyerGoal?.punitive_streak), 0);
+  assert.equal(Number(buyerGoal?.spiritual_state_inferred), 0);
+  const replay = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await goalTotal(), 2);
+  const changedSummary = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, goal_summary: 'Changed goal summary'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await goalTotal(), 2);
+  const buyerRead = await call(env, '/api/app/formation-journal/goals/recorded?request_id=fjgl-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/formation-journal/goals/recorded?request_id=fjgl-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/formation-journal/goals/recorded?request_id=fjgl-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/formation-journal/goals/recorded?request_id=fjgl-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.punitive_streak, false);
+  assert.equal(read.payload.spiritual_state_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('frm-gol-'), false);
+  assert.equal(hidden.includes('Sandbox goal'), false);
+  assert.equal(hidden.includes('Sandbox goal summary'), false);
+  assert.equal(hidden.includes(storedGoal.owner_subject), false);
+  const command = await call(env, '/api/app/formation-journal/goals/command?request_id=fjgl-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.punitive_streak, false);
+  assert.equal(command.payload.spiritual_state_inferred, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM formation_journal_commands WHERE request_id=? AND action='CREATE_GOAL'`
+  ).bind('fjgl-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.title, 'Sandbox goal');
+  assert.equal(storedResult.goal_summary, 'Sandbox goal summary');
+  assert.equal(storedResult.owner_subject, storedGoal.owner_subject);
+  assert.equal(storedResult.punitive_streak, false);
+  assert.equal(storedResult.spiritual_state_inferred, false);
+  assert.equal(storedResult.spiritual_state, undefined);
+});
+
 test('recorded formation reading item is read after the reading POST', async () => {
   const {env} = await fixture();
   const readingTotal = async () => Number((await env.DB.prepare(

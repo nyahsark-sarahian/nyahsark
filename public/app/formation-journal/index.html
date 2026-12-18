@@ -151,6 +151,14 @@
       </label>
       <button class="button" type="submit">Create goal</button>
     </form>
+    <form id="formation-journal-goal-recorded-read-form" class="panel">
+      <h2>Read a stored goal</h2>
+      <p>Owner only. Reads the stored active goal. The title and the summary stay hidden. No punitive streak or inferred spiritual state is recorded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored goal</button>
+    </form>
     <form id="goal-command-read-form" class="panel">
       <label>Goal request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

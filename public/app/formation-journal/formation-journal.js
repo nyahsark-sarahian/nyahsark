@@ -333,6 +333,27 @@ document.getElementById('progress-form')?.addEventListener('submit', async (even
   }, 'progress-result', 'Recording progress…', 'The progress could not be recorded.', showProgress, 'progress_id');
 });
 
+document.getElementById('formation-journal-goal-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/goals/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('goal-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored goal read. The title and the summary stay hidden. No punitive streak or inferred spiritual state is recorded.'
+        : (payload?.error || 'The stored goal could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('goal-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

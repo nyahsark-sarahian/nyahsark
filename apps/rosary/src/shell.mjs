@@ -3089,6 +3089,21 @@ export function createRosaryShell({session, client} = {}) {
         if (device.hardware_claim_verified || device.lighting || device.illuminated || device.hardware || device.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (device.hardware_claim_verified === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (device.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (device.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (device.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (device.live_email === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         selectedDevice = device;
         const notices = Array.isArray(device.maintenance_notices) ? device.maintenance_notices : [];
         const found = notices.find((item) => item && item.notice_id === value) || null;

@@ -11691,6 +11691,102 @@ test('Rosary closed invite keeps the invite when the hardware flag is omitted', 
   assert.equal(done.phase, 'success');
 });
 
+function noticeDevice(overrides = {}, omit = []) {
+  return openedDevice({
+    maintenance_notices: [noticeBody()],
+    ...overrides
+  }, omit);
+}
+
+async function noticeDeviceCase(row) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        reads += 1;
+        return reads === 1 ? noticeDevice() : row;
+      }
+    }
+  });
+  const opened = await shell.openDevice('ros-device-aaaaaaaa');
+  if (opened.phase !== 'success') return {done: opened, reads};
+  const done = await shell.openDeviceNotice('ros-notice-aaaaaaaa');
+  return {done, reads};
+}
+
+test('Rosary device notice refuses an empty hardware claim flag on the device', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({hardware_claim_verified: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice keeps the notice when the device hardware claim flag is omitted', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({}, ['hardware_claim_verified']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Queued maintenance notice/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice refuses an empty lighting flag on the device', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({lighting: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice keeps the notice when the device lighting flag is omitted', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({}, ['lighting']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Queued maintenance notice/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice refuses an empty illumination flag on the device', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice keeps the notice when the device illumination flag is omitted', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({}, ['illuminated']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Queued maintenance notice/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice refuses an empty hardware flag on the device', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice keeps the notice when the device hardware flag is omitted', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Queued maintenance notice/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice refuses an empty email flag on the device', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary device notice keeps the notice when the device email flag is omitted', async () => {
+  const {done, reads} = await noticeDeviceCase(noticeDevice({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Queued maintenance notice/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary device notice refuses an empty email flag on the closed notice', async () => {
   const {done, laterReads} = await noticeCase(noticeBody({live_email: ''}));
   assert.equal(done.phase, 'error');

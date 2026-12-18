@@ -480,6 +480,27 @@ document.getElementById('accept-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('clergy-correspondence-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('clergy-correspondence-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/clergy-office/correspondence/open?status=CLASSIFIED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'CLASSIFIED' && item?.confidentiality === 'GENERAL' && item?.version === 1 && item?.confession_content === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible correspondence keeps the subject hidden.'
+        : (payload?.error || 'Visible correspondence could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('clergy-correspondence-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

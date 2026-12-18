@@ -18747,6 +18747,21 @@ test('recorded clergy correspondence is read after the correspondence POST', asy
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await itemTotal(), 0);
   assert.equal(await officeTotal(), 0);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open?status=CLASSIFIED&status=ASSIGNED', {token: login.payload.token})).response.status, 404);
+  const emptyCorrespondenceOpen = await call(env, '/api/app/clergy-office/correspondence/open', {token: login.payload.token});
+  assert.equal(emptyCorrespondenceOpen.response.status, 200);
+  assert.equal(emptyCorrespondenceOpen.payload.items.length, 0);
+  assert.equal(emptyCorrespondenceOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCorrespondenceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCorrespondenceOpen.payload.faith_inferred, false);
+  assert.equal(emptyCorrespondenceOpen.payload.live_email_sent, false);
+  assert.equal(emptyCorrespondenceOpen.payload.payment_executed, false);
+  assert.equal(emptyCorrespondenceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const office = await call(env, '/api/app/clergy-office/offices', {
     method: 'POST',
     token: login.payload.token,
@@ -18843,6 +18858,22 @@ test('recorded clergy correspondence is read after the correspondence POST', asy
   assert.equal(storedResult.version, 1);
   assert.equal(storedResult.assignee_subject, null);
   assert.equal(storedResult.eligibility_implied, undefined);
+  const correspondenceOpen = await call(env, '/api/app/clergy-office/correspondence/open?status=CLASSIFIED', {token: login.payload.token});
+  assert.equal(correspondenceOpen.response.status, 200);
+  assert.equal(correspondenceOpen.payload.items.length, 1);
+  assert.equal(correspondenceOpen.payload.items.every((item) => item.status === 'CLASSIFIED' && item.confidentiality === 'GENERAL' && item.version === 1 && item.faith_scope === 'CATHOLIC' && item.eligibility_implied === false && item.confession_content === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(correspondenceOpen.payload).includes('Sandbox subject'), false);
+  assert.equal(JSON.stringify(correspondenceOpen.payload).includes('caa-cor-'), false);
+  assert.equal(JSON.stringify(correspondenceOpen.payload).includes('caa-off-'), false);
+  assert.equal((await call(env, '/api/app/clergy-office/correspondence/open?status=ASSIGNED', {token: login.payload.token})).payload.items.length, 0);
+  const existingCorrespondence = await call(env, '/api/app/clergy-office/correspondence', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingCorrespondence.payload).includes('Sandbox subject'), true);
+  assert.equal(correspondenceOpen.payload.identity_verification.enabled, false);
+  assert.equal(correspondenceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(correspondenceOpen.payload.faith_inferred, false);
+  assert.equal(correspondenceOpen.payload.live_email_sent, false);
+  assert.equal(correspondenceOpen.payload.payment_executed, false);
+  assert.equal(correspondenceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded clergy appointment is read after the appointment POST', async () => {

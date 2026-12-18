@@ -1133,6 +1133,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/recurring-plans\/open/);
   assert.match(offertoryDirectory, /id="memorial-gift-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/memorial-gifts\/open/);
+  assert.match(offertoryDirectory, /id="donation-refund-open-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/donation-refunds\/open/);
   assert.match(offertoryDirectory, /id="donation-intent-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/donation-intents\/open/);
   assert.match(offertoryDirectory, /id="pastoral-role-open-read-form"/);
@@ -3909,6 +3911,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/memorial-gifts/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-memorial-http-01');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/memorial-gifts/command?request_id=offertory-memorial-http-01&foo=1'), env)).status, 404);
+  const donationRefundOpen = await proxyPublicRequest(request('/api/app/offertory/donation-refunds/open?status=REQUESTED'), env);
+  assert.equal(donationRefundOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/donation-refunds/open');
+  assert.equal(new URL(observed.url).search, '?status=REQUESTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/donation-refunds/open?foo=1'), env)).status, 404);
   const donationOpen = await proxyPublicRequest(request('/api/app/offertory/donation-intents/open?status=INTENT_RECORDED'), env);
   assert.equal(donationOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/donation-intents/open');

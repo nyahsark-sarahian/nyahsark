@@ -84,6 +84,21 @@
       <button class="button" type="submit">List memorial gifts</button>
       <p id="memorial-gift-open-status" role="status"></p>
     </form>
+    <form id="donation-refund-open-read-form" class="panel">
+      <h2>List visible donation refunds</h2>
+      <p>Owner only. Lists stored donation refund requests. The reason, the parish, and the amount stay hidden. The request stays requested. Nothing is refunded. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="REQUESTED">Requested</option>
+          <option value="APPROVED">Approved</option>
+          <option value="BLOCKED_LIVE">Blocked live</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List donation refunds</button>
+      <p id="donation-refund-open-status" role="status"></p>
+    </form>
     <form id="donation-intent-open-read-form" class="panel">
       <h2>List visible donation intents</h2>
       <p>Owner only. Lists this account's stored intents. The parish, the fund, and the donor stay hidden. Nothing is charged. Live email stays off. Payments stay off.</p>

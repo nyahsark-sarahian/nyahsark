@@ -84,6 +84,27 @@ document.getElementById('memorial-gift-open-read-form')?.addEventListener('submi
   }
 });
 
+document.getElementById('donation-refund-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const refundForm = event.currentTarget;
+  const button = refundForm.querySelector('button[type="submit"]');
+  const refundStatus = document.getElementById('donation-refund-open-status');
+  button.disabled = true;
+  try {
+    const selected = refundForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/donation-refunds/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (refundStatus) {
+      refundStatus.textContent = response.ok
+        ? 'Stored donation refunds listed. The reason and the amount stay hidden. Nothing was refunded.'
+        : (payload?.error || 'Stored donation refunds could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('donation-intent-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const intentForm = event.currentTarget;

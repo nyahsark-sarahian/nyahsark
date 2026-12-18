@@ -62,6 +62,7 @@ import {grantOffertoryPastoralRole} from '../src/offertory-pastoral-workflow-ser
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
+import {requestOffertoryDonationRefund} from '../src/offertory-transaction-integrity-service.js';
 import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
 import {createOffertoryRecurringPlan} from '../src/offertory-recurring-plan-service.js';
 import {createOffertoryPolicyRecord} from '../src/offertory-policy-oversight-service.js';
@@ -58760,4 +58761,97 @@ test('recorded group membership is listed after the join', async () => {
   assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/groups/memberships/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded donation refund is listed after the request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'refund-open-buyer', role: 'BUYER', prefix: 'dref-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const refundTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_donation_refunds'
+  ).first())?.n || 0);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'dref-par-http1',
+    publicSlug: 'recorded-refund',
+    displayName: 'Recorded refund parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, {subject: ownerSubject, ownerSubject});
+  const fund = await createOffertoryFund(env.DB, {
+    requestId: 'dref-fund-http1',
+    parishId: parish.parish_id,
+    publicCode: 'recorded-refund-fund',
+    displayName: 'Recorded refund fund'
+  }, {subject: ownerSubject, ownerSubject});
+  const intent = await createOffertoryDonationIntent(env.DB, {
+    requestId: 'dref-intent-http1',
+    fundId: fund.fund_id,
+    amountCents: 250,
+    visibility: 'NAMED'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(intent.status, 'INTENT_RECORDED');
+  assert.equal(intent.payment_attempted, false);
+  assert.equal(await refundTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/donation-refunds/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/donation-refunds/open', {token: buyer.token})).response.status, 403);
+  const created = await requestOffertoryDonationRefund(env.DB, {
+    requestId: 'dref-open-http1',
+    donationIntentId: intent.intent_id,
+    requestedCents: 100,
+    reasonSummary: 'Local bench refund'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'REQUESTED');
+  assert.equal(created.live_refund_executed, false);
+  assert.equal(created.requested_cents, 100);
+  assert.equal(await refundTotal(), 1);
+  const open = await call(env, '/api/app/offertory/donation-refunds/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'REQUESTED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('Local bench refund'), false);
+  assert.equal(hidden.includes(created.refund_id), false);
+  assert.equal(hidden.includes('offref-'), false);
+  assert.equal(hidden.includes(intent.intent_id), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes(fund.fund_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('USD'), false);
+  assert.equal(hidden.includes('100'), false);
+  assert.equal(hidden.includes('Recorded refund parish'), false);
+  assert.equal(hidden.includes('recorded-refund'), false);
+  assert.equal(hidden.includes('Recorded refund fund'), false);
+  const stored = await env.DB.prepare(
+    'SELECT status, reason_summary, requested_cents, live_refund_executed, approved_cents FROM offertory_donation_refunds WHERE id=?'
+  ).bind(created.refund_id).first();
+  assert.equal(stored.status, 'REQUESTED');
+  assert.equal(stored.reason_summary, 'Local bench refund');
+  assert.equal(Number(stored.requested_cents), 100);
+  assert.equal(Number(stored.live_refund_executed), 0);
+  assert.equal(stored.approved_cents, null);
+  const approved = await call(env, '/api/app/offertory/donation-refunds/open?status=APPROVED', {token: ownerToken});
+  assert.equal(approved.response.status, 200);
+  assert.equal(approved.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/donation-refunds/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

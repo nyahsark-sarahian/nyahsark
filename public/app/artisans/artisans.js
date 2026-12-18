@@ -1113,6 +1113,27 @@ async function openReferral(referralId) {
   );
 }
 
+document.getElementById('video-grant-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const grantStatus = document.getElementById('video-grant-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/videos/grants/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (grantStatus) {
+      grantStatus.textContent = response.ok
+        ? 'Stored video access grants listed. The person stays hidden. Download stays unauthorized.'
+        : (payload?.error || 'Stored video access grants could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('video-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

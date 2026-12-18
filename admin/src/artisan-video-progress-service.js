@@ -288,3 +288,27 @@ export async function listArtisanInstructionalVideos(database, actor) {
     }))
   };
 }
+
+export async function listArtisanVideoAccessGrants(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Instructional video access is temporarily unavailable');
+  requireOwner(actor);
+  const rows = await database.prepare(
+    `SELECT id,video_id,participant_subject,status
+     FROM artisan_video_access_grants
+     WHERE faith_scope='CATHOLIC'
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    authorization_required_on_download: true,
+    download_issued: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      grant_id: row.id,
+      video_id: row.video_id,
+      participant_subject: row.participant_subject,
+      status: row.status,
+      authorization_required_on_download: true,
+      download_issued: false
+    }))
+  };
+}

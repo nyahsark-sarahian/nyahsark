@@ -1113,6 +1113,19 @@
       <h2>Benefits resources</h2>
       <p id="benefits-list-copy" data-surface-copy>No benefits resource is listed. This is dated public information, not eligibility advice. Certainty claims stay off. Live email stays off.</p>
     </section>
+    <form id="video-grant-open-read-form" class="panel">
+      <h2>List visible video access grants</h2>
+      <p>Owner only. Lists stored video access grants. The person and the video stay hidden. Download stays unauthorized until a separate check. The object stays private. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="GRANTED">Granted</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List video access grants</button>
+      <p id="video-grant-open-status" role="status"></p>
+    </form>
     <form id="video-grant-recorded-read-form" class="panel">
       <h2>Read a recorded video access grant</h2>
       <p>Owner only. Reads a recorded sandbox grant. The person stays hidden. Download stays authorized. The video stays published. Payments stay off.</p>

@@ -1469,6 +1469,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /video-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/videos\/open/);
   assert.match(artisan, /video-recorded-read-form/);
+  assert.match(artisan, /video-grant-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/videos\/grants\/open/);
   assert.match(artisan, /video-grant-recorded-read-form/);
   assert.match(artisan, /benefits-command-read-form/);
   assert.match(artisan, /referral-list/);
@@ -4943,6 +4945,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(benefitsRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/benefits/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=aben-art-http1');
+  const videoGrantOpen = await proxyPublicRequest(request('/api/app/artisan/videos/grants/open?status=GRANTED'), env);
+  assert.equal(videoGrantOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/videos/grants/open');
+  assert.equal(new URL(observed.url).search, '?status=GRANTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/videos/grants/open?foo=1'), env)).status, 404);
   const artisanGrantRecord = await proxyPublicRequest(
     request('/api/app/artisan/videos/grants/recorded?request_id=avgr-http01'),
     env

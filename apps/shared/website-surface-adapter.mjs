@@ -4610,6 +4610,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.assignment_dispatched || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website artisan workspace.');
     }
+    if (payload.assignment_dispatched === '') {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    const workspaceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (workspaceItems.some((item) => item?.assignment_dispatched || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    if (workspaceItems.some((item) => item?.assignment_dispatched === '')) {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    if (workspaceItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website artisan workspace.');
+    }
+    if (workspaceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan workspace.');
+    }
     return {route: 'website-artisan-workspace', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-assignments') {

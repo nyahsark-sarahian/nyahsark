@@ -12594,6 +12594,81 @@ test('Rosary homily passages keeps the overlay when the closed flags are false',
   assert.match(done.status, /Homily passages stay on the website Worker/i);
 });
 
+function instituteContributionRow(overrides = {}, omit = []) {
+  const row = {
+    contribution_id: 'contribution-aaaaaaaa',
+    contribution_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function instituteContributionPayload(overrides = {}, omit = [], item = instituteContributionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    contribution_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function instituteContributionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectInstituteContributions() { return payload; }
+    }
+  });
+  return shell.openInstituteContributions();
+}
+
+const instituteContributionFlags = [
+  ['contribution_published', 'contribution'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of instituteContributionFlags) {
+  test(`Rosary institute contributions refuses an empty ${label} flag`, async () => {
+    const done = await instituteContributionCase(instituteContributionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website institute contributions/i);
+  });
+  test(`Rosary institute contributions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await instituteContributionCase(instituteContributionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Institute contributions stay on the website Worker/i);
+  });
+  test(`Rosary institute contributions refuses an empty ${label} flag on a contribution row`, async () => {
+    const done = await instituteContributionCase(instituteContributionPayload({}, [], instituteContributionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website institute contributions/i);
+  });
+  test(`Rosary institute contributions keeps the overlay when a contribution row ${label} flag is omitted`, async () => {
+    const done = await instituteContributionCase(instituteContributionPayload({}, [], instituteContributionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Institute contributions stay on the website Worker/i);
+  });
+}
+
+test('Rosary institute contributions keeps the overlay when the closed flags are false', async () => {
+  const done = await instituteContributionCase(instituteContributionPayload({
+    contribution_published: false,
+    live_email: false
+  }, [], instituteContributionRow({
+    contribution_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Institute contributions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

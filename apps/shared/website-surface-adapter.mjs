@@ -7190,6 +7190,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.contribution_published || payload.live_email) {
       throw new Error('Native app refused website institute contributions.');
     }
+    if (payload.contribution_published === '') {
+      throw new Error('Native app refused website institute contributions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website institute contributions.');
+    }
+    const instituteContributionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (instituteContributionItems.some((item) => item?.contribution_published || item?.live_email)) {
+      throw new Error('Native app refused website institute contributions.');
+    }
+    if (instituteContributionItems.some((item) => item?.contribution_published === '')) {
+      throw new Error('Native app refused website institute contributions.');
+    }
+    if (instituteContributionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website institute contributions.');
+    }
     return {route: 'website-institute-contributions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-liturgical-norms') {

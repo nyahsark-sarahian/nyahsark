@@ -671,6 +671,20 @@
       <button class="button" type="submit">Read visible tree</button>
       <p id="family-tree-open-status" role="status"></p>
     </form>
+    <form id="family-person-open-read-form" class="panel">
+      <h2>List visible family people</h2>
+      <p>Owner only. Lists people in this account's families. The name, the notes, and the family stay hidden. Faith is not inferred. Photos stay off. Payments stay off.</p>
+      <label>Living status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="UNKNOWN">Unknown</option>
+          <option value="LIVING">Living</option>
+          <option value="DECEASED">Deceased</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List family people</button>
+      <p id="family-person-open-status" role="status"></p>
+    </form>
     <form id="family-person-recorded-read-form" class="panel">
       <h2>Read a stored family person</h2>
       <p>Owner only. Reads the stored person. The name and family stay hidden. Faith is not inferred and no payment is taken.</p>

@@ -857,6 +857,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/household\/members\/open\?family_id=/);
   assert.match(family, /family-tree-open-read-form/);
   assert.match(family, /\/api\/app\/family\/tree\/open\?family_id=/);
+  assert.match(family, /family-person-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/people\/open/);
   assert.match(family, /family-person-recorded-read-form/);
   assert.match(family, /family-person-command-read-form/);
   assert.match(family, /family-relationship-recorded-read-form/);
@@ -3024,6 +3026,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(person.status, 200);
   assert.equal(new URL(observed.url).search, '?person_id=family-person-0000000001');
+  const familyPersonOpen = await proxyPublicRequest(request('/api/app/family/people/open?status=UNKNOWN'), env);
+  assert.equal(familyPersonOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/people/open');
+  assert.equal(new URL(observed.url).search, '?status=UNKNOWN');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/people/open?foo=1'), env)).status, 404);
   const familyPersonRecord = await proxyPublicRequest(
     request('/api/app/family/people/recorded?request_id=per-fam-http01'),
     env

@@ -2321,6 +2321,27 @@ document.getElementById('family-tree-open-read-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('family-person-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const personStatus = document.getElementById('family-person-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/people/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (personStatus) {
+      personStatus.textContent = response.ok
+        ? 'Stored family people listed. The name and the family stay hidden. Faith is not inferred.'
+        : (payload?.error || 'Stored family people could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-person-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

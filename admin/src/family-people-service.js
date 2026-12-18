@@ -221,3 +221,34 @@ export async function getFamilyTree(database, familyId, actor) {
     faith_inferred: false
   };
 }
+
+export async function listFamilyPeople(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Family people are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const accountSubject = subject(actor.subject);
+  const rows = await database.prepare(
+    `SELECT p.id,p.family_id,p.display_name,p.living_status,p.privacy_level,p.linked_account_subject,p.notes
+     FROM family_people p
+     JOIN family_memberships m ON m.family_id=p.family_id
+     WHERE m.account_subject=? AND m.status='ACTIVE'
+     ORDER BY p.created_at DESC,p.id ASC
+     LIMIT 50`
+  ).bind(accountSubject).all();
+  return {
+    faith_inferred: false,
+    photo_attached: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      person_id: row.id,
+      family_id: row.family_id,
+      display_name: row.display_name,
+      living_status: row.living_status,
+      privacy_level: row.privacy_level,
+      linked_account_subject: row.linked_account_subject,
+      notes: row.notes,
+      faith_inferred: false,
+      photo_attached: false
+    }))
+  };
+}

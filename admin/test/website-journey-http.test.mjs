@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
+import {createFamilyPerson} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
@@ -55928,4 +55929,93 @@ test('recorded organization role is listed after the grant', async () => {
   assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/organizations/grants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded family person is listed after the person', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'person-open-buyer', role: 'BUYER', prefix: 'person-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const personTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM family_people'
+  ).first())?.n || 0);
+  assert.equal(await personTotal(), 0);
+  const empty = await call(env, '/api/app/family/people/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.faith_inferred, false);
+  assert.equal(empty.payload.photo_attached, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/family/people/open', {token: buyer.token})).response.status, 403);
+  const ownerFamily = await createFamilySpace(env.DB, {
+    requestId: 'fper-open-space1',
+    creatorSubject: ownerSubject,
+    displayName: 'Owner family shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerFamily = await createFamilySpace(env.DB, {
+    requestId: 'fper-open-space2',
+    creatorSubject: buyerSubject,
+    displayName: 'Buyer family shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await createFamilyPerson(env.DB, {
+    requestId: 'fper-open-http1',
+    familyId: ownerFamily.family_id,
+    actorSubject: ownerSubject,
+    displayName: 'Owner family person',
+    livingStatus: 'UNKNOWN'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerPerson = await createFamilyPerson(env.DB, {
+    requestId: 'fper-open-buyer1',
+    familyId: buyerFamily.family_id,
+    actorSubject: buyerSubject,
+    displayName: 'Buyer family person',
+    livingStatus: 'UNKNOWN'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.living_status, 'UNKNOWN');
+  assert.equal(created.privacy_level, 'FAMILY_ONLY');
+  assert.equal(created.faith_inferred, false);
+  assert.equal(await personTotal(), 2);
+  const open = await call(env, '/api/app/family/people/open?status=UNKNOWN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].living_status, 'UNKNOWN');
+  assert.equal(open.payload.items[0].privacy_level, 'FAMILY_ONLY');
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].photo_attached, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.person_id), false);
+  assert.equal(hidden.includes(ownerFamily.family_id), false);
+  assert.equal(hidden.includes(buyerFamily.family_id), false);
+  assert.equal(hidden.includes(buyerPerson.person_id), false);
+  assert.equal(hidden.includes('family-person-'), false);
+  assert.equal(hidden.includes('Owner family person'), false);
+  assert.equal(hidden.includes('Buyer family person'), false);
+  assert.equal(hidden.includes('Owner family shelf'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT family_id, display_name, living_status, privacy_level FROM family_people WHERE id=?'
+  ).bind(created.person_id).first();
+  assert.equal(stored.family_id, ownerFamily.family_id);
+  assert.equal(stored.display_name, 'Owner family person');
+  assert.equal(stored.living_status, 'UNKNOWN');
+  assert.equal(stored.privacy_level, 'FAMILY_ONLY');
+  const living = await call(env, '/api/app/family/people/open?status=LIVING', {token: ownerToken});
+  assert.equal(living.response.status, 200);
+  assert.equal(living.payload.items.length, 0);
+  const deceased = await call(env, '/api/app/family/people/open?status=DECEASED', {token: ownerToken});
+  assert.equal(deceased.response.status, 200);
+  assert.equal(deceased.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/people/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/people/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/people/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/people/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

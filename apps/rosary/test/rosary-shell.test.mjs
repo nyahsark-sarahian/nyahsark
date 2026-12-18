@@ -7190,6 +7190,99 @@ test('Rosary coordinated prayer refuses a lighting claim on the write', async ()
   assert.equal(reads, 0);
 });
 
+function memorialRow(overrides = {}) {
+  return {
+    memorial_id: 'memorial-aaaaaaaa',
+    amount_cents: 100,
+    status: 'INTENT_RECORDED',
+    dedication_visibility: 'PRIVATE',
+    dedication_consent_recorded: true,
+    memorial_handoff: true,
+    memorial_dedication: true,
+    faith_scope: 'CATHOLIC',
+    currency_code: 'USD',
+    cadence: 'ONE_TIME',
+    visibility: 'NAMED',
+    charged: false,
+    payment_attempted: false,
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+}
+
+async function submitMemorialCase(created) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createMemorial() {
+        return created;
+      },
+      async listMemorials() {
+        reads += 1;
+        return {items: [memorialRow()], memorial_handoff: true, charged: false, live_email: false, hardware: false};
+      },
+      async getMemorial() {
+        reads += 1;
+        return memorialRow();
+      }
+    }
+  });
+  const done = await shell.submitMemorial();
+  return {done, reads};
+}
+
+test('Rosary memorial save refuses an empty dedication consent', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({dedication_consent_recorded: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the dedication consent is omitted', async () => {
+  const created = memorialRow();
+  delete created.dedication_consent_recorded;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary memorial save refuses an empty memorial handoff', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({memorial_handoff: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the memorial handoff flag is omitted', async () => {
+  const created = memorialRow();
+  delete created.memorial_handoff;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary memorial save refuses an empty memorial dedication', async () => {
+  const {done, reads} = await submitMemorialCase(memorialRow({memorial_dedication: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary memorial save keeps the handoff when the memorial dedication is omitted', async () => {
+  const created = memorialRow();
+  delete created.memorial_dedication;
+  const {done, reads} = await submitMemorialCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary memorial save refuses an empty dedication visibility', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

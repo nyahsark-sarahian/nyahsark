@@ -6457,6 +6457,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.finding_published || payload.live_email) {
       throw new Error('Native app refused website appointment findings.');
     }
+    if (payload.finding_published === '') {
+      throw new Error('Native app refused website appointment findings.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website appointment findings.');
+    }
+    const appointmentFindingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (appointmentFindingItems.some((item) => item?.finding_published || item?.live_email)) {
+      throw new Error('Native app refused website appointment findings.');
+    }
+    if (appointmentFindingItems.some((item) => item?.finding_published === '')) {
+      throw new Error('Native app refused website appointment findings.');
+    }
+    if (appointmentFindingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website appointment findings.');
+    }
     return {route: 'website-appointment-findings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-terms') {

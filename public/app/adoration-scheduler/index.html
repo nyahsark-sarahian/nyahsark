@@ -139,6 +139,19 @@
       <label>Generic message <textarea name="generic_message" required minlength="1" maxlength="400">Upcoming adoration hour reminder</textarea></label>
       <button class="button" type="submit">Queue reminder</button>
     </form>
+    <form id="reminder-open-read-form" class="panel">
+      <h2>Read visible adoration reminders</h2>
+      <p>Owner only. Lists the owner’s stored reminders. The message stays hidden. No email is sent.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="QUEUED">QUEUED</option>
+          <option value="RETRY_QUEUED">RETRY_QUEUED</option>
+          <option value="SENT_QUEUED">SENT_QUEUED</option>
+          <option value="OPTED_OUT">OPTED_OUT</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible adoration reminders</button>
+    </form>
     <form id="adoration-reminder-recorded-read-form" class="panel">
       <h2>Read a stored reminder</h2>
       <p>Owner only. Reads the stored queued reminder. The message stays hidden. No email is sent.</p>

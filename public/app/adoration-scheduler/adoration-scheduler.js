@@ -349,6 +349,27 @@ document.getElementById('preference-form')?.addEventListener('submit', async (ev
   'preference_id');
 });
 
+document.getElementById('reminder-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/adoration-scheduler/reminders/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('reminder-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible adoration reminders read. The message stays hidden. No email is sent.'
+        : (payload?.error || 'The visible adoration reminders could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('adoration-reminder-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

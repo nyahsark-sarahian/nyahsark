@@ -25010,12 +25010,48 @@ test('recorded adoration reminder is read after the reminder POST', async () => 
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  const buyerReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerReminderOpen.response.status, 403);
   const buyerPost = await call(env, '/api/app/adoration-scheduler/reminders', {
     method: 'POST',
     token: buyerLogin.payload.token,
     body: {...body, request_id: 'armd-buyer-002', generic_message: 'Buyer reminder stays hidden'}
   });
   assert.equal(buyerPost.response.status, 403);
+  assert.equal(await reminderTotal(), 0);
+  const emptyReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED', {
+    token: login.payload.token
+  });
+  assert.equal(emptyReminderOpen.response.status, 200);
+  assert.equal(emptyReminderOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyReminderOpen.payload.items.length, 0);
+  assert.equal(emptyReminderOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyReminderOpen.payload.faith_inferred, false);
+  assert.equal(emptyReminderOpen.payload.live_email_sent, false);
+  assert.equal(emptyReminderOpen.payload.payment_executed, false);
+  assert.equal(emptyReminderOpen.payload.emergency_dispatch, false);
+  const photoReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoReminderOpen.response.status, 400);
+  const extraReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extraReminderOpen.response.status, 404);
+  const readyReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=READY', {
+    token: login.payload.token
+  });
+  assert.equal(readyReminderOpen.response.status, 400);
+  const paidReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidReminderOpen.response.status, 400);
+  const duplicateReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED&status=OPTED_OUT', {
+    token: login.payload.token
+  });
+  assert.equal(duplicateReminderOpen.response.status, 404);
   assert.equal(await reminderTotal(), 0);
   const created = await call(env, '/api/app/adoration-scheduler/reminders', {
     method: 'POST',
@@ -25075,6 +25111,36 @@ test('recorded adoration reminder is read after the reminder POST', async () => 
   assert.equal(hidden.includes('ado-cmt-'), false);
   assert.equal(hidden.includes('ado-prf-'), false);
   assert.equal(hidden.includes('Sandbox reminder'), false);
+  const reminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=QUEUED', {
+    token: login.payload.token
+  });
+  assert.equal(reminderOpen.response.status, 200);
+  assert.equal(reminderOpen.payload.items.length, 1);
+  assert.equal(reminderOpen.payload.items[0].status, 'QUEUED');
+  assert.equal(reminderOpen.payload.items[0].public_roster, false);
+  assert.equal(reminderOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(reminderOpen.payload.items[0].live_email, false);
+  assert.equal(reminderOpen.payload.items[0].live_payment, false);
+  assert.equal(reminderOpen.payload.items[0].autonomous, false);
+  assert.equal(reminderOpen.payload.items[0].public, false);
+  assert.equal(reminderOpen.payload.items[0].file_uploaded, false);
+  assert.equal(reminderOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  const reminderOpenHidden = JSON.stringify(reminderOpen.payload);
+  assert.equal(reminderOpenHidden.includes('ado-rmd-'), false);
+  assert.equal(reminderOpenHidden.includes('ado-cmt-'), false);
+  assert.equal(reminderOpenHidden.includes('ado-prf-'), false);
+  assert.equal(reminderOpenHidden.includes('Sandbox reminder'), false);
+  assert.equal(reminderOpenHidden.includes('does not constitute legal advice'), false);
+  const retryReminderOpen = await call(env, '/api/app/adoration-scheduler/reminders/open?status=RETRY_QUEUED', {
+    token: login.payload.token
+  });
+  assert.equal(retryReminderOpen.response.status, 200);
+  assert.equal(retryReminderOpen.payload.items.length, 0);
+  const listedReminders = await call(env, '/api/app/adoration-scheduler/reminders', {
+    token: login.payload.token
+  });
+  assert.equal(listedReminders.response.status, 200);
+  assert.equal(JSON.stringify(listedReminders.payload).includes('ado-cmt-'), true);
   const command = await call(env, '/api/app/adoration-scheduler/reminders/command?request_id=armd-art-http1', {
     token: login.payload.token
   });

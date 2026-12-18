@@ -4915,6 +4915,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.alert_sent || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website crisis coordination.');
     }
+    if (payload.alert_sent === '') {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    const crisisItems = Array.isArray(payload.items) ? payload.items : [];
+    if (crisisItems.some((item) => item?.alert_sent || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    if (crisisItems.some((item) => item?.alert_sent === '')) {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    if (crisisItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website crisis coordination.');
+    }
+    if (crisisItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website crisis coordination.');
+    }
     return {route: 'website-crisis', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-curial') {

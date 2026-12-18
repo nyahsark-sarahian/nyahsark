@@ -6462,6 +6462,78 @@ for (const [key, label] of synodalConsultationFlags) {
   });
 }
 
+function crisisIncidentRow(overrides = {}, omit = []) {
+  const row = {
+    incident_id: 'crisis-aaaaaaaa',
+    alert_sent: false,
+    dispatch: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function crisisIncidentPayload(overrides = {}, omit = [], item = crisisIncidentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    alert_sent: false,
+    dispatch: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function crisisIncidentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCrisisIncidents() { return payload; }
+    }
+  });
+  return shell.openCrisisIncidents();
+}
+
+const crisisIncidentFlags = [
+  ['alert_sent', 'alert'],
+  ['dispatch', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of crisisIncidentFlags) {
+  test(`Rosary crisis coordination refuses an empty ${label} flag`, async () => {
+    const done = await crisisIncidentCase(crisisIncidentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website crisis coordination/i);
+  });
+  test(`Rosary crisis coordination keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await crisisIncidentCase(crisisIncidentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Crisis coordination stays on the website Worker/i);
+  });
+  test(`Rosary crisis coordination refuses an empty ${label} flag on an incident row`, async () => {
+    const done = await crisisIncidentCase(crisisIncidentPayload({}, [], crisisIncidentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website crisis coordination/i);
+  });
+  test(`Rosary crisis coordination keeps the overlay when an incident row ${label} flag is omitted`, async () => {
+    const done = await crisisIncidentCase(crisisIncidentPayload({}, [], crisisIncidentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Crisis coordination stays on the website Worker/i);
+  });
+}
+
+test('Rosary crisis coordination keeps the overlay when dispatch is false', async () => {
+  const done = await crisisIncidentCase(crisisIncidentPayload({dispatch: false}, [], crisisIncidentRow({dispatch: false})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Crisis coordination stays on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

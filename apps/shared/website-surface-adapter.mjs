@@ -6544,6 +6544,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.source_published || payload.live_email) {
       throw new Error('Native app refused website canon law sources.');
     }
+    if (payload.source_published === '') {
+      throw new Error('Native app refused website canon law sources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website canon law sources.');
+    }
+    const canonSourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (canonSourceItems.some((item) => item?.source_published || item?.live_email)) {
+      throw new Error('Native app refused website canon law sources.');
+    }
+    if (canonSourceItems.some((item) => item?.source_published === '')) {
+      throw new Error('Native app refused website canon law sources.');
+    }
+    if (canonSourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website canon law sources.');
+    }
     return {route: 'website-canon-sources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-clergy-tasks') {

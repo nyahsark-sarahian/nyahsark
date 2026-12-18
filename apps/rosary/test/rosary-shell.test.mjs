@@ -10821,6 +10821,81 @@ test('Rosary artisan skill modules keeps the overlay when the closed flags are f
   assert.match(done.status, /Artisan skill modules stay on the website Worker/i);
 });
 
+function canonSourceRow(overrides = {}, omit = []) {
+  const row = {
+    source_id: 'source-aaaaaaaa',
+    source_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function canonSourcePayload(overrides = {}, omit = [], item = canonSourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    source_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function canonSourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCanonSources() { return payload; }
+    }
+  });
+  return shell.openCanonSources();
+}
+
+const canonSourceFlags = [
+  ['source_published', 'source'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of canonSourceFlags) {
+  test(`Rosary canon law sources refuses an empty ${label} flag`, async () => {
+    const done = await canonSourceCase(canonSourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website canon law sources/i);
+  });
+  test(`Rosary canon law sources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await canonSourceCase(canonSourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Canon law sources stay on the website Worker/i);
+  });
+  test(`Rosary canon law sources refuses an empty ${label} flag on a source row`, async () => {
+    const done = await canonSourceCase(canonSourcePayload({}, [], canonSourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website canon law sources/i);
+  });
+  test(`Rosary canon law sources keeps the overlay when a source row ${label} flag is omitted`, async () => {
+    const done = await canonSourceCase(canonSourcePayload({}, [], canonSourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Canon law sources stay on the website Worker/i);
+  });
+}
+
+test('Rosary canon law sources keeps the overlay when the closed flags are false', async () => {
+  const done = await canonSourceCase(canonSourcePayload({
+    source_published: false,
+    live_email: false
+  }, [], canonSourceRow({
+    source_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Canon law sources stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

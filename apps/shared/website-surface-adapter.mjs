@@ -7763,6 +7763,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.check_recorded || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website archive-rights checks.');
     }
+    if (payload.check_recorded === '') {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    const archiveCheckItems = Array.isArray(payload.items) ? payload.items : [];
+    if (archiveCheckItems.some((item) => item?.check_recorded || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (archiveCheckItems.some((item) => item?.check_recorded === '')) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (archiveCheckItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (archiveCheckItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (archiveCheckItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
+    if (archiveCheckItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website archive-rights checks.');
+    }
     return {route: 'website-archive-checks', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-messages') {

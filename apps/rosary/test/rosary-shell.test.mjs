@@ -14244,6 +14244,96 @@ test('Rosary appointment transitions keeps the overlay when the closed flags are
   assert.match(done.status, /Appointment transitions stay on the website Worker/i);
 });
 
+function archiveCheckRow(overrides = {}, omit = []) {
+  const row = {
+    check_id: 'check-aaaaaaaa',
+    check_recorded: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function archiveCheckPayload(overrides = {}, omit = [], item = archiveCheckRow()) {
+  const row = {
+    items: item ? [item] : [],
+    check_recorded: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function archiveCheckCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArchiveChecks() { return payload; }
+    }
+  });
+  return shell.openArchiveChecks();
+}
+
+const archiveCheckFlags = [
+  ['check_recorded', 'check'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of archiveCheckFlags) {
+  test(`Rosary archive-rights checks refuses an empty ${label} flag`, async () => {
+    const done = await archiveCheckCase(archiveCheckPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights checks/i);
+  });
+  test(`Rosary archive-rights checks keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await archiveCheckCase(archiveCheckPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights checks stay on the website Worker/i);
+  });
+  test(`Rosary archive-rights checks refuses an empty ${label} flag on a check row`, async () => {
+    const done = await archiveCheckCase(archiveCheckPayload({}, [], archiveCheckRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights checks/i);
+  });
+  test(`Rosary archive-rights checks keeps the overlay when a check row ${label} flag is omitted`, async () => {
+    const done = await archiveCheckCase(archiveCheckPayload({}, [], archiveCheckRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights checks stay on the website Worker/i);
+  });
+}
+
+test('Rosary archive-rights checks keeps the overlay when the closed flags are false', async () => {
+  const done = await archiveCheckCase(archiveCheckPayload({
+    check_recorded: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], archiveCheckRow({
+    check_recorded: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights checks stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

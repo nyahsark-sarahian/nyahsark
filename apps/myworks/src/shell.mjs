@@ -2300,6 +2300,9 @@ export function createMyWorksShell({
         if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        if (settings.privacy_level === '') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         route = 'settings';
         phase = settings?.profile_id ? 'success' : 'empty';
         status = settings?.profile_id
@@ -2329,6 +2332,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (settings.privacy_level && settings.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
+        if (settings.privacy_level === '') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
         rejectLaySettings(settings);
@@ -2892,6 +2898,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
+        if (profile.privacy_level === '') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
         const listed = await client.listRequests();

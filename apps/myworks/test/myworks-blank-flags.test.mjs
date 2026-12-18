@@ -879,3 +879,121 @@ test('MyWorks profile open keeps the profile private when privacy stays closed',
   assert.match(done.status, /Lay Catholic profile/i);
   assert.match(done.status, /No dispatch/i);
 });
+
+function closedSettings(extra = {}) {
+  const row = {
+    profile_id: 'profile-aaaaaaaa',
+    privacy_level: 'PRIVATE',
+    preferred_language: 'en',
+    faith_scope: 'CATHOLIC',
+    status: 'ACTIVE',
+    large_text: true,
+    high_contrast: true,
+    reduce_motion: true,
+    dispatch: false,
+    live_email: false,
+    hebrew_yiddish_approved: false,
+    pwa_installed: false,
+    clergy_profile_inferred: false,
+    shopping_grant: false,
+    storefront_inferred: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function openSettingsCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async getSettings() { return closedSettings(extra); }
+    }
+  });
+  return shell.openSettings();
+}
+
+async function saveSettingsCase(reloadedExtra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async saveSettings() { return closedSettings(); },
+      async getSettings() { return closedSettings(reloadedExtra); }
+    }
+  });
+  return shell.saveSettings();
+}
+
+async function refreshHomeCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async me() { return closedSettings(extra); },
+      async listRequests() { return {items: [], dispatch: false, live_email: false}; }
+    }
+  });
+  return shell.refreshHome();
+}
+
+test('MyWorks settings open refuses an empty privacy level', async () => {
+  const done = await openSettingsCase({privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'settings');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks settings reload refuses an empty privacy level', async () => {
+  const done = await saveSettingsCase({privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks home refresh refuses an empty privacy level', async () => {
+  const done = await refreshHomeCase({privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'home');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks settings open keeps the profile private when privacy is omitted', async () => {
+  const done = await openSettingsCase({privacy_level: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Profile stays PRIVATE/i);
+  assert.match(done.status, /unapproved/i);
+});
+
+test('MyWorks settings reload keeps the profile private when privacy is omitted', async () => {
+  const done = await saveSettingsCase({privacy_level: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Profile stays PRIVATE/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks home refresh keeps the profile private when privacy is omitted', async () => {
+  const done = await refreshHomeCase({privacy_level: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lay Catholic profile/i);
+  assert.match(done.status, /No dispatch/i);
+});
+
+test('MyWorks settings open keeps the profile private when privacy stays closed', async () => {
+  const done = await openSettingsCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Profile stays PRIVATE/i);
+});
+
+test('MyWorks settings reload keeps the profile private when privacy stays closed', async () => {
+  const done = await saveSettingsCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Profile stays PRIVATE/i);
+  assert.match(done.status, /No live email/i);
+});
+
+test('MyWorks home refresh keeps the profile private when privacy stays closed', async () => {
+  const done = await refreshHomeCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lay Catholic profile/i);
+  assert.match(done.status, /No dispatch/i);
+});

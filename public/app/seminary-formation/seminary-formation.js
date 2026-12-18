@@ -634,6 +634,27 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('seminary-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/resources/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('resource-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored seminary resource read. The slug, title, and citation stay hidden. The license stays active. Access stays authorized.'
+        : (payload?.error || 'The stored seminary resource could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

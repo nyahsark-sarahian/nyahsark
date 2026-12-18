@@ -250,6 +250,14 @@
       </label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="seminary-resource-recorded-read-form" class="panel">
+      <h2>Read a stored seminary resource</h2>
+      <p>Owner only. Reads the stored published resource. The slug, title, and citation stay hidden. The license stays active. Access stays authorized.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored seminary resource</button>
+    </form>
     <form id="resource-command-read-form" class="panel">
       <label>Resource request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

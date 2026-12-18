@@ -762,6 +762,202 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded seminary resource is read after the resource POST', async () => {
+  const {env} = await fixture();
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM seminary_research_resources`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'sfrs-boot-0001', handle: 'sfrs-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sfrs-login-001', handle: 'sfrs-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'sfrs-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const resourceBody = {
+    public_slug: 'sandbox-resource',
+    title: 'Sandbox research resource',
+    citation: 'Sandbox citation',
+    license_status: 'ACTIVE',
+    access_class: 'AUTHORIZED'
+  };
+  const badLicense = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-lic-00001', license_status: 'UNKNOWN'}
+  });
+  assert.equal(badLicense.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const badSlug = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-slg-00001', public_slug: 'Sandbox Resource'}
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const confession = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-cnf-00001', title: 'A confession note'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const hebrew = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const photo = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const autonomous = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-aut-00001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'sfrs-buyer-001', handle: 'sfrs-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'sfrs-blogin-001', handle: 'sfrs-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'sfrs-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const created = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-art-http1'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'PUBLISHED');
+  assert.equal(created.payload.license_status, 'ACTIVE');
+  assert.equal(created.payload.access_class, 'AUTHORIZED');
+  assert.equal(await resourceTotal(), 1);
+  const storedResource = await env.DB.prepare(
+    `SELECT status, public_slug, title, citation, license_status, access_class, faith_scope
+     FROM seminary_research_resources WHERE id=?`
+  ).bind(created.payload.resource_id).first();
+  assert.equal(storedResource?.status, 'PUBLISHED');
+  assert.equal(storedResource?.public_slug, 'sandbox-resource');
+  assert.equal(storedResource?.title, 'Sandbox research resource');
+  assert.equal(storedResource?.citation, 'Sandbox citation');
+  assert.equal(storedResource?.license_status, 'ACTIVE');
+  assert.equal(storedResource?.access_class, 'AUTHORIZED');
+  assert.equal(storedResource?.faith_scope, 'CATHOLIC');
+  const replay = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-art-http1'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await resourceTotal(), 1);
+  const changedTitle = await call(env, '/api/app/seminary-formation/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...resourceBody, request_id: 'sfrs-art-http1', title: 'Changed research resource'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/seminary-formation/resources/recorded?request_id=sfrs-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/seminary-formation/resources/recorded?request_id=sfrs-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/seminary-formation/resources/recorded?request_id=sfrs-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/seminary-formation/resources/recorded?request_id=sfrs-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.license_status, 'ACTIVE');
+  assert.equal(read.payload.access_class, 'AUTHORIZED');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('sfc-res-'), false);
+  assert.equal(hidden.includes('sandbox-resource'), false);
+  assert.equal(hidden.includes('Sandbox research resource'), false);
+  assert.equal(hidden.includes('Sandbox citation'), false);
+  const command = await call(env, '/api/app/seminary-formation/resources/command?request_id=sfrs-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.license_status, 'ACTIVE');
+  assert.equal(command.payload.access_class, 'AUTHORIZED');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM seminary_formation_commands WHERE request_id=? AND action='PUBLISH_RESOURCE'`
+  ).bind('sfrs-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-resource');
+  assert.equal(storedResult.title, 'Sandbox research resource');
+  assert.equal(storedResult.citation, 'Sandbox citation');
+  assert.equal(storedResult.license_status, 'ACTIVE');
+  assert.equal(storedResult.access_class, 'AUTHORIZED');
+  assert.equal(storedResult.status, 'PUBLISHED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.public, undefined);
+});
+
 test('recorded seminary assignment is read after the assignment POST', async () => {
   const {env} = await fixture();
   const assignmentTotal = async () => Number((await env.DB.prepare(

@@ -1544,6 +1544,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /report-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/report/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resources/);
+  assert.match(safeguarding, /safeguarding-resource-open-read-form/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/resources\/open\?audience=PUBLIC/);
   assert.match(safeguarding, /safeguarding-resource-recorded-read-form/);
   assert.match(safeguarding, /resource-command-read-form/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resource/);
@@ -5853,6 +5855,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/resources/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=sres-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources/recorded?request_id=sres-art-http1&foo=1'), env)).status, 404);
+  const safeguardingResourceOpen = await proxyPublicRequest(request('/api/app/safeguarding/resources/open?audience=PUBLIC'), env);
+  assert.equal(safeguardingResourceOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/resources/open');
+  assert.equal(new URL(observed.url).search, '?audience=PUBLIC');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/resources/open?audience=PUBLIC&foo=1'), env)).status, 404);
   const safeguardingResourceCommand = await proxyPublicRequest(
     request('/api/app/safeguarding/resources/command?request_id=http-safe-res-0000002'),
     env

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Safeguarding resource open list | Safeguarding resource open list | LOCAL_TESTED |
 | Sacramental custodian open list | Sacramental custodian open list | LOCAL_TESTED |
 | Artisan arrangement open list | Artisan arrangement open list | LOCAL_TESTED |
 | Artisan review open list | Artisan review open list | LOCAL_TESTED |

@@ -1064,6 +1064,7 @@ function publicRoute(pathname, method) {
       '/api/app/safeguarding/reports/recorded': ['GET'],
       '/api/app/safeguarding/report': ['GET'],
       '/api/app/safeguarding/resources': ['GET', 'POST'],
+      '/api/app/safeguarding/resources/open': ['GET'],
       '/api/app/safeguarding/resources/command': ['GET'],
       '/api/app/safeguarding/resources/recorded': ['GET'],
       '/api/app/safeguarding/resource': ['GET'],
@@ -8563,6 +8564,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/accessibility/parishes' || url.pathname === '/api/app/accessibility/captions') {
     return sanitizedStorefrontQuery(params);
+  }
+  if (url.pathname === '/api/app/safeguarding/resources/open') {
+    if (method !== 'GET') return null;
+    const audience = params.get('audience');
+    if (params.getAll('audience').length > 1) return null;
+    if (audience && !['PUBLIC', 'REPORTER', 'MANDATED', 'ALL'].includes(audience)) return null;
+    if ([...params.keys()].some((key) => key !== 'audience')) return null;
+    if (!audience) return '';
+    return `?audience=${encodeURIComponent(audience)}`;
   }
   if (url.pathname === '/api/app/safeguarding/resources') {
     const jurisdiction = params.get('jurisdiction_code');

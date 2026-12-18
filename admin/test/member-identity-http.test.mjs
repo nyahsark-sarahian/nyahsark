@@ -33359,6 +33359,19 @@ test('recorded safeguarding resource is read after the resource POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  const resourceEmpty = await call(env, '/api/app/safeguarding/resources/open?audience=PUBLIC', {token: login.payload.token});
+  assert.equal(resourceEmpty.response.status, 200);
+  assert.deepEqual(resourceEmpty.payload.items, []);
+  assert.equal(resourceEmpty.payload.emergency_response, false);
+  assert.equal(resourceEmpty.payload.identity_verification.enabled, false);
+  const resourceBad = await call(env, '/api/app/safeguarding/resources/open?audience=PRIVATE', {token: login.payload.token});
+  assert.equal(resourceBad.response.status, 400);
+  const resourcePhoto = await call(env, '/api/app/safeguarding/resources/open?photo=1', {token: login.payload.token});
+  assert.equal(resourcePhoto.response.status, 400);
+  const resourceStorefront = await call(env, '/api/app/safeguarding/resources/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(resourceStorefront.response.status, 404);
+  const resourceDispatch = await call(env, '/api/app/safeguarding/resources/open?emergency_dispatch=true', {token: login.payload.token});
+  assert.equal(resourceDispatch.response.status, 400);
   const created = await call(env, '/api/app/safeguarding/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -33422,6 +33435,32 @@ test('recorded safeguarding resource is read after the resource POST', async () 
   assert.equal(command.payload.audience, 'PUBLIC');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
   assert.equal(JSON.stringify(command.payload).includes('example.com'), false);
+  const resourceBuyer = await call(env, '/api/app/safeguarding/resources/open?audience=PUBLIC', {token: buyerLogin.payload.token});
+  assert.equal(resourceBuyer.response.status, 403);
+  const resourceReporter = await call(env, '/api/app/safeguarding/resources/open?audience=REPORTER', {token: login.payload.token});
+  assert.equal(resourceReporter.response.status, 200);
+  assert.deepEqual(resourceReporter.payload.items, []);
+  const resourceOpen = await call(env, '/api/app/safeguarding/resources/open?audience=PUBLIC', {token: login.payload.token});
+  assert.equal(resourceOpen.response.status, 200);
+  assert.equal(resourceOpen.payload.items.length, 1);
+  assert.equal(resourceOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(resourceOpen.payload.items[0].audience, 'PUBLIC');
+  assert.equal(resourceOpen.payload.items[0].jurisdiction_code, 'US');
+  assert.equal(resourceOpen.payload.items[0].emergency_response, false);
+  assert.equal(resourceOpen.payload.emergency_response, false);
+  assert.equal(resourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(resourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(resourceOpen.payload.payment_executed, false);
+  assert.equal(resourceOpen.payload.live_email_sent, false);
+  assert.equal(resourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const resourceText = JSON.stringify(resourceOpen.payload);
+  assert.equal(resourceText.includes('Sandbox resource'), false);
+  assert.equal(resourceText.includes('Sandbox summary'), false);
+  assert.equal(resourceText.includes('example.com'), false);
+  assert.equal(resourceText.includes('sandbox-resource'), false);
+  const resourcesStill = await call(env, '/api/app/safeguarding/resources?jurisdiction_code=US', {token: login.payload.token});
+  assert.equal(resourcesStill.response.status, 200);
+  assert.equal(JSON.stringify(resourcesStill.payload).includes('Sandbox summary'), true);
 });
 
 test('recorded safeguarding report is read after the report POST', async () => {

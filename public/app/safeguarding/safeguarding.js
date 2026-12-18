@@ -251,6 +251,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('safeguarding-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('safeguarding-resource-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/safeguarding/resources/open?audience=PUBLIC');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.audience === 'PUBLIC' && item?.emergency_response === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.emergency_response === false && payload.identity_verification?.enabled === false
+        ? 'Visible resources keep the summary hidden.'
+        : (payload?.error || 'Visible resources could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('safeguarding-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

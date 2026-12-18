@@ -30545,6 +30545,22 @@ test('recorded accessibility profile is read after the profile POST', async () =
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?status=ACTIVE&status=CLEARED', {token: login.payload.token})).response.status, 404);
+  const emptyProfileOpen = await call(env, '/api/app/disability-accommodation/profiles/open', {token: login.payload.token});
+  assert.equal(emptyProfileOpen.response.status, 200);
+  assert.equal(emptyProfileOpen.payload.items.length, 0);
+  assert.equal(emptyProfileOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProfileOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProfileOpen.payload.faith_inferred, false);
+  assert.equal(emptyProfileOpen.payload.live_email_sent, false);
+  assert.equal(emptyProfileOpen.payload.payment_executed, false);
+  assert.equal(emptyProfileOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/disability-accommodation/profiles', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -30609,6 +30625,25 @@ test('recorded accessibility profile is read after the profile POST', async () =
   assert.equal(command.payload.diagnosis_captured, false);
   assert.equal(command.payload.private, true);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox preference'), false);
+  const profileOpen = await call(env, '/api/app/disability-accommodation/profiles/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(profileOpen.response.status, 200);
+  assert.equal(profileOpen.payload.items.length, 2);
+  assert.equal(profileOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.diagnosis_captured === false && item.diagnosis_inferred === false && item.ai_decision === false && item.teaching_authority === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.private === true && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const profileOpenText = JSON.stringify(profileOpen.payload);
+  assert.equal(profileOpenText.includes('Sandbox preference stays hidden'), false);
+  assert.equal(profileOpenText.includes('Buyer preference stays hidden'), false);
+  assert.equal(profileOpenText.includes('Sandbox barrier'), false);
+  assert.equal(profileOpenText.includes('consent-v1'), false);
+  assert.equal(profileOpenText.includes('acc-prf-'), false);
+  assert.equal((await call(env, '/api/app/disability-accommodation/profiles/open?status=CLEARED', {token: login.payload.token})).payload.items.length, 0);
+  const existingProfiles = await call(env, '/api/app/disability-accommodation/profiles', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingProfiles.payload).includes('acc-prf-'), true);
+  assert.equal(profileOpen.payload.identity_verification.enabled, false);
+  assert.equal(profileOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(profileOpen.payload.faith_inferred, false);
+  assert.equal(profileOpen.payload.live_email_sent, false);
+  assert.equal(profileOpen.payload.payment_executed, false);
+  assert.equal(profileOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded ministry profile is read after the ministry POST', async () => {

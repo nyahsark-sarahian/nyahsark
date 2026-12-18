@@ -12630,6 +12630,16 @@ test('recorded synod grant is read after the grant POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await grantTotal(), 0);
+  const synodGrantEmpty = await call(env, '/api/app/synodal-consultation/grants/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(synodGrantEmpty.response.status, 200);
+  assert.deepEqual(synodGrantEmpty.payload.items, []);
+  assert.equal(synodGrantEmpty.payload.identity_verification.enabled, false);
+  const synodGrantBad = await call(env, '/api/app/synodal-consultation/grants/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(synodGrantBad.response.status, 400);
+  const synodGrantPhoto = await call(env, '/api/app/synodal-consultation/grants/open?photo=1', {token: login.payload.token});
+  assert.equal(synodGrantPhoto.response.status, 400);
+  const synodGrantStorefront = await call(env, '/api/app/synodal-consultation/grants/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(synodGrantStorefront.response.status, 404);
   const consultation = await call(env, '/api/app/synodal-consultation/consultations', {
     method: 'POST',
     token: login.payload.token,
@@ -12719,6 +12729,32 @@ test('recorded synod grant is read after the grant POST', async () => {
     `SELECT status FROM synod_participation_grants WHERE id=?`
   ).bind(created.payload.grant_id).first();
   assert.equal(storedGrant?.status, 'ACTIVE');
+  const synodGrantBuyer = await call(env, '/api/app/synodal-consultation/grants/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(synodGrantBuyer.response.status, 403);
+  const synodGrantRevoked = await call(env, '/api/app/synodal-consultation/grants/open?status=REVOKED', {token: login.payload.token});
+  assert.equal(synodGrantRevoked.response.status, 200);
+  assert.deepEqual(synodGrantRevoked.payload.items, []);
+  const synodGrantOpen = await call(env, '/api/app/synodal-consultation/grants/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(synodGrantOpen.response.status, 200);
+  assert.equal(synodGrantOpen.payload.items.length, 1);
+  assert.equal(synodGrantOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(synodGrantOpen.payload.items[0].ai_final_conclusion, false);
+  assert.equal(synodGrantOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(synodGrantOpen.payload.items[0].live_email, false);
+  assert.equal(synodGrantOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(synodGrantOpen.payload.items[0].live_payment, false);
+  assert.equal(synodGrantOpen.payload.identity_verification.enabled, false);
+  assert.equal(synodGrantOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(synodGrantOpen.payload.payment_executed, false);
+  assert.equal(synodGrantOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const synodGrantText = JSON.stringify(synodGrantOpen.payload);
+  assert.equal(synodGrantText.includes('sgrn-person1'), false);
+  assert.equal(synodGrantText.includes('syn-grn-'), false);
+  assert.equal(synodGrantText.includes('syn-con-'), false);
+  assert.equal(synodGrantText.includes('legal advice'), false);
+  const synodGrantsStill = await call(env, '/api/app/synodal-consultation/grants', {token: login.payload.token});
+  assert.equal(synodGrantsStill.response.status, 200);
+  assert.equal(JSON.stringify(synodGrantsStill.payload).includes('syn-grn-'), true);
 });
 
 test('recorded synod consultation is read after the consultation POST', async () => {

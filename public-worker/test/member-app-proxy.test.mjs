@@ -2105,6 +2105,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultations/);
   assert.match(synodPages, /synod-consultation-recorded-read-form/);
   assert.match(synodPages, /consultation-command-read-form/);
+  assert.match(synodPages, /synod-grant-open-read-form/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/grants\/open\?status=ACTIVE/);
   assert.match(synodPages, /synod-grant-recorded-read-form/);
   assert.match(synodPages, /grant-command-read-form/);
   assert.match(synodPages, /synod-response-open-read-form/);
@@ -9575,6 +9577,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/grants/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=sgrn-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/grants/recorded?request_id=sgrn-art-http1&foo=1'), env)).status, 404);
+  const synodGrantOpen = await proxyPublicRequest(request('/api/app/synodal-consultation/grants/open?status=ACTIVE'), env);
+  assert.equal(synodGrantOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/grants/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/grants/open?status=ACTIVE&foo=1'), env)).status, 404);
   const synodGrantCommand = await proxyPublicRequest(request('/api/app/synodal-consultation/grants/command?request_id=http-syn-grn-000000001'), env);
   assert.equal(synodGrantCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/grants/command');

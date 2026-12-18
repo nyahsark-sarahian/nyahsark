@@ -8782,6 +8782,69 @@ for (const [key, label] of adorationCommitmentFlags) {
   });
 }
 
+function accessibilityRequestRow(overrides = {}, omit = []) {
+  const row = {
+    request_id: 'access-aaaaaaaa',
+    accommodation_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function accessibilityRequestPayload(overrides = {}, omit = [], item = accessibilityRequestRow()) {
+  const row = {
+    items: item ? [item] : [],
+    accommodation_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function accessibilityRequestCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAccessibilityRequests() { return payload; }
+    }
+  });
+  return shell.openAccessibilityRequests();
+}
+
+const accessibilityRequestFlags = [
+  ['accommodation_promised', 'accommodation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of accessibilityRequestFlags) {
+  test(`Rosary accessibility requests refuses an empty ${label} flag`, async () => {
+    const done = await accessibilityRequestCase(accessibilityRequestPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website accessibility requests/i);
+  });
+  test(`Rosary accessibility requests keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await accessibilityRequestCase(accessibilityRequestPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Accessibility requests stay on the website Worker/i);
+  });
+  test(`Rosary accessibility requests refuses an empty ${label} flag on a request row`, async () => {
+    const done = await accessibilityRequestCase(accessibilityRequestPayload({}, [], accessibilityRequestRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website accessibility requests/i);
+  });
+  test(`Rosary accessibility requests keeps the overlay when a request row ${label} flag is omitted`, async () => {
+    const done = await accessibilityRequestCase(accessibilityRequestPayload({}, [], accessibilityRequestRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Accessibility requests stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

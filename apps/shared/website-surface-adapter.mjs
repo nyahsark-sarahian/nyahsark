@@ -5810,6 +5810,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.accommodation_promised || payload.live_email) {
       throw new Error('Native app refused website accessibility requests.');
     }
+    if (payload.accommodation_promised === '') {
+      throw new Error('Native app refused website accessibility requests.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website accessibility requests.');
+    }
+    const accessibilityRequestItems = Array.isArray(payload.items) ? payload.items : [];
+    if (accessibilityRequestItems.some((item) => item?.accommodation_promised || item?.live_email)) {
+      throw new Error('Native app refused website accessibility requests.');
+    }
+    if (accessibilityRequestItems.some((item) => item?.accommodation_promised === '')) {
+      throw new Error('Native app refused website accessibility requests.');
+    }
+    if (accessibilityRequestItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website accessibility requests.');
+    }
     return {route: 'website-accessibility-requests', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-clergy-appointments') {

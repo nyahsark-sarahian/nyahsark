@@ -198,6 +198,27 @@ document.getElementById('edition-form')?.addEventListener('submit', async (event
   }, 'edition-result', 'Publishing edition…', 'The edition could not be published.', showEdition, 'edition_id');
 });
 
+document.getElementById('homily-passage-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('homily-passage-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/homily-research/passages/open?status=ACTIVE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'ACTIVE' && item?.invented_or_conflated === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible scripture passages keep the citation hidden.'
+        : (payload?.error || 'Visible scripture passages could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('homily-passage-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

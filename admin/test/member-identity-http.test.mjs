@@ -10231,6 +10231,16 @@ test('recorded homily passage is read after the passage POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await passageTotal(), 0);
+  const homilyScriptureEmpty = await call(env, '/api/app/homily-research/passages/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(homilyScriptureEmpty.response.status, 200);
+  assert.deepEqual(homilyScriptureEmpty.payload.items, []);
+  assert.equal(homilyScriptureEmpty.payload.identity_verification.enabled, false);
+  const homilyScriptureBad = await call(env, '/api/app/homily-research/passages/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(homilyScriptureBad.response.status, 400);
+  const homilyScripturePhoto = await call(env, '/api/app/homily-research/passages/open?photo=1', {token: login.payload.token});
+  assert.equal(homilyScripturePhoto.response.status, 400);
+  const homilyScriptureStorefront = await call(env, '/api/app/homily-research/passages/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(homilyScriptureStorefront.response.status, 404);
   const edition = await call(env, '/api/app/homily-research/editions', {
     method: 'POST',
     token: login.payload.token,
@@ -10330,6 +10340,36 @@ test('recorded homily passage is read after the passage POST', async () => {
   ).bind(created.payload.passage_id).first();
   assert.equal(storedPassage?.status, 'ACTIVE');
   assert.equal(Number(storedPassage?.invented_or_conflated), 0);
+  const homilyScriptureBuyer = await call(env, '/api/app/homily-research/passages/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(homilyScriptureBuyer.response.status, 403);
+  const homilyScriptureWithdrawn = await call(env, '/api/app/homily-research/passages/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(homilyScriptureWithdrawn.response.status, 200);
+  assert.deepEqual(homilyScriptureWithdrawn.payload.items, []);
+  const homilyScriptureOpen = await call(env, '/api/app/homily-research/passages/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(homilyScriptureOpen.response.status, 200);
+  assert.equal(homilyScriptureOpen.payload.items.length, 1);
+  assert.equal(homilyScriptureOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(homilyScriptureOpen.payload.items[0].invented_or_conflated, false);
+  assert.equal(homilyScriptureOpen.payload.items[0].presented_as_doctrine, false);
+  assert.equal(homilyScriptureOpen.payload.items[0].final_homily, false);
+  assert.equal(homilyScriptureOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(homilyScriptureOpen.payload.items[0].live_email, false);
+  assert.equal(homilyScriptureOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(homilyScriptureOpen.payload.items[0].live_payment, false);
+  assert.equal(homilyScriptureOpen.payload.identity_verification.enabled, false);
+  assert.equal(homilyScriptureOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(homilyScriptureOpen.payload.payment_executed, false);
+  assert.equal(homilyScriptureOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const homilyScriptureText = JSON.stringify(homilyScriptureOpen.payload);
+  assert.equal(homilyScriptureText.includes('Sandbox citation'), false);
+  assert.equal(homilyScriptureText.includes('Sandbox verse'), false);
+  assert.equal(homilyScriptureText.includes('Sandbox source'), false);
+  assert.equal(homilyScriptureText.includes('hom-scp-'), false);
+  assert.equal(homilyScriptureText.includes('hom-edt-'), false);
+  assert.equal(homilyScriptureText.includes('legal advice'), false);
+  const homilyScripturesStill = await call(env, '/api/app/homily-research/passages', {token: login.payload.token});
+  assert.equal(homilyScripturesStill.response.status, 200);
+  assert.equal(JSON.stringify(homilyScripturesStill.payload).includes('Sandbox citation'), true);
 });
 
 test('recorded homily edition is read after the edition POST', async () => {

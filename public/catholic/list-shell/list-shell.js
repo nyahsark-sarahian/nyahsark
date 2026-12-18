@@ -93,6 +93,26 @@ if (typeof document !== 'undefined') {
       submit.disabled = false;
     }
   });
+  document.getElementById('compliance-assessment-open-read-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const assessmentForm = event.currentTarget;
+    const button = assessmentForm.querySelector('button[type="submit"]');
+    const assessmentStatus = document.getElementById('compliance-assessment-open-status');
+    button.disabled = true;
+    try {
+      const selected = assessmentForm.elements.status.value;
+      const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+      const {response, payload} = await authorizedJson(`/api/app/catalog/compliance-assessments/open${query}`);
+      if (!requireSession(response, payload)) return;
+      if (assessmentStatus) {
+        assessmentStatus.textContent = response.ok
+          ? 'Stored assessments listed. The artwork and the reasons stay hidden.'
+          : (payload?.error || 'Stored assessments could not be listed.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.getElementById('ai-suggestion-open-read-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const suggestionForm = event.currentTarget;

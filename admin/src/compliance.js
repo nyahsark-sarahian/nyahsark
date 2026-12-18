@@ -497,6 +497,36 @@ export async function saveAssessment(database, input, actor) {
   return getAssessment(database, value.revision_id, policyVersion);
 }
 
+export async function listComplianceAssessments(database, actor) {
+  const subject = typeof actor === 'string' ? actor : actor?.subject;
+  const owner = typeof actor === 'string' ? actor : actor?.ownerSubject;
+  if (!database?.prepare) throw new HttpError(503, 'Listing compliance is temporarily unavailable');
+  if (!subject || subject !== owner) throw new HttpError(403, 'Owner authorization required');
+  const rows = await database.prepare(
+    `SELECT id,artwork_id,revision_id,policy_version,decision,source,reason_codes_json,messages_json,citations_json,model_id,prompt_version,actor
+     FROM catalog_compliance_assessments
+     WHERE actor=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      assessment_id: row.id,
+      artwork_id: row.artwork_id,
+      revision_id: row.revision_id,
+      policy_version: row.policy_version,
+      source: row.source,
+      reason_codes_json: row.reason_codes_json,
+      messages_json: row.messages_json,
+      citations_json: row.citations_json,
+      model_id: row.model_id,
+      prompt_version: row.prompt_version,
+      actor: row.actor,
+      status: row.decision
+    }))
+  };
+}
+
 export async function createPendingAssessment(database, input, actor) {
   const existing = await getAssessment(database, input?.revision_id, input?.policy_version || POLICY_VERSION);
   if (existing?.decision === 'pending') return existing;

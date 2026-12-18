@@ -115,7 +115,13 @@ function rejectGroupWrite(row) {
   if (row?.status != null && row.status !== 'ACTIVE') {
     throw new Error('Rosary app refused a hardware pairing claim.');
   }
+  if (items.some((item) => item?.status != null && item.status !== 'ACTIVE')) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
   if ((row?.faith_scope && row.faith_scope !== 'CATHOLIC') || items.some((item) => item?.faith_scope && item.faith_scope !== 'CATHOLIC')) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Rosary app refused a hardware pairing claim.');
   }
   return row;

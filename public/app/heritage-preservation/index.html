@@ -59,6 +59,14 @@
       </label>
       <button class="button" type="submit">Register site</button>
     </form>
+    <form id="heritage-site-recorded-read-form" class="panel">
+      <h2>Read a stored heritage site</h2>
+      <p>Owner only. Reads the stored draft site. The slug, title, site type, provenance, and restricted location stay hidden. The location stays restricted.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored heritage site</button>
+    </form>
     <form id="site-command-read-form" class="panel">
       <label>Site request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

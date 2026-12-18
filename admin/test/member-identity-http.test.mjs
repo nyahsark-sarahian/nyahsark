@@ -762,6 +762,227 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded heritage site is read after the site POST', async () => {
+  const {env} = await fixture();
+  const siteTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_sites`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hsit-boot-0001', handle: 'hsit-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hsit-login-001', handle: 'hsit-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hsit-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const siteBody = {
+    public_slug: 'sandbox-site',
+    title: 'Sandbox heritage site',
+    site_type: 'Sandbox chapel',
+    provenance_summary: 'Sandbox provenance',
+    location_class: 'RESTRICTED',
+    restricted_location_note: 'Sandbox restricted note'
+  };
+  const badLocation = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-loc-00001', location_class: 'UNKNOWN'}
+  });
+  assert.equal(badLocation.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const badSlug = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-slg-00001', public_slug: 'Sandbox Site'}
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const unverified = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-ver-00001', status: 'VERIFIED'}
+  });
+  assert.equal(unverified.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-ttl-00001', title: ' '}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const hebrew = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await siteTotal(), 0);
+  const yiddish = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await siteTotal(), 0);
+  const photo = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const autonomous = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-aut-00001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const modeled = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-mdl-00001', treatment_by_model: true}
+  });
+  assert.equal(modeled.response.status, 400);
+  assert.equal(await siteTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hsit-buyer-001', handle: 'hsit-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hsit-blogin-001', handle: 'hsit-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hsit-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...siteBody, request_id: 'hsit-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await siteTotal(), 0);
+  const created = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-art-http1'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'DRAFT');
+  assert.equal(created.payload.location_class, 'RESTRICTED');
+  assert.equal(created.payload.restricted_location_exposed, false);
+  assert.equal(created.payload.public_location_summary, null);
+  assert.equal(await siteTotal(), 1);
+  const storedSite = await env.DB.prepare(
+    `SELECT status, public_slug, title, site_type, provenance_summary, location_class,
+            public_location_summary, restricted_location_note, faith_scope
+     FROM heritage_sites WHERE id=?`
+  ).bind(created.payload.site_id).first();
+  assert.equal(storedSite?.status, 'DRAFT');
+  assert.equal(storedSite?.public_slug, 'sandbox-site');
+  assert.equal(storedSite?.title, 'Sandbox heritage site');
+  assert.equal(storedSite?.site_type, 'Sandbox chapel');
+  assert.equal(storedSite?.provenance_summary, 'Sandbox provenance');
+  assert.equal(storedSite?.location_class, 'RESTRICTED');
+  assert.equal(storedSite?.public_location_summary, null);
+  assert.equal(storedSite?.restricted_location_note, 'Sandbox restricted note');
+  assert.equal(storedSite?.faith_scope, 'CATHOLIC');
+  const replay = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-art-http1'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await siteTotal(), 1);
+  const changedTitle = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...siteBody, request_id: 'hsit-art-http1', title: 'Changed heritage site'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await siteTotal(), 1);
+  const buyerRead = await call(env, '/api/app/heritage-preservation/sites/recorded?request_id=hsit-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/heritage-preservation/sites/recorded?request_id=hsit-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/heritage-preservation/sites/recorded?request_id=hsit-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/heritage-preservation/sites/recorded?request_id=hsit-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.location_class, 'RESTRICTED');
+  assert.equal(read.payload.restricted_location_exposed, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('her-sit-'), false);
+  assert.equal(hidden.includes('sandbox-site'), false);
+  assert.equal(hidden.includes('Sandbox heritage site'), false);
+  assert.equal(hidden.includes('Sandbox chapel'), false);
+  assert.equal(hidden.includes('Sandbox provenance'), false);
+  assert.equal(hidden.includes('Sandbox restricted note'), false);
+  const command = await call(env, '/api/app/heritage-preservation/sites/command?request_id=hsit-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  assert.equal(command.payload.site_type, 'Sandbox chapel');
+  assert.equal(command.payload.location_class, 'RESTRICTED');
+  assert.equal(command.payload.restricted_location_exposed, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM catholic_heritage_commands WHERE request_id=? AND action='REGISTER_SITE'`
+  ).bind('hsit-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-site');
+  assert.equal(storedResult.title, 'Sandbox heritage site');
+  assert.equal(storedResult.site_type, 'Sandbox chapel');
+  assert.equal(storedResult.provenance_summary, 'Sandbox provenance');
+  assert.equal(storedResult.location_class, 'RESTRICTED');
+  assert.equal(storedResult.public_location_summary, null);
+  assert.equal(storedResult.restricted_location_exposed, false);
+  assert.equal(storedResult.restricted_location_note, undefined);
+  assert.equal(storedResult.status, 'DRAFT');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+});
+
 test('recorded transcription segment is read after the segment POST', async () => {
   const {env} = await fixture();
   const segmentTotal = async () => Number((await env.DB.prepare(

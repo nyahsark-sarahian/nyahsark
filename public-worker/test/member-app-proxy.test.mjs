@@ -1892,6 +1892,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(archive), false);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/sites/);
+  assert.match(heritage, /heritage-site-recorded-read-form/);
   assert.match(heritage, /site-command-read-form/);
   assert.match(heritage, /artifact-command-read-form/);
   assert.match(heritage, /need-command-read-form/);
@@ -8339,6 +8340,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(heritageSitesProxy.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/sites');
   assert.equal(new URL(observed.url).search, '');
+  const heritageSiteRecord = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/sites/recorded?request_id=hsit-art-http1'),
+    env
+  );
+  assert.equal(heritageSiteRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/sites/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=hsit-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/sites/recorded?request_id=hsit-art-http1&foo=1'), env)).status, 404);
   const heritageSiteCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/sites/command?request_id=http-her-sit-000000001'), env);
   assert.equal(heritageSiteCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/sites/command');

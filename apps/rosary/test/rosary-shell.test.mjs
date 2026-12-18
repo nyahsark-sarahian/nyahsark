@@ -6927,6 +6927,69 @@ for (const [key, label] of artisanScheduleFlags) {
   });
 }
 
+function artisanSubmissionRow(overrides = {}, omit = []) {
+  const row = {
+    submission_id: 'submission-aaaaaaaa',
+    submission_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanSubmissionPayload(overrides = {}, omit = [], item = artisanSubmissionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    submission_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanSubmissionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanSubmissions() { return payload; }
+    }
+  });
+  return shell.openArtisanSubmissions();
+}
+
+const artisanSubmissionFlags = [
+  ['submission_sent', 'submission'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanSubmissionFlags) {
+  test(`Rosary artisan submissions refuses an empty ${label} flag`, async () => {
+    const done = await artisanSubmissionCase(artisanSubmissionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan submissions/i);
+  });
+  test(`Rosary artisan submissions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanSubmissionCase(artisanSubmissionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan submissions stay on the website Worker/i);
+  });
+  test(`Rosary artisan submissions refuses an empty ${label} flag on a submission row`, async () => {
+    const done = await artisanSubmissionCase(artisanSubmissionPayload({}, [], artisanSubmissionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan submissions/i);
+  });
+  test(`Rosary artisan submissions keeps the overlay when a submission row ${label} flag is omitted`, async () => {
+    const done = await artisanSubmissionCase(artisanSubmissionPayload({}, [], artisanSubmissionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan submissions stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

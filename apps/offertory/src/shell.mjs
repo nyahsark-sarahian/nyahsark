@@ -63,6 +63,9 @@ function rejectCharged(payload) {
   if (payload?.card_on_file === '') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (payload?.last_payment_status === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (PAID_PLAN_STATUS.has(String(payload?.last_payment_status || '').toUpperCase())) {
     throw new Error('Offertory app refused a charged or emailed response');
   }

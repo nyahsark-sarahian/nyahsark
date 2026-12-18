@@ -32449,7 +32449,7 @@ test('Offertory monthly plan reload refuses an empty last payment status', async
         return {
           plan_id: 'plan-aaaaaaaa',
           fund_id: 'fund-aaaaaaaa',
-          last_payment_status: '',
+          last_payment_status: 'NONE',
           amount_cents: 2500,
           next_due_date: '2026-12-01',
           status: 'ACTIVE',
@@ -32471,7 +32471,7 @@ test('Offertory monthly plan reload refuses an empty last payment status', async
           items: [{
             plan_id: 'plan-aaaaaaaa',
             fund_id: 'fund-aaaaaaaa',
-            last_payment_status: '',
+            last_payment_status: 'NONE',
             amount_cents: 2500,
             next_due_date: '2026-12-01',
             status: 'ACTIVE',
@@ -32489,7 +32489,7 @@ test('Offertory monthly plan reload refuses an empty last payment status', async
         return {
           plan_id: 'plan-aaaaaaaa',
           fund_id: 'fund-aaaaaaaa',
-          last_payment_status: 'PENDING',
+          last_payment_status: '',
           amount_cents: 2500,
           next_due_date: '2026-12-01',
           status: 'ACTIVE',
@@ -35516,7 +35516,7 @@ test('Offertory daily plan reload refuses an empty last payment status', async (
       async createRecurringPlan() {
         return {
           plan_id: 'plan-aaaaaaaa',
-          last_payment_status: '',
+          last_payment_status: 'NONE',
           fund_id: 'fund-aaaaaaaa',
           amount_cents: 2500,
           next_due_date: '2026-12-08',
@@ -35538,7 +35538,7 @@ test('Offertory daily plan reload refuses an empty last payment status', async (
           charged: false,
           items: [{
             plan_id: 'plan-aaaaaaaa',
-            last_payment_status: '',
+            last_payment_status: 'NONE',
             fund_id: 'fund-aaaaaaaa',
             amount_cents: 2500,
             next_due_date: '2026-12-08',
@@ -35556,7 +35556,7 @@ test('Offertory daily plan reload refuses an empty last payment status', async (
         reads += 1;
         return {
           plan_id: 'plan-aaaaaaaa',
-          last_payment_status: 'PENDING',
+          last_payment_status: '',
           fund_id: 'fund-aaaaaaaa',
           amount_cents: 2500,
           next_due_date: '2026-12-08',
@@ -41158,7 +41158,7 @@ test('Offertory weekly plan reload refuses an empty last payment status', async 
       async createRecurringPlan() {
         return {
           plan_id: 'plan-aaaaaaaa',
-          last_payment_status: '',
+          last_payment_status: 'NONE',
           fund_id: 'fund-aaaaaaaa',
           amount_cents: 2500,
           next_due_date: '2026-12-06',
@@ -41180,7 +41180,7 @@ test('Offertory weekly plan reload refuses an empty last payment status', async 
           charged: false,
           items: [{
             plan_id: 'plan-aaaaaaaa',
-            last_payment_status: '',
+            last_payment_status: 'NONE',
             fund_id: 'fund-aaaaaaaa',
             amount_cents: 2500,
             next_due_date: '2026-12-06',
@@ -41198,7 +41198,7 @@ test('Offertory weekly plan reload refuses an empty last payment status', async 
         reads += 1;
         return {
           plan_id: 'plan-aaaaaaaa',
-          last_payment_status: 'PENDING',
+          last_payment_status: '',
           fund_id: 'fund-aaaaaaaa',
           amount_cents: 2500,
           next_due_date: '2026-12-06',
@@ -107740,4 +107740,43 @@ test('Offertory schedule keeps the times when the schedule is not stale', async 
   const done = await scheduleLabelCase({stale: false});
   assert.equal(done.phase, 'success');
   assert.match(done.status, /owner-entered and not parish-confirmed/i);
+});
+
+async function planReceiptCase(lastPaymentStatus) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const row = planMoneyRow(false);
+  if (lastPaymentStatus !== undefined) row.last_payment_status = lastPaymentStatus;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() { return {...row}; },
+      async listRecurringPlans() {
+        return {faith_scope: 'CATHOLIC', charged: false, items: [{...row}]};
+      },
+      async getRecurringPlan() { return {...row}; }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell.createRecurringPlan();
+}
+
+test('Offertory plan receipt refuses a blank last payment status', async () => {
+  const done = await planReceiptCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'directory');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory plan receipt keeps the plan when the last payment status is omitted', async () => {
+  const done = await planReceiptCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduled charge stays disabled/i);
+});
+
+test('Offertory plan receipt keeps the plan when the last payment status is none', async () => {
+  const done = await planReceiptCase('NONE');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduled charge stays disabled/i);
 });

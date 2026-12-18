@@ -176,6 +176,14 @@
       </label>
       <button class="button" type="submit">Open ensemble</button>
     </form>
+    <form id="sacred-music-ensemble-recorded-read-form" class="panel">
+      <h2>Read a stored ensemble</h2>
+      <p>Owner only. Reads the stored active ensemble. The slug and the title stay hidden. The choir roster is not public. No performance score or voice biometrics are recorded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored ensemble</button>
+    </form>
     <form id="ensemble-command-read-form" class="panel">
       <label>Ensemble request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

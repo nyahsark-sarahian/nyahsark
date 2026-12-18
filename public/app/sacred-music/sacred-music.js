@@ -333,6 +333,27 @@ document.getElementById('resource-form')?.addEventListener('submit', async (even
   }, 'resource-result', 'Creating resource…', 'The resource could not be created.', showResource, 'resource_id');
 });
 
+document.getElementById('sacred-music-ensemble-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/sacred-music/ensembles/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('ensemble-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored ensemble read. The slug and the title stay hidden. The choir roster is not public. No performance score or voice biometrics are recorded.'
+        : (payload?.error || 'The stored ensemble could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('ensemble-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

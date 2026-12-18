@@ -1520,6 +1520,7 @@ function publicRoute(pathname, method) {
       '/api/app/sacred-music/resource': ['GET'],
       '/api/app/sacred-music/ensembles': ['GET', 'POST'],
       '/api/app/sacred-music/ensembles/command': ['GET'],
+      '/api/app/sacred-music/ensembles/recorded': ['GET'],
       '/api/app/sacred-music/ensemble': ['GET'],
       '/api/app/sacred-music/rehearsals': ['GET', 'POST'],
       '/api/app/sacred-music/rehearsals/command': ['GET'],
@@ -3530,6 +3531,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/sacred-music/rehearsals/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/sacred-music/ensembles/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

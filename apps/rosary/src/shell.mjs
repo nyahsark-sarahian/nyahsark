@@ -1971,7 +1971,9 @@ export function createRosaryShell({session, client} = {}) {
         }
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.hardware === '') throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
+        if (selectedGroup.live_email === '') throw new Error('Rosary app refused a live reminder channel.');
         if (selectedGroup?.group_id && selectedGroup.group_id !== value) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
@@ -2011,7 +2013,9 @@ export function createRosaryShell({session, client} = {}) {
         }
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.hardware === '') throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
+        if (selectedGroup.live_email === '') throw new Error('Rosary app refused a live reminder channel.');
         if (selectedGroup?.group_id && selectedGroup.group_id !== value) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
@@ -2049,6 +2053,12 @@ export function createRosaryShell({session, client} = {}) {
           phase = 'empty';
           status = 'Choose an in-app invite first. Live email stays off.';
           return;
+        }
+        if (found.live_email === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (found.hardware === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
         }
         selectedGroupInvite = {...found, live_email: false, hardware: false};
         phase = 'success';
@@ -2742,6 +2752,15 @@ export function createRosaryShell({session, client} = {}) {
           phase = 'empty';
           status = 'Choose a queued maintenance notice first. Live email stays off.';
           return;
+        }
+        if (found.live_email === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (found.hardware === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (found.delivery_guaranteed === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
         }
         selectedDeviceNotice = {
           ...found,

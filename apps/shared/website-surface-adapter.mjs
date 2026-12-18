@@ -4206,6 +4206,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.certificate_issued || payload.live_email) {
       throw new Error('Native app refused website AI literacy.');
     }
+    if (payload.certificate_issued === '') {
+      throw new Error('Native app refused website AI literacy.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website AI literacy.');
+    }
+    const literacyItems = Array.isArray(payload.items) ? payload.items : [];
+    if (literacyItems.some((item) => item?.certificate_issued || item?.live_email)) {
+      throw new Error('Native app refused website AI literacy.');
+    }
+    if (literacyItems.some((item) => item?.certificate_issued === '')) {
+      throw new Error('Native app refused website AI literacy.');
+    }
+    if (literacyItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website AI literacy.');
+    }
     return {route: 'website-ai-literacy', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ecumenical') {

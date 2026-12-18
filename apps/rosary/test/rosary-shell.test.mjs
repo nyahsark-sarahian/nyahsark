@@ -18139,6 +18139,86 @@ test('Rosary artisan support messages keeps the overlay when the closed flags ar
   assert.match(done.status, /Artisan support messages stay on the website Worker/i);
 });
 
+function facilitiesTransitionRow(overrides = {}, omit = []) {
+  const row = {
+    transition_id: 'transition-aaaaaaaa',
+    transition_recorded: false,
+    work_dispatched: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function facilitiesTransitionPayload(overrides = {}, omit = [], item = facilitiesTransitionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    transition_recorded: false,
+    work_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function facilitiesTransitionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFacilitiesTransitions() { return payload; }
+    }
+  });
+  return shell.openFacilitiesTransitions();
+}
+
+const facilitiesTransitionFlags = [
+  ['transition_recorded', 'transition'],
+  ['work_dispatched', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of facilitiesTransitionFlags) {
+  test(`Rosary facilities transitions refuses an empty ${label} flag`, async () => {
+    const done = await facilitiesTransitionCase(facilitiesTransitionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities transitions/i);
+  });
+  test(`Rosary facilities transitions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await facilitiesTransitionCase(facilitiesTransitionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities transitions stay on the website Worker/i);
+  });
+  test(`Rosary facilities transitions refuses an empty ${label} flag on a transition row`, async () => {
+    const done = await facilitiesTransitionCase(facilitiesTransitionPayload({}, [], facilitiesTransitionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities transitions/i);
+  });
+  test(`Rosary facilities transitions keeps the overlay when a transition row ${label} flag is omitted`, async () => {
+    const done = await facilitiesTransitionCase(facilitiesTransitionPayload({}, [], facilitiesTransitionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities transitions stay on the website Worker/i);
+  });
+}
+
+test('Rosary facilities transitions keeps the overlay when the closed flags are false', async () => {
+  const done = await facilitiesTransitionCase(facilitiesTransitionPayload({
+    transition_recorded: false,
+    work_dispatched: false,
+    live_email: false
+  }, [], facilitiesTransitionRow({
+    transition_recorded: false,
+    work_dispatched: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Facilities transitions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

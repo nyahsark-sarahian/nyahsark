@@ -8166,6 +8166,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.transition_recorded || payload.work_dispatched || payload.live_email) {
       throw new Error('Native app refused website facilities transitions.');
     }
+    if (payload.transition_recorded === '') {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    if (payload.work_dispatched === '') {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    const facilitiesTransitionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (facilitiesTransitionItems.some((item) => item?.transition_recorded || item?.work_dispatched || item?.live_email)) {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    if (facilitiesTransitionItems.some((item) => item?.transition_recorded === '')) {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    if (facilitiesTransitionItems.some((item) => item?.work_dispatched === '')) {
+      throw new Error('Native app refused website facilities transitions.');
+    }
+    if (facilitiesTransitionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website facilities transitions.');
+    }
     return {route: 'website-facilities-transitions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-memories') {

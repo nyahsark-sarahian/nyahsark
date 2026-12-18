@@ -84,6 +84,27 @@ document.getElementById('memorial-gift-open-read-form')?.addEventListener('submi
   }
 });
 
+document.getElementById('settlement-run-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const runForm = event.currentTarget;
+  const button = runForm.querySelector('button[type="submit"]');
+  const runStatus = document.getElementById('settlement-run-open-status');
+  button.disabled = true;
+  try {
+    const selected = runForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/settlement-runs/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (runStatus) {
+      runStatus.textContent = response.ok
+        ? 'Stored settlement runs listed. The parish and the amounts stay hidden. Nothing was settled.'
+        : (payload?.error || 'Stored settlement runs could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('donation-refund-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const refundForm = event.currentTarget;

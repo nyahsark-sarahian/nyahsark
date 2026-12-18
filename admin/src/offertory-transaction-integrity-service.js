@@ -312,6 +312,32 @@ export async function reconcileOffertorySettlement(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOffertorySettlementRuns(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory transaction integrity is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,parish_id,provider_account_ref,expected_net_cents,actual_net_cents,currency_code,status,discrepancy_cents,live_settled
+     FROM offertory_settlement_runs
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      settlement_id: row.id,
+      parish_id: row.parish_id,
+      provider_account_ref: row.provider_account_ref,
+      expected_net_cents: Number(row.expected_net_cents),
+      actual_net_cents: Number(row.actual_net_cents),
+      currency_code: row.currency_code,
+      status: row.status,
+      discrepancy_cents: Number(row.discrepancy_cents),
+      live_settled: Number(row.live_settled) === 1
+    }))
+  };
+}
+
 export async function requestOffertoryDonationRefund(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Offertory transaction integrity is temporarily unavailable');

@@ -84,6 +84,20 @@
       <button class="button" type="submit">List memorial gifts</button>
       <p id="memorial-gift-open-status" role="status"></p>
     </form>
+    <form id="settlement-run-open-read-form" class="panel">
+      <h2>List visible settlement runs</h2>
+      <p>Owner only. Lists local settlement comparisons. The parish, the provider reference, and the amounts stay hidden. Nothing is settled. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="MATCHED">Matched</option>
+          <option value="MISMATCH">Mismatch</option>
+          <option value="EXCEPTION">Exception</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List settlement runs</button>
+      <p id="settlement-run-open-status" role="status"></p>
+    </form>
     <form id="donation-refund-open-read-form" class="panel">
       <h2>List visible donation refunds</h2>
       <p>Owner only. Lists stored donation refund requests. The reason, the parish, and the amount stay hidden. The request stays requested. Nothing is refunded. Live email stays off. Payments stay off.</p>

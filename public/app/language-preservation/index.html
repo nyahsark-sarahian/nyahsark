@@ -43,6 +43,12 @@
       <label>Sensitivity <input name="sensitivity_label" type="text" required minlength="1" maxlength="120"></label>
       <button class="button" type="submit">Preserve resource</button>
     </form>
+    <form id="language-resource-open-read-form" class="panel">
+      <h2>Read visible language resources</h2>
+      <p>Owner only. Lists preserved language resources. The title and the dialect stay hidden. The source stays unaltered and nothing is sent.</p>
+      <button class="button" type="submit">Read visible language resources</button>
+      <p id="language-resource-open-status" role="status"></p>
+    </form>
     <form id="language-resource-recorded-read-form" class="panel">
       <h2>Read a stored language resource</h2>
       <p>Owner only. Reads the stored preserved resource. Speaker consent stays recorded. The resource, title, and provenance stay hidden. The resource is not public by default.</p>

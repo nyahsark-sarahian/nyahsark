@@ -2386,6 +2386,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(manuscriptPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(manuscriptPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(manuscriptPages), false);
+  assert.match(languagePreservePages, /language-resource-open-read-form/);
+  assert.match(languagePreservePages, /\/api\/app\/language-preservation\/resources\/open\?status=PRESERVED/);
   assert.match(languagePreservePages, /language-resource-recorded-read-form/);
   assert.match(languagePreservePages, /resource-command-read-form/);
   assert.match(languagePreservePages, /publication-command-read-form/);
@@ -10950,6 +10952,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/resources/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=lres-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources/recorded?request_id=lres-art-http1&foo=1'), env)).status, 404);
+  const languageResourceOpen = await proxyPublicRequest(request('/api/app/language-preservation/resources/open?status=PRESERVED'), env);
+  assert.equal(languageResourceOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/resources/open');
+  assert.equal(new URL(observed.url).search, '?status=PRESERVED');
+  assert.equal((await proxyPublicRequest(request('/api/app/language-preservation/resources/open?status=PRESERVED&foo=1'), env)).status, 404);
   const languageResourceCommand = await proxyPublicRequest(request('/api/app/language-preservation/resources/command?request_id=http-lan-res-000000001'), env);
   assert.equal(languageResourceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/language-preservation/resources/command');

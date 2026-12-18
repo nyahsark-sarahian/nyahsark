@@ -24224,6 +24224,16 @@ test('recorded language resource is read after the resource POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  const resourceEmpty = await call(env, '/api/app/language-preservation/resources/open?status=PRESERVED', {token: login.payload.token});
+  assert.equal(resourceEmpty.response.status, 200);
+  assert.deepEqual(resourceEmpty.payload.items, []);
+  assert.equal(resourceEmpty.payload.identity_verification.enabled, false);
+  const resourceBad = await call(env, '/api/app/language-preservation/resources/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(resourceBad.response.status, 400);
+  const resourcePhoto = await call(env, '/api/app/language-preservation/resources/open?photo=1', {token: login.payload.token});
+  assert.equal(resourcePhoto.response.status, 400);
+  const resourceStorefront = await call(env, '/api/app/language-preservation/resources/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(resourceStorefront.response.status, 404);
   const created = await call(env, '/api/app/language-preservation/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -24288,6 +24298,35 @@ test('recorded language resource is read after the resource POST', async () => {
   assert.equal(command.payload.source_altered, false);
   assert.equal(command.payload.public_default, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox resource'), false);
+  const resourceBuyer = await call(env, '/api/app/language-preservation/resources/open?status=PRESERVED', {token: buyerLogin.payload.token});
+  assert.equal(resourceBuyer.response.status, 403);
+  const resourceArchived = await call(env, '/api/app/language-preservation/resources/open?status=ARCHIVED', {token: login.payload.token});
+  assert.equal(resourceArchived.response.status, 200);
+  assert.deepEqual(resourceArchived.payload.items, []);
+  const resourceOpen = await call(env, '/api/app/language-preservation/resources/open?status=PRESERVED', {token: login.payload.token});
+  assert.equal(resourceOpen.response.status, 200);
+  assert.equal(resourceOpen.payload.items.length, 1);
+  assert.equal(resourceOpen.payload.items[0].status, 'PRESERVED');
+  assert.equal(resourceOpen.payload.items[0].speaker_consent, true);
+  assert.equal(resourceOpen.payload.items[0].source_altered, false);
+  assert.equal(resourceOpen.payload.items[0].public_default, false);
+  assert.equal(resourceOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(resourceOpen.payload.items[0].live_email, false);
+  assert.equal(resourceOpen.payload.items[0].live_payment, false);
+  assert.equal(resourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(resourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(resourceOpen.payload.payment_executed, false);
+  assert.equal(resourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const resourceText = JSON.stringify(resourceOpen.payload);
+  assert.equal(resourceText.includes('Sandbox resource'), false);
+  assert.equal(resourceText.includes('sandbox-language'), false);
+  assert.equal(resourceText.includes('Sandbox dialect'), false);
+  assert.equal(resourceText.includes('language_code'), false);
+  assert.equal(resourceText.includes('lan-res-'), false);
+  assert.equal(resourceText.includes('legal advice'), false);
+  const resourcesStill = await call(env, '/api/app/language-preservation/resources', {token: login.payload.token});
+  assert.equal(resourcesStill.response.status, 200);
+  assert.equal(JSON.stringify(resourcesStill.payload).includes('Sandbox resource'), true);
 });
 
 test('recorded crisis report is read after the report POST', async () => {

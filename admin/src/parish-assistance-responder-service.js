@@ -241,3 +241,29 @@ export async function recordParishResponderDisposition(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listParishResponderCredentials(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish responder credentials are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,responder_subject,role_code,jurisdiction_label,status,expires_at
+     FROM parish_responder_credentials
+     WHERE responder_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    automatic_assignment: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      credential_id: row.id,
+      responder_subject: row.responder_subject,
+      role_code: row.role_code,
+      jurisdiction_label: row.jurisdiction_label,
+      status: row.status,
+      expires_at: Number(row.expires_at),
+      automatic_assignment: false
+    }))
+  };
+}

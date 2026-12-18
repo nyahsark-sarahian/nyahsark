@@ -21,6 +21,27 @@ document.getElementById('category-open-read-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('credential-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const credentialStatus = document.getElementById('credential-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/credentials/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (credentialStatus) {
+      credentialStatus.textContent = response.ok
+        ? 'Stored responder credentials listed. The role and the parish stay hidden. Automatic assignment stays off.'
+        : (payload?.error || 'Stored responder credentials could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('notification-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

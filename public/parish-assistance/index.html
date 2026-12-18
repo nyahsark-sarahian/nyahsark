@@ -46,6 +46,20 @@
       <button class="button" type="submit">List service categories</button>
       <p id="category-open-status" role="status"></p>
     </form>
+    <form id="credential-open-read-form" class="panel">
+      <h2>List visible responder credentials</h2>
+      <p>Owner only. Lists credentials recorded for this account. The role, the parish, and the expiry stay hidden. Automatic assignment stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List responder credentials</button>
+      <p id="credential-open-status" role="status"></p>
+    </form>
     <form id="notification-open-read-form" class="panel">
       <h2>List visible parish notices</h2>
       <p>Owner only. Lists in-app notices recorded for this account. The notice text and the request stay hidden. Live email stays off.</p>

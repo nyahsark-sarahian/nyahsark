@@ -48,6 +48,7 @@ import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArti
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
 import {createParishAssistanceRequest} from '../src/parish-assistance-request-service.js';
 import {recordParishNotificationDelivery} from '../src/parish-assistance-notification-service.js';
+import {verifyParishResponderCredential} from '../src/parish-assistance-responder-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -57304,4 +57305,86 @@ test('recorded parish notice is listed after the notice', async () => {
   assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded responder credential is listed after the credential', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'credential-buyer', role: 'BUYER', prefix: 'credential-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const credentialTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_responder_credentials'
+  ).first())?.n || 0);
+  assert.equal(await credentialTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/credentials/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.automatic_assignment, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/parish-assistance/credentials/open', {token: buyer.token})).response.status, 403);
+  const created = await verifyParishResponderCredential(env.DB, {
+    requestId: 'credential-open-http1',
+    responderSubject: ownerSubject,
+    roleCode: 'VOLUNTEER',
+    jurisdictionLabel: 'Local bench parish',
+    now: 1700000000,
+    expiresAt: 1893456000
+  }, ownerActor);
+  const buyerCredential = await verifyParishResponderCredential(env.DB, {
+    requestId: 'credential-open-buyer1',
+    responderSubject: buyerSubject,
+    roleCode: 'COORDINATOR',
+    jurisdictionLabel: 'Buyer bench parish',
+    now: 1700000000,
+    expiresAt: 1893456000
+  }, buyerActor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.role_code, 'VOLUNTEER');
+  assert.equal(await credentialTotal(), 2);
+  const open = await call(env, '/api/app/parish-assistance/credentials/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].automatic_assignment, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.automatic_assignment, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.credential_id), false);
+  assert.equal(hidden.includes(buyerCredential.credential_id), false);
+  assert.equal(hidden.includes('paxcred-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('VOLUNTEER'), false);
+  assert.equal(hidden.includes('COORDINATOR'), false);
+  assert.equal(hidden.includes('Local bench parish'), false);
+  assert.equal(hidden.includes('Buyer bench parish'), false);
+  assert.equal(hidden.includes('1893456000'), false);
+  const stored = await env.DB.prepare(
+    'SELECT responder_subject, role_code, jurisdiction_label, status, expires_at FROM parish_responder_credentials WHERE id=?'
+  ).bind(created.credential_id).first();
+  assert.equal(stored.responder_subject, ownerSubject);
+  assert.equal(stored.role_code, 'VOLUNTEER');
+  assert.equal(stored.jurisdiction_label, 'Local bench parish');
+  assert.equal(stored.status, 'ACTIVE');
+  assert.equal(Number(stored.expires_at), 1893456000);
+  const expired = await call(env, '/api/app/parish-assistance/credentials/open?status=EXPIRED', {token: ownerToken});
+  assert.equal(expired.response.status, 200);
+  assert.equal(expired.payload.items.length, 0);
+  const revoked = await call(env, '/api/app/parish-assistance/credentials/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/credentials/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/credentials/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/credentials/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/credentials/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

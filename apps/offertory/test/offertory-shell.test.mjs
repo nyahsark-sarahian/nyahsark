@@ -107216,3 +107216,45 @@ test('Offertory cancel keeps the event when canceled stays true', async () => {
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No live email/i);
 });
+
+async function parishRemovalCase(removedExtra, homeExtra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async removeSavedParish() {
+        return Object.assign({parish_id: 'parish-aaaaaaaa', saved: false, canonical_registration: false}, removedExtra);
+      },
+      async getHomeParish() {
+        return Object.assign({privacy_visibility: 'PRIVATE', home_parish_id: null}, homeExtra);
+      },
+      async listSavedParishes() {
+        return {items: []};
+      }
+    }
+  });
+  return shell.removeSavedParish('parish-aaaaaaaa');
+}
+
+test('Offertory parish removal refuses an empty cleared home flag', async () => {
+  const done = await parishRemovalCase(
+    {cleared_home: ''},
+    {home_parish_id: 'parish-aaaaaaaa'}
+  );
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'directory');
+  assert.match(done.error, /canonical registration/i);
+});
+
+test('Offertory parish removal keeps the list when the cleared home flag is omitted', async () => {
+  const done = await parishRemovalCase({cleared_home: undefined}, {});
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /Saved parish removed/i);
+});
+
+test('Offertory parish removal keeps the list when the home stays cleared', async () => {
+  const done = await parishRemovalCase({cleared_home: true}, {});
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /Saved parish removed/i);
+});

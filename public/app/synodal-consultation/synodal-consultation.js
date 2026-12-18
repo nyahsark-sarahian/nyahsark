@@ -246,6 +246,28 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }, 'consultation-result', 'Recording grant…', 'The grant could not be recorded.', showConsultation, 'consultation_id');
 });
 
+document.getElementById('synod-response-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('synod-response-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/synodal-consultation/responses/open?status=SUBMITTED');
+    if (!requireSession(response, payload)) return;
+    const choices = new Set(['IDENTIFIED', 'PSEUDONYMOUS', 'ANONYMOUS']);
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'SUBMITTED' && choices.has(item?.privacy_choice) && item?.ai_final_conclusion === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible synod responses keep the answer hidden.'
+        : (payload?.error || 'Visible synod responses could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('synod-response-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

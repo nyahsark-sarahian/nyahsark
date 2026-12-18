@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Synod response open list | Synod response open list | LOCAL_TESTED |
 | Synod material open list | Synod material open list | LOCAL_TESTED |
 | Synod progress open list | Synod progress open list | LOCAL_TESTED |
 | Synod synthesis open list | Synod synthesis open list | LOCAL_TESTED |

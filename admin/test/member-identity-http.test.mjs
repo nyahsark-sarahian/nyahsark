@@ -12393,6 +12393,16 @@ test('recorded synod response is read after the response POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await responseTotal(), 0);
+  const synodResponseEmpty = await call(env, '/api/app/synodal-consultation/responses/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(synodResponseEmpty.response.status, 200);
+  assert.deepEqual(synodResponseEmpty.payload.items, []);
+  assert.equal(synodResponseEmpty.payload.identity_verification.enabled, false);
+  const synodResponseBad = await call(env, '/api/app/synodal-consultation/responses/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(synodResponseBad.response.status, 400);
+  const synodResponsePhoto = await call(env, '/api/app/synodal-consultation/responses/open?photo=1', {token: login.payload.token});
+  assert.equal(synodResponsePhoto.response.status, 400);
+  const synodResponseStorefront = await call(env, '/api/app/synodal-consultation/responses/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(synodResponseStorefront.response.status, 404);
   const consultation = await call(env, '/api/app/synodal-consultation/consultations', {
     method: 'POST',
     token: login.payload.token,
@@ -12491,6 +12501,37 @@ test('recorded synod response is read after the response POST', async () => {
   assert.equal(storedResponse?.status, 'SUBMITTED');
   assert.equal(storedResponse?.privacy_choice, 'IDENTIFIED');
   assert.equal(storedResponse?.answer_summary, 'Sandbox answer');
+  assert.equal(storedResponse?.status, 'SUBMITTED');
+  const synodResponseBuyer = await call(env, '/api/app/synodal-consultation/responses/open?status=SUBMITTED', {token: buyerLogin.payload.token});
+  assert.equal(synodResponseBuyer.response.status, 403);
+  const synodResponseWithdrawn = await call(env, '/api/app/synodal-consultation/responses/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(synodResponseWithdrawn.response.status, 200);
+  assert.deepEqual(synodResponseWithdrawn.payload.items, []);
+  const synodResponseOpen = await call(env, '/api/app/synodal-consultation/responses/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(synodResponseOpen.response.status, 200);
+  assert.equal(synodResponseOpen.payload.items.length, 1);
+  assert.equal(synodResponseOpen.payload.items[0].status, 'SUBMITTED');
+  assert.equal(synodResponseOpen.payload.items[0].privacy_choice, 'IDENTIFIED');
+  assert.equal(synodResponseOpen.payload.items[0].ai_final_conclusion, false);
+  assert.equal(synodResponseOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(synodResponseOpen.payload.items[0].live_email, false);
+  assert.equal(synodResponseOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(synodResponseOpen.payload.items[0].live_payment, false);
+  assert.equal(synodResponseOpen.payload.identity_verification.enabled, false);
+  assert.equal(synodResponseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(synodResponseOpen.payload.payment_executed, false);
+  assert.equal(synodResponseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const synodResponseText = JSON.stringify(synodResponseOpen.payload);
+  assert.equal(synodResponseText.includes('Sandbox answer'), false);
+  assert.equal(synodResponseText.includes('srsp-person1'), false);
+  assert.equal(synodResponseText.includes('ack-'), false);
+  assert.equal(synodResponseText.includes('syn-rsp-'), false);
+  assert.equal(synodResponseText.includes('syn-con-'), false);
+  assert.equal(synodResponseText.includes('legal advice'), false);
+  const synodResponsesStill = await call(env, '/api/app/synodal-consultation/responses', {token: login.payload.token});
+  assert.equal(synodResponsesStill.response.status, 200);
+  assert.equal(JSON.stringify(synodResponsesStill.payload).includes('syn-rsp-'), true);
+  assert.equal(JSON.stringify(synodResponsesStill.payload).includes('ack-'), true);
 });
 
 test('recorded synod grant is read after the grant POST', async () => {

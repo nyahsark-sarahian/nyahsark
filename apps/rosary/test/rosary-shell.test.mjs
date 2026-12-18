@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createRosaryApi} from '../src/client.mjs';
-import {createRosaryShell, describeBead, rejectLiveShape, rejectPrayerShape, TOTAL_BEADS} from '../src/shell.mjs';
+import {closedInvite, createRosaryShell, describeBead, rejectLiveShape, rejectPrayerShape, TOTAL_BEADS} from '../src/shell.mjs';
 import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
@@ -10781,7 +10781,7 @@ function inviteRow(overrides = {}) {
   };
 }
 
-async function inviteCase(created) {
+async function inviteCase(created, savedGroup) {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
   let lists = 0;
@@ -10796,12 +10796,79 @@ async function inviteCase(created) {
         return {items: [], live_email: false, hardware: false};
       },
       async getGroup() {
-        return {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
+        return savedGroup || {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
       }
     }
   });
   const done = await shell.inviteToGroup('rosary-group-aaaaaaaa');
   return {done, lists};
+}
+
+function closedInvitePhase(item) {
+  try {
+    closedInvite(item);
+    return {phase: 'success'};
+  } catch (caught) {
+    return {phase: 'error', error: caught.message};
+  }
+}
+
+function queuedInvite(overrides = {}, omit = []) {
+  const row = {
+    invite_id: 'ros-invite-aaaaaaaa',
+    channel: 'IN_APP_QUEUED',
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function noticeCase(notice) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          connection_status: 'REGISTERED',
+          maintenance_notices: []
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return notice;
+      }
+    }
+  });
+  const done = await shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  return {done, laterReads};
+}
+
+function noticeBody(overrides = {}, omit = []) {
+  const row = {
+    notice_id: 'ros-notice-aaaaaaaa',
+    channel: 'IN_APP_QUEUED',
+    kind: 'MAINTENANCE',
+    status: 'QUEUED',
+    live_email: false,
+    hardware: false,
+    delivery_guaranteed: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
 }
 
 test('Rosary group invite refuses an empty email flag', async () => {
@@ -10831,6 +10898,108 @@ test('Rosary group invite keeps the invite when the hardware flag is omitted', a
   const created = inviteRow();
   delete created.hardware;
   const {done, lists} = await inviteCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary closed invite refuses an empty email flag', () => {
+  const done = closedInvitePhase(queuedInvite({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});
+
+test('Rosary closed invite keeps the invite when the email flag is omitted', () => {
+  const done = closedInvitePhase(queuedInvite({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+});
+
+test('Rosary closed invite refuses an empty hardware flag', () => {
+  const done = closedInvitePhase(queuedInvite({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});
+
+test('Rosary closed invite keeps the invite when the hardware flag is omitted', () => {
+  const done = closedInvitePhase(queuedInvite({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+});
+
+test('Rosary device notice refuses an empty email flag on the closed notice', async () => {
+  const {done, laterReads} = await noticeCase(noticeBody({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary device notice keeps the notice when the closed email flag is omitted', async () => {
+  const {done, laterReads} = await noticeCase(noticeBody({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary device notice refuses an empty hardware flag on the closed notice', async () => {
+  const {done, laterReads} = await noticeCase(noticeBody({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary device notice keeps the notice when the closed hardware flag is omitted', async () => {
+  const {done, laterReads} = await noticeCase(noticeBody({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary device notice refuses an empty delivery guarantee on the closed notice', async () => {
+  const {done, laterReads} = await noticeCase(noticeBody({delivery_guaranteed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary device notice keeps the notice when the delivery guarantee is omitted', async () => {
+  const {done, laterReads} = await noticeCase(noticeBody({}, ['delivery_guaranteed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary group invite refuses an empty hardware flag on the saved group', async () => {
+  const {done, lists} = await inviteCase(inviteRow(), {
+    group_id: 'rosary-group-aaaaaaaa',
+    hardware: ''
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group invite keeps the invite when the saved group hardware flag is omitted', async () => {
+  const {done, lists} = await inviteCase(inviteRow(), {group_id: 'rosary-group-aaaaaaaa'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group invite refuses an empty email flag on the saved group', async () => {
+  const {done, lists} = await inviteCase(inviteRow(), {
+    group_id: 'rosary-group-aaaaaaaa',
+    hardware: false,
+    live_email: ''
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group invite keeps the invite when the saved group email flag is omitted', async () => {
+  const {done, lists} = await inviteCase(inviteRow(), {
+    group_id: 'rosary-group-aaaaaaaa',
+    hardware: false
+  });
   assert.equal(done.phase, 'success');
   assert.match(done.status, /In-app group invite queued/i);
   assert.equal(lists, 1);

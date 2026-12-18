@@ -209,6 +209,19 @@ function rejectInviteWrite(row) {
   return row;
 }
 
+export function closedInvite(item) {
+  if (!item || item.live_email || item.hardware || item.channel === 'EMAIL') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (item.live_email === '') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (item.hardware === '') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  return {...item, live_email: false, hardware: false};
+}
+
 function rejectInviteStatus(row, expected, inviteId) {
   if (row?.status && row.status !== expected) {
     throw new Error('Rosary app refused a live reminder channel.');
@@ -708,15 +721,17 @@ export function createRosaryShell({session, client} = {}) {
     }
   }
 
-  function closedInvite(item) {
-    if (!item || item.live_email || item.hardware || item.channel === 'EMAIL') {
-      throw new Error('Rosary app refused a live reminder channel.');
-    }
-    return {...item, live_email: false, hardware: false};
-  }
-
   function closedNotice(item) {
     if (!item || item.live_email || item.hardware || item.delivery_guaranteed || item.channel === 'EMAIL' || item.status === 'SENT') {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
+    if (item.live_email === '') {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
+    if (item.hardware === '') {
+      throw new Error('Rosary app refused a live reminder channel.');
+    }
+    if (item.delivery_guaranteed === '') {
       throw new Error('Rosary app refused a live reminder channel.');
     }
     return {
@@ -1896,7 +1911,9 @@ export function createRosaryShell({session, client} = {}) {
         groupInvites = listedItems;
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.hardware === '') throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.live_email) throw new Error('Rosary app refused a live reminder channel.');
+        if (selectedGroup.live_email === '') throw new Error('Rosary app refused a live reminder channel.');
         if (selectedGroup?.group_id && selectedGroup.group_id !== value) {
           throw new Error('Rosary app refused a live reminder channel.');
         }

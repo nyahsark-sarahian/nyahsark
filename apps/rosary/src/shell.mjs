@@ -1409,12 +1409,18 @@ export function createRosaryShell({session, client} = {}) {
         if (created.public_slug && created.public_slug !== slug) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (created.public_slug != null && created.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         const payload = rejectGroupWrite(await client.listGroups());
         groups = Array.isArray(payload.items) ? payload.items : [];
         const listed = groups.find((item) => item?.group_id === created.group_id);
         rejectGroupKind(listed, 'PARISH');
         rejectGroupName(listed, `${name} parish`);
         if (listed?.public_slug && listed.public_slug !== slug) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (listed?.public_slug != null && listed.public_slug !== slug) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         if (created.membership_id && listed?.membership_id && listed.membership_id !== created.membership_id) {

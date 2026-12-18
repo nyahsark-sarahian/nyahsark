@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Ecumenical project open list | Ecumenical project open list | LOCAL_TESTED |
 | Ecumenical source open list | Ecumenical source open list | LOCAL_TESTED |
 | AI literacy course open list | AI literacy course open list | LOCAL_TESTED |
 | AI literacy lesson open list | AI literacy lesson open list | LOCAL_TESTED |

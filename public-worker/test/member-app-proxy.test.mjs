@@ -1863,6 +1863,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ecumenical, /\/api\/app\/ecumenical-research\/sources/);
   assert.match(ecumenical, /\/api\/app\/ecumenical-research\/reviews/);
   assert.match(ecumenical, /Ranking is not allowed/);
+  assert.match(ecumenical, /ecumenical-project-open-read-form/);
   assert.match(ecumenical, /ecumenical-project-recorded-read-form/);
   assert.match(ecumenical, /project-command-read-form/);
   assert.match(ecumenical, /ecumenical-source-open-read-form/);
@@ -7991,6 +7992,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(ecumenicalProjects.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/projects');
   assert.equal(new URL(observed.url).search, '');
+  const ecumenicalProjectOpen = await proxyPublicRequest(request('/api/app/ecumenical-research/projects/open?status=OPEN'), env);
+  assert.equal(ecumenicalProjectOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ecumenical-research/projects/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/ecumenical-research/projects/open?status=OPEN&foo=1'), env)).status, 404);
   const ecumenicalProjectRecord = await proxyPublicRequest(
     request('/api/app/ecumenical-research/projects/recorded?request_id=eprj-art-http1'),
     env

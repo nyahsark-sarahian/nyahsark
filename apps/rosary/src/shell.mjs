@@ -2069,6 +2069,9 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email || selectedDevice.paired === true || (selectedDevice.connection_status && selectedDevice.connection_status !== 'DISCONNECTED')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (selectedDevice?.connection_status != null && selectedDevice.connection_status !== 'DISCONNECTED') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'device';
         phase = 'success';
         status = 'Device disconnected. Lighting and crucifix counts stay unavailable.';

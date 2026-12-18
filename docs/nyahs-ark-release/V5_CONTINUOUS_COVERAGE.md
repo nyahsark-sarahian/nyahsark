@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Live Rosary session read | Live Rosary session read | LOCAL_TESTED |
 | Artisan profile read | Artisan profile read | LOCAL_TESTED |
 | Benefits resource read | Benefits resource read | LOCAL_TESTED |
 | Archive permission read | Archive permission read | LOCAL_TESTED |

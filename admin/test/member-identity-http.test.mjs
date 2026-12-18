@@ -974,6 +974,216 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded live Rosary session is read after the session POST', async () => {
+  const {env} = await fixture();
+  const sessionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM rosary_coordinated_sessions`
+  ).first())?.n || 0);
+  const sessionBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'joyful-sandbox',
+    title: 'Sandbox live rosary',
+    mystery_set: 'JOYFUL',
+    starts_at: 1766016000,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rcrd-boot-001', handle: 'rcrd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rcrd-login-01', handle: 'rcrd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rcrd-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const query = await call(env, '/api/app/rosary/coordinated-sessions?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-qry-0001')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await sessionTotal(), 0);
+  const shortRequest = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await sessionTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-ttl-0001', {title: '   '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await sessionTotal(), 0);
+  const badMystery = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-mys-0001', {mystery_set: 'PAYMENT'})
+  });
+  assert.equal(badMystery.response.status, 400);
+  assert.equal(await sessionTotal(), 0);
+  const badStart = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-sta-0001', {starts_at: -1})
+  });
+  assert.equal(badStart.response.status, 400);
+  assert.equal(await sessionTotal(), 0);
+  const photo = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-pic-0001', {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await sessionTotal(), 0);
+  const storefront = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-sto-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await sessionTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rcrd-buyer-01', handle: 'rcrd-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rcrd-blogin01', handle: 'rcrd-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rcrd-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: sessionBody('rcrd-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await sessionTotal(), 0);
+  const created = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-live-001')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'LIVE');
+  assert.equal(created.payload.mystery_set, 'JOYFUL');
+  assert.equal(created.payload.starts_at, 1766016000);
+  assert.equal(created.payload.participant_count, 0);
+  assert.equal(created.payload.individual_enumeration, false);
+  assert.equal(await sessionTotal(), 1);
+  const replay = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-live-001')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await sessionTotal(), 1);
+  const changedTitle = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-live-001', {title: 'Changed live rosary'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await sessionTotal(), 1);
+  const duplicateSlug = await call(env, '/api/app/rosary/coordinated-sessions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: sessionBody('rcrd-live-002')
+  });
+  assert.equal(duplicateSlug.response.status, 409);
+  assert.equal(await sessionTotal(), 1);
+  const buyerRead = await call(env, '/api/app/rosary/coordinated-sessions/recorded?request_id=rcrd-live-001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/rosary/coordinated-sessions/recorded?request_id=rcrd-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/rosary/coordinated-sessions/recorded?request_id=rcrd-live-001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const prayerRead = await call(env, '/api/app/rosary/prayer-sessions/command?request_id=rcrd-live-001', {
+    token: login.payload.token
+  });
+  assert.equal(prayerRead.response.status, 404);
+  const read = await call(env, '/api/app/rosary/coordinated-sessions/recorded?request_id=rcrd-live-001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'LIVE');
+  assert.equal(read.payload.mystery_set, 'JOYFUL');
+  assert.equal(read.payload.starts_at, 1766016000);
+  assert.equal(read.payload.participant_count, 0);
+  assert.equal(read.payload.individual_enumeration, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rosary-live-'), false);
+  assert.equal(hidden.includes('joyful-sandbox'), false);
+  assert.equal(hidden.includes('Sandbox live rosary'), false);
+  const command = await call(env, '/api/app/rosary/coordinated-sessions/command?request_id=rcrd-live-001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'LIVE');
+  assert.equal(command.payload.mystery_set, 'JOYFUL');
+  assert.equal(command.payload.participant_count, 0);
+  assert.equal(command.payload.individual_enumeration, false);
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json, participation_id FROM rosary_coordinated_commands WHERE request_id=?`
+  ).bind('rcrd-live-001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'CREATE_SESSION');
+  assert.equal(stored.participation_id, null);
+  assert.equal(storedResult.status, 'LIVE');
+  assert.equal(storedResult.mystery_set, 'JOYFUL');
+  assert.equal(storedResult.title, 'Sandbox live rosary');
+  assert.equal(storedResult.public_slug, 'joyful-sandbox');
+  assert.equal(storedResult.individual_enumeration, false);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedSession = await env.DB.prepare(
+    `SELECT status, mystery_set, title, public_slug, starts_at, participant_count, individual_enumeration, faith_scope
+     FROM rosary_coordinated_sessions WHERE id=?`
+  ).bind(storedResult.session_id).first();
+  assert.equal(storedSession?.status, 'LIVE');
+  assert.equal(storedSession?.mystery_set, 'JOYFUL');
+  assert.equal(storedSession?.title, 'Sandbox live rosary');
+  assert.equal(storedSession?.public_slug, 'joyful-sandbox');
+  assert.equal(Number(storedSession?.starts_at), 1766016000);
+  assert.equal(Number(storedSession?.participant_count), 0);
+  assert.equal(Number(storedSession?.individual_enumeration), 0);
+  assert.equal(storedSession?.faith_scope, 'CATHOLIC');
+});
+
 test('recorded artisan profile is read after the profile POST', async () => {
   const {env} = await fixture();
   const profileTotal = async () => Number((await env.DB.prepare(

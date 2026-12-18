@@ -975,6 +975,7 @@ import {
   submitPastoralRequest as submitMemberOffertoryPastoralRequest
 } from './offertory-pastoral-resource-service.js';
 import {getRosaryAccount} from './rosary-account-service.js';
+import {createRosaryCoordinatedSession} from './rosary-coordinated-session-service.js';
 import {
   getPrivateRosaryPrayerSession,
   listPrivateRosaryPrayerSessions,
@@ -1100,6 +1101,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/rosary/prayer-sessions',
   '/api/app/rosary/prayer-sessions/command',
   '/api/app/rosary/prayer-session',
+  '/api/app/rosary/coordinated-sessions',
+  '/api/app/rosary/coordinated-sessions/recorded',
+  '/api/app/rosary/coordinated-sessions/command',
   '/api/app/parish-assistance/categories',
   '/api/app/parish-assistance/requests',
   '/api/app/parish-assistance/requests/command',
@@ -2351,6 +2355,8 @@ const SEARCH_PATHS = new Set([
   '/api/app/members/audit',
   '/api/app/rosary/prayer-sessions/command',
   '/api/app/rosary/prayer-session',
+  '/api/app/rosary/coordinated-sessions/recorded',
+  '/api/app/rosary/coordinated-sessions/command',
   '/api/app/offertory/saved-parish',
   '/api/app/offertory/saved-parishes/command',
   '/api/app/offertory/saved-parishes/remove/command',
@@ -5725,6 +5731,138 @@ async function dispatchMember(request, env, url) {
       identity_verified: false,
       hardware_control: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/coordinated-sessions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT s.status, s.mystery_set, s.starts_at, s.participant_count
+       FROM rosary_coordinated_sessions s
+       JOIN rosary_coordinated_commands k ON k.request_id=? AND k.session_id=s.id
+        AND k.action='CREATE_SESSION'
+        AND k.participation_id IS NULL
+        AND json_extract(k.result_json,'$.session_id')=s.id
+        AND json_extract(k.result_json,'$.public_slug')=s.public_slug
+        AND json_extract(k.result_json,'$.title')=s.title
+        AND json_extract(k.result_json,'$.mystery_set')=s.mystery_set
+        AND json_extract(k.result_json,'$.status')=s.status
+        AND json_extract(k.result_json,'$.starts_at')=s.starts_at
+        AND json_extract(k.result_json,'$.participant_count')=s.participant_count
+        AND json_extract(k.result_json,'$.individual_enumeration')=0
+        AND s.individual_enumeration=0
+        AND json_extract(k.result_json,'$.faith_scope')=s.faith_scope
+        AND json_extract(k.result_json,'$.content_hash')=s.content_hash
+       WHERE s.status='LIVE'
+        AND s.faith_scope='CATHOLIC'
+        AND s.mystery_set IN ('JOYFUL','SORROWFUL','GLORIOUS','LUMINOUS')
+        AND s.participant_count=0`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Coordinated Rosary session not found');
+    return publicJson({
+      status: 'LIVE',
+      mystery_set: row.mystery_set,
+      starts_at: Number(row.starts_at),
+      participant_count: 0,
+      individual_enumeration: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/coordinated-sessions/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM rosary_coordinated_commands WHERE request_id=? AND action='CREATE_SESSION'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    const mysteries = new Set(['JOYFUL', 'SORROWFUL', 'GLORIOUS', 'LUMINOUS']);
+    if (
+      !saved
+      || typeof saved !== 'object'
+      || prior?.action !== 'CREATE_SESSION'
+      || !mysteries.has(saved.mystery_set)
+      || saved.status !== 'LIVE'
+      || saved.participant_count !== 0
+      || saved.individual_enumeration !== false
+      || saved.faith_scope !== 'CATHOLIC'
+      || typeof saved.title !== 'string'
+      || saved.title.length < 1
+    ) {
+      throw new HttpError(404, 'Coordinated Rosary session command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'LIVE',
+      mystery_set: saved.mystery_set,
+      participant_count: 0,
+      individual_enumeration: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/rosary/coordinated-sessions') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(
+      await readJson(request, 8 * 1024),
+      ['request_id', 'public_slug', 'title', 'mystery_set', 'starts_at']
+    );
+    const result = await createRosaryCoordinatedSession(env.DB, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      title: body.title,
+      mysterySet: body.mystery_set,
+      startsAt: body.starts_at
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      status: result.status,
+      mystery_set: result.mystery_set,
+      starts_at: result.starts_at,
+      participant_count: result.participant_count,
+      individual_enumeration: false,
+      faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/rosary/prayer-sessions') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

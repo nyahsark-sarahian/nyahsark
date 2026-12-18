@@ -2298,6 +2298,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.plan_id != null && selectedPlan?.plan_id != null && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
@@ -2488,6 +2491,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.plan_id != null && selectedPlan?.plan_id != null && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
@@ -2675,6 +2681,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), daily);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (created.plan_id != null && selectedPlan?.plan_id != null && selectedPlan.plan_id !== created.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (selectedPlan?.amount_cents != null && Number(selectedPlan.amount_cents) !== amountCents) {

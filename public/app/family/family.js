@@ -2911,6 +2911,28 @@ document.getElementById('family-reunion-location-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('family-reunion-location-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/locations/open${query}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('location-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored locations listed. The place, the reunion, and the family stay hidden. No email was sent and no payment ran.'
+        : (payload?.error || 'Stored locations could not be listed.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 locationForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = locationForm.querySelector('button[type="submit"]');

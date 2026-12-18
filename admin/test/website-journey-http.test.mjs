@@ -54116,3 +54116,87 @@ test('recorded family RSVP is listed after the RSVP request', async () => {
   assert.equal(JSON.stringify(calendar.payload).includes(created.payload.account_subject), true);
   assert.equal(JSON.stringify(calendar.payload).includes('Recorded gathering'), true);
 });
+
+test('recorded reunion location is listed after the location request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-loc-open-buyer', role: 'BUYER', prefix: 'tloc'});
+  const proposalTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_reunion_location_proposals`
+  ).first())?.n || 0);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'tloc-space-http1', display_name: 'Location open family'}
+  });
+  assert.equal(space.response.status, 201);
+  const reunion = await call(env, '/api/app/family/reunions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'tloc-reunion-http1',
+      family_id: space.payload.family_id,
+      title: 'Recorded reunion'
+    }
+  });
+  assert.equal(reunion.response.status, 201);
+  const emptyOpen = await call(env, '/api/app/family/reunions/locations/open?status=OPEN', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/family/reunions/locations/open?status=OPEN', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/reunions/locations/open?status=OPEN&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/locations/open?status=OPEN&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/locations/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/locations/open?status=OPEN&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/locations/open?status=OPEN&status=SELECTED', {token: ownerToken})).response.status, 404);
+  assert.equal(await proposalTotal(), 0);
+  const created = await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'tloc-art-http1',
+      reunion_id: reunion.payload.reunion_id,
+      location_label: 'Recorded parish hall'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await proposalTotal(), 1);
+  assert.equal((await call(env, '/api/app/family/reunions/locations', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'tloc-buyer-http1',
+      reunion_id: reunion.payload.reunion_id,
+      location_label: 'Buyer parish hall'
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/family/reunions/locations/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('Recorded parish hall'), false);
+  assert.equal(hidden.includes('Recorded reunion'), false);
+  assert.equal(hidden.includes(created.payload.proposal_id), false);
+  assert.equal(hidden.includes(reunion.payload.reunion_id), false);
+  assert.equal(hidden.includes('fam-loc-'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const selected = await call(env, '/api/app/family/reunions/locations/open?status=SELECTED', {token: ownerToken});
+  assert.equal(selected.response.status, 200);
+  assert.equal(selected.payload.items.length, 0);
+  const listed = await call(env, `/api/app/family/reunions?family_id=${space.payload.family_id}`, {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded parish hall'), true);
+});

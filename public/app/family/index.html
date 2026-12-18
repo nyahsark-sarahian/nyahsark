@@ -949,6 +949,19 @@
       </label>
       <button class="button" type="submit">Read location command</button>
     </form>
+    <form id="family-reunion-location-open-read-form" class="panel">
+      <h2>List visible reunion locations</h2>
+      <p>Owner only. Lists stored location proposals. The place, the reunion, and the family stay hidden. No email is sent and no payment is taken.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OPEN">Open</option>
+          <option value="SELECTED">Selected</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List locations</button>
+    </form>
     <form id="location-form" class="panel" hidden>
       <h2>Propose a reunion location</h2>
       <input type="hidden" name="family_id">

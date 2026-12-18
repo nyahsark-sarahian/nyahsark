@@ -6237,6 +6237,46 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.profile_published || payload.kyc_executed || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented || payload.live_email) {
       throw new Error('Native app refused website contractor artists.');
     }
+    if (payload.profile_published === '') {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (payload.kyc_executed === '') {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    const contractorArtistItems = Array.isArray(payload.items) ? payload.items : [];
+    if (contractorArtistItems.some((item) => item?.profile_published || item?.kyc_executed || item?.live_payment_executed || item?.native_apps_listed || item?.hebrew_goods_invented || item?.live_email)) {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (contractorArtistItems.some((item) => item?.profile_published === '')) {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (contractorArtistItems.some((item) => item?.kyc_executed === '')) {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (contractorArtistItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (contractorArtistItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (contractorArtistItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website contractor artists.');
+    }
+    if (contractorArtistItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website contractor artists.');
+    }
     return {route: 'website-contractor-artists', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-crisis-reports') {

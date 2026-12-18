@@ -9945,6 +9945,101 @@ test('Rosary charity inquiries keeps the overlay when the closed flags are false
   assert.match(done.status, /Charity inquiries stay on the website Worker/i);
 });
 
+function contractorArtistRow(overrides = {}, omit = []) {
+  const row = {
+    artist_id: 'artist-aaaaaaaa',
+    profile_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function contractorArtistPayload(overrides = {}, omit = [], item = contractorArtistRow()) {
+  const row = {
+    items: item ? [item] : [],
+    profile_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function contractorArtistCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectContractorArtists() { return payload; }
+    }
+  });
+  return shell.openContractorArtists();
+}
+
+const contractorArtistFlags = [
+  ['profile_published', 'profile'],
+  ['kyc_executed', 'identity'],
+  ['live_payment_executed', 'payment'],
+  ['native_apps_listed', 'apps'],
+  ['hebrew_goods_invented', 'goods'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of contractorArtistFlags) {
+  test(`Rosary contractor artists refuses an empty ${label} flag`, async () => {
+    const done = await contractorArtistCase(contractorArtistPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor artists/i);
+  });
+  test(`Rosary contractor artists keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await contractorArtistCase(contractorArtistPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor artists stay on the website Worker/i);
+  });
+  test(`Rosary contractor artists refuses an empty ${label} flag on an artist row`, async () => {
+    const done = await contractorArtistCase(contractorArtistPayload({}, [], contractorArtistRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor artists/i);
+  });
+  test(`Rosary contractor artists keeps the overlay when an artist row ${label} flag is omitted`, async () => {
+    const done = await contractorArtistCase(contractorArtistPayload({}, [], contractorArtistRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor artists stay on the website Worker/i);
+  });
+}
+
+test('Rosary contractor artists keeps the overlay when the closed flags are false', async () => {
+  const done = await contractorArtistCase(contractorArtistPayload({
+    profile_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  }, [], contractorArtistRow({
+    profile_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Contractor artists stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

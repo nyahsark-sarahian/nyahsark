@@ -26898,6 +26898,21 @@ test('recorded crisis report is read after the report POST', async () => {
   });
   assert.equal(blankSummary.response.status, 400);
   assert.equal(await reportTotal(), 0);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?status=RECEIVED&status=VERIFIED', {token: login.payload.token})).response.status, 404);
+  const emptyReportOpen = await call(env, '/api/app/crisis-coordination/reports/open', {token: login.payload.token});
+  assert.equal(emptyReportOpen.response.status, 200);
+  assert.equal(emptyReportOpen.payload.items.length, 0);
+  assert.equal(emptyReportOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyReportOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyReportOpen.payload.faith_inferred, false);
+  assert.equal(emptyReportOpen.payload.live_email_sent, false);
+  assert.equal(emptyReportOpen.payload.payment_executed, false);
+  assert.equal(emptyReportOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const body = {
     request_id: 'crpt-art-http1',
     organization_label: 'Sandbox parish',
@@ -26947,6 +26962,7 @@ test('recorded crisis report is read after the report POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerPost = await call(env, '/api/app/crisis-coordination/reports', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -26997,6 +27013,29 @@ test('recorded crisis report is read after the report POST', async () => {
   assert.equal(command.payload.imminent_danger, true);
   assert.equal(command.payload.declares_incident, false);
   assert.equal(command.payload.emergency_dispatch, false);
+  const reportOpen = await call(env, '/api/app/crisis-coordination/reports/open?status=RECEIVED', {token: login.payload.token});
+  assert.equal(reportOpen.response.status, 200);
+  assert.equal(reportOpen.payload.items.length, 2);
+  assert.equal(reportOpen.payload.items.every((item) => item.status === 'RECEIVED' && item.imminent_danger === true && item.declares_incident === false && item.faith_scope === 'CATHOLIC' && item.emergency_dispatch === false && item.automation_dispatch === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const reportOpenText = JSON.stringify(reportOpen.payload);
+  assert.equal(reportOpenText.includes('Sandbox parish'), false);
+  assert.equal(reportOpenText.includes('Buyer parish stays hidden'), false);
+  assert.equal(reportOpenText.includes('Sandbox category'), false);
+  assert.equal(reportOpenText.includes('Sandbox summary'), false);
+  assert.equal(reportOpenText.includes('Buyer summary stays hidden'), false);
+  assert.equal(reportOpenText.includes('does not dispatch responders'), false);
+  assert.equal(reportOpenText.includes('crs-rpt-'), false);
+  assert.equal((await call(env, '/api/app/crisis-coordination/reports/open?status=VERIFIED', {token: login.payload.token})).payload.items.length, 0);
+  const storedReports = await env.DB.prepare(`SELECT status FROM crisis_reports`).all();
+  assert.equal(storedReports.results.every((row) => row.status === 'RECEIVED'), true);
+  const existingReports = await call(env, '/api/app/crisis-coordination/reports', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingReports.payload).includes('Sandbox parish'), true);
+  assert.equal(reportOpen.payload.identity_verification.enabled, false);
+  assert.equal(reportOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(reportOpen.payload.faith_inferred, false);
+  assert.equal(reportOpen.payload.live_email_sent, false);
+  assert.equal(reportOpen.payload.payment_executed, false);
+  assert.equal(reportOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded knowledge contribution is read after the contribution POST', async () => {

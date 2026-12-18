@@ -7282,6 +7282,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.module_published || payload.enrollment_sent || payload.live_email) {
       throw new Error('Native app refused website seminary modules.');
     }
+    if (payload.module_published === '') {
+      throw new Error('Native app refused website seminary modules.');
+    }
+    if (payload.enrollment_sent === '') {
+      throw new Error('Native app refused website seminary modules.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary modules.');
+    }
+    const seminaryModuleItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminaryModuleItems.some((item) => item?.module_published || item?.enrollment_sent || item?.live_email)) {
+      throw new Error('Native app refused website seminary modules.');
+    }
+    if (seminaryModuleItems.some((item) => item?.module_published === '')) {
+      throw new Error('Native app refused website seminary modules.');
+    }
+    if (seminaryModuleItems.some((item) => item?.enrollment_sent === '')) {
+      throw new Error('Native app refused website seminary modules.');
+    }
+    if (seminaryModuleItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary modules.');
+    }
     return {route: 'website-seminary-modules', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-synodal-responses') {

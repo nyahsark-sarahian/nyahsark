@@ -11674,6 +11674,16 @@ test('recorded canon provision is read after the provision POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await provisionTotal(), 0);
+  const canonProvisionEmpty = await call(env, '/api/app/canon-law/provisions/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(canonProvisionEmpty.response.status, 200);
+  assert.deepEqual(canonProvisionEmpty.payload.items, []);
+  assert.equal(canonProvisionEmpty.payload.identity_verification.enabled, false);
+  const canonProvisionBad = await call(env, '/api/app/canon-law/provisions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(canonProvisionBad.response.status, 400);
+  const canonProvisionPhoto = await call(env, '/api/app/canon-law/provisions/open?photo=1', {token: login.payload.token});
+  assert.equal(canonProvisionPhoto.response.status, 400);
+  const canonProvisionStorefront = await call(env, '/api/app/canon-law/provisions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(canonProvisionStorefront.response.status, 404);
   const source = await call(env, '/api/app/canon-law/sources', {
     method: 'POST',
     token: login.payload.token,
@@ -11768,6 +11778,36 @@ test('recorded canon provision is read after the provision POST', async () => {
     `SELECT status FROM canon_provisions WHERE id=?`
   ).bind(created.payload.provision_id).first();
   assert.equal(storedProvision?.status, 'ACTIVE');
+  const canonProvisionBuyer = await call(env, '/api/app/canon-law/provisions/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(canonProvisionBuyer.response.status, 403);
+  const canonProvisionSuperseded = await call(env, '/api/app/canon-law/provisions/open?status=SUPERSEDED', {token: login.payload.token});
+  assert.equal(canonProvisionSuperseded.response.status, 200);
+  assert.deepEqual(canonProvisionSuperseded.payload.items, []);
+  const canonProvisionOpen = await call(env, '/api/app/canon-law/provisions/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(canonProvisionOpen.response.status, 200);
+  assert.equal(canonProvisionOpen.payload.items.length, 1);
+  assert.equal(canonProvisionOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(canonProvisionOpen.payload.items[0].is_finding, false);
+  assert.equal(canonProvisionOpen.payload.items[0].legal_advice, false);
+  assert.equal(canonProvisionOpen.payload.items[0].outcome_predicted, false);
+  assert.equal(canonProvisionOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(canonProvisionOpen.payload.items[0].live_email, false);
+  assert.equal(canonProvisionOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(canonProvisionOpen.payload.items[0].live_payment, false);
+  assert.equal(canonProvisionOpen.payload.identity_verification.enabled, false);
+  assert.equal(canonProvisionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(canonProvisionOpen.payload.payment_executed, false);
+  assert.equal(canonProvisionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const canonProvisionText = JSON.stringify(canonProvisionOpen.payload);
+  assert.equal(canonProvisionText.includes('Sandbox citation'), false);
+  assert.equal(canonProvisionText.includes('Sandbox topic'), false);
+  assert.equal(canonProvisionText.includes('Sandbox snippet'), false);
+  assert.equal(canonProvisionText.includes('can-prv-'), false);
+  assert.equal(canonProvisionText.includes('can-src-'), false);
+  assert.equal(canonProvisionText.includes('legal advice'), false);
+  const canonProvisionsStill = await call(env, '/api/app/canon-law/provisions', {token: login.payload.token});
+  assert.equal(canonProvisionsStill.response.status, 200);
+  assert.equal(JSON.stringify(canonProvisionsStill.payload).includes('Sandbox citation'), true);
 });
 
 test('recorded canon source is read after the source POST', async () => {

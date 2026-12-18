@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Canon provision open list | Canon provision open list | LOCAL_TESTED |
 | Canon search open list | Canon search open list | LOCAL_TESTED |
 | Canon jurisprudence open list | Canon jurisprudence open list | LOCAL_TESTED |
 | Canon matter open list | Canon matter open list | LOCAL_TESTED |

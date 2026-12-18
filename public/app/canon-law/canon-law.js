@@ -191,6 +191,27 @@ document.getElementById('source-form')?.addEventListener('submit', async (event)
   }, 'source-result', 'Publishing source…', 'The source could not be published.', showSource, 'source_id');
 });
 
+document.getElementById('canon-provision-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('canon-provision-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/canon-law/provisions/open?status=ACTIVE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'ACTIVE' && item?.is_finding === false && item?.legal_advice === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible canon provisions keep the citation hidden.'
+        : (payload?.error || 'Visible canon provisions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('canon-provision-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

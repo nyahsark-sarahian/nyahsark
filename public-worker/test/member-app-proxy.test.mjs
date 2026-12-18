@@ -2129,6 +2129,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(canonPages, /\/api\/app\/canon-law\/sources/);
   assert.match(canonPages, /canon-source-recorded-read-form/);
   assert.match(canonPages, /source-command-read-form/);
+  assert.match(canonPages, /canon-provision-open-read-form/);
+  assert.match(canonPages, /\/api\/app\/canon-law\/provisions\/open\?status=ACTIVE/);
   assert.match(canonPages, /canon-provision-recorded-read-form/);
   assert.match(canonPages, /provision-command-read-form/);
   assert.match(canonPages, /canon-search-open-read-form/);
@@ -9770,6 +9772,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/provisions/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=cprv-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/canon-law/provisions/recorded?request_id=cprv-art-http1&foo=1'), env)).status, 404);
+  const canonProvisionOpen = await proxyPublicRequest(request('/api/app/canon-law/provisions/open?status=ACTIVE'), env);
+  assert.equal(canonProvisionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/provisions/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/canon-law/provisions/open?status=ACTIVE&foo=1'), env)).status, 404);
   const canonProvisionCommand = await proxyPublicRequest(request('/api/app/canon-law/provisions/command?request_id=http-can-prv-000000001'), env);
   assert.equal(canonProvisionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/canon-law/provisions/command');

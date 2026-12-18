@@ -21445,6 +21445,153 @@ test('Rosary quiet hours reload keeps the preference when the content version is
   assert.equal(reads, 1);
 });
 
+test('Rosary quiet hours reload refuses an empty preference id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: '',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveQuietHours();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary quiet hours reload keeps the preference when the preference id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const done = await shell.saveQuietHours();
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /Quiet hours saved with delivery off/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary quiet hours reload refuses an empty account id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveReminders() {
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: 'account-aaaaaaaa',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      },
+      async getReminder() {
+        reads += 1;
+        return {
+          preference_id: 'rosary-rem-aaaaaaaa',
+          account_id: '',
+          channel: 'NONE',
+          enabled: false,
+          timezone: 'America/New_York',
+          local_hour: 8,
+          cadence: 'CUSTOM_OFF',
+          quiet_hours_start: 22,
+          quiet_hours_end: 6,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const saved = shell.saveQuietHours();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary quiet hours reload refuses a different account', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

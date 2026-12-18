@@ -198,6 +198,14 @@
       </label>
       <button class="button" type="submit">Create plan</button>
     </form>
+    <form id="liturgy-plan-recorded-read-form" class="panel">
+      <h2>Read a stored plan</h2>
+      <p>Owner only. Reads the stored draft plan. The celebration stays hidden. Approval is never a validity guarantee.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored plan</button>
+    </form>
     <form id="plan-command-read-form" class="panel">
       <label>Plan request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

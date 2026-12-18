@@ -2068,6 +2068,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(liturgyPages, /liturgy-applicability-recorded-read-form/);
   assert.match(liturgyPages, /applicability-command-read-form/);
   assert.match(liturgyPages, /confirm-command-read-form/);
+  assert.match(liturgyPages, /liturgy-plan-recorded-read-form/);
   assert.match(liturgyPages, /plan-command-read-form/);
   assert.match(liturgyPages, /item-command-read-form/);
   assert.match(liturgyPages, /approve-command-read-form/);
@@ -9410,6 +9411,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/items/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/items?request_id=http-lit-itm-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/item?request_id=http-lit-itm-000000001'), env)).status, 404);
+  const liturgyPlanRecord = await proxyPublicRequest(
+    request('/api/app/liturgical-rubrics/plans/recorded?request_id=lpln-art-http1'),
+    env
+  );
+  assert.equal(liturgyPlanRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/plans/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=lpln-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/plans/recorded?request_id=lpln-art-http1&foo=1'), env)).status, 404);
   const liturgyPlanCommand = await proxyPublicRequest(request('/api/app/liturgical-rubrics/plans/command?request_id=http-lit-pln-000000001'), env);
   assert.equal(liturgyPlanCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/plans/command');

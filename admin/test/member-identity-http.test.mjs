@@ -762,6 +762,206 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded liturgy plan is read after the plan POST', async () => {
+  const {env} = await fixture();
+  const planTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM liturgy_celebration_plans`
+  ).first())?.n || 0);
+  const planBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'sandbox-plan',
+    title: 'Sandbox plan',
+    celebration_label: 'Sandbox celebration',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'lpln-boot-0001', handle: 'lpln-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'lpln-login-001', handle: 'lpln-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'lpln-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-cnf-00001', {title: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const guaranteed = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-val-00001', {validity_guaranteed: true})
+  });
+  assert.equal(guaranteed.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const spaced = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-slg-00001', {public_slug: 'sandbox plan'})
+  });
+  assert.equal(spaced.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-ttl-00001', {title: ' '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const hebrew = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-heb-00001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const yiddish = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-yid-00001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const photo = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-photo-001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const autonomous = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-aut-00001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await planTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'lpln-buyer-001', handle: 'lpln-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'lpln-blogin-001', handle: 'lpln-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'lpln-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: planBody('lpln-buyer-002')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await planTotal(), 0);
+  const created = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'DRAFT');
+  assert.equal(created.payload.validity_guaranteed, false);
+  assert.equal(await planTotal(), 1);
+  const replay = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-art-http1')
+  });
+  assert.equal(replay.response.status, 409);
+  assert.equal(await planTotal(), 1);
+  const changedTitle = await call(env, '/api/app/liturgical-rubrics/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: planBody('lpln-art-http1', {title: 'Changed plan'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await planTotal(), 1);
+  const buyerRead = await call(env, '/api/app/liturgical-rubrics/plans/recorded?request_id=lpln-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/liturgical-rubrics/plans/recorded?request_id=lpln-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/liturgical-rubrics/plans/recorded?request_id=lpln-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/liturgical-rubrics/plans/recorded?request_id=lpln-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.validity_guaranteed, false);
+  assert.equal(read.payload.silent_jurisdiction, false);
+  assert.equal(read.payload.sacrament_validity, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.autonomous_theology, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('lit-pln-'), false);
+  assert.equal(hidden.includes('sandbox-plan'), false);
+  assert.equal(hidden.includes('Sandbox plan'), false);
+  assert.equal(hidden.includes('Sandbox celebration'), false);
+  const command = await call(env, '/api/app/liturgical-rubrics/plans/command?request_id=lpln-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  assert.equal(command.payload.validity_guaranteed, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM liturgy_rubrics_commands WHERE request_id=? AND action='CREATE_PLAN'`
+  ).bind('lpln-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-plan');
+  assert.equal(storedResult.title, 'Sandbox plan');
+  assert.equal(storedResult.celebration_label, 'Sandbox celebration');
+  assert.equal(storedResult.version_number, 1);
+  assert.equal(storedResult.validity_guaranteed, false);
+  assert.equal(storedResult.status, 'DRAFT');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedPlan = await env.DB.prepare(
+    `SELECT status, validity_guaranteed, version_number FROM liturgy_celebration_plans WHERE id=?`
+  ).bind(created.payload.plan_id).first();
+  assert.equal(storedPlan?.status, 'DRAFT');
+  assert.equal(Number(storedPlan?.validity_guaranteed), 0);
+  assert.equal(Number(storedPlan?.version_number), 1);
+});
+
 test('recorded liturgy applicability is read after the applicability POST', async () => {
   const {env} = await fixture();
   const runTotal = async () => Number((await env.DB.prepare(

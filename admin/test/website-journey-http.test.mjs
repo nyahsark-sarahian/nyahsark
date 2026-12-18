@@ -50,6 +50,7 @@ import {createParishAssistanceRequest} from '../src/parish-assistance-request-se
 import {recordParishNotificationDelivery} from '../src/parish-assistance-notification-service.js';
 import {verifyParishResponderCredential} from '../src/parish-assistance-responder-service.js';
 import {recordParishResponderDisposition} from '../src/parish-assistance-responder-service.js';
+import {proposeParishRoutingAssignment} from '../src/parish-assistance-routing-service.js';
 import {publishParishAssistanceTaxonomy} from '../src/parish-assistance-taxonomy-service.js';
 import {createParishTaxonomyIntakeDraft, submitParishTaxonomyIntake} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {registerParishVerifiedResponder} from '../src/parish-assistance-assignment-service.js';
@@ -58155,4 +58156,123 @@ test('recorded responder disposition is listed after the disposition', async () 
   assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/parish-assistance/dispositions/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded routing proposal is listed after the proposal', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'routing-buyer', role: 'BUYER', prefix: 'routing-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const proposalTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_routing_proposals'
+  ).first())?.n || 0);
+  assert.equal(await proposalTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/routing-proposals/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.automatic_assignment, false);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open', {token: buyer.token})).response.status, 403);
+  const taxonomy = await publishParishAssistanceTaxonomy(env.DB, {
+    requestId: 'routing-open-tax1',
+    versionLabel: 'routing-open-v1'
+  }, ownerActor);
+  const category = taxonomy.categories.find((item) => item.stable_code === 'TRANSPORT_HELP');
+  const draft = await createParishTaxonomyIntakeDraft(env.DB, {
+    requestId: 'routing-open-draft1',
+    taxonomyCategoryId: category.category_id,
+    summary: 'Local bench route'
+  }, ownerActor);
+  const submitted = await submitParishTaxonomyIntake(env.DB, {
+    requestId: 'routing-open-submit1',
+    intakeRequestId: draft.intake_request_id
+  }, ownerActor);
+  assert.equal(submitted.status, 'SUBMITTED');
+  const ownerCredential = await verifyParishResponderCredential(env.DB, {
+    requestId: 'routing-open-cred1',
+    responderSubject: ownerSubject,
+    roleCode: 'VOLUNTEER',
+    jurisdictionLabel: 'Local bench parish',
+    now: 1700000000,
+    expiresAt: 1893456000
+  }, ownerActor);
+  const buyerCredential = await verifyParishResponderCredential(env.DB, {
+    requestId: 'routing-open-cred2',
+    responderSubject: buyerSubject,
+    roleCode: 'COORDINATOR',
+    jurisdictionLabel: 'Buyer bench parish',
+    now: 1700000000,
+    expiresAt: 1893456000
+  }, buyerActor);
+  assert.equal(await proposalTotal(), 0);
+  const created = await proposeParishRoutingAssignment(env.DB, {
+    requestId: 'routing-open-http1',
+    intakeRequestId: draft.intake_request_id,
+    credentialId: ownerCredential.credential_id,
+    now: 1700000100
+  }, ownerActor);
+  const buyerProposal = await proposeParishRoutingAssignment(env.DB, {
+    requestId: 'routing-open-buyer1',
+    intakeRequestId: draft.intake_request_id,
+    credentialId: buyerCredential.credential_id,
+    now: 1700000100
+  }, buyerActor);
+  assert.equal(created.status, 'PROPOSED');
+  assert.equal(created.automatic_assignment, false);
+  assert.equal(await proposalTotal(), 2);
+  const open = await call(env, '/api/app/parish-assistance/routing-proposals/open?status=PROPOSED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PROPOSED');
+  assert.equal(open.payload.items[0].automatic_assignment, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.automatic_assignment, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.proposal_id), false);
+  assert.equal(hidden.includes(buyerProposal.proposal_id), false);
+  assert.equal(hidden.includes(ownerCredential.credential_id), false);
+  assert.equal(hidden.includes(buyerCredential.credential_id), false);
+  assert.equal(hidden.includes(draft.intake_request_id), false);
+  assert.equal(hidden.includes('paxroute-'), false);
+  assert.equal(hidden.includes('paxcred-'), false);
+  assert.equal(hidden.includes('paxin-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('VOLUNTEER'), false);
+  assert.equal(hidden.includes('COORDINATOR'), false);
+  assert.equal(hidden.includes('Local bench parish'), false);
+  assert.equal(hidden.includes('Buyer bench parish'), false);
+  assert.equal(hidden.includes('Human proposal'), false);
+  assert.equal(hidden.includes('TRANSPORT_HELP'), false);
+  assert.equal(hidden.includes('Transport help'), false);
+  assert.equal(hidden.includes('Local bench route'), false);
+  const stored = await env.DB.prepare(
+    'SELECT intake_request_id, proposed_credential_id, proposed_role_code, status, basis_label, automatic_assignment FROM parish_routing_proposals WHERE id=?'
+  ).bind(created.proposal_id).first();
+  assert.equal(stored.intake_request_id, draft.intake_request_id);
+  assert.equal(stored.proposed_credential_id, ownerCredential.credential_id);
+  assert.equal(stored.proposed_role_code, 'VOLUNTEER');
+  assert.equal(stored.status, 'PROPOSED');
+  assert.equal(String(stored.basis_label).includes('VOLUNTEER'), true);
+  assert.equal(Number(stored.automatic_assignment), 0);
+  const confirmed = await call(env, '/api/app/parish-assistance/routing-proposals/open?status=CONFIRMED', {token: ownerToken});
+  assert.equal(confirmed.response.status, 200);
+  assert.equal(confirmed.payload.items.length, 0);
+  const declined = await call(env, '/api/app/parish-assistance/routing-proposals/open?status=DECLINED', {token: ownerToken});
+  assert.equal(declined.response.status, 200);
+  assert.equal(declined.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

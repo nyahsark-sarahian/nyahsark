@@ -149,6 +149,36 @@ export async function proposeParishRoutingAssignment(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listParishRoutingProposals(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish routing is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT p.id,p.intake_request_id,p.proposed_credential_id,p.proposed_role_code,p.status,p.basis_label,
+            c.responder_subject,c.jurisdiction_label
+     FROM parish_routing_proposals p
+     JOIN parish_responder_credentials c ON c.id=p.proposed_credential_id
+     WHERE c.responder_subject=?
+     ORDER BY p.created_at DESC,p.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    automatic_assignment: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      proposal_id: row.id,
+      intake_request_id: row.intake_request_id,
+      credential_id: row.proposed_credential_id,
+      responder_subject: row.responder_subject,
+      role_code: row.proposed_role_code,
+      jurisdiction_label: row.jurisdiction_label,
+      status: row.status,
+      basis_label: row.basis_label,
+      automatic_assignment: false
+    }))
+  };
+}
+
 export async function confirmParishRoutingAssignment(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Parish routing is temporarily unavailable');

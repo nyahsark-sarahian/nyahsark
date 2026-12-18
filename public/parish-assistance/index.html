@@ -59,6 +59,21 @@
       <button class="button" type="submit">List verified responders</button>
       <p id="verified-responder-open-status" role="status"></p>
     </form>
+    <form id="routing-proposal-open-read-form" class="panel">
+      <h2>List visible routing proposals</h2>
+      <p>Owner only. Lists routing proposals recorded for this account. The basis, the role, and the parish stay hidden. Automatic assignment stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="PROPOSED">Proposed</option>
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="SUPERSEDED">Superseded</option>
+          <option value="DECLINED">Declined</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List routing proposals</button>
+      <p id="routing-proposal-open-status" role="status"></p>
+    </form>
     <form id="disposition-open-read-form" class="panel">
       <h2>List visible responder dispositions</h2>
       <p>Owner only. Lists dispositions recorded for this account. The note, the role, and the parish stay hidden. Automatic assignment stays off.</p>

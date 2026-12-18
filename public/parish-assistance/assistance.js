@@ -42,6 +42,27 @@ document.getElementById('verified-responder-open-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('routing-proposal-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const proposalStatus = document.getElementById('routing-proposal-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/routing-proposals/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (proposalStatus) {
+      proposalStatus.textContent = response.ok
+        ? 'Stored routing proposals listed. The basis stays hidden. Automatic assignment stays off.'
+        : (payload?.error || 'Stored routing proposals could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('disposition-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

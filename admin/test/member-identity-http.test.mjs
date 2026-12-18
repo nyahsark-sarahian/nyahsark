@@ -38787,6 +38787,16 @@ test('recorded artisan artifact is read after the artifact POST', async () => {
     }
   });
   assert.equal(accepted.response.status, 200);
+  const submissionEmpty = await call(env, '/api/app/artisan/submissions/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(submissionEmpty.response.status, 200);
+  assert.deepEqual(submissionEmpty.payload.items, []);
+  assert.equal(submissionEmpty.payload.identity_verification.enabled, false);
+  const submissionBad = await call(env, '/api/app/artisan/submissions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(submissionBad.response.status, 400);
+  const submissionPhoto = await call(env, '/api/app/artisan/submissions/open?photo=1', {token: login.payload.token});
+  assert.equal(submissionPhoto.response.status, 400);
+  const submissionStorefront = await call(env, '/api/app/artisan/submissions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(submissionStorefront.response.status, 404);
   const submission = await call(env, '/api/app/artisan/submissions', {
     method: 'POST',
     token: login.payload.token,
@@ -38970,6 +38980,28 @@ test('recorded artisan artifact is read after the artifact POST', async () => {
   assert.equal(commandStill.payload.catalog_unassigned, true);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const submissionBuyer = await call(env, '/api/app/artisan/submissions/open?status=APPROVED', {token: buyerLogin.payload.token});
+  assert.equal(submissionBuyer.response.status, 403);
+  const submissionReview = await call(env, '/api/app/artisan/submissions/open?status=RECEIVED', {token: login.payload.token});
+  assert.equal(submissionReview.response.status, 200);
+  assert.deepEqual(submissionReview.payload.items, []);
+  const submissionOpen = await call(env, '/api/app/artisan/submissions/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(submissionOpen.response.status, 200);
+  assert.equal(submissionOpen.payload.items.length, 1);
+  assert.equal(submissionOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(submissionOpen.payload.items[0].assisted, false);
+  assert.equal(submissionOpen.payload.items[0].media_scan_state, 'UNAVAILABLE');
+  assert.equal(submissionOpen.payload.identity_verification.enabled, false);
+  assert.equal(submissionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(submissionOpen.payload.payment_executed, false);
+  assert.equal(submissionOpen.payload.live_email_sent, false);
+  assert.equal(submissionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const submissionText = JSON.stringify(submissionOpen.payload);
+  assert.equal(submissionText.includes('Sandbox submission'), false);
+  assert.equal(submissionText.includes(stored.submission_id), false);
+  const submissionsStill = await call(env, '/api/app/artisan/submissions', {token: login.payload.token});
+  assert.equal(submissionsStill.response.status, 200);
+  assert.equal(JSON.stringify(submissionsStill.payload).includes('Sandbox submission'), true);
 });
 
 test('recorded artisan time entry is read after the time POST', async () => {

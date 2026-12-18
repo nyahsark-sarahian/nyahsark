@@ -891,6 +891,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/times/open': ['GET'],
       '/api/app/artisan/times/recorded': ['GET'],
       '/api/app/artisan/submissions': ['GET', 'POST'],
+      '/api/app/artisan/submissions/open': ['GET'],
       '/api/app/artisan/submissions/queue': ['GET'],
       '/api/app/artisan/submission': ['GET'],
       '/api/app/artisan/reviews': ['GET', 'POST'],
@@ -3408,6 +3409,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/submissions/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['RECEIVED', 'IN_REVIEW', 'CHANGES_REQUIRED', 'APPROVED', 'REJECTED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/submissions') {
     if (method === 'POST' || !params.has('request_id')) return [...params].length === 0 ? '' : null;

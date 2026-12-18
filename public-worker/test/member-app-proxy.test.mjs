@@ -1172,6 +1172,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /review-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/reviews/);
   assert.match(artisan, /artifact-form/);
+  assert.match(artisan, /submission-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/submissions\/open\?status=APPROVED/);
   assert.match(artisan, /artifact-recorded-read-form/);
   assert.match(artisan, /artifact-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts/);
@@ -2530,6 +2532,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=arf-art-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/recorded?request_id=arf-art-http01&foo=1'), env)).status, 404);
+  const artisanSubmissionOpen = await proxyPublicRequest(request('/api/app/artisan/submissions/open?status=APPROVED'), env);
+  assert.equal(artisanSubmissionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/submissions/open');
+  assert.equal(new URL(observed.url).search, '?status=APPROVED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/submissions/open?status=APPROVED&foo=1'), env)).status, 404);
   const artifactCommand = await proxyPublicRequest(
     request('/api/app/artisan/artifacts?request_id=http-artisan-artf-0001'),
     env

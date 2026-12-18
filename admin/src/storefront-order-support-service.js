@@ -186,6 +186,29 @@ export async function openSupportCase(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listSupportCases(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Support cases are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,order_ref,status,subject_summary
+     FROM commerce_support_cases
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      case_id: row.id,
+      order_ref: row.order_ref,
+      status: row.status,
+      subject_summary: row.subject_summary,
+      live_email_sent: false
+    }))
+  };
+}
+
 export async function addSupportCaseMessage(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Support cases are temporarily unavailable');
   requireOwner(actor);

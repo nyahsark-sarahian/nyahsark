@@ -58455,3 +58455,62 @@ test('recorded configuration quote is listed after the quote', async () => {
   assert.equal((await call(env, '/api/app/cart/controls/quotes/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/cart/controls/quotes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
+
+test('recorded support case is listed after the case', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'case-buyer', role: 'BUYER', prefix: 'case-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const caseTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_support_cases'
+  ).first())?.n || 0);
+  assert.equal(await caseTotal(), 0);
+  const empty = await call(env, '/api/app/orders/support-cases/records/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/records/open', {token: buyer.token})).response.status, 403);
+  const orderRef = 'bench-order-4004';
+  const subjectSummary = 'Local bench case';
+  const created = await openSupportCase(env.DB, {
+    requestId: 'support-open-http1',
+    orderRef,
+    subjectSummary
+  }, ownerActor);
+  assert.equal(created.status, 'OPEN');
+  assert.equal(await caseTotal(), 1);
+  const open = await call(env, '/api/app/orders/support-cases/records/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(orderRef), false);
+  assert.equal(hidden.includes(subjectSummary), false);
+  assert.equal(hidden.includes(created.case_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('csup-'), false);
+  const stored = await env.DB.prepare(
+    'SELECT order_ref, status, subject_summary FROM commerce_support_cases WHERE id=?'
+  ).bind(created.case_id).first();
+  assert.equal(stored.order_ref, orderRef);
+  assert.equal(stored.status, 'OPEN');
+  assert.equal(stored.subject_summary, subjectSummary);
+  const assigned = await call(env, '/api/app/orders/support-cases/records/open?status=ASSIGNED', {token: ownerToken});
+  assert.equal(assigned.response.status, 200);
+  assert.equal(assigned.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/support-cases/records/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/records/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/records/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/records/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});

@@ -3295,6 +3295,27 @@ document.getElementById('confirmation-retry-read-form')?.addEventListener('submi
   }
 });
 
+document.getElementById('support-case-record-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const caseStatus = document.getElementById('support-case-record-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/support-cases/records/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (caseStatus) {
+      caseStatus.textContent = response.ok
+        ? 'Stored cases listed. The subject and the order stay hidden. No email was sent.'
+        : (payload?.error || 'Stored cases could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('owner-support-case-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

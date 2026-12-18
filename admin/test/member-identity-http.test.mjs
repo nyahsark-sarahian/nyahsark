@@ -52494,6 +52494,21 @@ test('recorded triage referral is read after the referral POST', async () => {
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await referralTotal(), 0);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?status=PENDING_CONSENT&status=APPROVED', {token: login.payload.token})).response.status, 404);
+  const emptyReferralOpen = await call(env, '/api/app/assistance-triage/referrals/open', {token: login.payload.token});
+  assert.equal(emptyReferralOpen.response.status, 200);
+  assert.equal(emptyReferralOpen.payload.items.length, 0);
+  assert.equal(emptyReferralOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyReferralOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyReferralOpen.payload.faith_inferred, false);
+  assert.equal(emptyReferralOpen.payload.live_email_sent, false);
+  assert.equal(emptyReferralOpen.payload.payment_executed, false);
+  assert.equal(emptyReferralOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/assistance-triage/referrals', {
     method: 'POST',
     token: login.payload.token,
@@ -52563,6 +52578,7 @@ test('recorded triage referral is read after the referral POST', async () => {
     token: buyerLogin.payload.token
   });
   assert.equal(buyerRead.response.status, 403);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open', {token: buyerLogin.payload.token})).response.status, 403);
   const absent = await call(env, '/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-absent-01', {
     token: login.payload.token
   });
@@ -52618,6 +52634,30 @@ test('recorded triage referral is read after the referral POST', async () => {
   assert.equal(stored.consent_version, 'consent-v1');
   assert.equal(stored.faith_scope, 'CATHOLIC');
   assert.equal(stored.shared_fields_json.includes('triage-parish-02'), true);
+  const referralOpen = await call(env, '/api/app/assistance-triage/referrals/open?status=PENDING_CONSENT', {token: login.payload.token});
+  assert.equal(referralOpen.response.status, 200);
+  assert.equal(referralOpen.payload.items.length, 1);
+  assert.equal(referralOpen.payload.items.every((item) => item.status === 'PENDING_CONSENT' && item.aid_promised === false && item.dispatch_promised === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const referralOpenText = JSON.stringify(referralOpen.payload);
+  assert.equal(referralOpenText.includes('consent-v1'), false);
+  assert.equal(referralOpenText.includes('Sandbox need'), false);
+  assert.equal(referralOpenText.includes('Sandbox contact'), false);
+  assert.equal(referralOpenText.includes('Sandbox ministry'), false);
+  assert.equal(referralOpenText.includes('Sandbox area'), false);
+  assert.equal(referralOpenText.includes('triage-req-'), false);
+  assert.equal(referralOpenText.includes('triage-min-'), false);
+  assert.equal(referralOpenText.includes('triage-ref-'), false);
+  assert.equal(referralOpenText.includes('triage-parish-'), false);
+  assert.equal(referralOpenText.includes('parish_id'), false);
+  assert.equal((await call(env, '/api/app/assistance-triage/referrals/open?status=APPROVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingReferrals = await call(env, '/api/app/assistance-triage/referrals', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingReferrals.payload).includes('triage-ref-'), true);
+  assert.equal(referralOpen.payload.identity_verification.enabled, false);
+  assert.equal(referralOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(referralOpen.payload.faith_inferred, false);
+  assert.equal(referralOpen.payload.live_email_sent, false);
+  assert.equal(referralOpen.payload.payment_executed, false);
+  assert.equal(referralOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded triage decision is read after the decision POST', async () => {

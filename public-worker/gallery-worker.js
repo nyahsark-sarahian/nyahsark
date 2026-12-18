@@ -1255,6 +1255,7 @@ function publicRoute(pathname, method) {
       '/api/app/assistance-triage/decisions/recorded': ['GET'],
       '/api/app/assistance-triage/decision': ['GET'],
       '/api/app/assistance-triage/referrals': ['GET', 'POST'],
+      '/api/app/assistance-triage/referrals/open': ['GET'],
       '/api/app/assistance-triage/referrals/command': ['GET'],
       '/api/app/assistance-triage/referrals/recorded': ['GET'],
       '/api/app/assistance-triage/referral': ['GET'],
@@ -6087,6 +6088,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/assistance-triage/referrals/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['PENDING_CONSENT', 'APPROVED', 'DECLINED', 'WITHDRAWN', 'ACCEPTED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/assistance-triage/referrals/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

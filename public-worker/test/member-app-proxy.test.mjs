@@ -1812,6 +1812,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(triage, /decision-recorded-read-form/);
   assert.match(triage, /decision-command-read-form/);
   assert.match(triage, /\/api\/app\/assistance-triage\/referrals/);
+  assert.match(triage, /triage-referral-open-read-form/);
   assert.match(triage, /referral-recorded-read-form/);
   assert.match(triage, /referral-command-read-form/);
   assert.match(triage, /decide-command-read-form/);
@@ -7715,6 +7716,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const triageReferrals = await proxyPublicRequest(request('/api/app/assistance-triage/referrals'), env);
   assert.equal(triageReferrals.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals?request_id=http-triage-ref-0000001'), env)).status, 404);
+  const triageReferralOpen = await proxyPublicRequest(request('/api/app/assistance-triage/referrals/open?status=PENDING_CONSENT'), env);
+  assert.equal(triageReferralOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals/open');
+  assert.equal(new URL(observed.url).search, '?status=PENDING_CONSENT');
+  assert.equal((await proxyPublicRequest(request('/api/app/assistance-triage/referrals/open?status=PENDING_CONSENT&foo=1'), env)).status, 404);
   const triageReferralRecord = await proxyPublicRequest(request('/api/app/assistance-triage/referrals/recorded?request_id=triage-ref-http-0001'), env);
   assert.equal(triageReferralRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/assistance-triage/referrals/recorded');

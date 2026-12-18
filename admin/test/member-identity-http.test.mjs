@@ -45213,12 +45213,22 @@ test('recorded artisan time entry is read after the time POST', async () => {
   assert.equal(timeEmpty.response.status, 200);
   assert.deepEqual(timeEmpty.payload.items, []);
   assert.equal(timeEmpty.payload.identity_verification.enabled, false);
+  assert.equal(timeEmpty.payload.identity_verification.status, 'DISABLED');
+  assert.equal(timeEmpty.payload.faith_inferred, false);
+  assert.equal(timeEmpty.payload.live_email_sent, false);
+  assert.equal(timeEmpty.payload.payment_executed, false);
+  assert.equal(timeEmpty.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(await timeTotal(), 0);
   const timeBad = await call(env, '/api/app/artisan/times/open?status=PAYMENT', {token: login.payload.token});
   assert.equal(timeBad.response.status, 400);
   const timePhoto = await call(env, '/api/app/artisan/times/open?photo=1', {token: login.payload.token});
   assert.equal(timePhoto.response.status, 400);
   const timeStorefront = await call(env, '/api/app/artisan/times/open?storefront=hebrew', {token: login.payload.token});
   assert.equal(timeStorefront.response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/times/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/times/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/times/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/times/open?status=DRAFT&status=SUBMITTED', {token: login.payload.token})).response.status, 404);
   const created = await call(env, '/api/app/artisan/times', {
     method: 'POST',
     token: login.payload.token,
@@ -45306,6 +45316,18 @@ test('recorded artisan time entry is read after the time POST', async () => {
   assert.equal(timeOpen.response.status, 200);
   assert.equal(timeOpen.payload.items.length, 1);
   assert.equal(timeOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(timeOpen.payload.items[0].break_seconds, 0);
+  assert.equal(timeOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(timeOpen.payload.items[0].public, false);
+  assert.equal(timeOpen.payload.items[0].file_uploaded, false);
+  assert.equal(timeOpen.payload.items[0].faith_inferred, false);
+  assert.equal(timeOpen.payload.items[0].teaching_authority, false);
+  assert.equal(timeOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(timeOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(timeOpen.payload.items[0].kyc_live, false);
+  assert.equal(timeOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(timeOpen.payload.items[0].live_email, false);
+  assert.equal(timeOpen.payload.items[0].live_payment, false);
   assert.equal(timeOpen.payload.identity_verification.enabled, false);
   assert.equal(timeOpen.payload.identity_verification.status, 'DISABLED');
   assert.equal(timeOpen.payload.payment_executed, false);
@@ -45314,10 +45336,17 @@ test('recorded artisan time entry is read after the time POST', async () => {
   const timeText = JSON.stringify(timeOpen.payload);
   assert.equal(timeText.includes(stored.note), false);
   assert.equal(timeText.includes(stored.id), false);
+  assert.equal(timeText.includes(stored.participant_id), false);
+  assert.equal(timeText.includes('Sandbox time'), false);
+  assert.equal(timeText.includes('Sandbox artisan'), false);
+  assert.equal(timeText.includes('artisan-time-'), false);
+  assert.equal(timeText.includes('artisan-person-'), false);
   assert.equal(timeText.includes('1700000000'), false);
+  assert.equal(timeText.includes('1700003600'), false);
   const timesStill = await call(env, '/api/app/artisan/times', {token: login.payload.token});
   assert.equal(timesStill.response.status, 200);
   assert.equal(JSON.stringify(timesStill.payload).includes(stored.note), true);
+  assert.equal(JSON.stringify(timesStill.payload).includes('1700000000'), true);
 });
 
 test('recorded artisan assignment offer is read after the assignment POST', async () => {

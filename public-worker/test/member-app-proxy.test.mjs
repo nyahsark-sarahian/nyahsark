@@ -1218,6 +1218,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/owner-decision/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments/);
   assert.match(artisan, /time-list/);
+  assert.match(artisan, /time-draft-open-read-form/);
   assert.match(artisan, /time-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/times\/open\?status=DRAFT/);
   assert.match(artisan, /time-recorded-read-form/);

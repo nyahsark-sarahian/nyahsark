@@ -7126,6 +7126,66 @@ test('Rosary group accept list refuses a different group', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group accept reload refuses an empty group id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async acceptGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', group_id: 'rosary-grp-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false};
+      },
+      async listGroupInvites() {
+        return {
+          items: [{invite_id: 'ros-invite-aaaaaaaa', group_id: 'rosary-grp-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false}],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: '', hardware: false, live_email: false};
+      }
+    }
+  });
+  const accepted = shell.acceptGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await accepted;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group accept reload keeps the invite when the saved group id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async acceptGroupInvite() {
+        return {invite_id: 'ros-invite-aaaaaaaa', group_id: 'rosary-grp-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false};
+      },
+      async listGroupInvites() {
+        return {
+          items: [{invite_id: 'ros-invite-aaaaaaaa', group_id: 'rosary-grp-aaaaaaaa', status: 'ACCEPTED', live_email: false, hardware: false}],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {hardware: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.acceptGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite accepted/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group accept reload refuses a different group', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -7154,6 +7214,93 @@ test('Rosary group accept reload refuses a different group', async () => {
   const done = await accepted;
   assert.equal(done.phase, 'error');
   assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group accept list refuses an empty label', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async acceptGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-grp-aaaaaaaa',
+          status: 'ACCEPTED',
+          invited_label: 'Local sandbox member',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        return {
+          items: [{
+            invite_id: 'ros-invite-aaaaaaaa',
+            group_id: 'rosary-grp-aaaaaaaa',
+            status: 'ACCEPTED',
+            invited_label: '',
+            live_email: false,
+            hardware: false
+          }],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const accepted = shell.acceptGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await accepted;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group accept list keeps the invite when the label is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async acceptGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-grp-aaaaaaaa',
+          status: 'ACCEPTED',
+          invited_label: 'Local sandbox member',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        return {
+          items: [{
+            invite_id: 'ros-invite-aaaaaaaa',
+            group_id: 'rosary-grp-aaaaaaaa',
+            status: 'ACCEPTED',
+            live_email: false,
+            hardware: false
+          }],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-grp-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.acceptGroupInvite('rosary-grp-aaaaaaaa', 'ros-invite-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite accepted/i);
   assert.equal(reads, 1);
 });
 

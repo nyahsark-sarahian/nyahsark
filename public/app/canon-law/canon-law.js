@@ -245,6 +245,27 @@ document.getElementById('provision-form')?.addEventListener('submit', async (eve
   }, 'source-result', 'Adding provision…', 'The provision could not be added.', showSource, 'source_id');
 });
 
+document.getElementById('canon-search-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/search/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('search-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored search read. The query stays hidden. No matching provision is returned.'
+        : (payload?.error || 'The stored search could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('search-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

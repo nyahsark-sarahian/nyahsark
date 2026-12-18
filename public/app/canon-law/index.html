@@ -113,6 +113,14 @@
       </label>
       <button class="button" type="submit">Record search</button>
     </form>
+    <form id="canon-search-recorded-read-form" class="panel">
+      <h2>Read a stored search</h2>
+      <p>Owner only. Reads the stored empty search. The query stays hidden. This is not a finding and is not legal advice.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored search</button>
+    </form>
     <form id="search-command-read-form" class="panel">
       <label>Search request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

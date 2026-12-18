@@ -36800,6 +36800,23 @@ test('recorded cyber module is read after the module POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await moduleTotal(), 0);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyModuleOpen = await call(env, '/api/app/cyber-coach/modules/open', {token: login.payload.token});
+  assert.equal(emptyModuleOpen.response.status, 200);
+  assert.equal(emptyModuleOpen.payload.items.length, 0);
+  assert.equal(emptyModuleOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyModuleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyModuleOpen.payload.faith_inferred, false);
+  assert.equal(emptyModuleOpen.payload.live_email_sent, false);
+  assert.equal(emptyModuleOpen.payload.payment_executed, false);
+  assert.equal(emptyModuleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/cyber-coach/modules', {
     method: 'POST',
     token: login.payload.token,
@@ -36864,6 +36881,28 @@ test('recorded cyber module is read after the module POST', async () => {
   assert.equal(command.payload.topic, 'OTHER');
   assert.equal(command.payload.safety_guaranteed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const moduleOpen = await call(env, '/api/app/cyber-coach/modules/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(moduleOpen.response.status, 200);
+  assert.equal(moduleOpen.payload.items.length, 1);
+  assert.equal(moduleOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.topic === 'OTHER' && item.safety_guaranteed === false && item.automated_account_action === false && item.exploit_payload === false && item.dispatch_promised === false && item.can_publish === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const moduleOpenText = JSON.stringify(moduleOpen.payload);
+  assert.equal(moduleOpenText.includes('Sandbox module'), false);
+  assert.equal(moduleOpenText.includes('Sandbox summary'), false);
+  assert.equal(moduleOpenText.includes('sandbox-module'), false);
+  assert.equal(moduleOpenText.includes('cyc-mod-'), false);
+  assert.equal((await call(env, '/api/app/cyber-coach/modules/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingModules = await call(env, '/api/app/cyber-coach/modules', {token: login.payload.token});
+  const existingModuleText = JSON.stringify(existingModules.payload);
+  assert.equal(existingModuleText.includes('Sandbox module'), true);
+  assert.equal(existingModuleText.includes('sandbox-module'), true);
+  assert.equal(existingModuleText.includes('OTHER'), true);
+  assert.equal(existingModuleText.includes('cyc-mod-'), true);
+  assert.equal(moduleOpen.payload.identity_verification.enabled, false);
+  assert.equal(moduleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(moduleOpen.payload.faith_inferred, false);
+  assert.equal(moduleOpen.payload.live_email_sent, false);
+  assert.equal(moduleOpen.payload.payment_executed, false);
+  assert.equal(moduleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded charity inquiry is read after the inquiry POST', async () => {

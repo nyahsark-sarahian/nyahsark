@@ -463,6 +463,7 @@ Codex may build against these routes with local fixtures immediately. Cursor imp
 | Facilities meter command read | `GET /api/app/facilities-management/meters/command?request_id=` | LOCAL_TESTED |
 | Facilities reading command read | `GET /api/app/facilities-management/readings/command?request_id=` | LOCAL_TESTED |
 | Manuscript work command read | `GET /api/app/manuscript-transcription/works/command?request_id=` | LOCAL_TESTED |
+| Cyber module open list | `GET /api/app/cyber-coach/modules/open` | LOCAL_TESTED |
 | Cyber guidance open list | `GET /api/app/cyber-coach/guidance/open` | LOCAL_TESTED |
 | Cyber check open list | `GET /api/app/cyber-coach/checks/open` | LOCAL_TESTED |
 | Toolkit resource open list | `GET /api/app/support-toolkit/resources/open` | LOCAL_TESTED |

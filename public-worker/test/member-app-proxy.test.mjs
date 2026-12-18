@@ -1602,6 +1602,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(charities, /IN_APP/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(charities), false);
   assert.match(cyber, /\/api\/app\/cyber-coach\/modules/);
+  assert.match(cyber, /cyber-module-open-read-form/);
   assert.match(cyber, /cyber-module-recorded-read-form/);
   assert.match(cyber, /module-command-read-form/);
   assert.match(cyber, /\/api\/app\/cyber-coach\/module/);
@@ -6393,6 +6394,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?topic=PHISHING');
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules?request_id=http-cyc-mod-0000001'), env)).status, 404);
+  const cyberModuleOpen = await proxyPublicRequest(request('/api/app/cyber-coach/modules/open?status=PUBLISHED'), env);
+  assert.equal(cyberModuleOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cyber-coach/modules/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/cyber-coach/modules/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const cyberModuleRecord = await proxyPublicRequest(
     request('/api/app/cyber-coach/modules/recorded?request_id=cmod-art-http1'),
     env

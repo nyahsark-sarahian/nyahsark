@@ -324,6 +324,28 @@ export async function submitPastoralRequest(database, input, actor = null) {
   return result;
 }
 
+export async function listOwnerPastoralResources(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory pastoral resources are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,title,public_slug,summary,status
+     FROM offertory_pastoral_resources
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      resource_id: row.id,
+      title: row.title,
+      public_slug: row.public_slug,
+      summary: row.summary,
+      status: row.status
+    }))
+  };
+}
+
 export async function listOwnerOffertoryPastoralRequests(database, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Offertory pastoral requests are temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) {

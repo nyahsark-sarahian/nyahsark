@@ -1188,6 +1188,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
     + readFileSync(new URL('../../public/offertory/give/give.js', import.meta.url), 'utf8');
   assert.match(offertoryGive, /id="pastoral-cancel-command-read-form"/);
   assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-request\/cancel\/command\?request_id=/);
+  assert.match(offertoryGive, /id="pastoral-resource-open-read-form"/);
+  assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-resources\/open/);
   assert.match(offertoryGive, /id="offertory-pastoral-request-open-read-form"/);
   assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-requests\/open/);
   assert.match(offertoryGive, /id="pastoral-request-command-read-form"/);
@@ -3932,6 +3934,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/pastoral-request/cancel/command');
   assert.equal(new URL(observed.url).search, '?request_id=offertory-pastoral-can-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/pastoral-request/cancel/command?request_id=offertory-pastoral-can-0001&foo=1'), env)).status, 404);
+  const pastoralResourceOpen = await proxyPublicRequest(
+    request('/api/app/offertory/pastoral-resources/open?status=DRAFT'),
+    env
+  );
+  assert.equal(pastoralResourceOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/pastoral-resources/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/pastoral-resources/open?status=READY'), env)).status, 404);
   const offertoryPastoralOpen = await proxyPublicRequest(
     request('/api/app/offertory/pastoral-requests/open?status=SUBMITTED'),
     env

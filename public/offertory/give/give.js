@@ -177,6 +177,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('pastoral-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('pastoral-resource-open-status');
+  button.disabled = true;
+  try {
+    const resourceStatus = form.elements.status.value;
+    const query = resourceStatus ? `?status=${encodeURIComponent(resourceStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/pastoral-resources/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored pastoral resources listed. The title and summary stay hidden.'
+        : (payload?.error || 'Stored pastoral resources could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offertory-pastoral-request-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Pastoral resource open list | Pastoral resource open list | LOCAL_TESTED |
 | Pastoral request open list | Pastoral request open list | LOCAL_TESTED |
 | Vault document open list | Vault document open list | LOCAL_TESTED |
 | Taxonomy version open list | Taxonomy version open list | LOCAL_TESTED |

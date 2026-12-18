@@ -763,6 +763,215 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded parish assistance request is read after the request POST', async () => {
+  const {env} = await fixture();
+  const requestTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM parish_assistance_requests`
+  ).first())?.n || 0);
+  const requestBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    category_id: 'preq-miss-0001',
+    summary: 'Sandbox request',
+    for_self: true,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'preq-boot-001', handle: 'preq-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'preq-login-01', handle: 'preq-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'preq-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const photo = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-pht-0001', {photo: 'snap.jpg'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const authority = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-aut-0001', {authority_note: 'Sandbox authority'})
+  });
+  assert.equal(authority.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const emptySummary = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-sum-0001', {summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const shortCategory = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-cat-0001', {category_id: 'short'})
+  });
+  assert.equal(shortCategory.response.status, 400);
+  assert.equal(await requestTotal(), 0);
+  const missing = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-mis-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await requestTotal(), 0);
+  const category = await createParishServiceCategory(env.DB, {
+    requestId: 'preq-set-0001',
+    publicCode: 'sandbox-help',
+    displayName: 'Sandbox category',
+    sortOrder: 1
+  }, {subject: 'parish-owner-1', ownerSubject: 'parish-owner-1'});
+  assert.equal(category.status, 'ACTIVE');
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'preq-buyer-01', handle: 'preq-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'preq-blogin01', handle: 'preq-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'preq-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const other = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-oth-0001', {
+      category_id: category.category_id,
+      for_self: false,
+      authority_note: 'Sandbox authority'
+    })
+  });
+  assert.equal(other.response.status, 201);
+  assert.equal(other.payload.for_self, false);
+  assert.equal(await requestTotal(), 1);
+  const otherRead = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=preq-oth-0001', {
+    token: login.payload.token
+  });
+  assert.equal(otherRead.response.status, 404);
+  const otherCommand = await call(env, '/api/app/parish-assistance/requests/command?request_id=preq-oth-0001', {
+    token: login.payload.token
+  });
+  assert.equal(otherCommand.response.status, 200);
+  assert.equal(otherCommand.payload.for_self, false);
+  assert.equal(otherCommand.payload.authority_recorded, true);
+  const buyerPost = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: requestBody('preq-buyer-02', {category_id: category.category_id, summary: 'Buyer request'})
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(buyerPost.payload.for_self, true);
+  assert.equal(await requestTotal(), 2);
+  const created = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-art-http1', {category_id: category.category_id})
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'SUBMITTED');
+  assert.equal(created.payload.for_self, true);
+  assert.equal(created.payload.dispatch, false);
+  assert.equal(await requestTotal(), 3);
+  const replay = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-art-http1', {category_id: category.category_id})
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await requestTotal(), 3);
+  const changedSummary = await call(env, '/api/app/parish-assistance/requests', {
+    method: 'POST',
+    token: login.payload.token,
+    body: requestBody('preq-art-http1', {category_id: category.category_id, summary: 'Changed request'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await requestTotal(), 3);
+  const buyerRead = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=preq-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=preq-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=preq-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=preq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.for_self, true);
+  assert.equal(read.payload.authority_recorded, false);
+  assert.equal(read.payload.dispatch, false);
+  assert.equal(read.payload.emergency_dispatch, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('parish-req-'), false);
+  assert.equal(hidden.includes('Sandbox request'), false);
+  const buyerStoredRead = await call(env, '/api/app/parish-assistance/requests/recorded?request_id=preq-buyer-02', {
+    token: login.payload.token
+  });
+  assert.equal(buyerStoredRead.response.status, 200);
+  assert.equal(buyerStoredRead.payload.for_self, true);
+  const command = await call(env, '/api/app/parish-assistance/requests/command?request_id=preq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.for_self, true);
+  assert.equal(command.payload.authority_recorded, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM parish_assistance_request_commands WHERE request_id=? AND action='CREATE'`
+  ).bind('preq-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'SUBMITTED');
+  assert.equal(storedResult.summary, 'Sandbox request');
+  assert.equal(storedResult.for_self, true);
+  assert.equal(storedResult.authority_note, null);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedRequest = await env.DB.prepare(
+    `SELECT status, for_self, authority_note FROM parish_assistance_requests WHERE id=?`
+  ).bind(created.payload.request_id).first();
+  assert.equal(storedRequest?.status, 'SUBMITTED');
+  assert.equal(Number(storedRequest?.for_self), 1);
+  assert.equal(storedRequest?.authority_note, null);
+  const categoryRow = await env.DB.prepare(
+    `SELECT status FROM parish_service_categories WHERE id=?`
+  ).bind(category.category_id).first();
+  assert.equal(categoryRow?.status, 'ACTIVE');
+});
+
 test('recorded vault backup is read after the backup POST', async () => {
   const {env} = await fixture();
   const backupTotal = async () => Number((await env.DB.prepare(

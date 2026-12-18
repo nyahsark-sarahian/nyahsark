@@ -27,6 +27,15 @@
     <h1>Request assistance</h1>
     <p>Signed-in requesters can submit a customized parish assistance request under an active Catholic service category. Requests for another person require a recorded authority note.</p>
     <p><a class="button" href="/parish-assistance/">Back to categories</a></p>
+    <form id="parish-request-recorded-read-form" class="panel">
+      <h2>Read a stored assistance request</h2>
+      <p>Owner only. Reads a stored request made for the requester. The request, the category, the requester, and the summary stay hidden. This is not an assignment.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored request</button>
+      <p id="parish-request-recorded-status" role="status"></p>
+    </form>
     <form id="assistance-request-command-read-form" class="panel">
       <h2>Read a recorded assistance request</h2>
       <p>Owner only. Reads a Catholic parish assistance request that was already recorded. The request, the category, the requester, and the summary stay hidden. This is not an assignment. Live email stays off. Payments stay off. Faith is not inferred.</p>

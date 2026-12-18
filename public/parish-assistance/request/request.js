@@ -1,5 +1,25 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('parish-request-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('parish-request-recorded-status');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/requests/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored assistance request read. The request, the category, the requester, and the summary stay hidden. This is not an assignment.'
+        : (payload?.error || 'The stored assistance request could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assistance-request-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

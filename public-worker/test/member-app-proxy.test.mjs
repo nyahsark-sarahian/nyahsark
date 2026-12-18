@@ -933,6 +933,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(profileSettings, /\/api\/app\/myworks\/profile\/command\?request_id=/);
   const assistanceRequest = readFileSync(new URL('../../public/parish-assistance/request/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/parish-assistance/request/request.js', import.meta.url), 'utf8');
+  assert.match(assistanceRequest, /id="parish-request-recorded-read-form"/);
   assert.match(assistanceRequest, /id="assistance-request-command-read-form"/);
   assert.match(assistanceRequest, /id="assistance-cancel-command-read-form"/);
   assert.match(assistanceRequest, /id="assistance-cancel-recorded-read-form"/);
@@ -3256,6 +3257,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/rosary/prayer-sessions/command');
   assert.equal(new URL(observed.url).search, '?request_id=rosary-member-prayer-start-001');
   assert.equal((await proxyPublicRequest(request('/api/app/rosary/prayer-sessions/command?request_id=rosary-member-prayer-start-001&foo=1'), env)).status, 404);
+  const assistanceRequestRecord = await proxyPublicRequest(
+    request('/api/app/parish-assistance/requests/recorded?request_id=preq-art-http1'),
+    env
+  );
+  assert.equal(assistanceRequestRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/requests/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=preq-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/requests/recorded?request_id=preq-art-http1&foo=1'), env)).status, 404);
   const assistanceRequestCommand = await proxyPublicRequest(request('/api/app/parish-assistance/requests/command?request_id=parish-member-create-command-001'), env);
   assert.equal(assistanceRequestCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/requests/command');

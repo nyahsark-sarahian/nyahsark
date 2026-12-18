@@ -1103,6 +1103,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/parish-assistance/categories',
   '/api/app/parish-assistance/requests',
   '/api/app/parish-assistance/requests/command',
+  '/api/app/parish-assistance/requests/recorded',
   '/api/app/parish-assistance/request/cancel/command',
   '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/request',
@@ -2369,6 +2370,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/volunteer-signup/cancel/command',
   '/api/app/myworks/volunteer-signup',
   '/api/app/parish-assistance/requests/command',
+  '/api/app/parish-assistance/requests/recorded',
   '/api/app/parish-assistance/request/cancel/command',
   '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/request',
@@ -5725,6 +5727,73 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/categories') {
     await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await listParishServiceCategories(env.DB));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/requests/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.status, r.for_self, r.faith_scope
+       FROM parish_assistance_requests r
+       JOIN parish_assistance_request_commands k
+         ON k.action='CREATE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.request_id')=r.id
+        AND json_extract(k.result_json, '$.category_id')=r.category_id
+        AND json_extract(k.result_json, '$.requester_subject')=r.requester_subject
+        AND json_extract(k.result_json, '$.summary')=r.summary
+        AND json_extract(k.result_json, '$.status')=r.status
+        AND json_extract(k.result_json, '$.faith_scope')=r.faith_scope
+        AND json_extract(k.result_json, '$.content_hash')=r.content_hash
+        AND json_extract(k.result_json, '$.for_self')=r.for_self
+        AND json_extract(k.result_json, '$.authority_note') IS NULL
+        AND r.authority_note IS NULL
+        AND IFNULL(json_extract(k.result_json, '$.payment_executed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_services_dispatched'), 0)=0
+       WHERE r.status='SUBMITTED'
+         AND r.faith_scope='CATHOLIC'
+         AND r.for_self=1`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'SUBMITTED'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || Number(rows[0].for_self) !== 1
+    ) {
+      throw new HttpError(404, 'Parish assistance request not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'SUBMITTED',
+      for_self: true,
+      authority_recorded: false,
+      faith_scope: 'CATHOLIC',
+      dispatch: false,
+      emergency_dispatch: false,
+      emergency_services_dispatched: false,
+      live_email_sent: false,
+      payment_executed: false,
+      faith_inferred: false,
+      public: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/parish-assistance/requests/command') {
     const requestId = url.searchParams.get('request_id');

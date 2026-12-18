@@ -150,6 +150,9 @@ function rejectGroupName(row, expected) {
   if (row?.display_name && row.display_name !== expected) {
     throw new Error('Rosary app refused a hardware pairing claim.');
   }
+  if (row?.display_name != null && row.display_name !== expected) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
   return row;
 }
 

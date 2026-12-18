@@ -13697,6 +13697,131 @@ test('Rosary parish group create open list refuses a different slug', async () =
   assert.equal(reads, 0);
 });
 
+test('Rosary parish group create refuses an empty group name', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: '',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        reads += 1;
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            role: 'OWNER',
+            membership_status: 'ACTIVE',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createParishGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary parish group create keeps the group when the group name is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        reads += 1;
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            public_slug: 'evening-circle-parish',
+            display_name: 'Evening circle parish',
+            group_kind: 'PARISH',
+            role: 'OWNER',
+            membership_status: 'ACTIVE',
+            status: 'ACTIVE',
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }]
+        };
+      },
+      async listOpenGroups() {
+        return {items: []};
+      },
+      async getGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          public_slug: 'evening-circle-parish',
+          display_name: 'Evening circle parish',
+          group_kind: 'PARISH',
+          role: 'OWNER',
+          membership_status: 'ACTIVE',
+          status: 'ACTIVE',
+          hardware: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createParishGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Parish group created/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary parish group create open list refuses a different name', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -840,6 +840,20 @@
       </label>
       <button class="button" type="submit">Read stored pack</button>
     </form>
+    <form id="instruction-open-read-form" class="panel">
+      <h2>List visible instruction packs</h2>
+      <p>Owner only. Lists stored draft instruction packs. The title and steps stay hidden. The pack stays a draft. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List instruction packs</button>
+      <p id="instruction-open-status" role="status"></p>
+    </form>
     <form id="instruction-command-read-form" class="panel">
       <h2>Read an instruction pack command</h2>
       <p>Owner only. Reads a sandbox instruction pack that was already recorded. A published pack stays off this read and does not publish the catalog. The pack, title, and steps stay hidden. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent. The instruction list stays in place.</p>

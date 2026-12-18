@@ -346,6 +346,27 @@ document.getElementById('instruction-recorded-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('instruction-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('instruction-open-status');
+  button.disabled = true;
+  try {
+    const packStatus = form.elements.status.value;
+    const query = packStatus ? `?status=${encodeURIComponent(packStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/instructions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored instruction packs listed. The title and steps stay hidden.'
+        : (payload?.error || 'Stored instruction packs could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('instruction-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

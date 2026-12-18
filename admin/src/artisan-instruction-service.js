@@ -162,6 +162,27 @@ export async function publishArtisanInstructionPack(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerArtisanInstructionPacks(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan instructions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,assignment_id,title,status
+     FROM artisan_assignment_instruction_packs
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      pack_id: row.id,
+      assignment_id: row.assignment_id,
+      title: row.title,
+      status: row.status
+    }))
+  };
+}
+
 export async function getArtisanInstructionPack(database, assignmentId) {
   if (typeof assignmentId !== 'string' || !ID_PATTERN.test(assignmentId)) invalid('Assignment is invalid');
   const pack = await database.prepare(

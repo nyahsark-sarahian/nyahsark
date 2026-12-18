@@ -4816,6 +4816,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedMemorial.charged || selectedMemorial.live_email || (selectedMemorial.dedication_visibility && selectedMemorial.dedication_visibility !== 'PRIVATE')) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedMemorial.dedication_visibility != null && selectedMemorial.dedication_visibility !== 'PRIVATE') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedMemorial.dedication_consent_recorded !== true) {
           throw new Error('Offertory app refused a memorial without dedication consent.');
         }

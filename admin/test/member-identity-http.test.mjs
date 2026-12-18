@@ -974,6 +974,218 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded household memory is read after the memory POST', async () => {
+  const {env} = await fixture();
+  const memoryTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_archive_records`
+  ).first())?.n || 0);
+  const memoryBody = (requestId, familyId, householdId, extra = {}) => ({
+    request_id: requestId,
+    family_id: familyId,
+    household_id: householdId,
+    title: 'Sandbox household memory',
+    note: 'Sandbox memory note',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hmem-boot-001', handle: 'hmem-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hmem-login-01', handle: 'hmem-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hmem-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const queried = await call(env, '/api/app/family/household/memories?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-qry-0001', 'hmem-miss-0001', 'hmem-miss-0002')
+  });
+  assert.equal(queried.response.status, 404);
+  assert.equal(await memoryTotal(), 0);
+  const photo = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-pht-0001', 'hmem-miss-0001', 'hmem-miss-0002', {photo: 'image'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await memoryTotal(), 0);
+  const hebrew = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-heb-0001', 'hmem-miss-0001', 'hmem-miss-0002', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 400);
+  assert.equal(await memoryTotal(), 0);
+  const shortFamily = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-fam-0001', 'short', 'hmem-miss-0002')
+  });
+  assert.equal(shortFamily.response.status, 400);
+  assert.equal(await memoryTotal(), 0);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hmem-space-01', display_name: 'Sandbox memory household'}
+  });
+  assert.equal(space.response.status, 201);
+  const familyId = space.payload.family_id;
+  const households = await call(env, `/api/app/family/households?family_id=${encodeURIComponent(familyId)}`, {
+    token: login.payload.token
+  });
+  assert.equal(households.response.status, 200);
+  const householdId = households.payload.items[0].household_id;
+  const shortRequest = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('short', familyId, householdId)
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await memoryTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-ttl-0001', familyId, householdId, {title: '   '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await memoryTotal(), 0);
+  const emptyNote = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-nte-0001', familyId, householdId, {note: '   '})
+  });
+  assert.equal(emptyNote.response.status, 400);
+  assert.equal(await memoryTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hmem-buyer-01', handle: 'hmem-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hmem-blogin01', handle: 'hmem-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hmem-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: memoryBody('hmem-buyer-02', familyId, householdId)
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await memoryTotal(), 0);
+  const created = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-art-http1', familyId, householdId)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.record_type, 'ACCOMPLISHMENT');
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(created.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(await memoryTotal(), 1);
+  const replay = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-art-http1', familyId, householdId)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await memoryTotal(), 1);
+  const changedNote = await call(env, '/api/app/family/household/memories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: memoryBody('hmem-art-http1', familyId, householdId, {note: 'Changed memory note'})
+  });
+  assert.equal(changedNote.response.status, 409);
+  assert.equal(await memoryTotal(), 1);
+  const buyerRead = await call(env, '/api/app/family/household/memories/recorded?request_id=hmem-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/family/household/memories/recorded?request_id=hmem-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/family/household/memories/recorded?request_id=hmem-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const archiveRead = await call(env, '/api/app/family/archive/recorded?request_id=hmem-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(archiveRead.response.status, 404);
+  const read = await call(env, '/api/app/family/household/memories/recorded?request_id=hmem-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.record_type, 'ACCOMPLISHMENT');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('fam-arch-'), false);
+  assert.equal(hidden.includes('Sandbox household memory'), false);
+  assert.equal(hidden.includes('Sandbox memory note'), false);
+  assert.equal(hidden.includes(familyId), false);
+  const command = await call(env, '/api/app/family/household/memories?request_id=hmem-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.record_type, 'ACCOMPLISHMENT');
+  assert.equal(command.payload.scope_kind, 'HOUSEHOLD');
+  assert.equal(command.payload.file_uploaded, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM family_archive_commands WHERE request_id=? AND action='CREATE_RECORD'`
+  ).bind('hmem-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.record_type, 'ACCOMPLISHMENT');
+  assert.equal(storedResult.scope_kind, 'HOUSEHOLD');
+  assert.equal(storedResult.title, 'Sandbox household memory');
+  assert.equal(storedResult.note, 'Sandbox memory note');
+  assert.equal(storedResult.person_id, null);
+  assert.equal(storedResult.object_key, null);
+  assert.equal(storedResult.status, 'ACTIVE');
+  const storedMemory = await env.DB.prepare(
+    `SELECT record_type, status, title, note, person_id, object_key FROM family_archive_records WHERE id=?`
+  ).bind(created.payload.record_id).first();
+  assert.equal(storedMemory?.record_type, 'ACCOMPLISHMENT');
+  assert.equal(storedMemory?.status, 'ACTIVE');
+  assert.equal(storedMemory?.title, 'Sandbox household memory');
+  assert.equal(storedMemory?.note, 'Sandbox memory note');
+  assert.equal(storedMemory?.person_id, null);
+  assert.equal(storedMemory?.object_key, null);
+  const storedSpace = await env.DB.prepare(
+    `SELECT status FROM family_spaces WHERE id=?`
+  ).bind(familyId).first();
+  assert.equal(storedSpace?.status, 'ACTIVE');
+});
+
 test('recorded household calendar event is read after the event POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

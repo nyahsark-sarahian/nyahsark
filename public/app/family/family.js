@@ -3127,6 +3127,27 @@ ballotVoteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-household-memory-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/household/memories/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('archive-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored household memory read. The record, family, household, title, and note stay hidden. No file was uploaded. Payments stay off.'
+        : (payload?.error || 'The stored household memory could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-household-memory-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

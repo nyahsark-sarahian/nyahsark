@@ -722,6 +722,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/household/calendar/recorded': ['GET'],
       '/api/app/family/household/members': ['GET'],
       '/api/app/family/household/memories': ['GET', 'POST'],
+      '/api/app/family/household/memories/recorded': ['GET'],
       '/api/app/family/invitation': ['GET'],
       '/api/app/family/person': ['GET'],
       '/api/app/family/event': ['GET'],
@@ -2608,6 +2609,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   const params = new URLSearchParams(url.search);
   if (url.pathname === '/api/app/family') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/family/household/memories/recorded') {
+    if (!params.has('request_id')) return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/family/household/calendar/recorded') {
     if (!params.has('request_id')) return null;

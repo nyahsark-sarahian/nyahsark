@@ -832,6 +832,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-calendar-command-read-form/);
   assert.match(family, /family-household-calendar-recorded-read-form/);
   assert.match(family, /family-household-calendar-command-read-form/);
+  assert.match(family, /family-household-memory-recorded-read-form/);
   assert.match(family, /family-household-memory-command-read-form/);
   assert.match(family, /family-rsvp-recorded-read-form/);
   assert.match(family, /family-rsvp-command-read-form/);
@@ -10741,6 +10742,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(archiveList.status, 200);
   assert.equal(new URL(observed.url).search, '?family_id=family-space-000000000001');
+  const householdMemoryRecord = await proxyPublicRequest(
+    request('/api/app/family/household/memories/recorded?request_id=hmem-art-http1'),
+    env
+  );
+  assert.equal(householdMemoryRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/household/memories/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=hmem-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/memories/recorded?request_id=hmem-art-http1&foo=1'), env)).status, 404);
   const archiveStoredRecord = await proxyPublicRequest(
     request('/api/app/family/archive/recorded?request_id=arc-fam-http01'),
     env

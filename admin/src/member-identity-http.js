@@ -1318,6 +1318,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/household/calendar/recorded',
   '/api/app/family/household/members',
   '/api/app/family/household/memories',
+  '/api/app/family/household/memories/recorded',
   '/api/app/family/event',
   '/api/app/family/person',
   '/api/app/family/post',
@@ -2392,6 +2393,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/household/calendar/recorded',
   '/api/app/family/household/members',
   '/api/app/family/household/memories',
+  '/api/app/family/household/memories/recorded',
   '/api/app/family/forum',
   '/api/app/family/forum/recorded',
   '/api/app/family/invitation',
@@ -15401,6 +15403,68 @@ async function dispatchMember(request, env, url) {
       url.searchParams.get('household_id'),
       {page: url.searchParams.get('page'), pageSize: url.searchParams.get('page_size')}
     ));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/household/memories/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.record_type, r.status
+       FROM family_archive_records r
+       JOIN family_archive_commands k
+         ON k.action='CREATE_RECORD'
+        AND k.request_id=?
+        AND k.record_id=r.id
+        AND json_extract(k.result_json, '$.record_id')=r.id
+        AND json_extract(k.result_json, '$.family_id')=r.family_id
+        AND json_extract(k.result_json, '$.person_id') IS NULL
+        AND r.person_id IS NULL
+        AND json_extract(k.result_json, '$.record_type')=r.record_type
+        AND json_extract(k.result_json, '$.title')=r.title
+        AND json_extract(k.result_json, '$.object_key') IS NULL
+        AND r.object_key IS NULL
+        AND json_extract(k.result_json, '$.note')=r.note
+        AND json_extract(k.result_json, '$.uploaded_by_subject')=r.uploaded_by_subject
+        AND json_extract(k.result_json, '$.status')=r.status
+        AND json_extract(k.result_json, '$.content_hash')=r.content_hash
+        AND json_extract(k.result_json, '$.scope_kind')='HOUSEHOLD'
+       WHERE r.record_type='ACCOMPLISHMENT' AND r.status='ACTIVE'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].record_type !== 'ACCOMPLISHMENT' || rows[0].status !== 'ACTIVE') {
+      throw new HttpError(404, 'Household memory not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      record_type: 'ACCOMPLISHMENT',
+      status: 'ACTIVE',
+      scope_kind: 'HOUSEHOLD',
+      metadata_only: true,
+      privacy_visibility: 'PRIVATE',
+      public: false,
+      file_uploaded: false,
+      live_storage: false,
+      notification_sent: false,
+      invitation_sent: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/household/memories') {
     if (url.searchParams.has('request_id')) {

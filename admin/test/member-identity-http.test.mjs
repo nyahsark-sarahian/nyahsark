@@ -762,6 +762,185 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded archive rights work is read after the work POST', async () => {
+  const {env} = await fixture();
+  const workTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM archive_rights_works`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rwrk-boot-0001', handle: 'rwrk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rwrk-login-001', handle: 'rwrk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rwrk-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const workBody = {
+    public_slug: 'sandbox-work',
+    title: 'Sandbox archive work',
+    work_type: 'hymn',
+    creator_label: 'Sandbox creator'
+  };
+  const badSlug = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-slg-00001', public_slug: 'Sandbox Work'}
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await workTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-ttl-00001', title: ' '}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await workTotal(), 0);
+  const hebrew = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await workTotal(), 0);
+  const yiddish = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await workTotal(), 0);
+  const photo = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await workTotal(), 0);
+  const autonomous = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-aut-00001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await workTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rwrk-buyer-001', handle: 'rwrk-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rwrk-blogin-001', handle: 'rwrk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rwrk-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...workBody, request_id: 'rwrk-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await workTotal(), 0);
+  const created = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-art-http1'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'REGISTERED');
+  assert.equal(created.payload.work_type, 'hymn');
+  assert.equal(await workTotal(), 1);
+  const replay = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-art-http1'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await workTotal(), 1);
+  const changedTitle = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...workBody, request_id: 'rwrk-art-http1', title: 'Changed archive work'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await workTotal(), 1);
+  const buyerRead = await call(env, '/api/app/archive-rights/works/recorded?request_id=rwrk-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/archive-rights/works/recorded?request_id=rwrk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/archive-rights/works/recorded?request_id=rwrk-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/archive-rights/works/recorded?request_id=rwrk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REGISTERED');
+  assert.equal(read.payload.work_type, 'hymn');
+  assert.equal(read.payload.legal_ownership_claimed, false);
+  assert.equal(read.payload.legal_guarantee, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rgt-wrk-'), false);
+  assert.equal(hidden.includes('sandbox-work'), false);
+  assert.equal(hidden.includes('Sandbox archive work'), false);
+  assert.equal(hidden.includes('Sandbox creator'), false);
+  const command = await call(env, '/api/app/archive-rights/works/command?request_id=rwrk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'REGISTERED');
+  assert.equal(command.payload.work_type, 'hymn');
+  assert.equal(command.payload.legal_ownership_claimed, false);
+  assert.equal(command.payload.legal_guarantee, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM archive_rights_commands WHERE request_id=? AND action='REGISTER_WORK'`
+  ).bind('rwrk-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-work');
+  assert.equal(storedResult.title, 'Sandbox archive work');
+  assert.equal(storedResult.work_type, 'hymn');
+  assert.equal(storedResult.creator_label, 'Sandbox creator');
+  assert.equal(storedResult.status, 'REGISTERED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  assert.equal(storedResult.legal_ownership_claimed, undefined);
+  assert.equal(storedResult.legal_guarantee, undefined);
+});
+
 test('recorded curial precedent is read after the precedent POST', async () => {
   const {env} = await fixture();
   const precedentTotal = async () => Number((await env.DB.prepare(

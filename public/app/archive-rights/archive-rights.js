@@ -171,6 +171,27 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, relo
   }
 }
 
+document.getElementById('archive-rights-work-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/works/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('work-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored archive rights work read. The slug, title, and creator stay hidden. No legal ownership is claimed.'
+        : (payload?.error || 'The stored archive rights work could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

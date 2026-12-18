@@ -14231,6 +14231,16 @@ test('recorded archive license is read after the license POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await licenseTotal(), 0);
+  const rightsLicenseEmpty = await call(env, '/api/app/archive-rights/licenses/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(rightsLicenseEmpty.response.status, 200);
+  assert.deepEqual(rightsLicenseEmpty.payload.items, []);
+  assert.equal(rightsLicenseEmpty.payload.identity_verification.enabled, false);
+  const rightsLicenseBad = await call(env, '/api/app/archive-rights/licenses/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(rightsLicenseBad.response.status, 400);
+  const rightsLicensePhoto = await call(env, '/api/app/archive-rights/licenses/open?photo=1', {token: login.payload.token});
+  assert.equal(rightsLicensePhoto.response.status, 400);
+  const rightsLicenseStorefront = await call(env, '/api/app/archive-rights/licenses/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(rightsLicenseStorefront.response.status, 404);
   const work = await call(env, '/api/app/archive-rights/works', {
     method: 'POST',
     token: login.payload.token,
@@ -14325,6 +14335,35 @@ test('recorded archive license is read after the license POST', async () => {
   assert.equal(typeof storedResult.content_hash, 'string');
   assert.equal(storedResult.legal_ownership_claimed, undefined);
   assert.equal(storedResult.legal_guarantee, undefined);
+  const rightsLicenseBuyer = await call(env, '/api/app/archive-rights/licenses/open?status=DRAFT', {token: buyerLogin.payload.token});
+  assert.equal(rightsLicenseBuyer.response.status, 403);
+  const rightsLicenseActive = await call(env, '/api/app/archive-rights/licenses/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(rightsLicenseActive.response.status, 200);
+  assert.deepEqual(rightsLicenseActive.payload.items, []);
+  const rightsLicenseOpen = await call(env, '/api/app/archive-rights/licenses/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(rightsLicenseOpen.response.status, 200);
+  assert.equal(rightsLicenseOpen.payload.items.length, 1);
+  assert.equal(rightsLicenseOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(rightsLicenseOpen.payload.items[0].legal_ownership_claimed, false);
+  assert.equal(rightsLicenseOpen.payload.items[0].legal_guarantee, false);
+  assert.equal(rightsLicenseOpen.payload.items[0].kyc_live, false);
+  assert.equal(rightsLicenseOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(rightsLicenseOpen.payload.items[0].live_email, false);
+  assert.equal(rightsLicenseOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(rightsLicenseOpen.payload.items[0].live_payment, false);
+  assert.equal(rightsLicenseOpen.payload.identity_verification.enabled, false);
+  assert.equal(rightsLicenseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(rightsLicenseOpen.payload.payment_executed, false);
+  assert.equal(rightsLicenseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const rightsLicenseText = JSON.stringify(rightsLicenseOpen.payload);
+  assert.equal(rightsLicenseText.includes('Sandbox license'), false);
+  assert.equal(rightsLicenseText.includes('Sandbox party'), false);
+  assert.equal(rightsLicenseText.includes('rgt-lic-'), false);
+  assert.equal(rightsLicenseText.includes('rgt-wrk-'), false);
+  assert.equal(rightsLicenseText.includes('legal advice'), false);
+  const rightsLicensesStill = await call(env, '/api/app/archive-rights/licenses', {token: login.payload.token});
+  assert.equal(rightsLicensesStill.response.status, 200);
+  assert.equal(JSON.stringify(rightsLicensesStill.payload).includes('Sandbox license'), true);
 });
 
 test('recorded archive rights work is read after the work POST', async () => {

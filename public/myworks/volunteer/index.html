@@ -33,6 +33,15 @@
       <li>Signups stop at capacity</li>
     </ul>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
+    <form id="mercy-opportunity-recorded-read-form" class="panel">
+      <h2>Read a recorded mercy opportunity</h2>
+      <p>Owner only. Reads an open sandbox opportunity. The title and the summary stay hidden. The public list stays off this row. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recorded opportunity</button>
+      <p id="mercy-opportunity-recorded-status" role="status"></p>
+    </form>
     <form id="volunteer-review-recorded-read-form" class="panel">
       <h2>Read a recorded volunteer review</h2>
       <p>Owner only. Reads a recorded interest review. The person and the note stay hidden. Interest is not an assignment. Payments stay off.</p>

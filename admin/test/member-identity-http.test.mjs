@@ -1206,6 +1206,200 @@ test('recorded volunteer review is read after the review POST', async () => {
   assert.equal(Number(storedOpportunity?.signup_count), 1);
 });
 
+test('recorded mercy opportunity is read after the opportunity POST', async () => {
+  const {env} = await fixture();
+  const opportunityTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_mercy_opportunities`
+  ).first())?.n || 0);
+  const opportunityBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'mopp-sandbox',
+    work_category: 'CORPORAL',
+    title: 'Sandbox opportunity',
+    summary: 'Sandbox summary',
+    capacity: 4,
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mopp-boot-001', handle: 'mopp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mopp-login-01', handle: 'mopp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mopp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const query = await call(env, '/api/app/myworks/mercy-opportunities?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-qry-0001')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await opportunityTotal(), 0);
+  const shortRequest = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await opportunityTotal(), 0);
+  const badCategory = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-cat-0001', {work_category: 'PAYMENT'})
+  });
+  assert.equal(badCategory.response.status, 400);
+  assert.equal(await opportunityTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-ttl-0001', {title: ''})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await opportunityTotal(), 0);
+  const zeroCapacity = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-cap-0001', {capacity: 0})
+  });
+  assert.equal(zeroCapacity.response.status, 400);
+  assert.equal(await opportunityTotal(), 0);
+  const photo = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-pic-0001', {photo: 'sandbox'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await opportunityTotal(), 0);
+  const storefront = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-str-0001', {storefront: 'hebrew'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await opportunityTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mopp-buyer-01', handle: 'mopp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mopp-blogin01', handle: 'mopp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mopp-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: opportunityBody('mopp-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await opportunityTotal(), 0);
+  const created = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-opp-0001')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(created.payload.work_category, 'CORPORAL');
+  assert.equal(created.payload.capacity, 4);
+  assert.equal(created.payload.signup_count, 0);
+  assert.equal(created.payload.faith_scope, 'CATHOLIC');
+  assert.equal(await opportunityTotal(), 1);
+  const replay = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-opp-0001')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await opportunityTotal(), 1);
+  const changedTitle = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-opp-0001', {title: 'Changed opportunity'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await opportunityTotal(), 1);
+  const duplicateSlug = await call(env, '/api/app/myworks/mercy-opportunities', {
+    method: 'POST',
+    token: login.payload.token,
+    body: opportunityBody('mopp-opp-0002')
+  });
+  assert.equal(duplicateSlug.response.status, 409);
+  assert.equal(await opportunityTotal(), 1);
+  const buyerRead = await call(env, '/api/app/myworks/mercy-opportunities/recorded?request_id=mopp-opp-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/myworks/mercy-opportunities/recorded?request_id=mopp-missing', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/myworks/mercy-opportunities/recorded?request_id=mopp-opp-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const recorded = await call(env, '/api/app/myworks/mercy-opportunities/recorded?request_id=mopp-opp-0001', {
+    token: login.payload.token
+  });
+  assert.equal(recorded.response.status, 200);
+  assert.equal(recorded.payload.status, 'OPEN');
+  assert.equal(recorded.payload.work_category, 'CORPORAL');
+  assert.equal(recorded.payload.capacity, 4);
+  assert.equal(recorded.payload.signup_count, 0);
+  assert.equal(recorded.payload.faith_scope, 'CATHOLIC');
+  assert.equal(recorded.payload.published, false);
+  assert.equal(recorded.payload.payment_executed, false);
+  assert.equal(recorded.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(JSON.stringify(recorded.payload).includes('mopp-sandbox'), false);
+  assert.equal(JSON.stringify(recorded.payload).includes('Sandbox opportunity'), false);
+  assert.equal(JSON.stringify(recorded.payload).includes('myworks-opp-'), false);
+  const command = await call(env, '/api/app/myworks/mercy-opportunities/command?request_id=mopp-opp-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.capacity, 4);
+  assert.equal(command.payload.signup_count, 0);
+  const review = await call(env, '/api/app/myworks/volunteer-reviews/recorded?request_id=mopp-opp-0001', {
+    token: login.payload.token
+  });
+  assert.equal(review.response.status, 404);
+  const listed = await call(env, '/api/app/myworks/opportunities', {token: login.payload.token});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('mopp-sandbox'), false);
+  const detail = await call(env, '/api/app/myworks/opportunity?public_slug=mopp-sandbox', {token: login.payload.token});
+  assert.equal(detail.response.status, 404);
+  const listings = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_opportunity_public_listings WHERE opportunity_id=?`
+  ).bind(created.payload.opportunity_id).first();
+  assert.equal(Number(listings?.n || 0), 0);
+});
+
 test('recorded assistance delegation is read after the delegation POST', async () => {
   const {env} = await fixture();
   const delegationTotal = async () => Number((await env.DB.prepare(

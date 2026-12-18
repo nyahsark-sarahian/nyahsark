@@ -957,6 +957,7 @@ import {
   getPrivateMyWorksVolunteerSignup,
   listPrivateMyWorksVolunteerSignups
 } from './myworks-mercy-opportunity-service.js';
+import {createMyWorksMercyOpportunity} from './myworks-mercy-opportunity-service.js';
 import {cancelPrivateMyWorksVolunteerSignup} from './myworks-volunteer-review-service.js';
 import {
   clearOffertoryHomeParish,
@@ -1149,6 +1150,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/participating-churches/command',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
+  '/api/app/myworks/mercy-opportunities',
+  '/api/app/myworks/mercy-opportunities/recorded',
+  '/api/app/myworks/mercy-opportunities/command',
   '/api/app/myworks/opportunity',
   '/api/app/myworks/volunteer-signups',
   '/api/app/myworks/volunteer-signups/command',
@@ -2420,6 +2424,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/participating-churches/command',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
+  '/api/app/myworks/mercy-opportunities',
+  '/api/app/myworks/mercy-opportunities/recorded',
+  '/api/app/myworks/mercy-opportunities/command',
   '/api/app/myworks/opportunity',
   '/api/app/myworks/volunteer-signups/command',
   '/api/app/myworks/volunteer-reviews',
@@ -7279,6 +7286,131 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/church') {
     await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getPublicMyWorksChurch(env.DB, url.searchParams.get('slug')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/mercy-opportunities/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT o.status, o.work_category, o.capacity, o.signup_count
+       FROM myworks_mercy_opportunities o
+       JOIN myworks_mercy_commands k ON k.request_id=? AND k.action='CREATE_OPPORTUNITY'
+        AND json_extract(k.result_json,'$.opportunity_id')=o.id
+        AND json_extract(k.result_json,'$.public_slug')=o.public_slug
+        AND json_extract(k.result_json,'$.title')=o.title
+        AND json_extract(k.result_json,'$.work_category')=o.work_category
+        AND json_extract(k.result_json,'$.summary')=o.summary
+        AND json_extract(k.result_json,'$.status')=o.status
+        AND json_extract(k.result_json,'$.capacity')=o.capacity
+        AND json_extract(k.result_json,'$.signup_count')=o.signup_count
+        AND json_extract(k.result_json,'$.faith_scope')=o.faith_scope
+        AND json_extract(k.result_json,'$.content_hash')=o.content_hash
+       WHERE o.status='OPEN' AND o.faith_scope='CATHOLIC' AND o.work_category='CORPORAL' AND o.signup_count=0`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Mercy opportunity not found');
+    return publicJson({
+      status: 'OPEN',
+      work_category: 'CORPORAL',
+      capacity: Number(row.capacity),
+      signup_count: 0,
+      faith_scope: 'CATHOLIC',
+      published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/mercy-opportunities/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM myworks_mercy_commands WHERE request_id=? AND action='CREATE_OPPORTUNITY'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || prior?.action !== 'CREATE_OPPORTUNITY'
+      || saved.status !== 'OPEN'
+      || saved.work_category !== 'CORPORAL'
+      || saved.faith_scope !== 'CATHOLIC'
+      || saved.signup_count !== 0
+      || saved.capacity !== 4
+      || typeof saved.title !== 'string'
+      || saved.title.length < 1
+    ) {
+      throw new HttpError(404, 'Mercy opportunity command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'OPEN',
+      work_category: 'CORPORAL',
+      capacity: 4,
+      signup_count: 0,
+      faith_scope: 'CATHOLIC',
+      published: false,
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/mercy-opportunities') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 8 * 1024), [
+      'request_id', 'public_slug', 'work_category', 'title', 'summary', 'capacity'
+    ]);
+    const result = await createMyWorksMercyOpportunity(env.DB, {
+      requestId: body.request_id,
+      publicSlug: body.public_slug,
+      workCategory: body.work_category,
+      title: body.title,
+      summary: body.summary,
+      capacity: body.capacity
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      opportunity_id: result.opportunity_id,
+      status: result.status,
+      work_category: result.work_category,
+      capacity: result.capacity,
+      signup_count: result.signup_count,
+      faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/opportunities') {
     await verifyMemberRequest(env.DB, credentials(request), env);

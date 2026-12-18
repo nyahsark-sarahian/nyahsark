@@ -1,5 +1,25 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('mercy-opportunity-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('mercy-opportunity-recorded-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/myworks/mercy-opportunities/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok && payload?.status === 'OPEN' && payload.work_category === 'CORPORAL' && payload.capacity === 4 && payload.signup_count === 0 && payload.published === false && payload.payment_executed === false
+        ? 'Recorded mercy opportunity is open.'
+        : (payload?.error || 'The mercy opportunity could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('volunteer-review-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

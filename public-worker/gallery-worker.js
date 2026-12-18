@@ -840,6 +840,9 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/participating-churches/command': ['GET'],
       '/api/app/myworks/church': ['GET'],
       '/api/app/myworks/opportunities': ['GET'],
+      '/api/app/myworks/mercy-opportunities': ['POST'],
+      '/api/app/myworks/mercy-opportunities/recorded': ['GET'],
+      '/api/app/myworks/mercy-opportunities/command': ['GET'],
       '/api/app/myworks/opportunity': ['GET'],
       '/api/app/myworks/volunteer-signups': ['GET', 'POST'],
       '/api/app/myworks/volunteer-reviews': ['POST'],
@@ -2563,6 +2566,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['slug']));
     const publicSlug = values?.size === 1 ? slug(values.get('slug')) : null;
     return publicSlug ? `?slug=${encodeURIComponent(publicSlug)}` : null;
+  }
+  if (pathname === '/api/app/myworks/mercy-opportunities') {
+    return entries.length === 0 ? '' : null;
+  }
+  if (pathname === '/api/app/myworks/mercy-opportunities/recorded' || pathname === '/api/app/myworks/mercy-opportunities/command') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
   }
   if (pathname === '/api/app/myworks/opportunities') {
     const values = singleValues(new Set(['work_category', 'limit']));

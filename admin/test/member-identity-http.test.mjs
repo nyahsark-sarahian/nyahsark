@@ -41806,6 +41806,23 @@ test('recorded artisan support grant is read after the grant POST', async () => 
     }
   });
   assert.equal(profile.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?status=ACTIVE&status=INVITED', {token: login.payload.token})).response.status, 404);
+  const emptyGrantOpen = await call(env, '/api/app/artisan/support-grants/open', {token: login.payload.token});
+  assert.equal(emptyGrantOpen.response.status, 200);
+  assert.equal(emptyGrantOpen.payload.items.length, 0);
+  assert.equal(await grantTotal(), 0);
+  assert.equal(emptyGrantOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyGrantOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyGrantOpen.payload.faith_inferred, false);
+  assert.equal(emptyGrantOpen.payload.live_email_sent, false);
+  assert.equal(emptyGrantOpen.payload.payment_executed, false);
+  assert.equal(emptyGrantOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/support-grants', {
     method: 'POST',
     token: login.payload.token,
@@ -41863,6 +41880,7 @@ test('recorded artisan support grant is read after the grant POST', async () => 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await grantTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/support-grants/recorded?request_id=sgr-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -41913,6 +41931,37 @@ test('recorded artisan support grant is read after the grant POST', async () => 
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.support_subject), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.participant_id), false);
+  const grantOpen = await call(env, '/api/app/artisan/support-grants/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(grantOpen.response.status, 200);
+  assert.equal(grantOpen.payload.items.length, 1);
+  assert.equal(grantOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(grantOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(grantOpen.payload.items[0].public, false);
+  assert.equal(grantOpen.payload.items[0].file_uploaded, false);
+  assert.equal(grantOpen.payload.items[0].faith_inferred, false);
+  assert.equal(grantOpen.payload.items[0].teaching_authority, false);
+  assert.equal(grantOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(grantOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(grantOpen.payload.items[0].kyc_live, false);
+  assert.equal(grantOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(grantOpen.payload.items[0].live_email, false);
+  assert.equal(grantOpen.payload.items[0].live_payment, false);
+  const grantOpenText = JSON.stringify(grantOpen.payload);
+  assert.equal(grantOpenText.includes('support-subject-01'), false);
+  assert.equal(grantOpenText.includes('Sandbox artisan'), false);
+  assert.equal(grantOpenText.includes('artisan-sgr-'), false);
+  assert.equal(grantOpenText.includes('artisan-person-'), false);
+  assert.equal(grantOpenText.includes(stored.id), false);
+  assert.equal(grantOpenText.includes(stored.participant_id), false);
+  assert.equal((await call(env, '/api/app/artisan/support-grants/open?status=INVITED', {token: login.payload.token})).payload.items.length, 0);
+  const existingGrants = await call(env, '/api/app/artisan/support-grants', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingGrants.payload).includes(stored.id), true);
+  assert.equal(grantOpen.payload.identity_verification.enabled, false);
+  assert.equal(grantOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(grantOpen.payload.faith_inferred, false);
+  assert.equal(grantOpen.payload.live_email_sent, false);
+  assert.equal(grantOpen.payload.payment_executed, false);
+  assert.equal(grantOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan benefits referral is read after the referral POST', async () => {

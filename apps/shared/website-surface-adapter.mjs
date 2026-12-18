@@ -7126,6 +7126,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.need_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website heritage needs.');
     }
+    if (payload.need_published === '') {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    const heritageNeedItems = Array.isArray(payload.items) ? payload.items : [];
+    if (heritageNeedItems.some((item) => item?.need_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (heritageNeedItems.some((item) => item?.need_published === '')) {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (heritageNeedItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (heritageNeedItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (heritageNeedItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website heritage needs.');
+    }
+    if (heritageNeedItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website heritage needs.');
+    }
     return {route: 'website-heritage-needs', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-homily-passages') {

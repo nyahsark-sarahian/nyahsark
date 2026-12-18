@@ -16200,6 +16200,16 @@ test('recorded heritage site is read after the site POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await siteTotal(), 0);
+  const heritageSiteEmpty = await call(env, '/api/app/heritage-preservation/sites/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(heritageSiteEmpty.response.status, 200);
+  assert.deepEqual(heritageSiteEmpty.payload.items, []);
+  assert.equal(heritageSiteEmpty.payload.identity_verification.enabled, false);
+  const heritageSiteBad = await call(env, '/api/app/heritage-preservation/sites/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(heritageSiteBad.response.status, 400);
+  const heritageSitePhoto = await call(env, '/api/app/heritage-preservation/sites/open?photo=1', {token: login.payload.token});
+  assert.equal(heritageSitePhoto.response.status, 400);
+  const heritageSiteStorefront = await call(env, '/api/app/heritage-preservation/sites/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(heritageSiteStorefront.response.status, 404);
   const created = await call(env, '/api/app/heritage-preservation/sites', {
     method: 'POST',
     token: login.payload.token,
@@ -16294,6 +16304,37 @@ test('recorded heritage site is read after the site POST', async () => {
   assert.equal(storedResult.status, 'DRAFT');
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
   assert.equal(typeof storedResult.content_hash, 'string');
+  const heritageSiteBuyer = await call(env, '/api/app/heritage-preservation/sites/open?status=DRAFT', {token: buyerLogin.payload.token});
+  assert.equal(heritageSiteBuyer.response.status, 403);
+  const heritageSiteVerified = await call(env, '/api/app/heritage-preservation/sites/open?status=VERIFIED', {token: login.payload.token});
+  assert.equal(heritageSiteVerified.response.status, 200);
+  assert.deepEqual(heritageSiteVerified.payload.items, []);
+  const heritageSiteOpen = await call(env, '/api/app/heritage-preservation/sites/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(heritageSiteOpen.response.status, 200);
+  assert.equal(heritageSiteOpen.payload.items.length, 1);
+  assert.equal(heritageSiteOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(heritageSiteOpen.payload.items[0].location_class, 'RESTRICTED');
+  assert.equal(heritageSiteOpen.payload.items[0].restricted_location_exposed, false);
+  assert.equal(heritageSiteOpen.payload.items[0].kyc_live, false);
+  assert.equal(heritageSiteOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(heritageSiteOpen.payload.items[0].live_email, false);
+  assert.equal(heritageSiteOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(heritageSiteOpen.payload.items[0].live_payment, false);
+  assert.equal(heritageSiteOpen.payload.identity_verification.enabled, false);
+  assert.equal(heritageSiteOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(heritageSiteOpen.payload.payment_executed, false);
+  assert.equal(heritageSiteOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const heritageSiteText = JSON.stringify(heritageSiteOpen.payload);
+  assert.equal(heritageSiteText.includes('Sandbox heritage site'), false);
+  assert.equal(heritageSiteText.includes('sandbox-site'), false);
+  assert.equal(heritageSiteText.includes('Sandbox chapel'), false);
+  assert.equal(heritageSiteText.includes('Sandbox provenance'), false);
+  assert.equal(heritageSiteText.includes('Sandbox restricted note'), false);
+  assert.equal(heritageSiteText.includes('her-sit-'), false);
+  assert.equal(heritageSiteText.includes('legal advice'), false);
+  const heritageSitesStill = await call(env, '/api/app/heritage-preservation/sites', {token: login.payload.token});
+  assert.equal(heritageSitesStill.response.status, 200);
+  assert.equal(JSON.stringify(heritageSitesStill.payload).includes('Sandbox heritage site'), true);
 });
 
 test('recorded transcription segment is read after the segment POST', async () => {

@@ -6876,6 +6876,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.provision_published || payload.live_email) {
       throw new Error('Native app refused website canon law provisions.');
     }
+    if (payload.provision_published === '') {
+      throw new Error('Native app refused website canon law provisions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website canon law provisions.');
+    }
+    const canonProvisionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (canonProvisionItems.some((item) => item?.provision_published || item?.live_email)) {
+      throw new Error('Native app refused website canon law provisions.');
+    }
+    if (canonProvisionItems.some((item) => item?.provision_published === '')) {
+      throw new Error('Native app refused website canon law provisions.');
+    }
+    if (canonProvisionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website canon law provisions.');
+    }
     return {route: 'website-canon-provisions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-clergy-drafts') {

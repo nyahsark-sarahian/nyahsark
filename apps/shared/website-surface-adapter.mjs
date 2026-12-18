@@ -7929,6 +7929,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.profile_published || payload.accommodation_promised || payload.live_email) {
       throw new Error('Native app refused website disability profiles.');
     }
+    if (payload.profile_published === '') {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    if (payload.accommodation_promised === '') {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    const disabilityProfileItems = Array.isArray(payload.items) ? payload.items : [];
+    if (disabilityProfileItems.some((item) => item?.profile_published || item?.accommodation_promised || item?.live_email)) {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    if (disabilityProfileItems.some((item) => item?.profile_published === '')) {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    if (disabilityProfileItems.some((item) => item?.accommodation_promised === '')) {
+      throw new Error('Native app refused website disability profiles.');
+    }
+    if (disabilityProfileItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website disability profiles.');
+    }
     return {route: 'website-disability-profiles', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-evangelization-contacts') {

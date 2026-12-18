@@ -320,6 +320,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/curial-drafting/matters/recorded',
   '/api/app/curial-drafting/precedent',
   '/api/app/curial-drafting/precedents/command',
+  '/api/app/curial-drafting/precedents/recorded',
   '/api/app/curial-drafting/resolve',
   '/api/app/curial-drafting/resolve/command',
   '/api/app/curial-drafting/revision',

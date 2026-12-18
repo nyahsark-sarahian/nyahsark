@@ -2473,6 +2473,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(evangelPages, /\/api\/app\/evangelization\/contacts\/open\?status=/);
   assert.match(evangelPages, /evangelization-contact-recorded-read-form/);
   assert.match(evangelPages, /contact-command-read-form/);
+  assert.match(evangelPages, /referral-open-read-form/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/referrals\/open\?status=/);
   assert.match(evangelPages, /evangelization-referral-recorded-read-form/);
   assert.match(evangelPages, /referral-command-read-form/);
   assert.match(evangelPages, /\/api\/app\/evangelization\/resource/);
@@ -11318,6 +11320,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?entry_id=frm-ent-entry-000000001&storefront_key=HEBREW_JEWISH');
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entry?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/entries?foo=1', {method: 'POST'}), env)).status, 404);
+  const evangelReferralOpen = await proxyPublicRequest(
+    request('/api/app/evangelization/referrals/open?status=QUEUED'),
+    env
+  );
+  assert.equal(evangelReferralOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/referrals/open');
+  assert.equal(new URL(observed.url).search, '?status=QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/referrals/open?status=QUEUED&foo=1'), env)).status, 404);
   const evangelReferralRecord = await proxyPublicRequest(
     request('/api/app/evangelization/referrals/recorded?request_id=evrf-art-http1'),
     env

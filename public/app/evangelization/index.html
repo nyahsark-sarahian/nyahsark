@@ -185,6 +185,18 @@
       <label>Consented summary <textarea name="consented_summary" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Submit referral</button>
     </form>
+    <form id="referral-open-read-form" class="panel">
+      <h2>Read visible assistance referrals</h2>
+      <p>Owner only. Lists the owner’s stored referrals. The summary stays hidden. Emergency services are not dispatched. Giving and purchases stay off.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="QUEUED">QUEUED</option>
+          <option value="ASSIGNED">ASSIGNED</option>
+          <option value="CLOSED">CLOSED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible assistance referrals</button>
+    </form>
     <form id="evangelization-referral-recorded-read-form" class="panel">
       <h2>Read a stored assistance referral</h2>
       <p>Owner only. Reads the stored queued referral. The summary stays hidden. Emergency services are not dispatched. Giving and purchases stay off.</p>

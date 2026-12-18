@@ -414,6 +414,27 @@ document.getElementById('contact-form')?.addEventListener('submit', async (event
   'contact_id');
 });
 
+document.getElementById('referral-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/referrals/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('referral-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible assistance referrals read. The summary stays hidden. Emergency services are not dispatched.'
+        : (payload?.error || 'The visible assistance referrals could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('evangelization-referral-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -20983,6 +20983,39 @@ test('recorded assistance referral is read after the referral POST', async () =>
   });
   assert.equal(autonomous.response.status, 400);
   assert.equal(await referralTotal(), 0);
+  const emptyReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED', {
+    token: login.payload.token
+  });
+  assert.equal(emptyReferralOpen.response.status, 200);
+  assert.equal(emptyReferralOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyReferralOpen.payload.items.length, 0);
+  assert.equal(emptyReferralOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyReferralOpen.payload.faith_inferred, false);
+  assert.equal(emptyReferralOpen.payload.live_email_sent, false);
+  assert.equal(emptyReferralOpen.payload.payment_executed, false);
+  assert.equal(emptyReferralOpen.payload.emergency_dispatch, false);
+  assert.equal(emptyReferralOpen.payload.giving_or_purchase_involved, false);
+  const photoReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoReferralOpen.response.status, 400);
+  const extraReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extraReferralOpen.response.status, 404);
+  const readyReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=READY', {
+    token: login.payload.token
+  });
+  assert.equal(readyReferralOpen.response.status, 400);
+  const paidReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidReferralOpen.response.status, 400);
+  const duplicateReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED&status=ASSIGNED', {
+    token: login.payload.token
+  });
+  assert.equal(duplicateReferralOpen.response.status, 404);
+  assert.equal(await referralTotal(), 0);
   const buyer = await call(env, '/api/app/members', {
     method: 'POST',
     token: login.payload.token,
@@ -21004,6 +21037,10 @@ test('recorded assistance referral is read after the referral POST', async () =>
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  const buyerReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerReferralOpen.response.status, 403);
   const buyerPost = await call(env, '/api/app/evangelization/referrals', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -21078,6 +21115,37 @@ test('recorded assistance referral is read after the referral POST', async () =>
   assert.equal(hidden.includes('eva-ctc-'), false);
   assert.equal(hidden.includes('Sandbox consented summary'), false);
   assert.equal(hidden.includes(storedReferral.requester_subject), false);
+  const referralOpen = await call(env, '/api/app/evangelization/referrals/open?status=QUEUED', {
+    token: login.payload.token
+  });
+  assert.equal(referralOpen.response.status, 200);
+  assert.equal(referralOpen.payload.items.length, 1);
+  assert.equal(referralOpen.payload.items[0].status, 'QUEUED');
+  assert.equal(referralOpen.payload.items[0].consent_given, true);
+  assert.equal(referralOpen.payload.items[0].giving_or_purchase_involved, false);
+  assert.equal(referralOpen.payload.items[0].nonemergency, true);
+  assert.equal(referralOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(referralOpen.payload.items[0].autonomous, false);
+  assert.equal(referralOpen.payload.items[0].public, false);
+  assert.equal(referralOpen.payload.items[0].file_uploaded, false);
+  assert.equal(referralOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  const referralOpenHidden = JSON.stringify(referralOpen.payload);
+  assert.equal(referralOpenHidden.includes('eva-ref-'), false);
+  assert.equal(referralOpenHidden.includes('eva-ctc-'), false);
+  assert.equal(referralOpenHidden.includes('Sandbox consented summary'), false);
+  assert.equal(referralOpenHidden.includes('Buyer consented summary'), false);
+  assert.equal(referralOpenHidden.includes(storedReferral.requester_subject), false);
+  assert.equal(referralOpenHidden.includes('does not constitute legal advice'), false);
+  const assignedReferralOpen = await call(env, '/api/app/evangelization/referrals/open?status=ASSIGNED', {
+    token: login.payload.token
+  });
+  assert.equal(assignedReferralOpen.response.status, 200);
+  assert.equal(assignedReferralOpen.payload.items.length, 0);
+  const listedReferrals = await call(env, '/api/app/evangelization/referrals', {
+    token: login.payload.token
+  });
+  assert.equal(listedReferrals.response.status, 200);
+  assert.equal(JSON.stringify(listedReferrals.payload).includes('eva-ctc-'), true);
   const command = await call(env, '/api/app/evangelization/referrals/command?request_id=evrf-art-http1', {
     token: login.payload.token
   });

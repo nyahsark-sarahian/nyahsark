@@ -2485,6 +2485,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/evangelization/contacts/recorded',
   '/api/app/evangelization/contact',
   '/api/app/evangelization/referrals',
+  '/api/app/evangelization/referrals/open',
   '/api/app/evangelization/referrals/command',
   '/api/app/evangelization/referrals/recorded',
   '/api/app/evangelization/referral',
@@ -3633,6 +3634,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/evangelization/contacts/open',
   '/api/app/evangelization/contacts/command',
   '/api/app/evangelization/contacts/recorded',
+  '/api/app/evangelization/referrals/open',
   '/api/app/evangelization/referrals/command',
   '/api/app/evangelization/referrals/recorded',
   '/api/app/vocation-resources/paths/command',
@@ -65527,6 +65529,59 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/evangelization/referrals/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const statuses = new Set(['QUEUED', 'ASSIGNED', 'CLOSED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !statuses.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberEvangelReferrals(env.DB, principal, 'CATHOLIC_CHRISTIAN');
+    const items = (listed.items || [])
+      .filter((item) => statuses.has(item.status) && (!status || item.status === status))
+      .map((item) => ({
+        status: item.status,
+        consent_given: true,
+        giving_or_purchase_involved: false,
+        nonemergency: true,
+        emergency_dispatch: false,
+        autonomous: false,
+        public: false,
+        file_uploaded: false,
+        faith_scope: 'CATHOLIC',
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        ranking_inferred: false,
+        fabricated_answer: false,
+        live_email: false,
+        live_payment: false,
+        kyc_live: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false,
+      giving_or_purchase_involved: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/evangelization/referrals') {
     if (url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

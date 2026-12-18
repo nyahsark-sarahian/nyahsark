@@ -961,6 +961,26 @@ async function openReferral(referralId) {
   );
 }
 
+document.getElementById('video-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('video-grant-recorded-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/videos/grants/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Recorded grant read. The person stays hidden. Download stays authorized.'
+        : (payload?.error || 'The video access grant could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('video-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -8,6 +8,7 @@ import {acknowledgeArtisanHelpRequest} from './artisan-coaching-service.js';
 import {enforceArtisanApplicationAbuse, submitArtisanApplication} from './artisan-application-service.js';
 import {createArtisanAssignment, respondToArtisanAssignment} from './artisan-assignment-service.js';
 import {publishArtisanInstructionalVideo} from './artisan-video-progress-service.js';
+import {grantArtisanVideoAccess} from './artisan-video-progress-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyReunionExpenses} from './family-reunion-expense-service.js';
@@ -1492,6 +1493,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/videos',
   '/api/app/artisan/videos/recorded',
   '/api/app/artisan/videos/command',
+  '/api/app/artisan/videos/grants',
+  '/api/app/artisan/videos/grants/recorded',
+  '/api/app/artisan/videos/grants/command',
   '/api/app/artisan/benefit',
   '/api/app/artisan/benefits/referrals',
   '/api/app/artisan/benefits/referrals/recorded',
@@ -2706,6 +2710,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/videos',
   '/api/app/artisan/videos/recorded',
   '/api/app/artisan/videos/command',
+  '/api/app/artisan/videos/grants',
+  '/api/app/artisan/videos/grants/recorded',
+  '/api/app/artisan/videos/grants/command',
   '/api/app/artisan/benefit',
   '/api/app/artisan/benefits/referrals',
   '/api/app/artisan/benefits/referrals/recorded',
@@ -23840,6 +23847,115 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/videos/grants/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT g.status
+       FROM artisan_video_access_grants g
+       JOIN artisan_video_progress_commands k ON k.request_id=? AND k.action='GRANT_VIDEO_ACCESS'
+        AND json_extract(k.result_json,'$.grant_id')=g.id
+        AND json_extract(k.result_json,'$.video_id')=g.video_id
+        AND json_extract(k.result_json,'$.participant_subject')=g.participant_subject
+        AND json_extract(k.result_json,'$.status')=g.status
+        AND json_extract(k.result_json,'$.faith_scope')=g.faith_scope
+        AND json_extract(k.result_json,'$.content_hash')=g.content_hash
+        AND json_extract(k.result_json,'$.authorization_required_on_download')=1
+       WHERE g.status='GRANTED' AND g.faith_scope='CATHOLIC'`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Video access grant not found');
+    return publicJson({
+      status: 'GRANTED',
+      authorization_required_on_download: true,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/videos/grants/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM artisan_video_progress_commands WHERE request_id=? AND action='GRANT_VIDEO_ACCESS'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || prior?.action !== 'GRANT_VIDEO_ACCESS'
+      || saved.status !== 'GRANTED'
+      || saved.faith_scope !== 'CATHOLIC'
+      || saved.authorization_required_on_download !== true
+      || typeof saved.participant_subject !== 'string'
+      || saved.participant_subject.length < 8
+    ) {
+      throw new HttpError(404, 'Video access command not found');
+    }
+    return publicJson({
+      found: true,
+      status: 'GRANTED',
+      authorization_required_on_download: true,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/artisan/videos/grants') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = exactMemberBody(await readJson(request, 4 * 1024), [
+      'request_id', 'video_id', 'participant_subject'
+    ]);
+    const result = await grantArtisanVideoAccess(env.DB, {
+      requestId: body.request_id,
+      videoId: body.video_id,
+      participantSubject: body.participant_subject
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      grant_id: result.grant_id,
+      status: result.status,
+      authorization_required_on_download: true,
+      faith_scope: 'CATHOLIC',
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/videos/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

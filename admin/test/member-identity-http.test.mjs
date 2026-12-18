@@ -974,6 +974,224 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded video access grant is read after the grant POST', async () => {
+  const {env} = await fixture();
+  const grantTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_video_access_grants`
+  ).first())?.n || 0);
+  const grantBody = (requestId, videoId, extra = {}) => ({
+    request_id: requestId,
+    video_id: videoId,
+    participant_subject: 'avgr-person-01',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'avgr-boot-001', handle: 'avgr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'avgr-login-01', handle: 'avgr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'avgr-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const profile = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'avgr-prof-001',
+      display_name: 'Sandbox artisan',
+      preferred_language: 'en',
+      communication_preference: 'email'
+    }
+  });
+  assert.equal(profile.response.status, 201);
+  const assignment = await call(env, '/api/app/artisan/assignments', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'avgr-asg-0001',
+      participant_id: profile.payload.participant_id,
+      title: 'Sandbox assignment',
+      summary: 'Sandbox summary'
+    }
+  });
+  assert.equal(assignment.response.status, 201);
+  const video = await call(env, '/api/app/artisan/videos', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'avgr-vid-0001',
+      assignment_id: assignment.payload.assignment_id,
+      title: 'Sandbox instructional video',
+      object_key: 'sandbox-object-key',
+      accessibility_caption: 'Sandbox caption',
+      ability_match_label: 'Sandbox ability'
+    }
+  });
+  assert.equal(video.response.status, 201);
+  const videoId = video.payload.video_id;
+  const query = await call(env, '/api/app/artisan/videos/grants?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-qry-0001', videoId)
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await grantTotal(), 0);
+  const shortRequest = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('short', videoId)
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const shortVideo = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-vid-0002', 'short')
+  });
+  assert.equal(shortVideo.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const shortPerson = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-per-0001', videoId, {participant_subject: 'short'})
+  });
+  assert.equal(shortPerson.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const missingVideo = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-mis-0001', 'avgr-missing1')
+  });
+  assert.equal(missingVideo.response.status, 404);
+  assert.equal(await grantTotal(), 0);
+  const photo = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-pic-0001', videoId, {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await grantTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'avgr-buyer-01', handle: 'avgr-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'avgr-blogin01', handle: 'avgr-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'avgr-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: grantBody('avgr-buyer-02', videoId)
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await grantTotal(), 0);
+  const created = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-gnt-0001', videoId)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'GRANTED');
+  assert.equal(created.payload.authorization_required_on_download, true);
+  assert.equal(await grantTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-gnt-0001', videoId)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await grantTotal(), 1);
+  const changedPerson = await call(env, '/api/app/artisan/videos/grants', {
+    method: 'POST',
+    token: login.payload.token,
+    body: grantBody('avgr-gnt-0001', videoId, {participant_subject: 'avgr-person-02'})
+  });
+  assert.equal(changedPerson.response.status, 409);
+  assert.equal(await grantTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/videos/grants/recorded?request_id=avgr-gnt-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/videos/grants/recorded?request_id=avgr-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/videos/grants/recorded?request_id=avgr-gnt-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const videoRead = await call(env, '/api/app/artisan/videos/recorded?request_id=avgr-gnt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(videoRead.response.status, 404);
+  const read = await call(env, '/api/app/artisan/videos/grants/recorded?request_id=avgr-gnt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'GRANTED');
+  assert.equal(read.payload.authorization_required_on_download, true);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('artisan-vag-'), false);
+  assert.equal(hidden.includes('avgr-person-01'), false);
+  assert.equal(hidden.includes(videoId), false);
+  const command = await call(env, '/api/app/artisan/videos/grants/command?request_id=avgr-gnt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'GRANTED');
+  assert.equal(command.payload.authorization_required_on_download, true);
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json FROM artisan_video_progress_commands WHERE request_id=?`
+  ).bind('avgr-gnt-0001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'GRANT_VIDEO_ACCESS');
+  assert.equal(storedResult.status, 'GRANTED');
+  assert.equal(storedResult.participant_subject, 'avgr-person-01');
+  assert.equal(storedResult.authorization_required_on_download, true);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedGrant = await env.DB.prepare(
+    `SELECT status, participant_subject, video_id, faith_scope FROM artisan_video_access_grants WHERE id=?`
+  ).bind(created.payload.grant_id).first();
+  assert.equal(storedGrant?.status, 'GRANTED');
+  assert.equal(storedGrant?.participant_subject, 'avgr-person-01');
+  assert.equal(storedGrant?.video_id, videoId);
+  assert.equal(storedGrant?.faith_scope, 'CATHOLIC');
+  const storedVideo = await env.DB.prepare(
+    `SELECT status FROM artisan_instructional_videos WHERE id=?`
+  ).bind(videoId).first();
+  assert.equal(storedVideo?.status, 'PUBLISHED');
+});
+
 test('recorded instructional video is read after the video POST', async () => {
   const {env} = await fixture();
   const videoTotal = async () => Number((await env.DB.prepare(

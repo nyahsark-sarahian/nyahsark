@@ -193,7 +193,13 @@ function rejectCampaignGift(row) {
   if (row?.accepting_gifts === false || (row?.cadence && row.cadence !== 'ONE_TIME')) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.cadence != null && row.cadence !== 'ONE_TIME') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.currency_code && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.currency_code != null && row.currency_code !== 'USD') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return row;

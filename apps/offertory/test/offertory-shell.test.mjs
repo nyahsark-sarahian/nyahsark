@@ -11634,6 +11634,128 @@ test('Offertory campaign gift reload refuses a different created time', async ()
   assert.equal(reads, 1);
 });
 
+function campaignGiftClient({createExtra = {}, loadExtra = {}, reads}) {
+  return {
+    async getCampaign() {
+      return {
+        campaign_id: 'campaign-aaaaaaaa',
+        fund_id: 'fund-aaaaaaaa',
+        payments_processed: false,
+        received_cents: 0,
+        charged: false,
+        status: 'ACTIVE',
+        accepting_gifts: true,
+        received_basis: 'NO_PAYMENTS_PROCESSED'
+      };
+    },
+    async createCampaignGift() {
+      return {
+        intent_id: 'intent-aaaaaaaa',
+        campaign_id: 'campaign-aaaaaaaa',
+        fund_id: 'fund-aaaaaaaa',
+        amount_cents: 2500,
+        charged: false,
+        payment_attempted: false,
+        status: 'INTENT_RECORDED',
+        visibility: 'NAMED',
+        faith_scope: 'CATHOLIC',
+        cadence: 'ONE_TIME',
+        currency_code: 'USD',
+        accepting_gifts: true,
+        ...createExtra
+      };
+    },
+    async listIntents() {
+      return {items: [], faith_scope: 'CATHOLIC', charged: false};
+    },
+    async getIntent() {
+      reads.count += 1;
+      return {
+        intent_id: 'intent-aaaaaaaa',
+        campaign_id: 'campaign-aaaaaaaa',
+        fund_id: 'fund-aaaaaaaa',
+        amount_cents: 2500,
+        charged: false,
+        status: 'INTENT_RECORDED',
+        visibility: 'NAMED',
+        faith_scope: 'CATHOLIC',
+        cadence: 'ONE_TIME',
+        currency_code: 'USD',
+        accepting_gifts: true,
+        ...loadExtra
+      };
+    }
+  };
+}
+
+test('Offertory campaign gift save refuses an empty cadence', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: campaignGiftClient({createExtra: {cadence: ''}, loadExtra: {cadence: ''}, reads})
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory campaign gift save keeps the pledge when the cadence is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: campaignGiftClient({createExtra: {cadence: undefined}, reads})
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged campaign pledge recorded/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory campaign gift save refuses an empty currency', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: campaignGiftClient({createExtra: {currency_code: ''}, loadExtra: {currency_code: ''}, reads})
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory campaign gift save keeps the pledge when the currency is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: campaignGiftClient({createExtra: {currency_code: undefined}, reads})
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged campaign pledge recorded/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory campaign gift reload refuses an empty currency code', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

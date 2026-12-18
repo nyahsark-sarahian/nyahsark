@@ -979,6 +979,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/videos/grants/command': ['GET'],
       '/api/app/artisan/benefit': ['GET'],
       '/api/app/artisan/benefits/referrals': ['GET', 'POST'],
+      '/api/app/artisan/benefits/referrals/open': ['GET'],
       '/api/app/artisan/benefits/referrals/recorded': ['GET'],
       '/api/app/artisan/benefits/referral': ['GET'],
       '/api/app/artisan/support-grants': ['GET', 'POST'],
@@ -9603,6 +9604,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!resourceId || params.getAll('resource_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(resourceId)) return null;
     return `?resource_id=${encodeURIComponent(resourceId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/benefits/referrals/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['QUEUED', 'ACKNOWLEDGED', 'CLOSED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/benefits/referrals/recorded') {
     if (method !== 'GET') return null;

@@ -1414,6 +1414,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /video-grant-recorded-read-form/);
   assert.match(artisan, /benefits-command-read-form/);
   assert.match(artisan, /referral-list/);
+  assert.match(artisan, /referral-open-read-form/);
   assert.match(artisan, /referral-recorded-read-form/);
   assert.match(artisan, /referral-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/benefits\/referrals/);
@@ -4815,6 +4816,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(benefitsPost.status, 200);
+  const referralOpen = await proxyPublicRequest(request('/api/app/artisan/benefits/referrals/open?status=QUEUED'), env);
+  assert.equal(referralOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/benefits/referrals/open');
+  assert.equal(new URL(observed.url).search, '?status=QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits/referrals/open?status=QUEUED&foo=1'), env)).status, 404);
   const referralList = await proxyPublicRequest(request('/api/app/artisan/benefits/referrals'), env);
   assert.equal(referralList.status, 200);
   const artisanBenefitsReferralRecord = await proxyPublicRequest(

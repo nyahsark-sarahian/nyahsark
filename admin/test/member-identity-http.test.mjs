@@ -42047,6 +42047,24 @@ test('recorded artisan benefits referral is read after the referral POST', async
     }
   });
   assert.equal(profile.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?status=QUEUED&status=ACKNOWLEDGED', {token: login.payload.token})).response.status, 404);
+  const emptyReferralOpen = await call(env, '/api/app/artisan/benefits/referrals/open', {token: login.payload.token});
+  assert.equal(emptyReferralOpen.response.status, 200);
+  assert.equal(emptyReferralOpen.payload.items.length, 0);
+  assert.equal(await referralTotal(), 0);
+  assert.equal(emptyReferralOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyReferralOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyReferralOpen.payload.faith_inferred, false);
+  assert.equal(emptyReferralOpen.payload.live_email_sent, false);
+  assert.equal(emptyReferralOpen.payload.eligibility_decided, false);
+  assert.equal(emptyReferralOpen.payload.payment_executed, false);
+  assert.equal(emptyReferralOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/benefits/referrals', {
     method: 'POST',
     token: login.payload.token,
@@ -42096,6 +42114,7 @@ test('recorded artisan benefits referral is read after the referral POST', async
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await referralTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/benefits/referrals/recorded?request_id=brf-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -42149,6 +42168,39 @@ test('recorded artisan benefits referral is read after the referral POST', async
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.counselor_label), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.participant_id), false);
+  const referralOpen = await call(env, '/api/app/artisan/benefits/referrals/open?status=QUEUED', {token: login.payload.token});
+  assert.equal(referralOpen.response.status, 200);
+  assert.equal(referralOpen.payload.items.length, 1);
+  assert.equal(referralOpen.payload.items[0].status, 'QUEUED');
+  assert.equal(referralOpen.payload.items[0].eligibility_decided, false);
+  assert.equal(referralOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(referralOpen.payload.items[0].public, false);
+  assert.equal(referralOpen.payload.items[0].file_uploaded, false);
+  assert.equal(referralOpen.payload.items[0].faith_inferred, false);
+  assert.equal(referralOpen.payload.items[0].teaching_authority, false);
+  assert.equal(referralOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(referralOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(referralOpen.payload.items[0].kyc_live, false);
+  assert.equal(referralOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(referralOpen.payload.items[0].live_email, false);
+  assert.equal(referralOpen.payload.items[0].live_payment, false);
+  const referralOpenText = JSON.stringify(referralOpen.payload);
+  assert.equal(referralOpenText.includes('Sandbox counselor'), false);
+  assert.equal(referralOpenText.includes('Sandbox artisan'), false);
+  assert.equal(referralOpenText.includes('artisan-benref-'), false);
+  assert.equal(referralOpenText.includes('artisan-person-'), false);
+  assert.equal(referralOpenText.includes(stored.id), false);
+  assert.equal(referralOpenText.includes(stored.participant_id), false);
+  assert.equal((await call(env, '/api/app/artisan/benefits/referrals/open?status=ACKNOWLEDGED', {token: login.payload.token})).payload.items.length, 0);
+  const existingReferrals = await call(env, '/api/app/artisan/benefits/referrals', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingReferrals.payload).includes('Sandbox counselor'), true);
+  assert.equal(referralOpen.payload.identity_verification.enabled, false);
+  assert.equal(referralOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(referralOpen.payload.faith_inferred, false);
+  assert.equal(referralOpen.payload.live_email_sent, false);
+  assert.equal(referralOpen.payload.eligibility_decided, false);
+  assert.equal(referralOpen.payload.payment_executed, false);
+  assert.equal(referralOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan portfolio item is read after the portfolio POST', async () => {

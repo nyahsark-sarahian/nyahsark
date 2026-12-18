@@ -653,6 +653,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/boundaries/catholic-only': ['POST'],
       '/api/app/orders/boundaries/marketplace': ['GET', 'POST'],
       '/api/app/orders/boundaries/publication-targets': ['GET'],
+      '/api/app/orders/boundaries/publication-targets/open': ['GET'],
       '/api/app/orders/boundaries/publication-target': ['GET', 'POST'],
       '/api/app/orders/delays': ['GET', 'POST'],
       '/api/app/orders/delays/open': ['GET'],
@@ -8682,6 +8683,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(runId)
       ? `?run_id=${encodeURIComponent(runId)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/boundaries/publication-targets/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('catholic_approval_state');
+    if (params.getAll('catholic_approval_state').length > 1) return null;
+    if (status && !['NONE', 'PENDING', 'APPROVED', 'REJECTED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'catholic_approval_state')) return null;
+    if (!status) return '';
+    return `?catholic_approval_state=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/boundaries/publication-targets') {
     return [...params].length === 0 ? '' : null;

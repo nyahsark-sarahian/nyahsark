@@ -5418,6 +5418,27 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(savedPolicyQuote.payload.estimate_kind, 'NOT_APPLICABLE');
   assert.equal(savedPolicyQuote.payload.catalog_published, false);
   assert.equal(savedPolicyQuote.payload.shipment_created, false);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?storefront=hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?catholic_approval_state=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?catholic_approval_state=PENDING&catholic_approval_state=APPROVED', {token: ownerToken})).response.status, 404);
+  const emptyTargetOpen = await call(env, '/api/app/orders/boundaries/publication-targets/open', {token: ownerToken});
+  assert.equal(emptyTargetOpen.response.status, 200);
+  assert.equal(emptyTargetOpen.payload.items.length, 0);
+  assert.equal(Number((await env.DB.prepare(`SELECT COUNT(*) AS n FROM commerce_artisan_publication_targets`).first())?.n || 0), 0);
+  assert.equal(emptyTargetOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyTargetOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyTargetOpen.payload.faith_inferred, false);
+  assert.equal(emptyTargetOpen.payload.live_email_sent, false);
+  assert.equal(emptyTargetOpen.payload.payment_executed, false);
+  assert.equal(emptyTargetOpen.payload.hebrew_target, false);
+  assert.equal(emptyTargetOpen.payload.listing_published, false);
+  assert.equal(emptyTargetOpen.payload.catalog_published, false);
+  assert.equal(emptyTargetOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   assert.equal((await call(env, '/api/app/orders/boundaries/publication-target', {
     method: 'POST',
     token: buyer.token,
@@ -5474,6 +5495,45 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(JSON.stringify(readTarget.payload).includes('http-artifact-target-0001'), false);
   assert.equal(JSON.stringify(readTarget.payload).includes('artifact_id'), false);
   assert.equal(JSON.stringify(readTarget.payload).includes('content_hash'), false);
+  const targetOpen = await call(env, '/api/app/orders/boundaries/publication-targets/open?catholic_approval_state=PENDING', {token: ownerToken});
+  assert.equal(targetOpen.response.status, 200);
+  assert.equal(targetOpen.payload.items.length, 1);
+  assert.equal(targetOpen.payload.items[0].catholic_target, true);
+  assert.equal(targetOpen.payload.items[0].hebrew_target, false);
+  assert.equal(targetOpen.payload.items[0].catholic_approval_state, 'PENDING');
+  assert.equal(targetOpen.payload.items[0].hebrew_approval_state, 'NONE');
+  assert.equal(targetOpen.payload.items[0].separate_approvals_required, true);
+  assert.equal(targetOpen.payload.items[0].faith_inferred, false);
+  assert.equal(targetOpen.payload.items[0].listing_published, false);
+  assert.equal(targetOpen.payload.items[0].catalog_published, false);
+  assert.equal(targetOpen.payload.items[0].payment_executed, false);
+  assert.equal(targetOpen.payload.items[0].public, false);
+  assert.equal(targetOpen.payload.items[0].file_uploaded, false);
+  assert.equal(targetOpen.payload.items[0].teaching_authority, false);
+  assert.equal(targetOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(targetOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(targetOpen.payload.items[0].kyc_live, false);
+  assert.equal(targetOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(targetOpen.payload.items[0].live_email, false);
+  assert.equal(targetOpen.payload.items[0].live_payment, false);
+  assert.equal(targetOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  const targetOpenText = JSON.stringify(targetOpen.payload);
+  assert.equal(targetOpenText.includes('http-artifact-target-0001'), false);
+  assert.equal(targetOpenText.includes('artifact_id'), false);
+  assert.equal(targetOpenText.includes('target_id'), false);
+  assert.equal(targetOpenText.includes('bnd-tgt-'), false);
+  assert.equal(targetOpenText.includes('content_hash'), false);
+  assert.equal(targetOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal((await call(env, '/api/app/orders/boundaries/publication-targets/open?catholic_approval_state=APPROVED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal(targetOpen.payload.identity_verification.enabled, false);
+  assert.equal(targetOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(targetOpen.payload.faith_inferred, false);
+  assert.equal(targetOpen.payload.live_email_sent, false);
+  assert.equal(targetOpen.payload.payment_executed, false);
+  assert.equal(targetOpen.payload.hebrew_target, false);
+  assert.equal(targetOpen.payload.listing_published, false);
+  assert.equal(targetOpen.payload.catalog_published, false);
+  assert.equal(targetOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   sqlite.prepare(`INSERT INTO commerce_artisan_publication_targets(
     id,artifact_id,catholic_target,hebrew_target,catholic_approval_state,hebrew_approval_state,content_hash
   ) VALUES('http-he-target','http-artifact-hebrew-0001',0,1,'NONE','PENDING',?)`).run('e'.repeat(64));

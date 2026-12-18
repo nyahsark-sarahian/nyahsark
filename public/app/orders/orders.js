@@ -2126,6 +2126,28 @@ document.getElementById('target-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('target-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('target-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/orders/boundaries/publication-targets/open?catholic_approval_state=PENDING');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const states = new Set(['NONE', 'PENDING', 'APPROVED', 'REJECTED']);
+    const safe = items?.every((item) => item?.catholic_target === true && item?.hebrew_target === false && states.has(item?.catholic_approval_state) && item?.hebrew_approval_state === 'NONE' && item?.separate_approvals_required === true && item?.faith_inferred === false && item?.listing_published === false && item?.catalog_published === false && item?.payment_executed === false && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false && item?.faith_scope === 'CATHOLIC');
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.hebrew_target === false && payload.listing_published === false && payload.identity_verification?.enabled === false
+        ? 'Visible targets keep the artifact id hidden.'
+        : (payload?.error || 'Visible targets could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('target-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -27625,6 +27625,76 @@ test('Rosary bead advance reload refuses a skipped content version', async () =>
   assert.equal(reads, 2);
 });
 
+test('Rosary bead advance refuses an empty prayer mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  let advances = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        if (reads === 1) return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 1};
+        if (reads === 2) return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: '', bead_index: 1, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 2};
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: '', bead_index: 2, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 3};
+      },
+      async advancePrayer() {
+        advances += 1;
+        return advances === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 1, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 2}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'SORROWFUL', bead_index: 2, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 3};
+      }
+    }
+  });
+  await shell.startPray();
+  const planted = await shell.advanceBead();
+  assert.equal(planted.phase, 'error');
+  assert.equal(reads, 2);
+  const done = await shell.advanceBead();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary bead advance reload refuses an empty prayer mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  let advances = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        if (reads === 1) return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 1};
+        if (reads === 2) return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: '', bead_index: 1, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 2};
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 2, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 3};
+      },
+      async advancePrayer() {
+        advances += 1;
+        return advances === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 1, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 2}
+          : {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: '', bead_index: 2, illuminated: false, hardware: false, live_email: false, offline_checkpoint: true, content_version: 3};
+      }
+    }
+  });
+  await shell.startPray();
+  const planted = await shell.advanceBead();
+  assert.equal(planted.phase, 'error');
+  assert.equal(reads, 2);
+  const done = await shell.advanceBead();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 3);
+});
+
 test('Rosary bead advance refuses an empty mystery', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

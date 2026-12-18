@@ -6590,6 +6590,46 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.availability_published || payload.kyc_executed || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented || payload.live_email) {
       throw new Error('Native app refused website contractor availability.');
     }
+    if (payload.availability_published === '') {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (payload.kyc_executed === '') {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    const contractorAvailabilityItems = Array.isArray(payload.items) ? payload.items : [];
+    if (contractorAvailabilityItems.some((item) => item?.availability_published || item?.kyc_executed || item?.live_payment_executed || item?.native_apps_listed || item?.hebrew_goods_invented || item?.live_email)) {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (contractorAvailabilityItems.some((item) => item?.availability_published === '')) {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (contractorAvailabilityItems.some((item) => item?.kyc_executed === '')) {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (contractorAvailabilityItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (contractorAvailabilityItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (contractorAvailabilityItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website contractor availability.');
+    }
+    if (contractorAvailabilityItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website contractor availability.');
+    }
     return {route: 'website-contractor-availability', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-disability-resources') {

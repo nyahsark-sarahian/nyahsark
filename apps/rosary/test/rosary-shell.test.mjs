@@ -10971,6 +10971,101 @@ test('Rosary clergy tasks keeps the overlay when the closed flags are false', as
   assert.match(done.status, /Clergy tasks stay on the website Worker/i);
 });
 
+function contractorAvailabilityRow(overrides = {}, omit = []) {
+  const row = {
+    availability_id: 'availability-aaaaaaaa',
+    availability_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function contractorAvailabilityPayload(overrides = {}, omit = [], item = contractorAvailabilityRow()) {
+  const row = {
+    items: item ? [item] : [],
+    availability_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function contractorAvailabilityCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectContractorAvailabilities() { return payload; }
+    }
+  });
+  return shell.openContractorAvailabilities();
+}
+
+const contractorAvailabilityFlags = [
+  ['availability_published', 'availability'],
+  ['kyc_executed', 'identity'],
+  ['live_payment_executed', 'payment'],
+  ['native_apps_listed', 'apps'],
+  ['hebrew_goods_invented', 'goods'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of contractorAvailabilityFlags) {
+  test(`Rosary contractor availability refuses an empty ${label} flag`, async () => {
+    const done = await contractorAvailabilityCase(contractorAvailabilityPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor availability/i);
+  });
+  test(`Rosary contractor availability keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await contractorAvailabilityCase(contractorAvailabilityPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor availability stays on the website Worker/i);
+  });
+  test(`Rosary contractor availability refuses an empty ${label} flag on an availability row`, async () => {
+    const done = await contractorAvailabilityCase(contractorAvailabilityPayload({}, [], contractorAvailabilityRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website contractor availability/i);
+  });
+  test(`Rosary contractor availability keeps the overlay when an availability row ${label} flag is omitted`, async () => {
+    const done = await contractorAvailabilityCase(contractorAvailabilityPayload({}, [], contractorAvailabilityRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Contractor availability stays on the website Worker/i);
+  });
+}
+
+test('Rosary contractor availability keeps the overlay when the closed flags are false', async () => {
+  const done = await contractorAvailabilityCase(contractorAvailabilityPayload({
+    availability_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  }, [], contractorAvailabilityRow({
+    availability_published: false,
+    kyc_executed: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Contractor availability stays on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

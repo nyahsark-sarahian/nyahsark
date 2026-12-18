@@ -27263,6 +27263,32 @@ test('Rosary live shape keeps the row when the expected status is omitted', () =
   assert.equal(done.phase, 'success');
 });
 
+test('Rosary live shape refuses an empty expected participation', () => {
+  const done = liveShapePhase(
+    {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC', participation_status: 'JOINED'},
+    {participation: ''}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /enumeration/i);
+});
+
+test('Rosary live shape keeps the row when the expected participation is omitted', () => {
+  const done = liveShapePhase(
+    {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC', participation_status: 'JOINED'},
+    {}
+  );
+  assert.equal(done.phase, 'success');
+});
+
+test('Rosary live shape refuses an empty expected status list', () => {
+  const done = liveShapePhase(
+    {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC'},
+    {statuses: ''}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /enumeration/i);
+});
+
 test('Rosary live shape refuses an empty expected mystery', () => {
   const done = liveShapePhase(
     {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC'},

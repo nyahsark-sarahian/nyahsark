@@ -42,6 +42,12 @@
       <label>Dated <input name="dated_label" type="text" required minlength="1" maxlength="80"></label>
       <button class="button" type="submit">Publish resource</button>
     </form>
+    <form id="evangel-resource-open-read-form" class="panel">
+      <h2>Read visible formation resources</h2>
+      <p>Owner only. Lists approved formation resources. The title stays hidden. Nothing is sent.</p>
+      <button class="button" type="submit">Read visible formation resources</button>
+      <p id="evangel-resource-open-status" role="status"></p>
+    </form>
     <form id="evangel-resource-recorded-read-form" class="panel">
       <h2>Read a stored resource</h2>
       <p>Owner only. Reads the stored approved resource. The title stays hidden. Ranking is not inferred.</p>

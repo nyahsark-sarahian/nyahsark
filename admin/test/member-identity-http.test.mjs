@@ -7300,6 +7300,16 @@ test('recorded evangel resource is read after the resource POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  const resourceEmpty = await call(env, '/api/app/evangelization/resources/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(resourceEmpty.response.status, 200);
+  assert.deepEqual(resourceEmpty.payload.items, []);
+  assert.equal(resourceEmpty.payload.identity_verification.enabled, false);
+  const resourceBad = await call(env, '/api/app/evangelization/resources/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(resourceBad.response.status, 400);
+  const resourcePhoto = await call(env, '/api/app/evangelization/resources/open?photo=1', {token: login.payload.token});
+  assert.equal(resourcePhoto.response.status, 400);
+  const resourceStorefront = await call(env, '/api/app/evangelization/resources/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(resourceStorefront.response.status, 404);
   const created = await call(env, '/api/app/evangelization/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -7388,6 +7398,37 @@ test('recorded evangel resource is read after the resource POST', async () => {
   ).bind(created.payload.resource_id).first();
   assert.equal(storedResource?.status, 'APPROVED');
   assert.equal(Number(storedResource?.ranking_inferred), 0);
+  const resourceBuyer = await call(env, '/api/app/evangelization/resources/open?status=APPROVED', {token: buyerLogin.payload.token});
+  assert.equal(resourceBuyer.response.status, 403);
+  const resourceDraft = await call(env, '/api/app/evangelization/resources/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(resourceDraft.response.status, 200);
+  assert.deepEqual(resourceDraft.payload.items, []);
+  const resourceOpen = await call(env, '/api/app/evangelization/resources/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(resourceOpen.response.status, 200);
+  assert.equal(resourceOpen.payload.items.length, 1);
+  assert.equal(resourceOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(resourceOpen.payload.items[0].ranking_inferred, false);
+  assert.equal(resourceOpen.payload.items[0].fabricated_answer, false);
+  assert.equal(resourceOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(resourceOpen.payload.items[0].live_email, false);
+  assert.equal(resourceOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(resourceOpen.payload.items[0].giving_or_purchase_involved, false);
+  assert.equal(resourceOpen.payload.items[0].live_payment, false);
+  assert.equal(resourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(resourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(resourceOpen.payload.payment_executed, false);
+  assert.equal(resourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const resourceText = JSON.stringify(resourceOpen.payload);
+  assert.equal(resourceText.includes('Sandbox resource'), false);
+  assert.equal(resourceText.includes('sandbox-resource'), false);
+  assert.equal(resourceText.includes('Sandbox audience'), false);
+  assert.equal(resourceText.includes('Sandbox language'), false);
+  assert.equal(resourceText.includes('Sandbox date'), false);
+  assert.equal(resourceText.includes('eva-res-'), false);
+  assert.equal(resourceText.includes('legal advice'), false);
+  const resourcesStill = await call(env, '/api/app/evangelization/resources', {token: login.payload.token});
+  assert.equal(resourcesStill.response.status, 200);
+  assert.equal(JSON.stringify(resourcesStill.payload).includes('Sandbox resource'), true);
 });
 
 test('recorded formation check-in is read after the check-in POST', async () => {

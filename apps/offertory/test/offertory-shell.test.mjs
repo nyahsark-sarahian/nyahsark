@@ -42698,6 +42698,60 @@ test('Offertory plan cancel refuses a paid plan on the plan list', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory plan pause refuses an empty plan', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: '', status: 'PAUSED', action: 'PAUSE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'PAUSED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const paused = shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paused;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan pause keeps the plan when the plan is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {status: 'PAUSED', action: 'PAUSE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'PAUSED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const done = await shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan paused/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory plan pause refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

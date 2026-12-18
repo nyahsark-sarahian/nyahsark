@@ -2978,6 +2978,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (planId && paused?.plan_id && paused.plan_id !== planId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (planId != null && paused?.plan_id != null && paused.plan_id !== planId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         await refreshPlanList(planId, 'Plan paused. Scheduled charge stays disabled.', 'PAUSED', {
           amountCents: paused.amount_cents,
           weekday: paused.weekday,

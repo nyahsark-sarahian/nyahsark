@@ -45438,12 +45438,22 @@ test('recorded artisan assignment offer is read after the assignment POST', asyn
   assert.equal(offerEmpty.response.status, 200);
   assert.deepEqual(offerEmpty.payload.items, []);
   assert.equal(offerEmpty.payload.identity_verification.enabled, false);
+  assert.equal(offerEmpty.payload.identity_verification.status, 'DISABLED');
+  assert.equal(offerEmpty.payload.faith_inferred, false);
+  assert.equal(offerEmpty.payload.live_email_sent, false);
+  assert.equal(offerEmpty.payload.payment_executed, false);
+  assert.equal(offerEmpty.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(await offerTotal(), 0);
   const offerBad = await call(env, '/api/app/artisan/assignments/open?status=PAYMENT', {token: login.payload.token});
   assert.equal(offerBad.response.status, 400);
   const offerPhoto = await call(env, '/api/app/artisan/assignments/open?photo=1', {token: login.payload.token});
   assert.equal(offerPhoto.response.status, 400);
   const offerStorefront = await call(env, '/api/app/artisan/assignments/open?storefront=hebrew', {token: login.payload.token});
   assert.equal(offerStorefront.response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/assignments/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/assignments/open?status=OFFERED&status=ACCEPTED', {token: login.payload.token})).response.status, 404);
   const created = await call(env, '/api/app/artisan/assignments', {
     method: 'POST',
     token: login.payload.token,
@@ -45555,6 +45565,17 @@ test('recorded artisan assignment offer is read after the assignment POST', asyn
   assert.equal(offerOpen.payload.items.length, 1);
   assert.equal(offerOpen.payload.items[0].status, 'OFFERED');
   assert.equal(offerOpen.payload.items[0].support_needed, false);
+  assert.equal(offerOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(offerOpen.payload.items[0].public, false);
+  assert.equal(offerOpen.payload.items[0].file_uploaded, false);
+  assert.equal(offerOpen.payload.items[0].faith_inferred, false);
+  assert.equal(offerOpen.payload.items[0].teaching_authority, false);
+  assert.equal(offerOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(offerOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(offerOpen.payload.items[0].kyc_live, false);
+  assert.equal(offerOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(offerOpen.payload.items[0].live_email, false);
+  assert.equal(offerOpen.payload.items[0].live_payment, false);
   assert.equal(offerOpen.payload.identity_verification.enabled, false);
   assert.equal(offerOpen.payload.identity_verification.status, 'DISABLED');
   assert.equal(offerOpen.payload.payment_executed, false);
@@ -45565,9 +45586,15 @@ test('recorded artisan assignment offer is read after the assignment POST', asyn
   assert.equal(offerText.includes(stored.summary), false);
   assert.equal(offerText.includes(stored.id), false);
   assert.equal(offerText.includes(stored.participant_id), false);
+  assert.equal(offerText.includes('Sandbox assignment'), false);
+  assert.equal(offerText.includes('Sandbox note'), false);
+  assert.equal(offerText.includes('Sandbox artisan'), false);
+  assert.equal(offerText.includes('artisan-asg-'), false);
+  assert.equal(offerText.includes('artisan-person-'), false);
   const offersStill = await call(env, '/api/app/artisan/assignments', {token: login.payload.token});
   assert.equal(offersStill.response.status, 200);
   assert.equal(JSON.stringify(offersStill.payload).includes(stored.title), true);
+  assert.equal(JSON.stringify(offersStill.payload).includes(stored.summary), true);
 });
 
 test('recorded family TV media grant is read after the grant POST', async () => {

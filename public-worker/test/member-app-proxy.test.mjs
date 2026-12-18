@@ -727,6 +727,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/lines/);
   assert.match(cart, /\/api\/app\/cart\/lines\/quantity/);
   assert.match(cart, /\/api\/app\/cart\/lines\/remove/);
+  assert.match(cart, /checkout-open-read-form/);
   assert.match(cart, /checkout-history/);
   assert.match(cart, /checkout-receipt/);
   assert.match(cart, /line-detail/);
@@ -3141,6 +3142,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/marketplace/interest/command');
   assert.equal(new URL(observed.url).search, '?request_id=http-market-int-00001');
   assert.equal((await proxyPublicRequest(request('/api/app/marketplace/interest/command?request_id=http-market-int-00001&foo=1'), env)).status, 404);
+  const checkoutOpen = await proxyPublicRequest(request('/api/app/checkouts/open?status=SANDBOX_RECORDED'), env);
+  assert.equal(checkoutOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/checkouts/open');
+  assert.equal(new URL(observed.url).search, '?status=SANDBOX_RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/checkouts/open?status=SANDBOX_RECORDED&foo=1'), env)).status, 404);
   const checkoutCommand = await proxyPublicRequest(
     request('/api/app/checkout/command?request_id=http-sandbox-checkout-01'),
     env

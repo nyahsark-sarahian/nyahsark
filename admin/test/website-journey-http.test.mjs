@@ -185,6 +185,68 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   });
   assert.equal(hebrew.response.status, 403);
   assert.equal(hebrew.payload.details.code, 'STOREFRONT_COMMERCE_UNAVAILABLE');
+  assert.equal((await call(env, '/api/app/checkouts/open', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/checkouts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkouts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkouts/open?storefront=hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/checkouts/open?status=PAID', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkouts/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkouts/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/checkouts/open?status=SANDBOX_RECORDED&status=PAID', {token: ownerToken})).response.status, 404);
+  const emptyCheckoutOpen = await call(env, '/api/app/checkouts/open', {token: ownerToken});
+  assert.equal(emptyCheckoutOpen.response.status, 200);
+  assert.equal(emptyCheckoutOpen.payload.items.length, 0);
+  assert.equal(Number((await env.DB.prepare(`SELECT COUNT(*) AS n FROM member_sandbox_checkouts`).first())?.n || 0), 0);
+  assert.equal(emptyCheckoutOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCheckoutOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCheckoutOpen.payload.faith_inferred, false);
+  assert.equal(emptyCheckoutOpen.payload.live_email_sent, false);
+  assert.equal(emptyCheckoutOpen.payload.payment_executed, false);
+  assert.equal(emptyCheckoutOpen.payload.charged, false);
+  assert.equal(emptyCheckoutOpen.payload.live_payment, false);
+  assert.equal(emptyCheckoutOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const ownerCheckout = await call(env, '/api/app/checkout', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'http-sandbox-checkout-owner'}
+  });
+  assert.equal(ownerCheckout.response.status, 201);
+  assert.equal(ownerCheckout.payload.charged, false);
+  assert.equal(ownerCheckout.payload.live_payment, false);
+  const checkoutOpen = await call(env, '/api/app/checkouts/open?status=SANDBOX_RECORDED', {token: ownerToken});
+  assert.equal(checkoutOpen.response.status, 200);
+  assert.equal(checkoutOpen.payload.items.length, 1);
+  assert.equal(checkoutOpen.payload.items[0].status, 'SANDBOX_RECORDED');
+  assert.equal(checkoutOpen.payload.items[0].storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(checkoutOpen.payload.items[0].line_count, 0);
+  assert.equal(checkoutOpen.payload.items[0].checkout_ready, false);
+  assert.equal(checkoutOpen.payload.items[0].receipt, true);
+  assert.equal(checkoutOpen.payload.items[0].charged, false);
+  assert.equal(checkoutOpen.payload.items[0].live_payment, false);
+  assert.equal(checkoutOpen.payload.items[0].hebrew_inventory, false);
+  assert.equal(checkoutOpen.payload.items[0].public, false);
+  assert.equal(checkoutOpen.payload.items[0].file_uploaded, false);
+  assert.equal(checkoutOpen.payload.items[0].faith_inferred, false);
+  assert.equal(checkoutOpen.payload.items[0].teaching_authority, false);
+  assert.equal(checkoutOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(checkoutOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(checkoutOpen.payload.items[0].kyc_live, false);
+  assert.equal(checkoutOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(checkoutOpen.payload.items[0].live_email, false);
+  const checkoutOpenText = JSON.stringify(checkoutOpen.payload);
+  assert.equal(checkoutOpenText.includes('checkout_id'), false);
+  assert.equal(checkoutOpenText.includes('cart_id'), false);
+  assert.equal(checkoutOpenText.includes('sbx-chk-'), false);
+  assert.equal(checkoutOpenText.includes('HTTP print'), false);
+  assert.equal(checkoutOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal(checkoutOpen.payload.identity_verification.enabled, false);
+  assert.equal(checkoutOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(checkoutOpen.payload.faith_inferred, false);
+  assert.equal(checkoutOpen.payload.live_email_sent, false);
+  assert.equal(checkoutOpen.payload.payment_executed, false);
+  assert.equal(checkoutOpen.payload.charged, false);
+  assert.equal(checkoutOpen.payload.live_payment, false);
+  assert.equal(checkoutOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const checkout = await call(env, '/api/app/checkout', {
     method: 'POST',
     token: buyer.token,
@@ -472,6 +534,8 @@ test('persona APIs fail closed, ignore browser roles, and keep Hebrew checkout u
   assert.equal(filledReceipt.payload.charged, false);
   const historyReady = await call(env, '/api/app/checkouts', {token: buyer.token});
   assert.equal(historyReady.payload.items[0].checkout_ready, true);
+  assert.equal(JSON.stringify(historyReady.payload).includes('HTTP print'), true);
+  assert.equal(JSON.stringify((await call(env, '/api/app/checkouts/open', {token: ownerToken})).payload).includes('HTTP print'), false);
   const removed = await call(env, '/api/app/cart/lines/remove', {
     method: 'POST',
     token: buyer.token,

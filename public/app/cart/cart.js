@@ -232,6 +232,27 @@ async function loadSidePanels() {
     if (notice) notice.textContent = switched.payload.notice;
   }
   await loadControls();
+document.getElementById('checkout-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('checkout-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/checkouts/open?status=SANDBOX_RECORDED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'SANDBOX_RECORDED' && item?.storefront_key === 'CATHOLIC_CHRISTIAN' && Number.isInteger(item?.line_count) && item.line_count >= 0 && typeof item?.checkout_ready === 'boolean' && item?.receipt === true && item?.charged === false && item?.live_payment === false && item?.hebrew_inventory === false && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.charged === false && payload.live_payment === false && payload.identity_verification?.enabled === false
+        ? 'Visible checkouts keep the titles hidden.'
+        : (payload?.error || 'Visible checkouts could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
   const history = await authorizedJson('/api/app/checkouts');
   if (history.response.ok && checkoutHistory) {
     checkoutHistory.hidden = false;

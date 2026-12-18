@@ -937,6 +937,15 @@
       <label>Reunion<select name="reunion_id" required></select></label>
       <button class="button" type="submit">Show ledger</button>
     </form>
+    <form id="family-proposal-open-read-form" class="panel">
+      <h2>Read visible family proposals</h2>
+      <p>Owner only. Lists proposals for one household. The title and the summary stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible proposals</button>
+      <p id="family-proposal-open-status" role="status"></p>
+    </form>
     <form id="family-proposal-recorded-read-form" class="panel">
       <h2>Read a stored family proposal</h2>
       <p>Owner only. Reads the stored open proposal. The title, summary, family, and account stay hidden. Faith is not inferred and no payment is taken.</p>

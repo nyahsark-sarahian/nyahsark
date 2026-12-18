@@ -27307,6 +27307,40 @@ test('Rosary prayer shape refuses an empty expected mystery', () => {
   assert.match(done.error, /hardware lighting/i);
 });
 
+test('Rosary prayer shape refuses an empty bead index', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: '', offline_checkpoint: true, content_version: 1},
+    {bead: 0}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary prayer shape keeps the row when the expected bead is omitted', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: '', offline_checkpoint: true, content_version: 1},
+    {}
+  );
+  assert.equal(done.phase, 'success');
+});
+
+test('Rosary prayer shape refuses an empty offline checkpoint', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, offline_checkpoint: '', content_version: 1},
+    {offline: true}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary prayer shape keeps the row when the expected offline flag is omitted', () => {
+  const done = prayerShapePhase(
+    {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, offline_checkpoint: '', content_version: 1},
+    {}
+  );
+  assert.equal(done.phase, 'success');
+});
+
 test('Rosary prayer complete refuses an empty prayer mystery', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

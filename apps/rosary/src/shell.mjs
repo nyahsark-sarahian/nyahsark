@@ -104,7 +104,13 @@ export function rejectPrayerShape(row, expected = {}) {
   if (expected.bead === 0 && row?.bead_index != null && Number(row.bead_index) !== 0) {
     throw new Error('Rosary app refused a hardware lighting claim.');
   }
+  if (expected.bead === 0 && row?.bead_index === '') {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
   if (expected.offline === true && row?.offline_checkpoint === false) {
+    throw new Error('Rosary app refused a hardware lighting claim.');
+  }
+  if (expected.offline === true && row?.offline_checkpoint != null && row.offline_checkpoint !== true) {
     throw new Error('Rosary app refused a hardware lighting claim.');
   }
   if (expected.version === 1 && row?.content_version != null && Number(row.content_version) !== 1) {

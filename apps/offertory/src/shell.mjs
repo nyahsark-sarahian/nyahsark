@@ -4356,6 +4356,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (listed.live_email || listed.charged || listed.card_on_file) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (listed.live_email === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (listed.charged === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (listed.card_on_file === '') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         supportCases = Array.isArray(listed.items) ? listed.items.map((item) => rejectCharged(item)) : [];
         phase = supportCases.length || supportNotes.trim() ? 'success' : 'empty';
         status = 'In-app donor support. Human handling only. No stored card. No live email.';

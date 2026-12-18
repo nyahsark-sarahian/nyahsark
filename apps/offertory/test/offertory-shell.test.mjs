@@ -106599,3 +106599,60 @@ test('Offertory resource follow-up keeps the notice when follow-up stays queued'
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No automatic commitment/i);
 });
+
+async function supportListCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async listSupport() {
+        return Object.assign({items: [], live_email: false, charged: false, card_on_file: false}, extra);
+      }
+    }
+  });
+  return shell.openSupport();
+}
+
+test('Offertory support list refuses an empty email flag', async () => {
+  const done = await supportListCase({live_email: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'support');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory support list keeps the cases when the email flag is omitted', async () => {
+  const done = await supportListCase({live_email: undefined});
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Offertory support list refuses an empty charge flag', async () => {
+  const done = await supportListCase({charged: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory support list keeps the cases when the charge flag is omitted', async () => {
+  const done = await supportListCase({charged: undefined});
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No stored card/i);
+});
+
+test('Offertory support list refuses an empty card flag', async () => {
+  const done = await supportListCase({card_on_file: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory support list keeps the cases when the card flag is omitted', async () => {
+  const done = await supportListCase({card_on_file: undefined});
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /Human handling only/i);
+});
+
+test('Offertory support list keeps the cases when the closed flags stay false', async () => {
+  const done = await supportListCase({});
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /In-app donor support/i);
+});

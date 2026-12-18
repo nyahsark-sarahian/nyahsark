@@ -3964,6 +3964,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.payment_executed || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website artisan benefits.');
     }
+    if (payload.payment_executed === '') {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    const benefitItems = Array.isArray(payload.items) ? payload.items : [];
+    if (benefitItems.some((item) => item?.payment_executed || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    if (benefitItems.some((item) => item?.payment_executed === '')) {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    if (benefitItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website artisan benefits.');
+    }
+    if (benefitItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan benefits.');
+    }
     return {route: 'website-artisan-benefits', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-support') {

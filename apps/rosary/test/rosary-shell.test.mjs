@@ -3972,6 +3972,72 @@ for (const [key, label] of parishAccessFlags) {
   });
 }
 
+function artisanBenefitRow(overrides = {}, omit = []) {
+  const row = {
+    benefit_id: 'benefit-aaaaaaaa',
+    payment_executed: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanBenefitPayload(overrides = {}, omit = [], item = artisanBenefitRow()) {
+  const row = {
+    items: item ? [item] : [],
+    payment_executed: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanBenefitCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanBenefits() { return payload; }
+    }
+  });
+  return shell.openArtisanBenefits();
+}
+
+const artisanBenefitFlags = [
+  ['payment_executed', 'payment'],
+  ['live_payment_executed', 'live payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanBenefitFlags) {
+  test(`Rosary artisan benefits refuses an empty ${label} flag`, async () => {
+    const done = await artisanBenefitCase(artisanBenefitPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan benefits/i);
+  });
+  test(`Rosary artisan benefits keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanBenefitCase(artisanBenefitPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan benefits stay on the website Worker/i);
+  });
+  test(`Rosary artisan benefits refuses an empty ${label} flag on a benefit row`, async () => {
+    const done = await artisanBenefitCase(artisanBenefitPayload({}, [], artisanBenefitRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan benefits/i);
+  });
+  test(`Rosary artisan benefits keeps the overlay when a benefit row ${label} flag is omitted`, async () => {
+    const done = await artisanBenefitCase(artisanBenefitPayload({}, [], artisanBenefitRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan benefits stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

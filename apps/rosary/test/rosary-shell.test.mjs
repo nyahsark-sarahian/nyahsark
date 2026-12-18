@@ -15519,6 +15519,81 @@ test('Rosary financial funds keeps the overlay when the closed flags are false',
   assert.match(done.status, /Financial funds stay on the website Worker/i);
 });
 
+function formationStatusRow(overrides = {}, omit = []) {
+  const row = {
+    status_id: 'status-aaaaaaaa',
+    status_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function formationStatusPayload(overrides = {}, omit = [], item = formationStatusRow()) {
+  const row = {
+    items: item ? [item] : [],
+    status_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function formationStatusCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFormationJournalStatus() { return payload; }
+    }
+  });
+  return shell.openFormationJournalStatus();
+}
+
+const formationStatusFlags = [
+  ['status_published', 'status'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of formationStatusFlags) {
+  test(`Rosary formation status refuses an empty ${label} flag`, async () => {
+    const done = await formationStatusCase(formationStatusPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website formation status/i);
+  });
+  test(`Rosary formation status keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await formationStatusCase(formationStatusPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Formation status stays on the website Worker/i);
+  });
+  test(`Rosary formation status refuses an empty ${label} flag on a status row`, async () => {
+    const done = await formationStatusCase(formationStatusPayload({}, [], formationStatusRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website formation status/i);
+  });
+  test(`Rosary formation status keeps the overlay when a status row ${label} flag is omitted`, async () => {
+    const done = await formationStatusCase(formationStatusPayload({}, [], formationStatusRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Formation status stays on the website Worker/i);
+  });
+}
+
+test('Rosary formation status keeps the overlay when the closed flags are false', async () => {
+  const done = await formationStatusCase(formationStatusPayload({
+    status_published: false,
+    live_email: false
+  }, [], formationStatusRow({
+    status_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Formation status stays on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

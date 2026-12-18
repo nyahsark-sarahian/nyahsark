@@ -8254,6 +8254,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.status_published || payload.live_email) {
       throw new Error('Native app refused website formation status.');
     }
+    if (payload.status_published === '') {
+      throw new Error('Native app refused website formation status.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website formation status.');
+    }
+    const formationStatusItems = Array.isArray(payload.items) ? payload.items : [];
+    if (formationStatusItems.some((item) => item?.status_published || item?.live_email)) {
+      throw new Error('Native app refused website formation status.');
+    }
+    if (formationStatusItems.some((item) => item?.status_published === '')) {
+      throw new Error('Native app refused website formation status.');
+    }
+    if (formationStatusItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website formation status.');
+    }
     return {route: 'website-formation-status', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-heritage-entries') {

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Privacy incident open list | Privacy incident open list | LOCAL_TESTED |
 | Verified responder open list | Verified responder open list | LOCAL_TESTED |
 | Responder credential open list | Responder credential open list | LOCAL_TESTED |
 | Parish notice open list | Parish notice open list | LOCAL_TESTED |

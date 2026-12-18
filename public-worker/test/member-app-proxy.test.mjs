@@ -1527,6 +1527,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-command-read-form/);
   assert.match(artisan, /support-message-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
+  assert.match(artisan, /privacy-incident-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/privacy-incidents\/open/);
   assert.match(artisan, /sandbox-order-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/sandbox-orders\/open/);
   assert.match(artisan, /publication-open-read-form/);
@@ -2947,6 +2949,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     }),
     env
   )).status, 404);
+  const privacyIncidentOpen = await proxyPublicRequest(request('/api/app/artisan/privacy-incidents/open?status=ROUTED'), env);
+  assert.equal(privacyIncidentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/privacy-incidents/open');
+  assert.equal(new URL(observed.url).search, '?status=ROUTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/privacy-incidents/open?foo=1'), env)).status, 404);
   const sandboxOrderOpen = await proxyPublicRequest(request('/api/app/artisan/artifacts/sandbox-orders/open?status=SANDBOX_PREPARED'), env);
   assert.equal(sandboxOrderOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/sandbox-orders/open');

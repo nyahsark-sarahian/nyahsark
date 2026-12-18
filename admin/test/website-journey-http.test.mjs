@@ -50,6 +50,7 @@ import {createParishAssistanceRequest} from '../src/parish-assistance-request-se
 import {recordParishNotificationDelivery} from '../src/parish-assistance-notification-service.js';
 import {verifyParishResponderCredential} from '../src/parish-assistance-responder-service.js';
 import {registerParishVerifiedResponder} from '../src/parish-assistance-assignment-service.js';
+import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -57463,4 +57464,86 @@ test('recorded verified responder is listed after the responder', async () => {
   assert.equal((await call(env, '/api/app/parish-assistance/verified-responders/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/parish-assistance/verified-responders/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/parish-assistance/verified-responders/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded privacy incident is listed after the incident', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'incident-buyer', role: 'BUYER', prefix: 'incident-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const incidentTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_privacy_incidents'
+  ).first())?.n || 0);
+  assert.equal(await incidentTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/privacy-incidents/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.human_appeal_available, true);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open', {token: buyer.token})).response.status, 403);
+  const created = await reportArtisanPrivacyIncident(env.DB, {
+    requestId: 'incident-open-http1',
+    summary: 'Local bench incident'
+  }, ownerActor);
+  const buyerPerson = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'incident-open-person1',
+    displayName: 'Buyer bench person',
+    communicationPreference: 'assisted',
+    accountSubject: buyerSubject
+  }, buyerActor);
+  const buyerIncident = await reportArtisanPrivacyIncident(env.DB, {
+    requestId: 'incident-open-buyer1',
+    participantId: buyerPerson.participant_id,
+    summary: 'Buyer bench incident'
+  }, buyerActor);
+  assert.equal(created.status, 'ROUTED');
+  assert.equal(created.human_appeal_available, true);
+  assert.equal(await incidentTotal(), 2);
+  const open = await call(env, '/api/app/artisan/privacy-incidents/open?status=ROUTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ROUTED');
+  assert.equal(open.payload.items[0].human_appeal_available, true);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.human_appeal_available, true);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.incident_id), false);
+  assert.equal(hidden.includes(buyerIncident.incident_id), false);
+  assert.equal(hidden.includes(buyerPerson.participant_id), false);
+  assert.equal(hidden.includes('artisan-prv-'), false);
+  assert.equal(hidden.includes('artisan-person-'), false);
+  assert.equal(hidden.includes('Local bench incident'), false);
+  assert.equal(hidden.includes('Buyer bench incident'), false);
+  assert.equal(hidden.includes('Buyer bench person'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT participant_id, summary, status, human_appeal_available, faith_scope FROM artisan_privacy_incidents WHERE id=?'
+  ).bind(created.incident_id).first();
+  assert.equal(stored.participant_id, null);
+  assert.equal(stored.summary, 'Local bench incident');
+  assert.equal(stored.status, 'ROUTED');
+  assert.equal(Number(stored.human_appeal_available), 1);
+  assert.equal(stored.faith_scope, 'CATHOLIC');
+  const reported = await call(env, '/api/app/artisan/privacy-incidents/open?status=REPORTED', {token: ownerToken});
+  assert.equal(reported.response.status, 200);
+  assert.equal(reported.payload.items.length, 0);
+  const closed = await call(env, '/api/app/artisan/privacy-incidents/open?status=CLOSED', {token: ownerToken});
+  assert.equal(closed.response.status, 200);
+  assert.equal(closed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

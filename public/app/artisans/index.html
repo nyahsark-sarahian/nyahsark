@@ -1320,6 +1320,20 @@
       <h2>Employment agreement command</h2>
       <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
     </section>
+    <form id="privacy-incident-open-read-form" class="panel">
+      <h2>List visible privacy incidents</h2>
+      <p>Owner only. Lists privacy incidents recorded for this account. The summary stays hidden. Live email stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="REPORTED">Reported</option>
+          <option value="ROUTED">Routed</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List privacy incidents</button>
+      <p id="privacy-incident-open-status" role="status"></p>
+    </form>
     <form id="sandbox-order-open-read-form" class="panel">
       <h2>List visible sandbox orders</h2>
       <p>Owner only. Lists stored sandbox order bridges. The amount, the order reference, and the publication stay hidden. Live charge stays off.</p>

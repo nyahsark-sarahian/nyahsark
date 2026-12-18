@@ -1591,6 +1591,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('privacy-incident-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const incidentStatus = document.getElementById('privacy-incident-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/privacy-incidents/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (incidentStatus) {
+      incidentStatus.textContent = response.ok
+        ? 'Stored privacy incidents listed. The summary stays hidden. Live email stays off.'
+        : (payload?.error || 'Stored privacy incidents could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('sandbox-order-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

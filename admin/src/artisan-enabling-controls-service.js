@@ -476,3 +476,29 @@ export async function getArtisanSettlement(database, reconciliationId, actor, in
   }
   return settlementRow(row);
 }
+
+export async function listArtisanPrivacyIncidentsForOwner(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Privacy incidents are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT i.id,i.participant_id,i.summary,i.status,i.human_appeal_available
+     FROM artisan_privacy_incidents i
+     LEFT JOIN artisan_participants p ON p.id=i.participant_id
+     WHERE i.participant_id IS NULL OR p.account_subject=?
+     ORDER BY i.created_at DESC,i.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      incident_id: row.id,
+      participant_id: row.participant_id,
+      summary: row.summary,
+      status: row.status,
+      human_appeal_available: Number(row.human_appeal_available) === 1,
+      live_email_sent: false
+    }))
+  };
+}

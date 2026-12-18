@@ -33516,6 +33516,22 @@ test('recorded sacrament offering is read after the offering POST', async () => 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await offeringTotal(), 0);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyOfferingOpen = await call(env, '/api/app/sacramental-scheduling/offerings/open', {token: login.payload.token});
+  assert.equal(emptyOfferingOpen.response.status, 200);
+  assert.equal(emptyOfferingOpen.payload.items.length, 0);
+  assert.equal(emptyOfferingOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyOfferingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOfferingOpen.payload.faith_inferred, false);
+  assert.equal(emptyOfferingOpen.payload.live_email_sent, false);
+  assert.equal(emptyOfferingOpen.payload.payment_executed, false);
+  assert.equal(emptyOfferingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/sacramental-scheduling/offerings', {
     method: 'POST',
     token: login.payload.token,
@@ -33587,6 +33603,31 @@ test('recorded sacrament offering is read after the offering POST', async () => 
   assert.equal(command.payload.sacrament_type, 'BAPTISM');
   assert.equal(command.payload.capacity_per_slot, 1);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox baptism'), false);
+  const offeringOpen = await call(env, '/api/app/sacramental-scheduling/offerings/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(offeringOpen.response.status, 200);
+  assert.equal(offeringOpen.payload.items.length, 1);
+  assert.equal(offeringOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.sacrament_type === 'BAPTISM' && item.eligibility_implied === false && item.appointment_implied === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const offeringOpenText = JSON.stringify(offeringOpen.payload);
+  assert.equal(offeringOpenText.includes('Sandbox baptism'), false);
+  assert.equal(offeringOpenText.includes('sandbox-baptism'), false);
+  assert.equal(offeringOpenText.includes('buyer-baptism'), false);
+  assert.equal(offeringOpenText.includes('Sandbox preparation'), false);
+  assert.equal(offeringOpenText.includes('soff-par-'), false);
+  assert.equal(offeringOpenText.includes('sac-off-'), false);
+  assert.equal(offeringOpenText.includes('v1'), false);
+  assert.equal(offeringOpenText.includes('capacity_per_slot'), false);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offerings/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingOfferings = await call(env, '/api/app/sacramental-scheduling/offerings', {token: login.payload.token});
+  const existingOfferingText = JSON.stringify(existingOfferings.payload);
+  assert.equal(existingOfferingText.includes('Sandbox baptism'), true);
+  assert.equal(existingOfferingText.includes('BAPTISM'), true);
+  assert.equal(existingOfferingText.includes('v1'), true);
+  assert.equal(offeringOpen.payload.identity_verification.enabled, false);
+  assert.equal(offeringOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(offeringOpen.payload.faith_inferred, false);
+  assert.equal(offeringOpen.payload.live_email_sent, false);
+  assert.equal(offeringOpen.payload.payment_executed, false);
+  assert.equal(offeringOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded sacramental appointment request is read after the request POST', async () => {

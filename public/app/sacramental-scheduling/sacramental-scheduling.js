@@ -194,6 +194,28 @@ async function loadScheduling() {
   if (query.get('offer_id')) await showOffer(query.get('offer_id'));
 }
 
+document.getElementById('scheduling-offering-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('scheduling-offering-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/sacramental-scheduling/offerings/open?status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const types = ['BAPTISM', 'CONFIRMATION', 'FIRST_COMMUNION', 'MARRIAGE', 'RECONCILIATION', 'ANOINTING', 'OTHER'];
+    const safe = items?.every((item) => item?.status === 'PUBLISHED' && types.includes(item?.sacrament_type) && item?.eligibility_implied === false && item?.appointment_implied === false && item?.dispatch_promised === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible offerings keep the title hidden.'
+        : (payload?.error || 'Visible offerings could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('scheduling-offering-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1703,6 +1703,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(scheduling, /request-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/request/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offerings/);
+  assert.match(scheduling, /scheduling-offering-open-read-form/);
   assert.match(scheduling, /scheduling-offering-recorded-read-form/);
   assert.match(scheduling, /offering-command-read-form/);
   assert.match(scheduling, /\/api\/app\/sacramental-scheduling\/offering/);
@@ -7013,6 +7014,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?q=baptism');
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings?request_id=http-sac-off-0000001'), env)).status, 404);
+  const schedulingOfferingOpen = await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings/open?status=PUBLISHED'), env);
+  assert.equal(schedulingOfferingOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-scheduling/offerings/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-scheduling/offerings/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const schedulingOfferingRecord = await proxyPublicRequest(
     request('/api/app/sacramental-scheduling/offerings/recorded?request_id=soff-art-http1'),
     env

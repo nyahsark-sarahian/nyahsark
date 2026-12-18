@@ -8016,6 +8016,69 @@ for (const [key, label] of factSourceFlags) {
   });
 }
 
+function tribunalDocumentRow(overrides = {}, omit = []) {
+  const row = {
+    document_id: 'tribunal-aaaaaaaa',
+    filing_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function tribunalDocumentPayload(overrides = {}, omit = [], item = tribunalDocumentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    filing_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function tribunalDocumentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectTribunalDocuments() { return payload; }
+    }
+  });
+  return shell.openTribunalDocuments();
+}
+
+const tribunalDocumentFlags = [
+  ['filing_sent', 'filing'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of tribunalDocumentFlags) {
+  test(`Rosary tribunal documents refuses an empty ${label} flag`, async () => {
+    const done = await tribunalDocumentCase(tribunalDocumentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website tribunal documents/i);
+  });
+  test(`Rosary tribunal documents keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await tribunalDocumentCase(tribunalDocumentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Tribunal documents stay on the website Worker/i);
+  });
+  test(`Rosary tribunal documents refuses an empty ${label} flag on a document row`, async () => {
+    const done = await tribunalDocumentCase(tribunalDocumentPayload({}, [], tribunalDocumentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website tribunal documents/i);
+  });
+  test(`Rosary tribunal documents keeps the overlay when a document row ${label} flag is omitted`, async () => {
+    const done = await tribunalDocumentCase(tribunalDocumentPayload({}, [], tribunalDocumentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Tribunal documents stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

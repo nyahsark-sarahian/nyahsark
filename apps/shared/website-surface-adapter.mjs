@@ -5503,6 +5503,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.filing_sent || payload.live_email) {
       throw new Error('Native app refused website tribunal documents.');
     }
+    if (payload.filing_sent === '') {
+      throw new Error('Native app refused website tribunal documents.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website tribunal documents.');
+    }
+    const tribunalDocumentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (tribunalDocumentItems.some((item) => item?.filing_sent || item?.live_email)) {
+      throw new Error('Native app refused website tribunal documents.');
+    }
+    if (tribunalDocumentItems.some((item) => item?.filing_sent === '')) {
+      throw new Error('Native app refused website tribunal documents.');
+    }
+    if (tribunalDocumentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website tribunal documents.');
+    }
     return {route: 'website-tribunal-documents', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-heritage-artifacts') {

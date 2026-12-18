@@ -21285,6 +21285,16 @@ test('recorded manuscript translation is read after the translation POST', async
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await translationTotal(), 0);
+  const translationEmpty = await call(env, '/api/app/manuscript-transcription/translations/open?status=REVIEWED', {token: login.payload.token});
+  assert.equal(translationEmpty.response.status, 200);
+  assert.deepEqual(translationEmpty.payload.items, []);
+  assert.equal(translationEmpty.payload.identity_verification.enabled, false);
+  const translationBad = await call(env, '/api/app/manuscript-transcription/translations/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(translationBad.response.status, 400);
+  const translationPhoto = await call(env, '/api/app/manuscript-transcription/translations/open?photo=1', {token: login.payload.token});
+  assert.equal(translationPhoto.response.status, 400);
+  const translationStorefront = await call(env, '/api/app/manuscript-transcription/translations/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(translationStorefront.response.status, 404);
   const created = await call(env, '/api/app/manuscript-transcription/translations', {
     method: 'POST',
     token: login.payload.token,
@@ -21358,6 +21368,35 @@ test('recorded manuscript translation is read after the translation POST', async
   const commandText = JSON.stringify(command.payload);
   assert.equal(commandText.includes('Sandbox translation'), false);
   assert.equal(commandText.includes('Sandbox uncertainty'), false);
+  const translationBuyer = await call(env, '/api/app/manuscript-transcription/translations/open?status=REVIEWED', {token: buyerLogin.payload.token});
+  assert.equal(translationBuyer.response.status, 403);
+  const translationDraft = await call(env, '/api/app/manuscript-transcription/translations/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(translationDraft.response.status, 200);
+  assert.deepEqual(translationDraft.payload.items, []);
+  const translationOpen = await call(env, '/api/app/manuscript-transcription/translations/open?status=REVIEWED', {token: login.payload.token});
+  assert.equal(translationOpen.response.status, 200);
+  assert.equal(translationOpen.payload.items.length, 1);
+  assert.equal(translationOpen.payload.items[0].status, 'REVIEWED');
+  assert.equal(translationOpen.payload.items[0].illegible_claim, false);
+  assert.equal(translationOpen.payload.items[0].human_reviewed, true);
+  assert.equal(translationOpen.payload.items[0].source_altered, false);
+  assert.equal(translationOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(translationOpen.payload.items[0].live_email, false);
+  assert.equal(translationOpen.payload.items[0].live_payment, false);
+  assert.equal(translationOpen.payload.identity_verification.enabled, false);
+  assert.equal(translationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(translationOpen.payload.payment_executed, false);
+  assert.equal(translationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const translationText = JSON.stringify(translationOpen.payload);
+  assert.equal(translationText.includes('Sandbox language'), false);
+  assert.equal(translationText.includes('Sandbox translation'), false);
+  assert.equal(translationText.includes('Sandbox uncertainty'), false);
+  assert.equal(translationText.includes('mss-tl-'), false);
+  assert.equal(translationText.includes('mss-tr-'), false);
+  assert.equal(translationText.includes('legal advice'), false);
+  const translationsStill = await call(env, '/api/app/manuscript-transcription/translations', {token: login.payload.token});
+  assert.equal(translationsStill.response.status, 200);
+  assert.equal(JSON.stringify(translationsStill.payload).includes('Sandbox language'), true);
 });
 
 test('recorded substitute request is read after the substitute POST', async () => {

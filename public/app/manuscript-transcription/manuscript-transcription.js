@@ -345,6 +345,27 @@ document.getElementById('verify-form')?.addEventListener('submit', async (event)
   'transcription_id');
 });
 
+document.getElementById('manuscript-translation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('manuscript-translation-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/manuscript-transcription/translations/open?status=REVIEWED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'REVIEWED' && item?.illegible_claim === false && item?.human_reviewed === true && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible translations keep the language hidden.'
+        : (payload?.error || 'Visible translations could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('manuscript-translation-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

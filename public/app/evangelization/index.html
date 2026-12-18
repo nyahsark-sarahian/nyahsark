@@ -63,6 +63,14 @@
       <label>Question <textarea name="question_text" required minlength="1" maxlength="800"></textarea></label>
       <button class="button" type="submit">Open question</button>
     </form>
+    <form id="evangelization-question-recorded-read-form" class="panel">
+      <h2>Read a stored question</h2>
+      <p>Owner only. Reads the stored open question. The slug and the question stay hidden. No ranking is inferred and no answer is fabricated.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored question</button>
+    </form>
     <form id="question-command-read-form" class="panel">
       <label>Question request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

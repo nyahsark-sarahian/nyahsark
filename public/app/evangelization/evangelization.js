@@ -151,6 +151,27 @@ document.getElementById('resource-form')?.addEventListener('submit', async (even
   'resource_id');
 });
 
+document.getElementById('evangelization-question-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/questions/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('question-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored question read. The slug and the question stay hidden. No ranking is inferred and no answer is fabricated.'
+        : (payload?.error || 'The stored question could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('question-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

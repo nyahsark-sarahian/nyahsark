@@ -762,6 +762,176 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded evangelization question is read after the question POST', async () => {
+  const {env} = await fixture();
+  const questionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM evangel_research_questions`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'evrq-boot-0001', handle: 'evrq-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'evrq-login-001', handle: 'evrq-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'evrq-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'evrq-art-http1',
+    public_slug: 'sandbox-question',
+    question_text: 'Sandbox question text'
+  };
+  const confession = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'evrq-cnf-00001', public_slug: 'sandbox-confession', question_text: 'Sandbox confession note'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await questionTotal(), 0);
+  const hebrew = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'evrq-heb-00001', public_slug: 'sandbox-hebrew', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await questionTotal(), 0);
+  const yiddish = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'evrq-yid-00001', public_slug: 'sandbox-yiddish', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await questionTotal(), 0);
+  const photo = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'evrq-photo-001', public_slug: 'sandbox-photo', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await questionTotal(), 0);
+  const autonomous = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'evrq-aut-00001', public_slug: 'sandbox-auto', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await questionTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'evrq-buyer-001', handle: 'evrq-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'evrq-blogin-001', handle: 'evrq-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'evrq-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'evrq-buyer-002', public_slug: 'buyer-question', question_text: 'Buyer question stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await questionTotal(), 1);
+  const created = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await questionTotal(), 2);
+  const storedQuestion = await env.DB.prepare(
+    `SELECT status FROM evangel_research_questions WHERE id=?`
+  ).bind(created.payload.question_id).first();
+  assert.equal(storedQuestion?.status, 'OPEN');
+  const buyerQuestion = await env.DB.prepare(
+    `SELECT status FROM evangel_research_questions WHERE id=?`
+  ).bind(buyerPost.payload.question_id).first();
+  assert.equal(buyerQuestion?.status, 'OPEN');
+  const replay = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await questionTotal(), 2);
+  const changedText = await call(env, '/api/app/evangelization/questions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, question_text: 'Changed question text'}
+  });
+  assert.equal(changedText.response.status, 409);
+  assert.equal(await questionTotal(), 2);
+  const buyerRead = await call(env, '/api/app/evangelization/questions/recorded?request_id=evrq-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/evangelization/questions/recorded?request_id=evrq-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/evangelization/questions/recorded?request_id=evrq-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/evangelization/questions/recorded?request_id=evrq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.ranking_inferred, false);
+  assert.equal(read.payload.fabricated_answer, false);
+  assert.equal(read.payload.giving_or_purchase_involved, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('eva-qst-'), false);
+  assert.equal(hidden.includes('sandbox-question'), false);
+  assert.equal(hidden.includes('Sandbox question text'), false);
+  const command = await call(env, '/api/app/evangelization/questions/command?request_id=evrq-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.ranking_inferred, false);
+  assert.equal(command.payload.fabricated_answer, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM evangel_commands WHERE request_id=? AND action='OPEN_RESEARCH_QUESTION'`
+  ).bind('evrq-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-question');
+  assert.equal(storedResult.question_text, 'Sandbox question text');
+  assert.equal(storedResult.ranking_inferred, undefined);
+  assert.equal(storedResult.fabricated_answer, undefined);
+  assert.equal(storedResult.giving_or_purchase_involved, undefined);
+});
+
 test('recorded formation goal is read after the goal POST', async () => {
   const {env} = await fixture();
   const goalTotal = async () => Number((await env.DB.prepare(

@@ -3635,6 +3635,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.kyc_executed || payload.live_identity || payload.live_email) {
       throw new Error('Native app refused website verified checks.');
     }
+    if (payload.kyc_executed === '') {
+      throw new Error('Native app refused website verified checks.');
+    }
+    if (payload.live_identity === '') {
+      throw new Error('Native app refused website verified checks.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website verified checks.');
+    }
+    const verifiedItems = Array.isArray(payload.items) ? payload.items : [];
+    if (verifiedItems.some((item) => item?.kyc_executed || item?.live_identity || item?.live_email)) {
+      throw new Error('Native app refused website verified checks.');
+    }
+    if (verifiedItems.some((item) => item?.kyc_executed === '')) {
+      throw new Error('Native app refused website verified checks.');
+    }
+    if (verifiedItems.some((item) => item?.live_identity === '')) {
+      throw new Error('Native app refused website verified checks.');
+    }
+    if (verifiedItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website verified checks.');
+    }
     return {route: 'website-verified', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacramental') {

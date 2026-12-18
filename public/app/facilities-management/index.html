@@ -149,6 +149,12 @@
       <label>Quality <input name="quality_label" type="text" required minlength="1" maxlength="80" value="valid"></label>
       <button class="button" type="submit">Record reading</button>
     </form>
+    <form id="facilities-reading-open-read-form" class="panel">
+      <h2>Read visible meter readings</h2>
+      <p>Owner only. Lists recorded meter readings. The reading and the quality stay hidden. No surveillance is enabled and nothing is sent.</p>
+      <button class="button" type="submit">Read visible meter readings</button>
+      <p id="facilities-reading-open-status" role="status"></p>
+    </form>
     <form id="facilities-reading-recorded-read-form" class="panel">
       <h2>Read a stored meter reading</h2>
       <p>Owner only. Reads the stored recorded reading. The reading is not flagged and was not reviewed. The reading and the meter stay hidden.</p>

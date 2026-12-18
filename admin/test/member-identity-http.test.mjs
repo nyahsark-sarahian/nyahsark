@@ -22655,6 +22655,16 @@ test('recorded meter reading is read after the reading POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await readingTotal(), 0);
+  const readingEmpty = await call(env, '/api/app/facilities-management/readings/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(readingEmpty.response.status, 200);
+  assert.deepEqual(readingEmpty.payload.items, []);
+  assert.equal(readingEmpty.payload.identity_verification.enabled, false);
+  const readingBad = await call(env, '/api/app/facilities-management/readings/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(readingBad.response.status, 400);
+  const readingPhoto = await call(env, '/api/app/facilities-management/readings/open?photo=1', {token: login.payload.token});
+  assert.equal(readingPhoto.response.status, 400);
+  const readingStorefront = await call(env, '/api/app/facilities-management/readings/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(readingStorefront.response.status, 404);
   const created = await call(env, '/api/app/facilities-management/readings', {
     method: 'POST',
     token: login.payload.token,
@@ -22719,6 +22729,34 @@ test('recorded meter reading is read after the reading POST', async () => {
   assert.equal(command.payload.human_reviewed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox reading'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox quality'), false);
+  const readingBuyer = await call(env, '/api/app/facilities-management/readings/open?status=RECORDED', {token: buyerLogin.payload.token});
+  assert.equal(readingBuyer.response.status, 403);
+  const readingReview = await call(env, '/api/app/facilities-management/readings/open?status=REVIEW_REQUIRED', {token: login.payload.token});
+  assert.equal(readingReview.response.status, 200);
+  assert.deepEqual(readingReview.payload.items, []);
+  const readingOpen = await call(env, '/api/app/facilities-management/readings/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(readingOpen.response.status, 200);
+  assert.equal(readingOpen.payload.items.length, 1);
+  assert.equal(readingOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(readingOpen.payload.items[0].anomaly_flagged, false);
+  assert.equal(readingOpen.payload.items[0].human_reviewed, false);
+  assert.equal(readingOpen.payload.items[0].surveillance_or_control, false);
+  assert.equal(readingOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(readingOpen.payload.items[0].live_email, false);
+  assert.equal(readingOpen.payload.items[0].live_payment, false);
+  assert.equal(readingOpen.payload.identity_verification.enabled, false);
+  assert.equal(readingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(readingOpen.payload.payment_executed, false);
+  assert.equal(readingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const readingText = JSON.stringify(readingOpen.payload);
+  assert.equal(readingText.includes('Sandbox reading'), false);
+  assert.equal(readingText.includes('Sandbox quality'), false);
+  assert.equal(readingText.includes('fac-rdg-'), false);
+  assert.equal(readingText.includes('fac-mtr-'), false);
+  assert.equal(readingText.includes('legal advice'), false);
+  const readingsStill = await call(env, '/api/app/facilities-management/readings', {token: login.payload.token});
+  assert.equal(readingsStill.response.status, 200);
+  assert.equal(JSON.stringify(readingsStill.payload).includes('Sandbox quality'), true);
 });
 
 test('recorded meter is read after the meter POST', async () => {

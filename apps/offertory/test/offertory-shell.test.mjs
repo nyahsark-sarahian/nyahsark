@@ -2772,6 +2772,133 @@ test('Offertory set-aside confirmation reload keeps the gift when the notice is 
   assert.equal(reads, 1);
 });
 
+test('Offertory set-aside confirmation reload refuses an empty policy version', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: true}; },
+      async listFunds() { return {items: [{fund_id: 'offertory-fund-aaaaaaaa', public_code: 'general', status: 'ACTIVE'}]}; },
+      async getBudget() {
+        return {daily_set_aside_cents: 500, charged: false, settled_cents: 0, budget_year: 2026, currency_code: 'USD', faith_scope: 'CATHOLIC'};
+      },
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          notice: 'In-app Offertory record only.',
+          policy_version: '',
+          amount_cents: 500,
+          status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          notice: 'In-app Offertory record only.',
+          policy_version: 'offertory-sandbox-v1',
+          amount_cents: 500,
+          status: 'RECORDED',
+          intent_status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.giveFromDailySetAside();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory set-aside confirmation reload keeps the gift when the policy version is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() { return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: true}; },
+      async listFunds() { return {items: [{fund_id: 'offertory-fund-aaaaaaaa', public_code: 'general', status: 'ACTIVE'}]}; },
+      async getBudget() {
+        return {daily_set_aside_cents: 500, charged: false, settled_cents: 0, budget_year: 2026, currency_code: 'USD', faith_scope: 'CATHOLIC'};
+      },
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          notice: 'In-app Offertory record only.',
+          amount_cents: 500,
+          status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          notice: 'In-app Offertory record only.',
+          policy_version: 'offertory-sandbox-v1',
+          amount_cents: 500,
+          status: 'RECORDED',
+          intent_status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const done = await shell.giveFromDailySetAside();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Daily set-aside recorded/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory set-aside confirmation reload refuses a different intent', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

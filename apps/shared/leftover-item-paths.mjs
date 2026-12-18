@@ -807,6 +807,8 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/password-change/command',
   '/api/app/privacy/preferences/command',
   '/api/app/privacy/preferences/revoke/command',
+  '/api/app/rosary/accounts/command',
+  '/api/app/rosary/accounts/recorded',
   '/api/app/rosary/coordinated-sessions/command',
   '/api/app/rosary/coordinated-sessions/recorded',
   '/api/app/rosary/prayer-session',

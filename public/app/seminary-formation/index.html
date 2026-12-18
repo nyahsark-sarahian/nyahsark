@@ -78,6 +78,14 @@
       </label>
       <button class="button" type="submit">Enroll learner</button>
     </form>
+    <form id="seminary-enrollment-recorded-read-form" class="panel">
+      <h2>Read a stored seminary enrollment</h2>
+      <p>Owner only. Reads the stored active enrollment. The learner stays hidden. No vocation score is recorded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored seminary enrollment</button>
+    </form>
     <form id="enrollment-command-read-form" class="panel">
       <label>Enrollment request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

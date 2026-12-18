@@ -1291,6 +1291,9 @@ export function createOffertoryShell({client, session} = {}) {
           if (posts.some((item) => item?.post_id === value && canceled.title && item.title && item.title !== canceled.title)) {
             throw new Error('Offertory app refused a charged or emailed response');
           }
+          if (posts.some((item) => item?.post_id === value && canceled.title != null && item.title != null && item.title !== canceled.title)) {
+            throw new Error('Offertory app refused a charged or emailed response');
+          }
           if (posts.some((item) => item?.post_id === value && canceled.event_date != null && item.event_date != null && item.event_date !== canceled.event_date)) {
             throw new Error('Offertory app refused a charged or emailed response');
           }

@@ -1518,6 +1518,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessment',
   '/api/app/artisan/abilities',
+  '/api/app/artisan/abilities/open',
   '/api/app/artisan/abilities/recorded',
   '/api/app/artisan/ability',
   '/api/app/artisan/instructions',
@@ -2944,6 +2945,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/assessments/submit/command',
   '/api/app/artisan/assessment',
   '/api/app/artisan/abilities',
+  '/api/app/artisan/abilities/open',
   '/api/app/artisan/abilities/recorded',
   '/api/app/artisan/ability',
   '/api/app/artisan/instructions',
@@ -24936,6 +24938,55 @@ async function dispatchMember(request, env, url) {
       packId: body.pack_id
     });
     return publicJson(result, 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/abilities/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['motor_requirement', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const levels = new Set(['UNKNOWN', 'SUPPORT', 'GUIDED', 'INDEPENDENT']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const motor = url.searchParams.get('motor_requirement');
+    if (url.searchParams.getAll('motor_requirement').length > 1) throw new HttpError(404, 'Not found');
+    if (motor && !levels.has(motor)) throw new HttpError(400, 'Motor requirement is invalid');
+    const listed = await listMemberArtisanAbilities(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !motor || item.motor_requirement === motor)
+      .filter((item) => levels.has(item.motor_requirement) && levels.has(item.attention_requirement) && levels.has(item.communication_requirement))
+      .map((item) => ({
+        motor_requirement: item.motor_requirement,
+        attention_requirement: item.attention_requirement,
+        communication_requirement: item.communication_requirement,
+        auto_assigned: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/abilities/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

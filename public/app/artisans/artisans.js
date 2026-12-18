@@ -626,6 +626,28 @@ async function openScheduleChange(changeId) {
   );
 }
 
+document.getElementById('ability-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('ability-open-status');
+  const levels = new Set(['UNKNOWN', 'SUPPORT', 'GUIDED', 'INDEPENDENT']);
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/abilities/open?motor_requirement=SUPPORT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.motor_requirement === 'SUPPORT' && levels.has(item?.attention_requirement) && levels.has(item?.communication_requirement) && item?.auto_assigned === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible ability links keep the rationale hidden.'
+        : (payload?.error || 'Visible ability links could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('ability-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -927,6 +927,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/assessments/recorded': ['GET'],
       '/api/app/artisan/assessment': ['GET'],
       '/api/app/artisan/abilities': ['GET', 'POST'],
+      '/api/app/artisan/abilities/open': ['GET'],
       '/api/app/artisan/abilities/recorded': ['GET'],
       '/api/app/artisan/ability': ['GET'],
       '/api/app/artisan/instructions': ['GET', 'POST'],
@@ -9274,6 +9275,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!changeId || params.getAll('change_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(changeId)) return null;
     return `?change_id=${encodeURIComponent(changeId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/abilities/open') {
+    if (method !== 'GET') return null;
+    const motor = params.get('motor_requirement');
+    if (params.getAll('motor_requirement').length > 1) return null;
+    if (motor && !['UNKNOWN', 'SUPPORT', 'GUIDED', 'INDEPENDENT'].includes(motor)) return null;
+    if ([...params.keys()].some((key) => key !== 'motor_requirement')) return null;
+    if (!motor) return '';
+    return `?motor_requirement=${encodeURIComponent(motor)}`;
   }
   if (url.pathname === '/api/app/artisan/abilities/recorded') {
     if (method !== 'GET') return null;

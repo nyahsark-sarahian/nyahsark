@@ -4040,6 +4040,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.policy_version && confirmation?.policy_version && confirmation.policy_version !== created.policy_version) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.policy_version != null && confirmation?.policy_version != null && confirmation.policy_version !== created.policy_version) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.idempotent != null && confirmation?.idempotent != null && confirmation.idempotent !== created.idempotent) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

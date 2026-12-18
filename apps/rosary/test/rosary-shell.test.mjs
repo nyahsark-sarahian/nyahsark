@@ -2073,6 +2073,92 @@ test('Rosary devices screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /hardware matrix/i);
 });
 
+function openedDevice(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    hardware_claim_verified: false,
+    lighting: false,
+    illuminated: false,
+    hardware: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function openDeviceCase(row) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() { return row; }
+    }
+  });
+  return shell.openDevice('ros-device-aaaaaaaa');
+}
+
+test('Rosary device screen refuses an empty hardware claim flag', async () => {
+  const done = await openDeviceCase(openedDevice({hardware_claim_verified: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary device screen keeps the device when the hardware claim flag is omitted', async () => {
+  const done = await openDeviceCase(openedDevice({}, ['hardware_claim_verified']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware claims stay refused/i);
+});
+
+test('Rosary device screen refuses an empty lighting flag', async () => {
+  const done = await openDeviceCase(openedDevice({lighting: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary device screen keeps the device when the lighting flag is omitted', async () => {
+  const done = await openDeviceCase(openedDevice({}, ['lighting']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware claims stay refused/i);
+});
+
+test('Rosary device screen refuses an empty illumination flag', async () => {
+  const done = await openDeviceCase(openedDevice({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary device screen keeps the device when the illumination flag is omitted', async () => {
+  const done = await openDeviceCase(openedDevice({}, ['illuminated']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware claims stay refused/i);
+});
+
+test('Rosary device screen refuses an empty hardware flag', async () => {
+  const done = await openDeviceCase(openedDevice({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary device screen keeps the device when the hardware flag is omitted', async () => {
+  const done = await openDeviceCase(openedDevice({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware claims stay refused/i);
+});
+
+test('Rosary device screen refuses an empty email flag', async () => {
+  const done = await openDeviceCase(openedDevice({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary device screen keeps the device when the email flag is omitted', async () => {
+  const done = await openDeviceCase(openedDevice({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Hardware claims stay refused/i);
+});
+
 test('Rosary device screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

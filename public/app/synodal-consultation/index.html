@@ -53,6 +53,14 @@
       </label>
       <button class="button" type="submit">Open consultation</button>
     </form>
+    <form id="synod-consultation-recorded-read-form" class="panel">
+      <h2>Read a stored consultation</h2>
+      <p>Owner only. Reads the stored invited consultation. The slug, title, and purpose stay hidden. Faith is not inferred.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored consultation</button>
+    </form>
     <form id="consultation-command-read-form" class="panel">
       <label>Consultation request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

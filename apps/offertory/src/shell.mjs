@@ -84,6 +84,9 @@ function rejectPlanMoney(row) {
   if (row?.currency_code && row.currency_code !== 'USD') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.currency_code != null && row.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.payment_method_attached === true) {
     throw new Error('Offertory app refused a charged or emailed response');
   }

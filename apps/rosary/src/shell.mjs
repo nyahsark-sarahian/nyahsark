@@ -3360,6 +3360,15 @@ export function createRosaryShell({session, client} = {}) {
         if (adminRosary.module_admin_grant || adminRosary.live_email || adminRosary.hardware) {
           throw new Error('Rosary app refused a module-administrator grant.');
         }
+        if (adminRosary.module_admin_grant === '') {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.live_email === '') {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.hardware === '') {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
         adminRosary = {
           ...adminRosary,
           capabilities: Array.isArray(adminRosary.capabilities) ? adminRosary.capabilities : [],
@@ -3373,6 +3382,33 @@ export function createRosaryShell({session, client} = {}) {
           adminRosary[key].some((item) => item?.hardware || item?.live_email || item?.module_admin_grant)
         ));
         if (poisoned) throw new Error('Rosary app refused a module-administrator grant.');
+        if (adminRosary.capabilities.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.capabilities.some((item) => item?.live_email === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.capabilities.some((item) => item?.module_admin_grant === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.content.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.content.some((item) => item?.live_email === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.content.some((item) => item?.module_admin_grant === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.audit.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.audit.some((item) => item?.live_email === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
+        if (adminRosary.audit.some((item) => item?.module_admin_grant === '')) {
+          throw new Error('Rosary app refused a module-administrator grant.');
+        }
         const hasWork = adminRosary.capabilities.length || adminRosary.content.length || adminRosary.audit.length;
         phase = hasWork ? 'success' : 'empty';
         status = 'Rosary admin overlay. Capability registry stays on the lay matrix. Owner grant stays ungranted.';

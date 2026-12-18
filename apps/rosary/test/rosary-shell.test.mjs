@@ -26369,6 +26369,187 @@ test('Rosary memorials screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /memorial handoff is recorded/i);
 });
 
+function adminRow(overrides = {}, omit = []) {
+  const row = {
+    hardware: false,
+    live_email: false,
+    module_admin_grant: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function adminPayload(overrides = {}, omit = []) {
+  const row = {
+    capabilities: [adminRow({capability_id: 'cap-aaaaaaaa'})],
+    content: [],
+    audit: [],
+    module_admin_grant: false,
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function adminCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getRosaryAdmin() { return payload; }
+    }
+  });
+  return shell.openRosaryAdmin();
+}
+
+test('Rosary admin overlay refuses an empty grant flag', async () => {
+  const done = await adminCase(adminPayload({module_admin_grant: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when the grant flag is omitted', async () => {
+  const done = await adminCase(adminPayload({}, ['module_admin_grant']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty email flag', async () => {
+  const done = await adminCase(adminPayload({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when the email flag is omitted', async () => {
+  const done = await adminCase(adminPayload({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty hardware flag', async () => {
+  const done = await adminCase(adminPayload({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when the hardware flag is omitted', async () => {
+  const done = await adminCase(adminPayload({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty hardware flag on a capability row', async () => {
+  const done = await adminCase(adminPayload({capabilities: [adminRow({capability_id: 'cap-aaaaaaaa', hardware: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when a capability row hardware flag is omitted', async () => {
+  const done = await adminCase(adminPayload({capabilities: [adminRow({capability_id: 'cap-aaaaaaaa'}, ['hardware'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty email flag on a capability row', async () => {
+  const done = await adminCase(adminPayload({capabilities: [adminRow({capability_id: 'cap-aaaaaaaa', live_email: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when a capability row email flag is omitted', async () => {
+  const done = await adminCase(adminPayload({capabilities: [adminRow({capability_id: 'cap-aaaaaaaa'}, ['live_email'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty grant flag on a capability row', async () => {
+  const done = await adminCase(adminPayload({capabilities: [adminRow({capability_id: 'cap-aaaaaaaa', module_admin_grant: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when a capability row grant flag is omitted', async () => {
+  const done = await adminCase(adminPayload({capabilities: [adminRow({capability_id: 'cap-aaaaaaaa'}, ['module_admin_grant'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty hardware flag on a content row', async () => {
+  const done = await adminCase(adminPayload({content: [adminRow({content_id: 'content-aaaaaaaa', hardware: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when a content row hardware flag is omitted', async () => {
+  const done = await adminCase(adminPayload({content: [adminRow({content_id: 'content-aaaaaaaa'}, ['hardware'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty email flag on a content row', async () => {
+  const done = await adminCase(adminPayload({content: [adminRow({content_id: 'content-aaaaaaaa', live_email: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when a content row email flag is omitted', async () => {
+  const done = await adminCase(adminPayload({content: [adminRow({content_id: 'content-aaaaaaaa'}, ['live_email'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty grant flag on a content row', async () => {
+  const done = await adminCase(adminPayload({content: [adminRow({content_id: 'content-aaaaaaaa', module_admin_grant: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when a content row grant flag is omitted', async () => {
+  const done = await adminCase(adminPayload({content: [adminRow({content_id: 'content-aaaaaaaa'}, ['module_admin_grant'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty hardware flag on an audit row', async () => {
+  const done = await adminCase(adminPayload({audit: [adminRow({audit_id: 'audit-aaaaaaaa', hardware: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when an audit row hardware flag is omitted', async () => {
+  const done = await adminCase(adminPayload({audit: [adminRow({audit_id: 'audit-aaaaaaaa'}, ['hardware'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty email flag on an audit row', async () => {
+  const done = await adminCase(adminPayload({audit: [adminRow({audit_id: 'audit-aaaaaaaa', live_email: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when an audit row email flag is omitted', async () => {
+  const done = await adminCase(adminPayload({audit: [adminRow({audit_id: 'audit-aaaaaaaa'}, ['live_email'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
+test('Rosary admin overlay refuses an empty grant flag on an audit row', async () => {
+  const done = await adminCase(adminPayload({audit: [adminRow({audit_id: 'audit-aaaaaaaa', module_admin_grant: ''})]}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin overlay keeps the overlay when an audit row grant flag is omitted', async () => {
+  const done = await adminCase(adminPayload({audit: [adminRow({audit_id: 'audit-aaaaaaaa'}, ['module_admin_grant'])]}));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Owner grant stays ungranted/i);
+});
+
 test('Rosary admin screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

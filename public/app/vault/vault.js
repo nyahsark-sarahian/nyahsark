@@ -724,6 +724,27 @@ documentForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('vault-archive-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('vault-archive-open-status');
+  button.disabled = true;
+  try {
+    const archiveStatus = form.elements.status.value;
+    const query = archiveStatus ? `?status=${encodeURIComponent(archiveStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/vault/archives/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored vault archives listed. The reason stays hidden.'
+        : (payload?.error || 'Stored vault archives could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('archive-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

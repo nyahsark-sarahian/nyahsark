@@ -147,6 +147,19 @@
       </label>
       <button class="button" type="submit">Archive metadata</button>
     </form>
+    <form id="vault-archive-open-read-form" class="panel">
+      <h2>List visible vault archives</h2>
+      <p>Owner only. Lists stored archived document metadata. The reason stays hidden. The archive stays archived. The document stays archived. Nothing is restored. Live storage stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ARCHIVED">Archived</option>
+          <option value="RESTORED">Restored</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List archived documents</button>
+      <p id="vault-archive-open-status" role="status"></p>
+    </form>
     <form id="archive-command-read-form" class="panel">
       <h2>Read an archive command</h2>
       <p>Owner only. Reads a sandbox archive command that was already recorded. A restore, a backup, and a backup check stay off this read. The archive list stays a list. The archive, project, document, version, reason, and authority stay hidden. No file is uploaded and live storage stays off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

@@ -2076,6 +2076,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/document/archive': ['GET', 'POST'],
       '/api/app/vault/document/restore': ['GET', 'POST'],
       '/api/app/vault/archives': ['GET'],
+      '/api/app/vault/archives/open': ['GET'],
       '/api/app/vault/archive': ['GET'],
       '/api/app/vault/backups': ['GET', 'POST'],
       '/api/app/vault/backups/open': ['GET'],
@@ -13678,6 +13679,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!versionId || params.getAll('version_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(versionId)) return null;
     return `?version_id=${encodeURIComponent(versionId)}`;
+  }
+  if (url.pathname === '/api/app/vault/archives/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ARCHIVED', 'RESTORED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/vault/archive') {
     const archiveId = params.get('archive_id');

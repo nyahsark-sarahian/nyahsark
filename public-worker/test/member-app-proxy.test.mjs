@@ -2841,6 +2841,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(vault, /submit-command-read-form/);
   assert.match(vault, /archive-form/);
   assert.match(vault, /archive-command-read-form/);
+  assert.match(vault, /id="vault-archive-open-read-form"/);
+  assert.match(vault, /\/api\/app\/vault\/archives\/open/);
   assert.match(vault, /Archive metadata/);
   assert.match(vault, /archive-list/);
   assert.match(vault, /archive-result/);
@@ -13237,6 +13239,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(vaultArchivePost.status, 200);
+  const vaultArchiveOpen = await proxyPublicRequest(request('/api/app/vault/archives/open?status=ARCHIVED'), env);
+  assert.equal(vaultArchiveOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/vault/archives/open');
+  assert.equal(new URL(observed.url).search, '?status=ARCHIVED');
+  assert.equal((await proxyPublicRequest(request('/api/app/vault/archives/open?foo=1'), env)).status, 404);
   const vaultArchiveCommand = await proxyPublicRequest(
     request('/api/app/vault/document/archive?request_id=http-vault-archive-0001'),
     env

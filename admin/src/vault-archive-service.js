@@ -110,6 +110,28 @@ export async function archiveVaultDocument(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listVaultArchives(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Project Vault archive is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,document_id,reason,state
+     FROM vault_archives
+     WHERE authority_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      archive_id: row.id,
+      document_id: row.document_id,
+      reason: row.reason,
+      status: row.state
+    }))
+  };
+}
+
 export async function restoreVaultDocument(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Project Vault archive is temporarily unavailable');

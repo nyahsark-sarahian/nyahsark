@@ -77,6 +77,7 @@ import {recordTriageDecision} from '../src/parish-assistance-triage-service.js';
 import {offerSacramentalSlot} from '../src/sacramental-scheduling-service.js';
 import {offerClergyAppointmentTime} from '../src/clergy-administrative-assistant-service.js';
 import {requestArtisanScheduleChange} from '../src/artisan-schedule-service.js';
+import {archiveVaultDocument} from '../src/vault-archive-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -60910,4 +60911,90 @@ test('requested artisan schedule change is listed after the request', async () =
   assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?status=REQUESTED&status=APPROVED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('archived vault document is listed after the archive', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'va-buyer', role: 'BUYER', prefix: 'va-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const archiveTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vault_archives'
+  ).first())?.n || 0);
+  assert.equal(await archiveTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO vault_projects(id,public_slug,display_name,status,content_hash)
+     VALUES('vault-prj-arc1','chapel-bench-vault','Chapel bench vault','ACTIVE',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_documents(id,project_id,title,status,current_version,content_hash)
+     VALUES('vault-doc-arc1','vault-prj-arc1','Local bench document','ACTIVE',1,?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_document_versions(
+      id,document_id,project_id,version_number,object_key,mime_type,byte_size,uploaded_by_subject,approval_state,content_hash
+    ) VALUES('vault-ver-arc1','vault-doc-arc1','vault-prj-arc1',1,'local-bench-key','text/plain',12,?,'DRAFT',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/vault/archives/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/archives/open', {token: buyer.token})).response.status, 403);
+  const created = await archiveVaultDocument(env.DB, {
+    requestId: 'vault-open-http1',
+    documentId: 'vault-doc-arc1',
+    reason: 'Local bench reason'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.state, 'ARCHIVED');
+  assert.equal(await archiveTotal(), 1);
+  const document = await env.DB.prepare(
+    'SELECT status FROM vault_documents WHERE id=?'
+  ).bind('vault-doc-arc1').first();
+  assert.equal(document.status, 'ARCHIVED');
+  const open = await call(env, '/api/app/vault/archives/open?status=ARCHIVED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ARCHIVED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO vault_documents(id,project_id,title,status,current_version,content_hash)
+     VALUES('vault-doc-oth1','vault-prj-arc1','Other bench document','ACTIVE',1,?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_document_versions(
+      id,document_id,project_id,version_number,object_key,mime_type,byte_size,uploaded_by_subject,approval_state,content_hash
+    ) VALUES('vault-ver-oth1','vault-doc-oth1','vault-prj-arc1',1,'other-bench-key','text/plain',12,'other-vlt-1','DRAFT',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_archives(
+      id,project_id,document_id,version_id,reason,authority_subject,state,content_hash
+    ) VALUES('vault-arc-oth1','vault-prj-arc1','vault-doc-oth1','vault-ver-oth1','Other bench reason','other-vlt-1','ARCHIVED',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/vault/archives/open?status=ARCHIVED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.archive_id), false);
+  assert.equal(hidden.includes('vault-doc-arc1'), false);
+  assert.equal(hidden.includes('Local bench reason'), false);
+  assert.equal(hidden.includes('Local bench document'), false);
+  assert.equal(hidden.includes('local-bench-key'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT reason, state FROM vault_archives WHERE id=?'
+  ).bind(created.archive_id).first();
+  assert.equal(stored.reason, 'Local bench reason');
+  assert.equal(stored.state, 'ARCHIVED');
+  const restored = await call(env, '/api/app/vault/archives/open?status=RESTORED', {token: ownerToken});
+  assert.equal(restored.response.status, 200);
+  assert.equal(restored.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/archives/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/archives/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/archives/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/archives/open?status=ARCHIVED&status=RESTORED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/archives/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

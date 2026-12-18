@@ -722,3 +722,100 @@ for (const prior of ['SUBMITTED', 'ASSIGNED', 'SCHEDULED']) {
     assert.match(done.status, /No live email/i);
   });
 }
+
+function completeReceipt(extra = {}) {
+  const row = {
+    request_id: 'req-aaaaaaaa',
+    to_status: 'COMPLETED',
+    faith_scope: 'CATHOLIC',
+    from_status: 'ASSIGNED',
+    live_email: false,
+    emergency: false,
+    aid_promised: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function completeCase({recorded, event} = {}) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: {
+      async recordStatus() { return completeReceipt(recorded); },
+      async listMine() { return {items: [], live_email: false, emergency: false, aid_promised: false}; },
+      async getRequest() {
+        return {
+          request_id: 'req-aaaaaaaa',
+          live_email: false,
+          emergency: false,
+          aid_promised: false,
+          public_directory: false,
+          notices: []
+        };
+      },
+      async getStatusEvent() { return completeReceipt({event_id: 'evt-aaaaaaaa', ...event}); }
+    }
+  });
+  await shell.openRequestDetail('req-aaaaaaaa');
+  return shell.completeRequest();
+}
+
+test('Parish complete refuses an empty receipt destination', async () => {
+  const done = await completeCase({recorded: {to_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish complete refuses an empty receipt faith scope', async () => {
+  const done = await completeCase({recorded: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish complete refuses an empty receipt prior status', async () => {
+  const done = await completeCase({recorded: {from_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish complete refuses an empty event destination', async () => {
+  const done = await completeCase({recorded: {event_id: 'evt-aaaaaaaa'}, event: {to_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish complete refuses an empty event faith scope', async () => {
+  const done = await completeCase({recorded: {event_id: 'evt-aaaaaaaa'}, event: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish complete refuses an empty event prior status', async () => {
+  const done = await completeCase({recorded: {event_id: 'evt-aaaaaaaa'}, event: {from_status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /automated aid/i);
+});
+
+test('Parish complete keeps the request completed when the fields are omitted', async () => {
+  const omitted = {to_status: 'OMIT', faith_scope: 'OMIT', from_status: 'OMIT', event_id: 'evt-aaaaaaaa'};
+  const done = await completeCase({recorded: omitted, event: omitted});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Request completed/i);
+  assert.match(done.status, /queued/i);
+  assert.match(done.status, /No aid was promised/i);
+});
+
+for (const prior of ['ASSIGNED', 'SCHEDULED']) {
+  test(`Parish complete keeps ${prior} as a closed prior status`, async () => {
+    const done = await completeCase({
+      recorded: {from_status: prior, event_id: 'evt-aaaaaaaa'},
+      event: {from_status: prior}
+    });
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Request completed/i);
+    assert.match(done.status, /No aid was promised/i);
+  });
+}

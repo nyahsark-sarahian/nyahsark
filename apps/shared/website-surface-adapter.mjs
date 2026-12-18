@@ -4546,6 +4546,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.person_published || payload.live_email) {
       throw new Error('Native app refused website family people.');
     }
+    if (payload.person_published === '') {
+      throw new Error('Native app refused website family people.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family people.');
+    }
+    const peopleItems = Array.isArray(payload.items) ? payload.items : [];
+    if (peopleItems.some((item) => item?.person_published || item?.live_email)) {
+      throw new Error('Native app refused website family people.');
+    }
+    if (peopleItems.some((item) => item?.person_published === '')) {
+      throw new Error('Native app refused website family people.');
+    }
+    if (peopleItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family people.');
+    }
     return {route: 'website-family-people', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vault-documents') {

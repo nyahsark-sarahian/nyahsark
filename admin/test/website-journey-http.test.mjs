@@ -74,6 +74,7 @@ import {recordSeminaryFormationReview} from '../src/seminary-formation-companion
 import {submitSeminaryAssignment} from '../src/seminary-formation-companion-service.js';
 import {recordEcumenicalReview} from '../src/ecumenical-research-service.js';
 import {recordTriageDecision} from '../src/parish-assistance-triage-service.js';
+import {offerSacramentalSlot} from '../src/sacramental-scheduling-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -60655,4 +60656,87 @@ test('recorded triage decision is listed after the decision', async () => {
   assert.equal((await call(env, '/api/app/assistance-triage/decisions/open?status=RECORDED&status=SUPERSEDED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/assistance-triage/decisions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/assistance-triage/decisions/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
+test('offered sacramental slot is listed after the offer', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'so-buyer', role: 'BUYER', prefix: 'so-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const offerTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM sacramental_appointment_offers'
+  ).first())?.n || 0);
+  assert.equal(await offerTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO sacrament_offerings(
+      id,parish_id,public_slug,sacrament_type,title,preparation_version,preparation_summary,capacity_per_slot,status,faith_scope,content_hash
+    ) VALUES('sac-off-slt1','parish-b1','chapel-bench-baptism','BAPTISM','Chapel bench baptism','v1','Local bench preparation',2,'PUBLISHED','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO sacramental_appointment_requests(
+      id,requester_subject,offering_id,candidate_given_name,candidate_family_name,preference_window,authority_basis,status,faith_scope,content_hash
+    ) VALUES('sac-req-slt1',?,'sac-off-slt1','Local','Bench','Morning','SELF','SUBMITTED','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/sacramental-scheduling/offers/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open', {token: buyer.token})).response.status, 403);
+  const created = await offerSacramentalSlot(env.DB, {
+    requestId: 'sac-open-http1',
+    appointmentRequestId: 'sac-req-slt1',
+    slotStartAt: 1700000000,
+    expiresAt: 1700003600
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'OFFERED');
+  assert.equal(created.notification_status, 'QUEUED');
+  assert.equal(await offerTotal(), 1);
+  const request = await env.DB.prepare(
+    'SELECT status FROM sacramental_appointment_requests WHERE id=?'
+  ).bind('sac-req-slt1').first();
+  assert.equal(request.status, 'OFFERED');
+  const open = await call(env, '/api/app/sacramental-scheduling/offers/open?status=OFFERED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OFFERED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO sacramental_appointment_requests(
+      id,requester_subject,offering_id,candidate_given_name,candidate_family_name,preference_window,authority_basis,status,faith_scope,content_hash
+    ) VALUES('sac-req-oth1','other-sac-1','sac-off-slt1','Other','Bench','Evening','SELF','SUBMITTED','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO sacramental_appointment_offers(
+      id,request_id,offering_id,slot_start_at,expires_at,status,notification_status,faith_scope,content_hash
+    ) VALUES('sac-slot-oth1','sac-req-oth1','sac-off-slt1',1700007200,1700010800,'OFFERED','QUEUED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/sacramental-scheduling/offers/open?status=OFFERED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.offer_id), false);
+  assert.equal(hidden.includes('sac-req-slt1'), false);
+  assert.equal(hidden.includes('sac-off-slt1'), false);
+  assert.equal(hidden.includes('Local'), false);
+  assert.equal(hidden.includes('1700000000'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT status, notification_status FROM sacramental_appointment_offers WHERE id=?'
+  ).bind(created.offer_id).first();
+  assert.equal(stored.status, 'OFFERED');
+  assert.equal(stored.notification_status, 'QUEUED');
+  const accepted = await call(env, '/api/app/sacramental-scheduling/offers/open?status=ACCEPTED', {token: ownerToken});
+  assert.equal(accepted.response.status, 200);
+  assert.equal(accepted.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?status=OFFERED&status=ACCEPTED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

@@ -359,6 +359,30 @@ export async function offerSacramentalSlot(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listSacramentalOffers(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Sacramental offers are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT o.id,o.request_id,o.offering_id,o.slot_start_at,o.status
+     FROM sacramental_appointment_offers o
+     JOIN sacramental_appointment_requests r ON r.id=o.request_id
+     WHERE r.requester_subject=?
+     ORDER BY o.created_at DESC,o.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      offer_id: row.id,
+      request_id: row.request_id,
+      offering_id: row.offering_id,
+      slot_start_at: row.slot_start_at,
+      status: row.status
+    }))
+  };
+}
+
 export async function acceptSacramentalOffer(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Sacramental confirmations are temporarily unavailable');

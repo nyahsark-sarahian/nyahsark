@@ -224,6 +224,21 @@
       </label>
       <button class="button" type="submit">Read recorded offer</button>
     </form>
+    <form id="sacramental-offer-open-read-form" class="panel">
+      <h2>List visible sacramental offers</h2>
+      <p>Owner only. Lists stored offered slots. The names and the times stay hidden. The offer stays offered. Notification stays queued. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OFFERED">Offered</option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List offered slots</button>
+      <p id="sacramental-offer-open-status" role="status"></p>
+    </form>
     <form id="offer-command-read-form" class="panel">
       <h2>Read an offer command</h2>
       <p>Owner only. Reads a sandbox sacramental slot offer that was already recorded. Preparation stays off this read. The offer list stays a list. The offer, appointment request, offering, and slot times stay hidden. This offered slot is not preparation and it is not a sent email. Notification stays queued. Live email stays off. Software has no teaching authority. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

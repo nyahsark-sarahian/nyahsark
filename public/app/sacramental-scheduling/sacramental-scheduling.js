@@ -456,6 +456,27 @@ document.getElementById('offer-recorded-read-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('sacramental-offer-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('sacramental-offer-open-status');
+  button.disabled = true;
+  try {
+    const offerStatus = form.elements.status.value;
+    const query = offerStatus ? `?status=${encodeURIComponent(offerStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/sacramental-scheduling/offers/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored sacramental offers listed. The names and the times stay hidden.'
+        : (payload?.error || 'Stored sacramental offers could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('offer-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

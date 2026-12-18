@@ -4161,6 +4161,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.content_hash && listedMemorial?.content_hash && listedMemorial.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.content_hash != null && listedMemorial?.content_hash != null && listedMemorial.content_hash !== created.content_hash) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.created_at != null && listedMemorial?.created_at != null && Number(listedMemorial.created_at) !== Number(created.created_at)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

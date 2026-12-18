@@ -41022,6 +41022,18 @@ test('recorded family person is read after the person POST', async () => {
   assert.equal(openPhoto.response.status, 400);
   const openStorefront = await call(env, `/api/app/family/tree/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
   assert.equal(openStorefront.response.status, 404);
+  const memberEmpty = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&living_status=UNKNOWN`, {token: login.payload.token});
+  assert.equal(memberEmpty.response.status, 200);
+  assert.deepEqual(memberEmpty.payload.items, []);
+  assert.deepEqual(memberEmpty.payload.relationships, []);
+  const memberShort = await call(env, '/api/app/family/household/members/open?family_id=short&living_status=UNKNOWN', {token: login.payload.token});
+  assert.equal(memberShort.response.status, 404);
+  const memberBadLiving = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&living_status=PAYMENT`, {token: login.payload.token});
+  assert.equal(memberBadLiving.response.status, 400);
+  const memberPhoto = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(memberPhoto.response.status, 400);
+  const memberStorefront = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(memberStorefront.response.status, 404);
   const body = {
     request_id: 'per-fam-http01',
     family_id: familyId,
@@ -41222,6 +41234,34 @@ test('recorded family person is read after the person POST', async () => {
   const memorialsStill = await call(env, `/api/app/family/memorials?family_id=${familyId}`, {token: login.payload.token});
   assert.equal(memorialsStill.response.status, 200);
   assert.equal(JSON.stringify(memorialsStill.payload).includes('Sandbox memorial'), true);
+  const memberBuyer = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&living_status=UNKNOWN`, {token: buyerLogin.payload.token});
+  assert.equal(memberBuyer.response.status, 403);
+  const memberMissing = await call(env, '/api/app/family/household/members/open?family_id=per-hm-miss01&living_status=UNKNOWN', {token: login.payload.token});
+  assert.equal(memberMissing.response.status, 404);
+  const memberLiving = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&living_status=LIVING`, {token: login.payload.token});
+  assert.equal(memberLiving.response.status, 200);
+  assert.deepEqual(memberLiving.payload.items, []);
+  const memberOpen = await call(env, `/api/app/family/household/members/open?family_id=${familyId}&living_status=UNKNOWN`, {token: login.payload.token});
+  assert.equal(memberOpen.response.status, 200);
+  assert.equal(memberOpen.payload.items.length, 1);
+  assert.equal(memberOpen.payload.items[0].living_status, 'UNKNOWN');
+  assert.equal(memberOpen.payload.items[0].privacy_level, 'FAMILY_ONLY');
+  assert.equal(memberOpen.payload.items[0].faith_inferred, false);
+  assert.deepEqual(memberOpen.payload.relationships, []);
+  assert.equal(memberOpen.payload.payment_executed, false);
+  assert.equal(memberOpen.payload.live_email_sent, false);
+  assert.equal(memberOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const memberText = JSON.stringify(memberOpen.payload);
+  assert.equal(memberText.includes('Sandbox person'), false);
+  assert.equal(memberText.includes('Sandbox memorial'), false);
+  assert.equal(memberText.includes('household-'), false);
+  assert.equal(memberText.includes(familyId), false);
+  const householdRows = await call(env, `/api/app/family/households?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(householdRows.response.status, 200);
+  const householdId = householdRows.payload.items[0].household_id;
+  const membersStill = await call(env, `/api/app/family/household/members?family_id=${familyId}&household_id=${householdId}`, {token: login.payload.token});
+  assert.equal(membersStill.response.status, 200);
+  assert.equal(JSON.stringify(membersStill.payload).includes('Sandbox person'), true);
 });
 
 test('recorded family media is read after the media POST', async () => {

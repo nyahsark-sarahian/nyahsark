@@ -634,6 +634,15 @@
       <button class="button" type="submit">Read visible memorials</button>
       <p id="family-memorial-open-status" role="status"></p>
     </form>
+    <form id="family-household-member-open-read-form" class="panel">
+      <h2>Read visible household members</h2>
+      <p>Owner only. Lists people in the primary household. Names and household ids stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Family
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible members</button>
+      <p id="family-household-member-open-status" role="status"></p>
+    </form>
     <form id="family-tree-open-read-form" class="panel">
       <h2>Read a visible family tree</h2>
       <p>Owner only. Lists people for one household. The name, the notes, and the person stay hidden. Faith is not inferred and no payment is taken.</p>

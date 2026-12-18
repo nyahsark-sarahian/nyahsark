@@ -385,6 +385,27 @@ document.getElementById('goal-form')?.addEventListener('submit', async (event) =
   }, 'goal-result', 'Creating goal…', 'The goal could not be created.', showGoal, 'goal_id');
 });
 
+document.getElementById('formation-checkin-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/formation-journal/checkins/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('checkin-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored check-in read. The summary stays hidden. The goal stays active.'
+        : (payload?.error || 'The stored check-in could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('checkin-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

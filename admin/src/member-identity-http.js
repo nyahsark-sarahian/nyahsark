@@ -2198,6 +2198,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/formation-journal/goal',
   '/api/app/formation-journal/checkins',
   '/api/app/formation-journal/checkins/command',
+  '/api/app/formation-journal/checkins/recorded',
   '/api/app/formation-journal/checkin',
   '/api/app/formation-journal/status',
   '/api/app/formation-journal/status/command',
@@ -3101,6 +3102,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/formation-journal/goals/command',
   '/api/app/formation-journal/goals/recorded',
   '/api/app/formation-journal/checkins/command',
+  '/api/app/formation-journal/checkins/recorded',
   '/api/app/formation-journal/status/command',
   '/api/app/evangelization/resources/command',
   '/api/app/evangelization/questions/command',
@@ -52464,6 +52466,89 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('checkin_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/checkins/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT c.status, c.faith_scope, g.status AS goal_status
+       FROM formation_goal_checkins c
+       JOIN formation_goals g ON g.id=c.goal_id
+       JOIN formation_journal_commands k
+         ON k.action='CHECKIN_GOAL'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.checkin_id')=c.id
+        AND json_extract(k.result_json, '$.goal_id')=c.goal_id
+        AND json_extract(k.result_json, '$.content_hash')=c.content_hash
+        AND json_extract(k.result_json, '$.checkin_summary') IS NULL
+        AND json_extract(k.result_json, '$.title') IS NULL
+        AND json_extract(k.result_json, '$.goal_summary') IS NULL
+        AND json_extract(k.result_json, '$.progress_percent') IS NULL
+        AND json_extract(k.result_json, '$.reading_status') IS NULL
+        AND IFNULL(json_extract(k.result_json, '$.punitive_streak'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.spiritual_state_inferred'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.public_metadata_leaked'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.plaintext_retained'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.server_can_read_plaintext'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.sealed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.is_finding'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.autonomous'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.confession_content'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.faith_inferred'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.public'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.payment_executed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.live_email'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+       WHERE c.status='RECORDED'
+         AND c.faith_scope='CATHOLIC'
+         AND g.status='ACTIVE'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'RECORDED'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || rows[0].goal_status !== 'ACTIVE'
+    ) {
+      throw new HttpError(404, 'Formation goal check-in not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'RECORDED',
+      punitive_streak: false,
+      spiritual_state_inferred: false,
+      public_metadata_leaked: false,
+      plaintext_retained: false,
+      server_can_read_plaintext: false,
+      sealed: false,
+      is_finding: false,
+      faith_inferred: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/formation-journal/checkins/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

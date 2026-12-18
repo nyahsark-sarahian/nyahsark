@@ -2115,6 +2115,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(journalPages, /progress-command-read-form/);
   assert.match(journalPages, /formation-journal-goal-recorded-read-form/);
   assert.match(journalPages, /goal-command-read-form/);
+  assert.match(journalPages, /formation-checkin-recorded-read-form/);
   assert.match(journalPages, /checkin-command-read-form/);
   assert.match(journalPages, /status-command-read-form/);
   assert.match(journalPages, /\/api\/app\/formation-journal\/entry/);
@@ -9665,6 +9666,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/status/command?request_id=http-frm-sts-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/status/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/status?request_id=http-frm-sts-000000001'), env)).status, 404);
+  const journalCheckinRecord = await proxyPublicRequest(
+    request('/api/app/formation-journal/checkins/recorded?request_id=fchk-art-http1'),
+    env
+  );
+  assert.equal(journalCheckinRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/checkins/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=fchk-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/formation-journal/checkins/recorded?request_id=fchk-art-http1&foo=1'), env)).status, 404);
   const journalCheckinCommand = await proxyPublicRequest(request('/api/app/formation-journal/checkins/command?request_id=http-frm-chk-000000001'), env);
   assert.equal(journalCheckinCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/formation-journal/checkins/command');

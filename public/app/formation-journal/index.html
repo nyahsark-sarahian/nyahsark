@@ -176,6 +176,14 @@
       </label>
       <button class="button" type="submit">Record check-in</button>
     </form>
+    <form id="formation-checkin-recorded-read-form" class="panel">
+      <h2>Read a stored check-in</h2>
+      <p>Owner only. Reads the stored recorded check-in. The summary stays hidden. The goal stays active.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored check-in</button>
+    </form>
     <form id="checkin-command-read-form" class="panel">
       <label>Check-in request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

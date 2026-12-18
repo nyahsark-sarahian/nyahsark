@@ -762,6 +762,213 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded formation check-in is read after the check-in POST', async () => {
+  const {env} = await fixture();
+  const checkinTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM formation_goal_checkins`
+  ).first())?.n || 0);
+  const checkinBody = (requestId, goalId, extra = {}) => ({
+    request_id: requestId,
+    goal_id: goalId,
+    checkin_summary: 'Sandbox check-in',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'fchk-boot-0001', handle: 'fchk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fchk-login-001', handle: 'fchk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'fchk-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-cnf-00001', 'frm-gol-absent0001', {checkin_summary: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await checkinTotal(), 0);
+  const shortGoal = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-bad-00001', 'short')
+  });
+  assert.equal(shortGoal.response.status, 400);
+  assert.equal(await checkinTotal(), 0);
+  const emptySummary = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-sum-00001', 'frm-gol-absent0001', {checkin_summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await checkinTotal(), 0);
+  const missing = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-mis-00001', 'frm-gol-absent0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await checkinTotal(), 0);
+  const hebrew = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-heb-00001', 'frm-gol-absent0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await checkinTotal(), 0);
+  const yiddish = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-yid-00001', 'frm-gol-absent0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await checkinTotal(), 0);
+  const photo = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-photo-001', 'frm-gol-absent0001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await checkinTotal(), 0);
+  const autonomous = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-aut-00001', 'frm-gol-absent0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await checkinTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fchk-buyer-001', handle: 'fchk-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'fchk-blogin-001', handle: 'fchk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'fchk-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const goal = await call(env, '/api/app/formation-journal/goals', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'fchk-gol-00001', title: 'Sandbox goal', goal_summary: 'Sandbox summary'}
+  });
+  assert.equal(goal.response.status, 201);
+  const buyerPost = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: checkinBody('fchk-buyer-002', goal.payload.goal_id)
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await checkinTotal(), 0);
+  const created = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-art-http1', goal.payload.goal_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'RECORDED');
+  assert.equal(await checkinTotal(), 1);
+  const storedGoal = await env.DB.prepare(
+    `SELECT status FROM formation_goals WHERE id=?`
+  ).bind(goal.payload.goal_id).first();
+  assert.equal(storedGoal?.status, 'ACTIVE');
+  const replay = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-art-http1', goal.payload.goal_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await checkinTotal(), 1);
+  const changedSummary = await call(env, '/api/app/formation-journal/checkins', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkinBody('fchk-art-http1', goal.payload.goal_id, {checkin_summary: 'Changed check-in'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await checkinTotal(), 1);
+  const buyerRead = await call(env, '/api/app/formation-journal/checkins/recorded?request_id=fchk-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/formation-journal/checkins/recorded?request_id=fchk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/formation-journal/checkins/recorded?request_id=fchk-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/formation-journal/checkins/recorded?request_id=fchk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.punitive_streak, false);
+  assert.equal(read.payload.spiritual_state_inferred, false);
+  assert.equal(read.payload.public_metadata_leaked, false);
+  assert.equal(read.payload.plaintext_retained, false);
+  assert.equal(read.payload.server_can_read_plaintext, false);
+  assert.equal(read.payload.sealed, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('frm-chk-'), false);
+  assert.equal(hidden.includes('frm-gol-'), false);
+  assert.equal(hidden.includes('Sandbox check-in'), false);
+  assert.equal(hidden.includes('Sandbox goal'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  const command = await call(env, '/api/app/formation-journal/checkins/command?request_id=fchk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RECORDED');
+  assert.equal(command.payload.punitive_streak, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM formation_journal_commands WHERE request_id=? AND action='CHECKIN_GOAL'`
+  ).bind('fchk-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.goal_id, goal.payload.goal_id);
+  assert.equal(storedResult.checkin_summary, undefined);
+  assert.equal(storedResult.status, 'RECORDED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedCheckin = await env.DB.prepare(
+    `SELECT status, checkin_summary FROM formation_goal_checkins WHERE id=?`
+  ).bind(created.payload.checkin_id).first();
+  assert.equal(storedCheckin?.status, 'RECORDED');
+  assert.equal(storedCheckin?.checkin_summary, 'Sandbox check-in');
+});
+
 test('recorded liturgy item is read after the item POST', async () => {
   const {env} = await fixture();
   const itemTotal = async () => Number((await env.DB.prepare(

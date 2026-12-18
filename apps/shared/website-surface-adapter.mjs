@@ -4639,6 +4639,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.assignment_dispatched || payload.live_email) {
       throw new Error('Native app refused website artisan assignments.');
     }
+    if (payload.assignment_dispatched === '') {
+      throw new Error('Native app refused website artisan assignments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan assignments.');
+    }
+    const assignmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (assignmentItems.some((item) => item?.assignment_dispatched || item?.live_email)) {
+      throw new Error('Native app refused website artisan assignments.');
+    }
+    if (assignmentItems.some((item) => item?.assignment_dispatched === '')) {
+      throw new Error('Native app refused website artisan assignments.');
+    }
+    if (assignmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan assignments.');
+    }
     return {route: 'website-artisan-assignments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-skills') {

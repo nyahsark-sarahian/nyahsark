@@ -5706,6 +5706,69 @@ for (const [key, label] of artisanWorkspaceFlags) {
   });
 }
 
+function artisanAssignmentRow(overrides = {}, omit = []) {
+  const row = {
+    assignment_id: 'assignment-aaaaaaaa',
+    assignment_dispatched: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanAssignmentPayload(overrides = {}, omit = [], item = artisanAssignmentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    assignment_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanAssignmentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanAssignments() { return payload; }
+    }
+  });
+  return shell.openArtisanAssignments();
+}
+
+const artisanAssignmentFlags = [
+  ['assignment_dispatched', 'assignment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanAssignmentFlags) {
+  test(`Rosary artisan assignments refuse an empty ${label} flag`, async () => {
+    const done = await artisanAssignmentCase(artisanAssignmentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan assignments/i);
+  });
+  test(`Rosary artisan assignments keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanAssignmentCase(artisanAssignmentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan assignments stay on the website Worker/i);
+  });
+  test(`Rosary artisan assignments refuse an empty ${label} flag on an assignment row`, async () => {
+    const done = await artisanAssignmentCase(artisanAssignmentPayload({}, [], artisanAssignmentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan assignments/i);
+  });
+  test(`Rosary artisan assignments keep the overlay when an assignment row ${label} flag is omitted`, async () => {
+    const done = await artisanAssignmentCase(artisanAssignmentPayload({}, [], artisanAssignmentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan assignments stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

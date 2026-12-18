@@ -762,6 +762,18 @@ export function createRosaryShell({session, client} = {}) {
         assign(null);
         throw new Error('Rosary app refused a module-administrator grant.');
       }
+      if (found.hardware === '') {
+        assign(null);
+        throw new Error('Rosary app refused a module-administrator grant.');
+      }
+      if (found.live_email === '') {
+        assign(null);
+        throw new Error('Rosary app refused a module-administrator grant.');
+      }
+      if (found.module_admin_grant === '') {
+        assign(null);
+        throw new Error('Rosary app refused a module-administrator grant.');
+      }
       assign({...found, hardware: false, live_email: false, module_admin_grant: false});
       phase = 'success';
       status = presentStatus;

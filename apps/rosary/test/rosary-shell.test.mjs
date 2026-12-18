@@ -32860,6 +32860,139 @@ test('Rosary 0168-0176 website overlays show loading then empty', async () => {
   }
 });
 
+async function adminInspectCase(kind, row, blank) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const payload = {
+    capabilities: kind === 'capability' ? [row] : [],
+    content: kind === 'content' ? [row] : [],
+    audit: kind === 'audit' ? [row] : [],
+    module_admin_grant: false,
+    live_email: false,
+    hardware: false
+  };
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getRosaryAdmin() { return payload; }
+    }
+  });
+  const opened = await shell.openRosaryAdmin();
+  if (opened.phase !== 'success') return opened;
+  if (blank) row[blank] = '';
+  if (kind === 'capability') return shell.openAdminCapability(row.capability_id);
+  if (kind === 'content') return shell.openAdminContent(row.content_id);
+  return shell.openAdminAudit(row.audit_id);
+}
+
+test('Rosary admin capability refuses an empty hardware flag on the chosen row', async () => {
+  const done = await adminInspectCase('capability', adminRow({capability_id: 'cap-aaaaaaaa'}), 'hardware');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin capability keeps the row when the hardware flag is omitted', async () => {
+  const done = await adminInspectCase('capability', adminRow({capability_id: 'cap-aaaaaaaa'}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Capability row/i);
+});
+
+test('Rosary admin capability refuses an empty email flag on the chosen row', async () => {
+  const done = await adminInspectCase('capability', adminRow({capability_id: 'cap-aaaaaaaa'}), 'live_email');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin capability keeps the row when the email flag is omitted', async () => {
+  const done = await adminInspectCase('capability', adminRow({capability_id: 'cap-aaaaaaaa'}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Capability row/i);
+});
+
+test('Rosary admin capability refuses an empty grant flag on the chosen row', async () => {
+  const done = await adminInspectCase('capability', adminRow({capability_id: 'cap-aaaaaaaa'}), 'module_admin_grant');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin capability keeps the row when the grant flag is omitted', async () => {
+  const done = await adminInspectCase('capability', adminRow({capability_id: 'cap-aaaaaaaa'}, ['module_admin_grant']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Capability row/i);
+});
+
+test('Rosary admin content refuses an empty hardware flag on the chosen row', async () => {
+  const done = await adminInspectCase('content', adminRow({content_id: 'content-aaaaaaaa'}), 'hardware');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin content keeps the row when the hardware flag is omitted', async () => {
+  const done = await adminInspectCase('content', adminRow({content_id: 'content-aaaaaaaa'}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Content row/i);
+});
+
+test('Rosary admin content refuses an empty email flag on the chosen row', async () => {
+  const done = await adminInspectCase('content', adminRow({content_id: 'content-aaaaaaaa'}), 'live_email');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin content keeps the row when the email flag is omitted', async () => {
+  const done = await adminInspectCase('content', adminRow({content_id: 'content-aaaaaaaa'}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Content row/i);
+});
+
+test('Rosary admin content refuses an empty grant flag on the chosen row', async () => {
+  const done = await adminInspectCase('content', adminRow({content_id: 'content-aaaaaaaa'}), 'module_admin_grant');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin content keeps the row when the grant flag is omitted', async () => {
+  const done = await adminInspectCase('content', adminRow({content_id: 'content-aaaaaaaa'}, ['module_admin_grant']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Content row/i);
+});
+
+test('Rosary admin audit refuses an empty hardware flag on the chosen row', async () => {
+  const done = await adminInspectCase('audit', adminRow({audit_id: 'audit-aaaaaaaa'}), 'hardware');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin audit keeps the row when the hardware flag is omitted', async () => {
+  const done = await adminInspectCase('audit', adminRow({audit_id: 'audit-aaaaaaaa'}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Audit row/i);
+});
+
+test('Rosary admin audit refuses an empty email flag on the chosen row', async () => {
+  const done = await adminInspectCase('audit', adminRow({audit_id: 'audit-aaaaaaaa'}), 'live_email');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin audit keeps the row when the email flag is omitted', async () => {
+  const done = await adminInspectCase('audit', adminRow({audit_id: 'audit-aaaaaaaa'}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Audit row/i);
+});
+
+test('Rosary admin audit refuses an empty grant flag on the chosen row', async () => {
+  const done = await adminInspectCase('audit', adminRow({audit_id: 'audit-aaaaaaaa'}), 'module_admin_grant');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /module-administrator/i);
+});
+
+test('Rosary admin audit keeps the row when the grant flag is omitted', async () => {
+  const done = await adminInspectCase('audit', adminRow({audit_id: 'audit-aaaaaaaa'}, ['module_admin_grant']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Audit row/i);
+});
+
 test('Rosary admin rows have a dedicated fail-closed inspect', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

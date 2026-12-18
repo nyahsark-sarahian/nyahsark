@@ -414,6 +414,27 @@ document.getElementById('appeal-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('accommodate-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('accommodate-resource-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/disability-accommodation/resources/open?status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PUBLISHED' && item?.rights_status === 'CLEARED' && item?.diagnosis_captured === false && item?.ai_decision === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible resources keep the title hidden.'
+        : (payload?.error || 'Visible resources could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('accommodate-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

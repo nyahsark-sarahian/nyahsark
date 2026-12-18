@@ -30307,6 +30307,22 @@ test('recorded adapted resource is read after the resource POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyResourceOpen = await call(env, '/api/app/disability-accommodation/resources/open', {token: login.payload.token});
+  assert.equal(emptyResourceOpen.response.status, 200);
+  assert.equal(emptyResourceOpen.payload.items.length, 0);
+  assert.equal(emptyResourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyResourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyResourceOpen.payload.faith_inferred, false);
+  assert.equal(emptyResourceOpen.payload.live_email_sent, false);
+  assert.equal(emptyResourceOpen.payload.payment_executed, false);
+  assert.equal(emptyResourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/disability-accommodation/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -30374,6 +30390,27 @@ test('recorded adapted resource is read after the resource POST', async () => {
   assert.equal(command.payload.rights_status, 'CLEARED');
   assert.equal(command.payload.diagnosis_captured, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox resource'), false);
+  const resourceOpen = await call(env, '/api/app/disability-accommodation/resources/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(resourceOpen.response.status, 200);
+  assert.equal(resourceOpen.payload.items.length, 1);
+  assert.equal(resourceOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.rights_status === 'CLEARED' && item.diagnosis_captured === false && item.diagnosis_inferred === false && item.ai_decision === false && item.teaching_authority === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.private === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const resourceOpenText = JSON.stringify(resourceOpen.payload);
+  assert.equal(resourceOpenText.includes('Sandbox resource'), false);
+  assert.equal(resourceOpenText.includes('sandbox-resource'), false);
+  assert.equal(resourceOpenText.includes('Sandbox topic'), false);
+  assert.equal(resourceOpenText.includes('Sandbox format'), false);
+  assert.equal(resourceOpenText.includes('Sandbox access'), false);
+  assert.equal(resourceOpenText.includes('v1'), false);
+  assert.equal(resourceOpenText.includes('acc-res-'), false);
+  assert.equal((await call(env, '/api/app/disability-accommodation/resources/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingResources = await call(env, '/api/app/disability-accommodation/resources', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingResources.payload).includes('Sandbox resource'), true);
+  assert.equal(resourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(resourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(resourceOpen.payload.faith_inferred, false);
+  assert.equal(resourceOpen.payload.live_email_sent, false);
+  assert.equal(resourceOpen.payload.payment_executed, false);
+  assert.equal(resourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded accessibility profile is read after the profile POST', async () => {

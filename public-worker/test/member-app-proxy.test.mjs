@@ -748,6 +748,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(cart, /\/api\/app\/cart\/lines/);
   assert.match(cart, /\/api\/app\/cart\/lines\/quantity/);
   assert.match(cart, /\/api\/app\/cart\/lines\/remove/);
+  assert.match(cart, /configuration-quote-open-read-form/);
+  assert.match(cart, /\/api\/app\/cart\/controls\/quotes\/open/);
   assert.match(cart, /checkout-context-open-read-form/);
   assert.match(cart, /\/api\/app\/orders\/checkout-contexts\/open/);
   assert.match(cart, /checkout-open-read-form/);
@@ -5675,6 +5677,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(cartReservePost.status, 200);
+  const quoteOpen = await proxyPublicRequest(request('/api/app/cart/controls/quotes/open?status=UNPAID'), env);
+  assert.equal(quoteOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/cart/controls/quotes/open');
+  assert.equal(new URL(observed.url).search, '?status=UNPAID');
+  assert.equal((await proxyPublicRequest(request('/api/app/cart/controls/quotes/open?foo=1'), env)).status, 404);
   const quoteCommand = await proxyPublicRequest(
     request('/api/app/cart/controls/quote/command?request_id=http-cctrl-quote-0001'),
     env

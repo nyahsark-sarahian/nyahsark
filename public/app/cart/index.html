@@ -164,6 +164,19 @@
       <label>Merchandise cents <input name="merchandise_cents" type="number" min="0" max="100000000" required value="10000"></label>
       <button class="button light" type="submit">Quote Catholic configuration</button>
     </form>
+    <form id="configuration-quote-open-read-form" class="panel">
+      <h2>List visible configuration quotes</h2>
+      <p>Owner only. Lists unpaid configuration quotes recorded for this account. The label, the SKU, and the amounts stay hidden. Nothing is charged.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored quote</option>
+          <option value="UNPAID">Unpaid</option>
+          <option value="PAID">Paid</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List configuration quotes</button>
+      <p id="configuration-quote-open-status" role="status"></p>
+    </form>
     <form id="control-quote-command-read-form" class="panel">
       <h2>Read a configuration quote command</h2>
       <p>Owner only. Reads a sandbox quote that was already recorded. The configuration label and the SKU stay hidden. No payment is taken.</p>

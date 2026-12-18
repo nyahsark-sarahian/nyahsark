@@ -708,6 +708,27 @@ controlReserveForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('configuration-quote-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const quoteStatus = document.getElementById('configuration-quote-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/cart/controls/quotes/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (quoteStatus) {
+      quoteStatus.textContent = response.ok
+        ? 'Stored quotes listed. The label and the amounts stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored quotes could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('control-quote-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

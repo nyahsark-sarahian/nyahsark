@@ -71,6 +71,7 @@ import {
 } from '../src/storefront-checkout-context-service.js';
 import {queueOrderConfirmation} from '../src/storefront-order-support-service.js';
 import {addSupportCaseMessage, openSupportCase} from '../src/storefront-order-support-service.js';
+import {quoteCatholicConfiguration, seedCatholicSharedSku} from '../src/storefront-cart-control-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -58369,4 +58370,88 @@ test('recorded customer order snapshot is listed after the snapshot', async () =
   assert.equal((await call(env, '/api/app/orders/snapshots/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/snapshots/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/snapshots/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded configuration quote is listed after the quote', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'quote-buyer', role: 'BUYER', prefix: 'quote-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const quoteTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_configuration_quotes'
+  ).first())?.n || 0);
+  assert.equal(await quoteTotal(), 0);
+  const seeded = await seedCatholicSharedSku(env.DB, {
+    requestId: 'quote-open-sku1',
+    skuCode: 'benchsku',
+    onHandUnits: 1
+  }, ownerActor);
+  assert.equal(await quoteTotal(), 0);
+  const empty = await call(env, '/api/app/cart/controls/quotes/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/cart/controls/quotes/open', {token: buyer.token})).response.status, 403);
+  const label = 'Local bench quote';
+  const buyerLabel = 'Buyer bench quote';
+  const created = await quoteCatholicConfiguration(env.DB, {
+    requestId: 'quote-open-http1',
+    skuId: seeded.sku_id,
+    configurationLabel: label,
+    merchandiseCents: 0
+  }, ownerActor);
+  await quoteCatholicConfiguration(env.DB, {
+    requestId: 'quote-open-buyer1',
+    skuId: seeded.sku_id,
+    configurationLabel: buyerLabel,
+    merchandiseCents: 0
+  }, buyerActor);
+  assert.equal(created.live_payment_executed, false);
+  assert.equal(created.total_cents, 0);
+  assert.equal(created.configuration_label, label);
+  assert.equal(await quoteTotal(), 2);
+  const open = await call(env, '/api/app/cart/controls/quotes/open?status=UNPAID', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'UNPAID');
+  assert.equal(open.payload.items[0].paid, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(label), false);
+  assert.equal(hidden.includes(buyerLabel), false);
+  assert.equal(hidden.includes(created.quote_id), false);
+  assert.equal(hidden.includes(seeded.sku_id), false);
+  assert.equal(hidden.includes('benchsku'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('USD'), false);
+  assert.equal(hidden.includes('cquot-'), false);
+  assert.equal(hidden.includes('cstock-'), false);
+  const stored = await env.DB.prepare(
+    'SELECT account_subject, configuration_label, total_cents, live_payment_executed FROM commerce_configuration_quotes WHERE id=?'
+  ).bind(created.quote_id).first();
+  assert.equal(stored.account_subject, ownerSubject);
+  assert.equal(stored.configuration_label, label);
+  assert.equal(Number(stored.total_cents), 0);
+  assert.equal(Number(stored.live_payment_executed), 0);
+  const paid = await call(env, '/api/app/cart/controls/quotes/open?status=PAID', {token: ownerToken});
+  assert.equal(paid.response.status, 200);
+  assert.equal(paid.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/cart/controls/quotes/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/quotes/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/cart/controls/quotes/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/cart/controls/quotes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -520,6 +520,7 @@ function publicRoute(pathname, method) {
       '/api/app/cart/controls/reserve/command': ['GET'],
       '/api/app/cart/controls/reserve/recorded': ['GET'],
       '/api/app/cart/controls/quote': ['POST'],
+      '/api/app/cart/controls/quotes/open': ['GET'],
       '/api/app/cart/controls/quote/command': ['GET'],
       '/api/app/cart/controls/event': ['POST'],
       '/api/app/cart/controls/event/command': ['GET'],
@@ -10672,6 +10673,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/cart/controls/quotes/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['UNPAID', 'PAID'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/cart/controls/quote/command') {
     if (method !== 'GET') return null;

@@ -310,6 +310,39 @@ export async function quoteCatholicConfiguration(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listConfigurationQuotes(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Cart pricing is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,sku_id,account_subject,configuration_label,merchandise_cents,tax_cents,
+            shipping_cents,total_cents,live_payment_executed
+     FROM commerce_configuration_quotes
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    payment_executed: false,
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      quote_id: row.id,
+      sku_id: row.sku_id,
+      account_subject: row.account_subject,
+      configuration_label: row.configuration_label,
+      merchandise_cents: Number(row.merchandise_cents),
+      tax_cents: Number(row.tax_cents),
+      shipping_cents: Number(row.shipping_cents),
+      total_cents: Number(row.total_cents),
+      currency: 'USD',
+      status: Number(row.live_payment_executed) === 1 ? 'PAID' : 'UNPAID',
+      payment_executed: false,
+      live_email_sent: false
+    }))
+  };
+}
+
 async function loadReservation(database, reservationId) {
   if (typeof reservationId !== 'string' || !ID_PATTERN.test(reservationId)) invalid('Reservation is invalid');
   const row = await database.prepare(

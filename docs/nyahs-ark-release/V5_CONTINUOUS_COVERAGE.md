@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Configuration quote open list | Configuration quote open list | LOCAL_TESTED |
 | Customer order snapshot open list | Customer order snapshot open list | LOCAL_TESTED |
 | Routing proposal open list | Routing proposal open list | LOCAL_TESTED |
 | Responder disposition open list | Responder disposition open list | LOCAL_TESTED |

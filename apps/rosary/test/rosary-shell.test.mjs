@@ -8154,6 +8154,69 @@ test('Rosary heritage artifacts keeps the overlay when stored bytes are zero', a
   assert.match(done.status, /Heritage artifacts stay on the website Worker/i);
 });
 
+function instituteRecordRow(overrides = {}, omit = []) {
+  const row = {
+    record_id: 'institute-aaaaaaaa',
+    record_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function instituteRecordPayload(overrides = {}, omit = [], item = instituteRecordRow()) {
+  const row = {
+    items: item ? [item] : [],
+    record_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function instituteRecordCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectInstituteRecords() { return payload; }
+    }
+  });
+  return shell.openInstituteRecords();
+}
+
+const instituteRecordFlags = [
+  ['record_published', 'record'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of instituteRecordFlags) {
+  test(`Rosary institute records refuses an empty ${label} flag`, async () => {
+    const done = await instituteRecordCase(instituteRecordPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website institute records/i);
+  });
+  test(`Rosary institute records keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await instituteRecordCase(instituteRecordPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Institute records stay on the website Worker/i);
+  });
+  test(`Rosary institute records refuses an empty ${label} flag on a record row`, async () => {
+    const done = await instituteRecordCase(instituteRecordPayload({}, [], instituteRecordRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website institute records/i);
+  });
+  test(`Rosary institute records keeps the overlay when a record row ${label} flag is omitted`, async () => {
+    const done = await instituteRecordCase(instituteRecordPayload({}, [], instituteRecordRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Institute records stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

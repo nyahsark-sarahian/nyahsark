@@ -5561,6 +5561,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.record_published || payload.live_email) {
       throw new Error('Native app refused website institute records.');
     }
+    if (payload.record_published === '') {
+      throw new Error('Native app refused website institute records.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website institute records.');
+    }
+    const instituteRecordItems = Array.isArray(payload.items) ? payload.items : [];
+    if (instituteRecordItems.some((item) => item?.record_published || item?.live_email)) {
+      throw new Error('Native app refused website institute records.');
+    }
+    if (instituteRecordItems.some((item) => item?.record_published === '')) {
+      throw new Error('Native app refused website institute records.');
+    }
+    if (instituteRecordItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website institute records.');
+    }
     return {route: 'website-institute-records', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-adoration-preferences') {

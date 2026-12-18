@@ -68,6 +68,29 @@ async function loadWorkspace() {
   renderJourneyState('ready', 'Production health is ready. Religious profiling stays off.');
 }
 
+const snapshotRecordedForm = document.getElementById('ops-snapshot-recorded-read-form');
+if (snapshotRecordedForm) {
+  snapshotRecordedForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = snapshotRecordedForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const recordedRequestId = snapshotRecordedForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/snapshots/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('health-status'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Stored snapshot read. The summary stays hidden. Live payment stays off. Dual entry stays in place.'
+          : (payload?.error || 'The stored snapshot could not be read.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const snapshotCommandForm = document.getElementById('snapshot-command-read-form');
 if (snapshotCommandForm) {
   snapshotCommandForm.addEventListener('submit', async (event) => {

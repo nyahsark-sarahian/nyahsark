@@ -61,6 +61,14 @@
       <label>Summary <input name="summary" maxlength="240" required value="Sandbox health recorded without religious profiling."></label>
       <button class="button" type="submit">Record snapshot</button>
     </form>
+    <form id="ops-snapshot-recorded-read-form" class="panel">
+      <h2>Read a stored snapshot</h2>
+      <p>Owner only. Reads the stored rollback-ready snapshot. The summary stays hidden. Live payment stays off. Dual entry stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored snapshot</button>
+    </form>
     <form id="snapshot-command-read-form" class="panel">
       <label>Snapshot request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -762,6 +762,214 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded health snapshot is read after the snapshot POST', async () => {
+  const {env} = await fixture();
+  const snapshotTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_health_snapshots`
+  ).first())?.n || 0);
+  const snapshotBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    status: 'ROLLBACK_READY',
+    summary: 'Sandbox snapshot',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hsnap-boot-001', handle: 'hsnap-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hsnap-login-01', handle: 'hsnap-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hsnap-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const livePay = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-pay-0001', {live_payment_executed: true})
+  });
+  assert.equal(livePay.response.status, 400);
+  assert.equal(await snapshotTotal(), 0);
+  const catholicRoot = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-cat-0001', {catholic_only_root: true})
+  });
+  assert.equal(catholicRoot.response.status, 400);
+  assert.equal(await snapshotTotal(), 0);
+  const profiling = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-prf-0001', {religious_profiling: true})
+  });
+  assert.equal(profiling.response.status, 400);
+  assert.equal(await snapshotTotal(), 0);
+  const ranked = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-sts-0001', {status: 'RANKED'})
+  });
+  assert.equal(ranked.response.status, 400);
+  assert.equal(await snapshotTotal(), 0);
+  const emptySummary = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-sum-0001', {summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await snapshotTotal(), 0);
+  const hebrew = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await snapshotTotal(), 0);
+  const yiddish = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-yid-0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await snapshotTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hsnap-buyer-01', handle: 'hsnap-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hsnap-blogin01', handle: 'hsnap-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hsnap-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: snapshotBody('hsnap-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await snapshotTotal(), 0);
+  const healthy = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-hlt-0001', {status: 'HEALTHY', summary: 'Sandbox healthy'})
+  });
+  assert.equal(healthy.response.status, 201);
+  assert.equal(healthy.payload.status, 'HEALTHY');
+  assert.equal(await snapshotTotal(), 1);
+  const healthyRead = await call(env, '/api/app/ops-health/snapshots/recorded?request_id=hsnap-hlt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(healthyRead.response.status, 404);
+  const healthyCommand = await call(env, '/api/app/ops-health/snapshots/command?request_id=hsnap-hlt-0001', {
+    token: login.payload.token
+  });
+  assert.equal(healthyCommand.response.status, 404);
+  const created = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ROLLBACK_READY');
+  assert.equal(created.payload.recorded, true);
+  assert.equal(created.payload.live_payment_executed, false);
+  assert.equal(created.payload.dual_entry_retained, true);
+  assert.equal(await snapshotTotal(), 2);
+  const replay = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await snapshotTotal(), 2);
+  const changedSummary = await call(env, '/api/app/ops-health/snapshots', {
+    method: 'POST',
+    token: login.payload.token,
+    body: snapshotBody('hsnap-art-http1', {summary: 'Changed snapshot'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await snapshotTotal(), 2);
+  const buyerRead = await call(env, '/api/app/ops-health/snapshots/recorded?request_id=hsnap-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ops-health/snapshots/recorded?request_id=hsnap-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ops-health/snapshots/recorded?request_id=hsnap-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ops-health/snapshots/recorded?request_id=hsnap-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ROLLBACK_READY');
+  assert.equal(read.payload.recorded, true);
+  assert.equal(read.payload.dual_entry_retained, true);
+  assert.equal(read.payload.catholic_only_root, false);
+  assert.equal(read.payload.religious_profiling, false);
+  assert.equal(read.payload.live_payment_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('chsnap-'), false);
+  assert.equal(hidden.includes('Sandbox snapshot'), false);
+  const command = await call(env, '/api/app/ops-health/snapshots/command?request_id=hsnap-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ROLLBACK_READY');
+  assert.equal(command.payload.recorded, true);
+  assert.equal(command.payload.live_payment_executed, false);
+  assert.equal(command.payload.dual_entry_retained, true);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id=? AND action='RECORD_SNAPSHOT'`
+  ).bind('hsnap-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'ROLLBACK_READY');
+  assert.equal(storedResult.summary, 'Sandbox snapshot');
+  assert.equal(storedResult.recorded, true);
+  assert.equal(storedResult.state, 'ready');
+  assert.equal(storedResult.live_payment_executed, false);
+  assert.equal(storedResult.dual_entry_retained, true);
+  assert.equal(storedResult.catholic_only_root, false);
+  assert.equal(storedResult.account_subject, undefined);
+  const storedSnapshot = await env.DB.prepare(
+    `SELECT status, live_payment_executed, dual_entry_retained FROM commerce_health_snapshots WHERE id=?`
+  ).bind(created.payload.snapshot_id).first();
+  assert.equal(storedSnapshot?.status, 'ROLLBACK_READY');
+  assert.equal(Number(storedSnapshot?.live_payment_executed), 0);
+  assert.equal(Number(storedSnapshot?.dual_entry_retained), 1);
+});
+
 test('recorded evangel resource is read after the resource POST', async () => {
   const {env} = await fixture();
   const resourceTotal = async () => Number((await env.DB.prepare(

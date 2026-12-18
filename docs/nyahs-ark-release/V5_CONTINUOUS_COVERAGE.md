@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Health snapshot read | Health snapshot read | LOCAL_TESTED |
 | Evangel resource read | Evangel resource read | LOCAL_TESTED |
 | Formation check-in read | Formation check-in read | LOCAL_TESTED |
 | Liturgy item read | Liturgy item read | LOCAL_TESTED |

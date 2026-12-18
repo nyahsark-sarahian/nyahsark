@@ -544,6 +544,7 @@ function publicRoute(pathname, method) {
       '/api/app/ops-health/calibration': ['GET'],
       '/api/app/ops-health/snapshots': ['POST'],
       '/api/app/ops-health/snapshots/command': ['GET'],
+      '/api/app/ops-health/snapshots/recorded': ['GET'],
       '/api/app/ops-health/alerts': ['GET', 'POST'],
       '/api/app/ops-health/alerts/command': ['GET'],
       '/api/app/ops-health/alert': ['GET'],
@@ -3254,6 +3255,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/ops-health/alerts/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/ops-health/snapshots/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

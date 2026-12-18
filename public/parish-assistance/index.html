@@ -33,6 +33,19 @@
       <li>Catholic faith scope fixed</li>
       <li>Assistance requests with optional authority notes</li>
     </ul>
+    <form id="category-open-read-form" class="panel">
+      <h2>List visible service categories</h2>
+      <p>Owner only. Lists stored active categories. The name, the code, and the parent stay hidden. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List service categories</button>
+      <p id="category-open-status" role="status"></p>
+    </form>
     <form id="delegation-recorded-read-form" class="panel">
       <h2>Read a recorded assistance delegation</h2>
       <p>Owner only. Reads a recorded sandbox delegation. The people and the subject stay hidden. Family authority stays off. Live routing stays off. Payments stay off.</p>

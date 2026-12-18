@@ -54753,3 +54753,55 @@ test('recorded pastoral request is listed after the request', async () => {
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded pastoral visit'), true);
 });
+
+test('recorded service category is listed after the category', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'category-open-buyer', role: 'BUYER', prefix: 'cat-open'});
+  const categoryTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_service_categories'
+  ).first())?.n || 0);
+  assert.equal(await categoryTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/categories/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/categories/open', {token: buyer.token})).response.status, 403);
+  const created = await createParishServiceCategory(env.DB, {
+    requestId: 'cat-open-http01',
+    publicCode: 'recorded-service',
+    displayName: 'Recorded service category',
+    sortOrder: 2
+  }, {subject: 'parish-owner-1', ownerSubject: 'parish-owner-1'});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(await categoryTotal(), 1);
+  const open = await call(env, '/api/app/parish-assistance/categories/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].sort_order, 2);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.category_id), false);
+  assert.equal(hidden.includes('parish-cat-'), false);
+  assert.equal(hidden.includes('recorded-service'), false);
+  assert.equal(hidden.includes('Recorded service category'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const retired = await call(env, '/api/app/parish-assistance/categories/open?status=RETIRED', {token: ownerToken});
+  assert.equal(retired.response.status, 200);
+  assert.equal(retired.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/categories/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/categories/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/categories/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/categories/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  const listed = await call(env, '/api/app/parish-assistance/categories', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded service category'), true);
+});

@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('category-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('category-open-status');
+  button.disabled = true;
+  try {
+    const categoryStatus = form.elements.status.value;
+    const query = categoryStatus ? `?status=${encodeURIComponent(categoryStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/categories/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored service categories listed. The name and the code stay hidden.'
+        : (payload?.error || 'Stored service categories could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('delegation-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -15684,6 +15684,81 @@ test('Rosary heritage entries keeps the overlay when the closed flags are false'
   assert.match(done.status, /Heritage entries stay on the website Worker/i);
 });
 
+function homilyEditionRow(overrides = {}, omit = []) {
+  const row = {
+    edition_id: 'edition-aaaaaaaa',
+    edition_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function homilyEditionPayload(overrides = {}, omit = [], item = homilyEditionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    edition_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function homilyEditionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHomilyEditions() { return payload; }
+    }
+  });
+  return shell.openHomilyEditions();
+}
+
+const homilyEditionFlags = [
+  ['edition_published', 'edition'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of homilyEditionFlags) {
+  test(`Rosary homily editions refuses an empty ${label} flag`, async () => {
+    const done = await homilyEditionCase(homilyEditionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website homily editions/i);
+  });
+  test(`Rosary homily editions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await homilyEditionCase(homilyEditionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Homily editions stay on the website Worker/i);
+  });
+  test(`Rosary homily editions refuses an empty ${label} flag on an edition row`, async () => {
+    const done = await homilyEditionCase(homilyEditionPayload({}, [], homilyEditionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website homily editions/i);
+  });
+  test(`Rosary homily editions keeps the overlay when an edition row ${label} flag is omitted`, async () => {
+    const done = await homilyEditionCase(homilyEditionPayload({}, [], homilyEditionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Homily editions stay on the website Worker/i);
+  });
+}
+
+test('Rosary homily editions keeps the overlay when the closed flags are false', async () => {
+  const done = await homilyEditionCase(homilyEditionPayload({
+    edition_published: false,
+    live_email: false
+  }, [], homilyEditionRow({
+    edition_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Homily editions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

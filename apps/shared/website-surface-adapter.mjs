@@ -8318,6 +8318,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.edition_published || payload.live_email) {
       throw new Error('Native app refused website homily editions.');
     }
+    if (payload.edition_published === '') {
+      throw new Error('Native app refused website homily editions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website homily editions.');
+    }
+    const homilyEditionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (homilyEditionItems.some((item) => item?.edition_published || item?.live_email)) {
+      throw new Error('Native app refused website homily editions.');
+    }
+    if (homilyEditionItems.some((item) => item?.edition_published === '')) {
+      throw new Error('Native app refused website homily editions.');
+    }
+    if (homilyEditionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website homily editions.');
+    }
     return {route: 'website-homily-editions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-verification-segments') {

@@ -762,6 +762,227 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded sacred music resource is read after the resource POST', async () => {
+  const {env} = await fixture();
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM sacred_music_rehearsal_resources`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'smrs-boot-0001', handle: 'smrs-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smrs-login-001', handle: 'smrs-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smrs-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const work = await call(env, '/api/app/sacred-music/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smrs-wrk-00001',
+      public_slug: 'sandbox-resource-hymn',
+      title: 'Sandbox hymn',
+      composer_label: 'Sandbox composer',
+      edition_label: 'Sandbox edition',
+      rights_status: 'LICENSED',
+      liturgical_approval: 'APPROVED'
+    }
+  });
+  assert.equal(work.response.status, 201);
+  const plan = await call(env, '/api/app/sacred-music/plans', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'smrs-pln-00001',
+      public_slug: 'sandbox-resource-plan',
+      title: 'Sandbox plan',
+      celebration_label: 'Sandbox celebration',
+      work_id: work.payload.work_id
+    }
+  });
+  assert.equal(plan.response.status, 201);
+  const body = {
+    request_id: 'smrs-art-http1',
+    plan_id: plan.payload.plan_id,
+    resource_type: 'PART_PACKET',
+    rights_authorized: true,
+    accessible_alternative: 'Sandbox alternative',
+    watermark_or_expiry_note: 'Sandbox watermark',
+    human_reviewed: true
+  };
+  const missing = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-mis-00001', plan_id: 'smrs-missing1'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await resourceTotal(), 0);
+  const unauthorized = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-rgt-00001', rights_authorized: false}
+  });
+  assert.equal(unauthorized.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const unreviewed = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-hum-00001', human_reviewed: false}
+  });
+  assert.equal(unreviewed.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const hebrew = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const photo = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const autonomous = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'smrs-aut-00001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'smrs-buyer-001', handle: 'smrs-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'smrs-blogin-001', handle: 'smrs-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'smrs-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'smrs-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const created = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.performance_scored, false);
+  assert.equal(created.payload.voice_biometrics, false);
+  assert.equal(await resourceTotal(), 1);
+  const storedPlan = await env.DB.prepare(
+    `SELECT status FROM sacred_music_plans WHERE id=?`
+  ).bind(plan.payload.plan_id).first();
+  assert.equal(storedPlan?.status, 'APPROVED');
+  const replay = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await resourceTotal(), 1);
+  const changedNote = await call(env, '/api/app/sacred-music/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, watermark_or_expiry_note: 'Changed watermark'}
+  });
+  assert.equal(changedNote.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/sacred-music/resources/recorded?request_id=smrs-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/sacred-music/resources/recorded?request_id=smrs-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/sacred-music/resources/recorded?request_id=smrs-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/sacred-music/resources/recorded?request_id=smrs-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'READY');
+  assert.equal(read.payload.rights_authorized, true);
+  assert.equal(read.payload.human_reviewed, true);
+  assert.equal(read.payload.performance_scored, false);
+  assert.equal(read.payload.voice_biometrics, false);
+  assert.equal(read.payload.public_roster, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('mus-res-'), false);
+  assert.equal(hidden.includes('mus-pln-'), false);
+  assert.equal(hidden.includes('Sandbox alternative'), false);
+  assert.equal(hidden.includes('Sandbox watermark'), false);
+  const command = await call(env, '/api/app/sacred-music/resources/command?request_id=smrs-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'READY');
+  assert.equal(command.payload.rights_authorized, true);
+  assert.equal(command.payload.human_reviewed, true);
+  assert.equal(command.payload.performance_scored, false);
+  assert.equal(command.payload.voice_biometrics, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM sacred_music_commands WHERE request_id=? AND action='CREATE_REHEARSAL_RESOURCE'`
+  ).bind('smrs-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.resource_type, 'PART_PACKET');
+  assert.equal(storedResult.plan_id, plan.payload.plan_id);
+  assert.equal(storedResult.accessible_alternative, 'Sandbox alternative');
+  assert.equal(storedResult.watermark_or_expiry_note, 'Sandbox watermark');
+  assert.equal(storedResult.rights_authorized, true);
+  assert.equal(storedResult.human_reviewed, true);
+  assert.equal(storedResult.performance_scored, undefined);
+  assert.equal(storedResult.voice_biometrics, undefined);
+  assert.equal(storedResult.file_uploaded, undefined);
+});
+
 test('recorded sacred music plan is read after the plan POST', async () => {
   const {env} = await fixture();
   const planTotal = async () => Number((await env.DB.prepare(

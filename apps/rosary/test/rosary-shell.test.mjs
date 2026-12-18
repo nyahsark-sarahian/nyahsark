@@ -5958,6 +5958,69 @@ for (const [key, label] of seminaryProgramFlags) {
   });
 }
 
+function sacredMusicRow(overrides = {}, omit = []) {
+  const row = {
+    plan_id: 'music-aaaaaaaa',
+    plan_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacredMusicPayload(overrides = {}, omit = [], item = sacredMusicRow()) {
+  const row = {
+    items: item ? [item] : [],
+    plan_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacredMusicCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacredMusic() { return payload; }
+    }
+  });
+  return shell.openSacredMusic();
+}
+
+const sacredMusicFlags = [
+  ['plan_published', 'plan'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacredMusicFlags) {
+  test(`Rosary sacred music refuses an empty ${label} flag`, async () => {
+    const done = await sacredMusicCase(sacredMusicPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music/i);
+  });
+  test(`Rosary sacred music keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacredMusicCase(sacredMusicPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music stays on the website Worker/i);
+  });
+  test(`Rosary sacred music refuses an empty ${label} flag on a plan row`, async () => {
+    const done = await sacredMusicCase(sacredMusicPayload({}, [], sacredMusicRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music/i);
+  });
+  test(`Rosary sacred music keeps the overlay when a plan row ${label} flag is omitted`, async () => {
+    const done = await sacredMusicCase(sacredMusicPayload({}, [], sacredMusicRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

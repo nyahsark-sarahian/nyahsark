@@ -4731,6 +4731,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.plan_published || payload.live_email) {
       throw new Error('Native app refused website sacred music.');
     }
+    if (payload.plan_published === '') {
+      throw new Error('Native app refused website sacred music.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacred music.');
+    }
+    const musicItems = Array.isArray(payload.items) ? payload.items : [];
+    if (musicItems.some((item) => item?.plan_published || item?.live_email)) {
+      throw new Error('Native app refused website sacred music.');
+    }
+    if (musicItems.some((item) => item?.plan_published === '')) {
+      throw new Error('Native app refused website sacred music.');
+    }
+    if (musicItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacred music.');
+    }
     return {route: 'website-sacred-music', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-homily') {

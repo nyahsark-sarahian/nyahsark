@@ -1506,6 +1506,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.campaign_id && selectedCampaign?.campaign_id && selectedCampaign.campaign_id !== created.campaign_id) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
+        if (created.campaign_id != null && selectedCampaign?.campaign_id != null && selectedCampaign.campaign_id !== created.campaign_id) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
         if (created.parish_id && selectedCampaign?.parish_id && selectedCampaign.parish_id !== created.parish_id) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }

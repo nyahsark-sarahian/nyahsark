@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Clergy office read | Clergy office read | LOCAL_TESTED |
 | Vocation inquiry read | Vocation inquiry read | LOCAL_TESTED |
 | Vocation director read | Vocation director read | LOCAL_TESTED |
 | Religious community read | Religious community read | LOCAL_TESTED |

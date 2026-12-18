@@ -218,6 +218,27 @@ async function loadClergyOffice() {
   await loadTasks();
 }
 
+document.getElementById('clergy-office-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/clergy-office/offices/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('office-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored clergy office read. The name and the principal stay hidden. Confession content is not collected.'
+        : (payload?.error || 'The stored clergy office could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('office-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

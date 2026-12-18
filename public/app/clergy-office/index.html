@@ -41,6 +41,14 @@
       </label>
       <button class="button" type="submit">Register office</button>
     </form>
+    <form id="clergy-office-recorded-read-form" class="panel">
+      <h2>Read a stored clergy office</h2>
+      <p>Owner only. Reads the stored active office. The name and the principal stay hidden. Confession content is not collected.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored clergy office</button>
+    </form>
     <form id="office-command-read-form" class="panel">
       <label>Registered request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

@@ -762,6 +762,172 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded clergy office is read after the office POST', async () => {
+  const {env} = await fixture();
+  const officeTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM clergy_offices`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'caof-boot-0001', handle: 'caof-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'caof-login-001', handle: 'caof-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'caof-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'caof-art-http1',
+    public_slug: 'sandbox-office',
+    name: 'Sandbox clergy office'
+  };
+  const confession = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caof-cnf-00001', public_slug: 'sandbox-confession', name: 'Sandbox confession office'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await officeTotal(), 0);
+  const hebrew = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caof-heb-00001', public_slug: 'sandbox-hebrew', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await officeTotal(), 0);
+  const yiddish = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caof-yid-00001', public_slug: 'sandbox-yiddish', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await officeTotal(), 0);
+  const photo = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caof-photo-001', public_slug: 'sandbox-photo', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await officeTotal(), 0);
+  const autonomous = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'caof-aut-00001', public_slug: 'sandbox-auto', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await officeTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'caof-buyer-001', handle: 'caof-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'caof-blogin-001', handle: 'caof-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'caof-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'caof-buyer-002', public_slug: 'buyer-office', name: 'Buyer office stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await officeTotal(), 0);
+  const created = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(await officeTotal(), 1);
+  const storedOffice = await env.DB.prepare(
+    `SELECT status, faith_scope, principal_subject FROM clergy_offices WHERE id=?`
+  ).bind(created.payload.office_id).first();
+  assert.equal(storedOffice?.status, 'ACTIVE');
+  assert.equal(storedOffice?.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedOffice?.principal_subject, 'string');
+  const replay = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await officeTotal(), 1);
+  const changedName = await call(env, '/api/app/clergy-office/offices', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, name: 'Changed clergy office'}
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await officeTotal(), 1);
+  const buyerRead = await call(env, '/api/app/clergy-office/offices/recorded?request_id=caof-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/clergy-office/offices/recorded?request_id=caof-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/clergy-office/offices/recorded?request_id=caof-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/clergy-office/offices/recorded?request_id=caof-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('caa-off-'), false);
+  assert.equal(hidden.includes('sandbox-office'), false);
+  assert.equal(hidden.includes('Sandbox clergy office'), false);
+  assert.equal(hidden.includes(storedOffice.principal_subject), false);
+  const command = await call(env, '/api/app/clergy-office/offices/command?request_id=caof-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.faith_scope, 'CATHOLIC');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM clergy_admin_commands WHERE request_id=? AND action='REGISTER_OFFICE'`
+  ).bind('caof-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-office');
+  assert.equal(storedResult.name, 'Sandbox clergy office');
+  assert.equal(storedResult.principal_subject, storedOffice.principal_subject);
+  assert.equal(storedResult.status, 'ACTIVE');
+});
+
 test('recorded vocation inquiry is read after the inquiry POST', async () => {
   const {env} = await fixture();
   const inquiryTotal = async () => Number((await env.DB.prepare(

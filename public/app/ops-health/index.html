@@ -123,6 +123,12 @@
       <label>Summary <input name="summary" maxlength="240" required value="Dual-entry rollback smoke retains both choices."></label>
       <button class="button light" type="submit">Record rollback smoke</button>
     </form>
+    <form id="ops-status-flags-read-form" class="panel">
+      <h2>Read health status flags</h2>
+      <p>Owner only. Reads the latest snapshot flags. The summary and the snapshot stay hidden. Dual entry stays retained. Live deploy, pay, and email stay off.</p>
+      <button class="button" type="submit">Read health status flags</button>
+      <p id="ops-status-flags-status" role="status"></p>
+    </form>
     <form id="ops-rollback-latest-read-form" class="panel">
       <h2>Read the latest rollback smoke</h2>
       <p>Owner only. Reads whether dual entry is retained. The summary stays hidden. Catholic-only root stays off. Live deploy stays off.</p>

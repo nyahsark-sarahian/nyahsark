@@ -6820,6 +6820,16 @@ test('recorded health snapshot is read after the snapshot POST', async () => {
     }
   });
   assert.equal(changed.response.status, 200);
+  const emptyStatusFlags = await call(env, '/api/app/ops-health/status/flags', {token: login.payload.token});
+  assert.equal(emptyStatusFlags.response.status, 200);
+  assert.equal(emptyStatusFlags.payload.status, 'HEALTHY');
+  assert.equal(emptyStatusFlags.payload.recorded, false);
+  assert.equal(emptyStatusFlags.payload.dual_entry_retained, true);
+  assert.equal(emptyStatusFlags.payload.catholic_only_root, false);
+  const statusFlagsPhoto = await call(env, '/api/app/ops-health/status/flags?photo=1', {token: login.payload.token});
+  assert.equal(statusFlagsPhoto.response.status, 400);
+  const statusFlagsStorefront = await call(env, '/api/app/ops-health/status/flags?storefront=hebrew', {token: login.payload.token});
+  assert.equal(statusFlagsStorefront.response.status, 404);
   const livePay = await call(env, '/api/app/ops-health/snapshots', {
     method: 'POST',
     token: login.payload.token,
@@ -6994,6 +7004,31 @@ test('recorded health snapshot is read after the snapshot POST', async () => {
   assert.equal(storedSnapshot?.status, 'ROLLBACK_READY');
   assert.equal(Number(storedSnapshot?.live_payment_executed), 0);
   assert.equal(Number(storedSnapshot?.dual_entry_retained), 1);
+  const buyerStatusFlags = await call(env, '/api/app/ops-health/status/flags', {token: buyerLogin.payload.token});
+  assert.equal(buyerStatusFlags.response.status, 403);
+  const statusFlagsFoo = await call(env, '/api/app/ops-health/status/flags?foo=1', {token: login.payload.token});
+  assert.equal(statusFlagsFoo.response.status, 404);
+  const openStatusFlags = await call(env, '/api/app/ops-health/status/flags', {token: login.payload.token});
+  const latestSnapshot = await env.DB.prepare(
+    `SELECT id,status,summary FROM commerce_health_snapshots ORDER BY created_at DESC LIMIT 1`
+  ).first();
+  assert.equal(openStatusFlags.response.status, 200);
+  assert.equal(openStatusFlags.payload.status, latestSnapshot.status);
+  assert.equal(openStatusFlags.payload.recorded, true);
+  assert.equal(openStatusFlags.payload.dual_entry_retained, true);
+  assert.equal(openStatusFlags.payload.catholic_only_root, false);
+  assert.equal(openStatusFlags.payload.live_deploy_executed, false);
+  assert.equal(openStatusFlags.payload.live_payment_executed, false);
+  assert.equal(openStatusFlags.payload.payment_executed, false);
+  assert.equal(openStatusFlags.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const flagsText = JSON.stringify(openStatusFlags.payload);
+  assert.equal(flagsText.includes(latestSnapshot.summary), false);
+  assert.equal(flagsText.includes(latestSnapshot.id), false);
+  assert.equal(flagsText.includes('Sandbox snapshot'), false);
+  assert.equal(flagsText.includes('Sandbox healthy'), false);
+  const leakyStatus = await call(env, '/api/app/ops-health/status', {token: login.payload.token});
+  assert.equal(leakyStatus.response.status, 200);
+  assert.equal(JSON.stringify(leakyStatus.payload).includes(latestSnapshot.summary), true);
 });
 
 test('recorded evangel resource is read after the resource POST', async () => {

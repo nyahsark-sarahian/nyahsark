@@ -226,6 +226,30 @@ if (alertForm) {
   });
 }
 
+const statusFlagsForm = document.getElementById('ops-status-flags-read-form');
+statusFlagsForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = statusFlagsForm.querySelector('button[type="submit"]');
+  const status = document.getElementById('ops-status-flags-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/ops-health/status/flags');
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        && payload.dual_entry_retained === true
+        && payload.catholic_only_root === false
+        && payload.live_deploy_executed === false
+        && payload.payment_executed === false
+        && payload.religious_profiling === false
+        ? 'Health status flags keep the summary hidden.'
+        : (payload?.error || 'Health status flags could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const rollbackLatestForm = document.getElementById('ops-rollback-latest-read-form');
 if (rollbackLatestForm) {
   rollbackLatestForm.addEventListener('submit', async (event) => {

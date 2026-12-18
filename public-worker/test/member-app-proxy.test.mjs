@@ -474,6 +474,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(opsHealth, /\/api\/app\/ops-health\/alerts\/command\?request_id=/);
   assert.match(opsHealth, /The alert summary stays hidden/);
   assert.match(opsHealth, /\/api\/app\/ops-health\/alerts/);
+  assert.match(opsHealth, /ops-status-flags-read-form/);
+  assert.match(opsHealth, /\/api\/app\/ops-health\/status\/flags/);
   assert.match(opsHealth, /ops-rollback-latest-read-form/);
   assert.match(opsHealth, /\/api\/app\/ops-health\/rollback-smoke\/latest/);
   assert.match(opsHealth, /ops-rollback-recorded-read-form/);
@@ -4962,6 +4964,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(privacyRevoke.status, 200);
   const opsStatus = await proxyPublicRequest(request('/api/app/ops-health/status'), env);
   assert.equal(opsStatus.status, 200);
+  const opsStatusFlags = await proxyPublicRequest(request('/api/app/ops-health/status/flags'), env);
+  assert.equal(opsStatusFlags.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ops-health/status/flags');
+  assert.equal(new URL(observed.url).search, '');
+  assert.equal((await proxyPublicRequest(request('/api/app/ops-health/status/flags?foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/ops-health/calibration?foo=1'), env)).status, 404);
   const calibration = await proxyPublicRequest(request('/api/app/ops-health/calibration'), env);
   assert.equal(calibration.status, 200);

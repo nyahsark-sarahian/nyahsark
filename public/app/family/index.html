@@ -1068,6 +1068,20 @@
       </label>
       <button class="button" type="submit">List votes</button>
     </form>
+    <form id="family-reunion-rsvp-open-read-form" class="panel">
+      <h2>List visible reunion RSVPs</h2>
+      <p>Owner only. Lists stored yes responses for this account. The reunion and the guest count stay hidden. The reunion stays in planning. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="YES">Yes</option>
+          <option value="NO">No</option>
+          <option value="MAYBE">Maybe</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List reunion RSVPs</button>
+      <p id="family-reunion-rsvp-open-status" role="status"></p>
+    </form>
     <form id="family-reunion-rsvp-recorded-read-form" class="panel">
       <h2>Read a stored reunion RSVP</h2>
       <p>Owner only. Reads the stored yes for a sandbox reunion. The RSVP, reunion, and account stay hidden. Faith is not inferred and no payment is taken.</p>

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Reunion RSVP open list | Reunion RSVP open list | LOCAL_TESTED |
 | Pastoral request event open list | Pastoral request event open list | LOCAL_TESTED |
 | Taxonomy category open list | Taxonomy category open list | LOCAL_TESTED |
 | Pastoral resource event open list | Pastoral resource event open list | LOCAL_TESTED |

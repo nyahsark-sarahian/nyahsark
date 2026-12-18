@@ -879,6 +879,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/reunions/votes/recorded': ['GET'],
       '/api/app/family/reunions/vote': ['GET'],
       '/api/app/family/reunions/rsvp': ['GET', 'POST'],
+      '/api/app/family/reunions/rsvps/open': ['GET'],
       '/api/app/family/reunions/rsvp/recorded': ['GET'],
       '/api/app/family/reunions/expenses': ['GET', 'POST'],
       '/api/app/family/reunions/expenses/open': ['GET'],
@@ -14027,6 +14028,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!recordId || params.getAll('record_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recordId)) return null;
     return `?record_id=${encodeURIComponent(recordId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/rsvps/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['YES', 'NO', 'MAYBE'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/family/reunions/rsvp/recorded') {
     if (method !== 'GET') return null;

@@ -3128,6 +3128,27 @@ document.getElementById('family-reunion-vote-open-read-form')?.addEventListener(
   }
 });
 
+document.getElementById('family-reunion-rsvp-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('family-reunion-rsvp-open-status');
+  button.disabled = true;
+  try {
+    const rsvpStatus = form.elements.status.value;
+    const query = rsvpStatus ? `?status=${encodeURIComponent(rsvpStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/rsvps/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored reunion RSVPs listed. The guest count stays hidden.'
+        : (payload?.error || 'Stored reunion RSVPs could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-rsvp-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

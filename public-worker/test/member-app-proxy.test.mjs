@@ -933,6 +933,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-reunion-vote-read-form/);
   assert.match(family, /family-reunion-vote-open-read-form/);
   assert.match(family, /\/api\/app\/family\/reunions\/votes\/open/);
+  assert.match(family, /family-reunion-rsvp-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/reunions\/rsvps\/open/);
   assert.match(family, /family-reunion-rsvp-recorded-read-form/);
   assert.match(family, /family-reunion-rsvp-read-form/);
   assert.match(family, /family-reunion-expense-open-read-form/);
@@ -12983,6 +12985,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).search, '?request_id=http-family-reu-vote-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/vote?request_id=http-family-reu-vote-0001'), env)).status, 404);
+  const reunionRsvpOpen = await proxyPublicRequest(
+    request('/api/app/family/reunions/rsvps/open?status=YES'),
+    env
+  );
+  assert.equal(reunionRsvpOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/reunions/rsvps/open');
+  assert.equal(new URL(observed.url).search, '?status=YES');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/rsvps/open?status=READY'), env)).status, 404);
   const reunionRsvpRecord = await proxyPublicRequest(
     request('/api/app/family/reunions/rsvp/recorded?request_id=rsvp-reu-http1'),
     env

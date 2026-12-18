@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
+import {createFamilyReunion, rsvpFamilyReunion} from '../src/family-reunion-service.js';
 import {createFamilyTvRoom} from '../src/familyties-tv-room-service.js';
 import {previewFamilyTvRoomRecording, setFamilyTvRoomPrivacy} from '../src/familyties-tv-privacy-service.js';
 import {issueFamilyTvMediaGrant} from '../src/familyties-tv-media-service.js';
@@ -62861,6 +62862,80 @@ test('owner pastoral request event open list stays on the account and strips the
   assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?status=SUBMIT&status=CLOSE', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
+test('owner reunion RSVP open list stays on the account and strips the guest count', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'rsvp-buyer', role: 'BUYER', prefix: 'rsvp-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM family_reunion_rsvps'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/family/reunions/rsvps/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open', {token: buyer.token})).response.status, 403);
+  const family = await createFamilySpace(env.DB, {
+    requestId: 'rsvp-family-open1',
+    displayName: 'Chapel reunion family'
+  }, actor);
+  assert.equal(family.status, 'ACTIVE');
+  const reunion = await createFamilyReunion(env.DB, {
+    requestId: 'rsvp-reunion-open1',
+    familyId: family.family_id,
+    title: 'Chapel planning reunion'
+  }, actor);
+  assert.equal(reunion.status, 'PLANNING');
+  assert.equal(await storedTotal(), 0);
+  const created = await rsvpFamilyReunion(env.DB, {
+    requestId: 'rsvp-open-http1',
+    reunionId: reunion.reunion_id,
+    response: 'YES',
+    guestCount: 1
+  }, actor);
+  assert.equal(created.response, 'YES');
+  assert.equal(created.guest_count, 1);
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/family/reunions/rsvps/open?status=YES', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'YES');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Chapel planning reunion'), false);
+  assert.equal(serialized.includes('Chapel reunion family'), false);
+  assert.equal(serialized.includes('guest_count'), false);
+  const stored = await env.DB.prepare(
+    'SELECT response,guest_count,account_subject FROM family_reunion_rsvps WHERE id=?'
+  ).bind(created.rsvp_id).first();
+  assert.equal(stored.response, 'YES');
+  assert.equal(Number(stored.guest_count), 1);
+  assert.equal(stored.account_subject, ownerSubject);
+  const reunionRow = await env.DB.prepare(
+    'SELECT status FROM family_reunions WHERE id=?'
+  ).bind(reunion.reunion_id).first();
+  assert.equal(reunionRow.status, 'PLANNING');
+  await rsvpFamilyReunion(env.DB, {
+    requestId: 'rsvp-open-http2',
+    reunionId: reunion.reunion_id,
+    response: 'NO',
+    guestCount: 2,
+    accountSubject: 'other-rsvp-1'
+  }, actor);
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/family/reunions/rsvps/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(owned.payload.items[0].status, 'YES');
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open?status=NO', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open?status=YES&status=NO', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/rsvps/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });
 
 test('owner pastoral resource open list strips the draft and stays unpublished', async () => {

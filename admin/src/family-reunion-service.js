@@ -269,3 +269,24 @@ export async function rsvpFamilyReunion(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listOwnerFamilyReunionRsvps(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Family reunion RSVPs are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,response,guest_count
+     FROM family_reunion_rsvps
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      rsvp_id: row.id,
+      status: row.response,
+      guest_count: Number(row.guest_count)
+    }))
+  };
+}

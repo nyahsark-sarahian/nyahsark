@@ -32,6 +32,20 @@
       <li>Catholic faith scope fixed</li>
       <li>Separate from Offertory giving eligibility</li>
     </ul>
+    <form id="church-open-read-form" class="panel">
+      <h2>List visible verified churches</h2>
+      <p>Owner only. Lists stored directory-verified churches. The name, the city, the source, and the clock stay hidden. Live email stays off. Payments stay off.</p>
+      <label>Directory status
+        <select name="directory_status">
+          <option value="">Any stored status</option>
+          <option value="UNVERIFIED">Unverified</option>
+          <option value="DIRECTORY_VERIFIED">Directory verified</option>
+          <option value="SUSPENDED">Suspended</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List verified churches</button>
+      <p id="church-open-status" role="status"></p>
+    </form>
     <form id="church-recorded-read-form" class="panel">
       <h2>Read a recorded participating church</h2>
       <p>Owner only. Reads an unverified sandbox church. The name, the city, and the source stay hidden. The public directory stays off this row. Payments stay off.</p>

@@ -875,6 +875,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/resources/command': ['GET'],
       '/api/app/myworks/resources/recorded': ['GET'],
       '/api/app/myworks/intention': ['GET'],
+      '/api/app/myworks/churches/open': ['GET'],
       '/api/app/myworks/churches': ['GET'],
       '/api/app/myworks/participating-churches': ['POST'],
       '/api/app/myworks/participating-churches/recorded': ['GET'],
@@ -2791,6 +2792,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/churches/open') {
+    const directoryStatus = params.get('directory_status');
+    if (params.getAll('directory_status').length > 1) return null;
+    if (directoryStatus && !['UNVERIFIED', 'DIRECTORY_VERIFIED', 'SUSPENDED'].includes(directoryStatus)) return null;
+    if ([...params.keys()].some((key) => key !== 'directory_status')) return null;
+    if (!directoryStatus) return '';
+    return `?directory_status=${encodeURIComponent(directoryStatus)}`;
   }
   if (pathname === '/api/app/myworks/churches') {
     const values = singleValues(new Set(['city', 'region', 'country']));

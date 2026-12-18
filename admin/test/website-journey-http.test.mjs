@@ -54596,3 +54596,83 @@ test('recorded private prayer intention is listed after the intention request', 
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded private intention'), true);
 });
+
+test('recorded verified church is listed after the church request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'church-open-buyer', role: 'BUYER', prefix: 'church-open'});
+  const churchTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_participating_churches'
+  ).first())?.n || 0);
+  assert.equal(await churchTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/churches/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/churches/open', {token: buyer.token})).response.status, 403);
+  const created = await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'mwch-art-http1',
+      public_slug: 'recorded-church',
+      display_name: 'Recorded parish church',
+      city: 'Sandbox City',
+      region: 'Sandbox Region',
+      country_code: 'US',
+      directory_status: 'DIRECTORY_VERIFIED',
+      source_label: 'Recorded parish source',
+      source_as_of: 1700000000
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.directory_status, 'DIRECTORY_VERIFIED');
+  assert.equal(await churchTotal(), 1);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'mwch-buyer-art1',
+      public_slug: 'buyer-church',
+      display_name: 'Buyer parish church',
+      city: 'Buyer City',
+      region: 'Buyer Region',
+      country_code: 'US',
+      directory_status: 'DIRECTORY_VERIFIED',
+      source_label: 'Buyer parish source',
+      source_as_of: 1700000001
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/myworks/churches/open?directory_status=DIRECTORY_VERIFIED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].directory_status, 'DIRECTORY_VERIFIED');
+  assert.equal(open.payload.items[0].country_code, 'US');
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.payload.church_id), false);
+  assert.equal(hidden.includes('recorded-church'), false);
+  assert.equal(hidden.includes('Recorded parish church'), false);
+  assert.equal(hidden.includes('Sandbox City'), false);
+  assert.equal(hidden.includes('Recorded parish source'), false);
+  assert.equal(hidden.includes('1700000000'), false);
+  assert.equal(hidden.includes('myworks-church-'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const unverified = await call(env, '/api/app/myworks/churches/open?directory_status=UNVERIFIED', {token: ownerToken});
+  assert.equal(unverified.response.status, 200);
+  assert.equal(unverified.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/churches/open?directory_status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/churches/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/churches/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/churches/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  const listed = await call(env, '/api/app/myworks/churches', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded parish church'), true);
+});

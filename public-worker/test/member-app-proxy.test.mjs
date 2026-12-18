@@ -1039,6 +1039,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rosaryLive, /\/api\/app\/rosary\/coordinated-sessions\/recorded\?request_id=/);
   const churches = readFileSync(new URL('../../public/myworks/churches/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/churches/churches.js', import.meta.url), 'utf8');
+  assert.match(churches, /id="church-open-read-form"/);
+  assert.match(churches, /\/api\/app\/myworks\/churches\/open/);
   assert.match(churches, /id="church-recorded-read-form"/);
   assert.match(churches, /\/api\/app\/myworks\/participating-churches\/recorded\?request_id=/);
   const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
@@ -3780,6 +3782,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(learnResourceRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=mres-art-http1');
+  const churchOpen = await proxyPublicRequest(request('/api/app/myworks/churches/open?directory_status=DIRECTORY_VERIFIED'), env);
+  assert.equal(churchOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/churches/open');
+  assert.equal(new URL(observed.url).search, '?directory_status=DIRECTORY_VERIFIED');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/churches/open?foo=1'), env)).status, 404);
   const churchRecord = await proxyPublicRequest(
     request('/api/app/myworks/participating-churches/recorded?request_id=mwch-http01'),
     env

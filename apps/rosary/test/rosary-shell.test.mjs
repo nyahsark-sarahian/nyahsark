@@ -11547,6 +11547,102 @@ test('Rosary appointment stages keeps the overlay when the closed flags are fals
   assert.match(done.status, /Appointment stages stay on the website Worker/i);
 });
 
+function archivePermissionRow(overrides = {}, omit = []) {
+  const row = {
+    permission_id: 'permission-aaaaaaaa',
+    permission_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function archivePermissionPayload(overrides = {}, omit = [], item = archivePermissionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    permission_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function archivePermissionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArchiveRightsPermissions() { return payload; }
+    }
+  });
+  return shell.openArchiveRightsPermissions();
+}
+
+const archivePermissionFlags = [
+  ['permission_granted', 'permission'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of archivePermissionFlags) {
+  test(`Rosary archive-rights permissions refuses an empty ${label} flag`, async () => {
+    const done = await archivePermissionCase(archivePermissionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights permissions/i);
+  });
+  test(`Rosary archive-rights permissions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await archivePermissionCase(archivePermissionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights permissions stay on the website Worker/i);
+  });
+  test(`Rosary archive-rights permissions refuses an empty ${label} flag on a permission row`, async () => {
+    const done = await archivePermissionCase(archivePermissionPayload({}, [], archivePermissionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights permissions/i);
+  });
+  test(`Rosary archive-rights permissions keeps the overlay when a permission row ${label} flag is omitted`, async () => {
+    const done = await archivePermissionCase(archivePermissionPayload({}, [], archivePermissionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights permissions stay on the website Worker/i);
+  });
+}
+
+test('Rosary archive-rights permissions keeps the overlay when stored bytes are zero', async () => {
+  const done = await archivePermissionCase(archivePermissionPayload({file_bytes_stored: 0}, [], archivePermissionRow({file_bytes_stored: 0})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights permissions stay on the website Worker/i);
+});
+
+test('Rosary archive-rights permissions keeps the overlay when the closed flags are false', async () => {
+  const done = await archivePermissionCase(archivePermissionPayload({
+    permission_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], archivePermissionRow({
+    permission_granted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights permissions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -6812,6 +6812,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.permission_granted || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website archive-rights permissions.');
     }
+    if (payload.permission_granted === '') {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    const archivePermissionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (archivePermissionItems.some((item) => item?.permission_granted || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (archivePermissionItems.some((item) => item?.permission_granted === '')) {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (archivePermissionItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (archivePermissionItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (archivePermissionItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
+    if (archivePermissionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website archive-rights permissions.');
+    }
     return {route: 'website-archive-permissions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-enrollments') {

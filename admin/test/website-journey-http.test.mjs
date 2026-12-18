@@ -53601,3 +53601,80 @@ test('COM-31 privacy preferences and production health stay unprofiled over HTTP
     body: {request_id: 'http-priv-extra-000001', marketing_opt_in: false}
   })).response.status, 404);
 });
+
+test('recorded return review is listed after the review request', async () => {
+  const {env, sqlite} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-rrev-buyer', role: 'BUYER', prefix: 'rrev'});
+  const ownerSubject = sqlite.prepare(`SELECT account_subject FROM member_accounts WHERE handle='sandbox-owner'`).get().account_subject;
+  const buyerSubject = sqlite.prepare(`SELECT account_subject FROM member_accounts WHERE handle='http-rrev-buyer'`).get().account_subject;
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_customer_return_reviews`
+  ).first())?.n || 0);
+  const emptyOpen = await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.live_refund_executed, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/open?state=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED&state=UNDER_REVIEW', {token: ownerToken})).response.status, 404);
+  assert.equal(await reviewTotal(), 0);
+  await seedCatholicCustomerOrder(env.DB, {
+    requestId: 'rrev-seed-0000001',
+    orderRef: 'HTTP-RREV-0001',
+    customerSubject: buyerSubject,
+    currency: 'USD',
+    financialState: 'PENDING',
+    fulfillmentState: 'PROCESSING',
+    merchandiseSubtotalCents: 1000,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 1000,
+    lines: [{title: 'HTTP print', configuration_label: 'Plain', seller_display_name: 'Studio', quantity: 1, line_total_cents: 1000}]
+  }, {subject: ownerSubject, ownerSubject});
+  await requestCatholicReturnReview(env.DB, {
+    requestId: 'rrev-art-http1',
+    orderRef: 'HTTP-RREV-0001',
+    expectedVersion: 1,
+    resolution: 'RETURN_REVIEW',
+    details: 'Please review this recorded Catholic order.'
+  }, {subject: buyerSubject});
+  assert.equal(await reviewTotal(), 1);
+  const open = await call(env, '/api/app/orders/return-reviews/open?state=REQUESTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].state, 'REQUESTED');
+  assert.equal(open.payload.items[0].resolution, 'RETURN_REVIEW');
+  assert.equal(open.payload.items[0].pending_not_paid, true);
+  assert.equal(open.payload.items[0].live_refund_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('HTTP-RREV-0001'), false);
+  assert.equal(hidden.includes('Please review this recorded Catholic order'), false);
+  assert.equal(hidden.includes('RETURN-OP-'), false);
+  assert.equal(hidden.includes('crev-'), false);
+  assert.equal(hidden.includes('review_id'), false);
+  assert.equal(hidden.includes('order_reference'), false);
+  assert.equal(hidden.includes('operation_reference'), false);
+  assert.equal(hidden.includes('decision_note'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const underReview = await call(env, '/api/app/orders/return-reviews/open?state=UNDER_REVIEW', {token: ownerToken});
+  assert.equal(underReview.response.status, 200);
+  assert.equal(underReview.payload.items.length, 0);
+  const listed = await call(env, '/api/app/orders/return-reviews', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('HTTP-RREV-0001'), true);
+});

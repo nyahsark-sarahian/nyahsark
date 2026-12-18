@@ -576,6 +576,7 @@ function publicRoute(pathname, method) {
       '/api/app/checkout': ['GET', 'POST'],
       '/api/app/checkout/command': ['GET'],
       '/api/app/orders/item': ['GET'],
+      '/api/app/orders/return-reviews/open': ['GET'],
       '/api/app/orders/return-reviews': ['GET', 'POST'],
       '/api/app/orders/return-reviews/command': ['GET'],
       '/api/app/orders/return-reviews/decision': ['GET', 'POST'],
@@ -8518,6 +8519,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/.test(operationReference)
       ? `?operation_reference=${encodeURIComponent(operationReference)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/return-reviews/open') {
+    if (method !== 'GET') return null;
+    const state = params.get('state');
+    if (params.getAll('state').length > 1) return null;
+    if (state && !['REQUESTED', 'UNDER_REVIEW', 'NEEDS_INFORMATION', 'APPROVED', 'DECLINED', 'CANCELLED'].includes(state)) return null;
+    if ([...params.keys()].some((key) => key !== 'state')) return null;
+    if (!state) return '';
+    return `?state=${encodeURIComponent(state)}`;
   }
   if (url.pathname === '/api/app/orders/return-reviews/command') {
     if (method !== 'GET') return null;

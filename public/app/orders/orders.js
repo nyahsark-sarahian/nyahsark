@@ -263,6 +263,27 @@ document.getElementById('review-decision-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('return-review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const state = form.elements.namedItem('state').value;
+    const {response, payload} = await authorizedJson(`/api/app/orders/return-reviews/open?state=${encodeURIComponent(state)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('review-queue'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible return reviews read. The order and the note stay hidden. No refund is taken.'
+        : (payload?.error || 'The visible return reviews could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('return-review-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

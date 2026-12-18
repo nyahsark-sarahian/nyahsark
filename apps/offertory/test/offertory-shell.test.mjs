@@ -29479,6 +29479,93 @@ test('Offertory monthly plan reload keeps the plan when the plan is omitted', as
   assert.equal(reads, 2);
 });
 
+test('Offertory monthly plan save refuses an empty cadence', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          cadence: '',
+          weekday: null,
+          month_day: 1,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', charged: false};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', fund_id: 'fund-aaaaaaaa', amount_cents: 2500, next_due_date: '2026-12-01', status: 'ACTIVE', faith_scope: 'CATHOLIC', currency_code: 'USD', cadence: 'MONTHLY', weekday: null, month_day: 1, charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.createRecurringPlan();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory monthly plan save keeps the cadence when the cadence is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() {
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          next_due_date: '2026-12-01',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          currency_code: 'USD',
+          weekday: null,
+          month_day: 1,
+          payment_method_attached: false,
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: [], faith_scope: 'CATHOLIC', charged: false};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', fund_id: 'fund-aaaaaaaa', amount_cents: 2500, next_due_date: '2026-12-01', status: 'ACTIVE', faith_scope: 'CATHOLIC', currency_code: 'USD', cadence: 'MONTHLY', weekday: null, month_day: 1, charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.createRecurringPlan();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged recurring plan/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory monthly plan save refuses a different next due date', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -75436,6 +75523,58 @@ test('Offertory plan pause list keeps the plan when the policy version is omitte
   assert.equal(reads, 1);
 });
 
+test('Offertory plan pause save refuses an empty action', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'PAUSED', action: '', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        return {items: [{plan_id: 'plan-aaaaaaaa', status: 'PAUSED', action: '', charged: false, payment_attempted: false, scheduled_charge_enabled: false}]};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'PAUSED', action: '', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const paused = shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await paused;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan pause save keeps the action when the action is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'PAUSED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        return {items: [{plan_id: 'plan-aaaaaaaa', status: 'PAUSED', action: 'PAUSE', charged: false, payment_attempted: false, scheduled_charge_enabled: false}]};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'PAUSED', action: 'PAUSE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const done = await shell.pausePlan('plan-aaaaaaaa', 1);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan paused/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan pause list refuses an empty action', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -75669,7 +75808,7 @@ test('Offertory plan pause reload refuses an empty action', async () => {
           last_payment_status: 'NONE',
           version: 4,
           status: 'PAUSED',
-          action: '',
+          action: 'PAUSE',
           charged: false,
           payment_attempted: false,
           scheduled_charge_enabled: false
@@ -75686,7 +75825,7 @@ test('Offertory plan pause reload refuses an empty action', async () => {
             last_payment_status: 'NONE',
             version: 4,
             status: 'PAUSED',
-            action: '',
+            action: 'PAUSE',
             charged: false,
             payment_attempted: false,
             scheduled_charge_enabled: false
@@ -75704,7 +75843,7 @@ test('Offertory plan pause reload refuses an empty action', async () => {
           last_payment_status: 'NONE',
           version: 4,
           status: 'PAUSED',
-          action: 'RESUME',
+          action: '',
           charged: false,
           payment_attempted: false,
           scheduled_charge_enabled: false

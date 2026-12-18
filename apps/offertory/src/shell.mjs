@@ -102,6 +102,9 @@ function rejectPlanSchedule(row, expected = {}) {
   if (expected.cadence && row?.cadence && row.cadence !== expected.cadence) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (expected.cadence != null && row?.cadence != null && row.cadence !== expected.cadence) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (Object.hasOwn(expected, 'weekday') && expected.weekday == null && row?.weekday != null) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
@@ -119,6 +122,9 @@ function rejectPlanSchedule(row, expected = {}) {
 
 function rejectPlanAction(row, expectedAction) {
   if (row?.action && row.action !== expectedAction) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.action != null && expectedAction != null && row.action !== expectedAction) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return row;

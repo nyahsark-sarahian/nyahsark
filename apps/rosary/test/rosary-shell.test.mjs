@@ -26242,6 +26242,114 @@ test('Rosary group screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /prayer group first/i);
 });
 
+function memorialItem(overrides = {}, omit = []) {
+  const row = {
+    memorial_id: 'ros-mem-aaaaaaaa',
+    charged: false,
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function memorialList(overrides = {}, omit = [], item = memorialItem()) {
+  const row = {
+    items: item ? [item] : [],
+    charged: false,
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function memorialsCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async listMemorials() { return payload; }
+    }
+  });
+  return shell.openMemorials();
+}
+
+test('Rosary memorials list refuses an empty charged flag', async () => {
+  const done = await memorialsCase(memorialList({charged: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+});
+
+test('Rosary memorials list keeps the handoff when the charged flag is omitted', async () => {
+  const done = await memorialsCase(memorialList({}, ['charged']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+});
+
+test('Rosary memorials list refuses an empty email flag', async () => {
+  const done = await memorialsCase(memorialList({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+});
+
+test('Rosary memorials list keeps the handoff when the email flag is omitted', async () => {
+  const done = await memorialsCase(memorialList({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+});
+
+test('Rosary memorials list refuses an empty hardware flag', async () => {
+  const done = await memorialsCase(memorialList({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+});
+
+test('Rosary memorials list keeps the handoff when the hardware flag is omitted', async () => {
+  const done = await memorialsCase(memorialList({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+});
+
+test('Rosary memorials list refuses an empty charged flag on a memorial row', async () => {
+  const done = await memorialsCase(memorialList({}, [], memorialItem({charged: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+});
+
+test('Rosary memorials list keeps the handoff when a memorial row charged flag is omitted', async () => {
+  const done = await memorialsCase(memorialList({}, [], memorialItem({}, ['charged'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+});
+
+test('Rosary memorials list refuses an empty email flag on a memorial row', async () => {
+  const done = await memorialsCase(memorialList({}, [], memorialItem({live_email: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+});
+
+test('Rosary memorials list keeps the handoff when a memorial row email flag is omitted', async () => {
+  const done = await memorialsCase(memorialList({}, [], memorialItem({}, ['live_email'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+});
+
+test('Rosary memorials list refuses an empty hardware flag on a memorial row', async () => {
+  const done = await memorialsCase(memorialList({}, [], memorialItem({hardware: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged memorial/i);
+});
+
+test('Rosary memorials list keeps the handoff when a memorial row hardware flag is omitted', async () => {
+  const done = await memorialsCase(memorialList({}, [], memorialItem({}, ['hardware'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged Offertory memorial handoff/i);
+});
+
 test('Rosary memorials screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

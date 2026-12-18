@@ -3150,6 +3150,27 @@ export function createRosaryShell({session, client} = {}) {
         if (listed.charged || listed.live_email || listed.hardware) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
+        if (listed.charged === '') {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (listed.live_email === '') {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (listed.hardware === '') {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (memorials.some((item) => item?.charged || item?.live_email || item?.hardware)) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (memorials.some((item) => item?.charged === '')) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (memorials.some((item) => item?.live_email === '')) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
+        if (memorials.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         phase = memorials.length ? 'success' : 'empty';
         status = memorials.length
           ? 'Uncharged Offertory memorial handoff. No payment is attempted.'

@@ -523,6 +523,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/heritage-preservation/needs/command',
   '/api/app/heritage-preservation/site',
   '/api/app/heritage-preservation/sites/command',
+  '/api/app/heritage-preservation/sites/recorded',
   '/api/app/heritage-preservation/transition',
   '/api/app/heritage-preservation/transition/command',
   '/api/app/homily-research/context',

@@ -2736,7 +2736,8 @@ export function createOffertoryShell({client, session} = {}) {
           paymentMethodAttached: cancelled.payment_method_attached,
           cadenceExact: cancelled.cadence,
           parishExact: cancelled.parish_id,
-          donorExact: cancelled.donor_subject
+          donorExact: cancelled.donor_subject,
+          fundExact: cancelled.fund_id
         });
       });
     },

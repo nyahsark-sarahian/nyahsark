@@ -9579,6 +9579,69 @@ for (const [key, label] of adorationOfferFlags) {
   });
 }
 
+function adorationReminderRow(overrides = {}, omit = []) {
+  const row = {
+    reminder_id: 'remind-aaaaaaaa',
+    reminder_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function adorationReminderPayload(overrides = {}, omit = [], item = adorationReminderRow()) {
+  const row = {
+    items: item ? [item] : [],
+    reminder_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function adorationReminderCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAdorationReminders() { return payload; }
+    }
+  });
+  return shell.openAdorationReminders();
+}
+
+const adorationReminderFlags = [
+  ['reminder_sent', 'reminder'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of adorationReminderFlags) {
+  test(`Rosary adoration reminders refuses an empty ${label} flag`, async () => {
+    const done = await adorationReminderCase(adorationReminderPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration reminders/i);
+  });
+  test(`Rosary adoration reminders keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await adorationReminderCase(adorationReminderPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration reminders stay on the website Worker/i);
+  });
+  test(`Rosary adoration reminders refuses an empty ${label} flag on a reminder row`, async () => {
+    const done = await adorationReminderCase(adorationReminderPayload({}, [], adorationReminderRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration reminders/i);
+  });
+  test(`Rosary adoration reminders keeps the overlay when a reminder row ${label} flag is omitted`, async () => {
+    const done = await adorationReminderCase(adorationReminderPayload({}, [], adorationReminderRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration reminders stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

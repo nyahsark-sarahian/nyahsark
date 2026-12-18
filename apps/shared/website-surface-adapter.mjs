@@ -6092,6 +6092,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.reminder_sent || payload.live_email) {
       throw new Error('Native app refused website adoration reminders.');
     }
+    if (payload.reminder_sent === '') {
+      throw new Error('Native app refused website adoration reminders.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website adoration reminders.');
+    }
+    const adorationReminderItems = Array.isArray(payload.items) ? payload.items : [];
+    if (adorationReminderItems.some((item) => item?.reminder_sent || item?.live_email)) {
+      throw new Error('Native app refused website adoration reminders.');
+    }
+    if (adorationReminderItems.some((item) => item?.reminder_sent === '')) {
+      throw new Error('Native app refused website adoration reminders.');
+    }
+    if (adorationReminderItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website adoration reminders.');
+    }
     return {route: 'website-adoration-reminders', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-licenses') {

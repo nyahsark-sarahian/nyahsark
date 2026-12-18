@@ -3401,6 +3401,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.fund_id && created.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.fund_id != null && selectedFundId != null && created.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listIntents());
         intents = Array.isArray(listed.items) ? listed.items : [];
         const matched = intents.find((item) => item?.intent_id === created.intent_id);

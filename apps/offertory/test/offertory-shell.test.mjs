@@ -83121,6 +83121,85 @@ test('Offertory named intent list refuses a different fund', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory named intent refuses an empty fund', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          fund_id: '',
+          amount_cents: 2500,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        reads += 1;
+        return {items: []};
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', fund_id: 'fund-aaaaaaaa', amount_cents: 2500, status: 'INTENT_RECORDED', visibility: 'NAMED', display_status: 'PENDING', currency_code: 'USD', charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory named intent keeps the gift when the fund is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        reads += 1;
+        return {items: []};
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', fund_id: 'fund-aaaaaaaa', amount_cents: 2500, status: 'INTENT_RECORDED', visibility: 'NAMED', display_status: 'PENDING', currency_code: 'USD', charged: false};
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.submitNamedIntent();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory named intent refuses a different fund', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

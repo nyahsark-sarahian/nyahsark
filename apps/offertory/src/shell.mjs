@@ -657,6 +657,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.action && listedPlan?.action && listedPlan.action !== expected.action) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.action != null && listedPlan?.action != null && listedPlan.action !== expected.action) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (expected.currencyCode != null && listedPlan?.currency_code != null && listedPlan.currency_code !== expected.currencyCode) {
       throw new Error('Offertory app refused a charged or emailed response');
     }

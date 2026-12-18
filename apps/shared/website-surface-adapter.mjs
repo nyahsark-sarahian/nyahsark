@@ -6690,6 +6690,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.approval_sent || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website vault approvals.');
     }
+    if (payload.approval_sent === '') {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    const vaultApprovalItems = Array.isArray(payload.items) ? payload.items : [];
+    if (vaultApprovalItems.some((item) => item?.approval_sent || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (vaultApprovalItems.some((item) => item?.approval_sent === '')) {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (vaultApprovalItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (vaultApprovalItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (vaultApprovalItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website vault approvals.');
+    }
+    if (vaultApprovalItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website vault approvals.');
+    }
     return {route: 'website-vault-approvals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-accessibility-parishes') {

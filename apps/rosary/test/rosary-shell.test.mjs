@@ -11216,6 +11216,102 @@ test('Rosary formation progress keeps the overlay when the closed flags are fals
   assert.match(done.status, /Formation progress stays on the website Worker/i);
 });
 
+function vaultApprovalRow(overrides = {}, omit = []) {
+  const row = {
+    approval_id: 'approval-aaaaaaaa',
+    approval_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function vaultApprovalPayload(overrides = {}, omit = [], item = vaultApprovalRow()) {
+  const row = {
+    items: item ? [item] : [],
+    approval_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function vaultApprovalCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVaultApprovals() { return payload; }
+    }
+  });
+  return shell.openVaultApprovals();
+}
+
+const vaultApprovalFlags = [
+  ['approval_sent', 'approval'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of vaultApprovalFlags) {
+  test(`Rosary vault approvals refuses an empty ${label} flag`, async () => {
+    const done = await vaultApprovalCase(vaultApprovalPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vault approvals/i);
+  });
+  test(`Rosary vault approvals keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await vaultApprovalCase(vaultApprovalPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vault approvals stay on the website Worker/i);
+  });
+  test(`Rosary vault approvals refuses an empty ${label} flag on an approval row`, async () => {
+    const done = await vaultApprovalCase(vaultApprovalPayload({}, [], vaultApprovalRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vault approvals/i);
+  });
+  test(`Rosary vault approvals keeps the overlay when an approval row ${label} flag is omitted`, async () => {
+    const done = await vaultApprovalCase(vaultApprovalPayload({}, [], vaultApprovalRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vault approvals stay on the website Worker/i);
+  });
+}
+
+test('Rosary vault approvals keeps the overlay when stored bytes are zero', async () => {
+  const done = await vaultApprovalCase(vaultApprovalPayload({file_bytes_stored: 0}, [], vaultApprovalRow({file_bytes_stored: 0})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Vault approvals stay on the website Worker/i);
+});
+
+test('Rosary vault approvals keeps the overlay when the closed flags are false', async () => {
+  const done = await vaultApprovalCase(vaultApprovalPayload({
+    approval_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], vaultApprovalRow({
+    approval_sent: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Vault approvals stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

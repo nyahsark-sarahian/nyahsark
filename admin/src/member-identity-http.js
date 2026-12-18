@@ -967,6 +967,7 @@ import {
 } from './myworks-prayer-intention-service.js';
 import {getPublicMyWorksChurch, listPublicMyWorksChurches} from './myworks-church-service.js';
 import {createMyWorksParticipatingChurch} from './myworks-church-service.js';
+import {listMyWorksParticipatingChurches} from './myworks-church-service.js';
 import {
   getMyWorksOpportunityPublic,
   listMyWorksOpportunityPublic
@@ -1251,6 +1252,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches/open',
   '/api/app/myworks/churches',
+  '/api/app/myworks/participating-churches/open',
   '/api/app/myworks/participating-churches',
   '/api/app/myworks/participating-churches/recorded',
   '/api/app/myworks/participating-churches/command',
@@ -2811,6 +2813,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches/open',
   '/api/app/myworks/churches',
+  '/api/app/myworks/participating-churches/open',
   '/api/app/myworks/participating-churches',
   '/api/app/myworks/participating-churches/recorded',
   '/api/app/myworks/participating-churches/command',
@@ -9630,6 +9633,54 @@ async function dispatchMember(request, env, url) {
       principal.subject,
       {subject: principal.subject}
     )));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/participating-churches/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['UNVERIFIED', 'DIRECTORY_VERIFIED', 'SUSPENDED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMyWorksParticipatingChurches(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/participating-churches/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

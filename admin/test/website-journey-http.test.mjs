@@ -69,6 +69,7 @@ import {saveHumanReview} from '../src/compliance.js';
 import {allocateUpload} from '../src/catalog.js';
 import {createRosaryMemorialCampaign} from '../src/rosary-memorial-donation-service.js';
 import {createMyWorksTestimony} from '../src/myworks-learn-service.js';
+import {createMyWorksParticipatingChurch} from '../src/myworks-church-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -59889,4 +59890,68 @@ test('recorded testimony is listed after the testimony', async () => {
   assert.equal((await call(env, '/api/app/myworks/testimonies/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/testimonies/open?status=PUBLISHED&status=DRAFT', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/testimonies/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded participating church is listed after the church', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ch-buyer', role: 'BUYER', prefix: 'ch-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const churchTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_participating_churches'
+  ).first())?.n || 0);
+  assert.equal(await churchTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/participating-churches/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches/open', {token: buyer.token})).response.status, 403);
+  const created = await createMyWorksParticipatingChurch(env.DB, {
+    requestId: 'church-open-http1',
+    publicSlug: 'chapel-bench-parish',
+    displayName: 'Chapel bench parish',
+    city: 'Albany',
+    region: 'New York',
+    countryCode: 'US',
+    sourceLabel: 'Local bench directory',
+    sourceAsOf: 1700000000
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.directory_status, 'UNVERIFIED');
+  assert.equal(await churchTotal(), 1);
+  const open = await call(env, '/api/app/myworks/participating-churches/open?status=UNVERIFIED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'UNVERIFIED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.church_id), false);
+  assert.equal(hidden.includes('chapel-bench-parish'), false);
+  assert.equal(hidden.includes('Chapel bench parish'), false);
+  assert.equal(hidden.includes('Albany'), false);
+  assert.equal(hidden.includes('Local bench directory'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT public_slug, display_name, city, source_label, directory_status FROM myworks_participating_churches WHERE id=?'
+  ).bind(created.church_id).first();
+  assert.equal(stored.public_slug, 'chapel-bench-parish');
+  assert.equal(stored.display_name, 'Chapel bench parish');
+  assert.equal(stored.city, 'Albany');
+  assert.equal(stored.source_label, 'Local bench directory');
+  assert.equal(stored.directory_status, 'UNVERIFIED');
+  const verifiedList = await call(env, '/api/app/myworks/churches/open?directory_status=UNVERIFIED', {token: ownerToken});
+  assert.equal(verifiedList.response.status, 200);
+  assert.equal(verifiedList.payload.items.length, 0);
+  const verified = await call(env, '/api/app/myworks/participating-churches/open?status=DIRECTORY_VERIFIED', {token: ownerToken});
+  assert.equal(verified.response.status, 200);
+  assert.equal(verified.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches/open?status=UNVERIFIED&status=SUSPENDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/participating-churches/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

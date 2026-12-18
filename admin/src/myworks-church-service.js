@@ -118,6 +118,32 @@ export async function createMyWorksParticipatingChurch(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listMyWorksParticipatingChurches(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'MyWorks church directory is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,public_slug,display_name,city,region,country_code,directory_status,source_label,source_as_of
+     FROM myworks_participating_churches
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      church_id: row.id,
+      public_slug: row.public_slug,
+      display_name: row.display_name,
+      city: row.city,
+      region: row.region,
+      country_code: row.country_code,
+      source_label: row.source_label,
+      source_as_of: row.source_as_of,
+      status: row.directory_status
+    }))
+  };
+}
+
 export async function listPublicMyWorksChurches(database, {city, region, countryCode, limit = 25} = {}) {
   if (!database?.prepare) throw new HttpError(503, 'MyWorks church directory is temporarily unavailable');
   const safeLimit = Number.isSafeInteger(limit) && limit > 0 && limit <= 100 ? limit : 25;

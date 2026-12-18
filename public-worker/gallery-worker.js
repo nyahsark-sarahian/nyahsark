@@ -928,6 +928,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/churches/open': ['GET'],
       '/api/app/myworks/churches': ['GET'],
       '/api/app/myworks/participating-churches': ['POST'],
+      '/api/app/myworks/participating-churches/open': ['GET'],
       '/api/app/myworks/participating-churches/recorded': ['GET'],
       '/api/app/myworks/participating-churches/command': ['GET'],
       '/api/app/myworks/church': ['GET'],
@@ -2889,6 +2890,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
   }
   if (pathname === '/api/app/myworks/participating-churches') {
     return entries.length === 0 ? '' : null;
+  }
+  if (pathname === '/api/app/myworks/participating-churches/open') {
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['UNVERIFIED', 'DIRECTORY_VERIFIED', 'SUSPENDED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (pathname === '/api/app/myworks/participating-churches/recorded' || pathname === '/api/app/myworks/participating-churches/command') {
     const values = singleValues(new Set(['request_id']));

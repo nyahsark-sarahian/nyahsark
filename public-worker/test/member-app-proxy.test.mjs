@@ -861,6 +861,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/people\/open/);
   assert.match(family, /family-person-recorded-read-form/);
   assert.match(family, /family-person-command-read-form/);
+  assert.match(family, /family-relationship-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/relationships\/open/);
   assert.match(family, /family-relationship-recorded-read-form/);
   assert.match(family, /family-relationship-command-read-form/);
   assert.match(family, /family-calendar-open-read-form/);
@@ -3071,6 +3073,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/people');
   assert.equal(new URL(observed.url).search, '?request_id=http-family-person-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/people?request_id=http-family-person-0001&foo=1'), env)).status, 404);
+  const familyRelationshipOpen = await proxyPublicRequest(request('/api/app/family/relationships/open?status=PROPOSED'), env);
+  assert.equal(familyRelationshipOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/relationships/open');
+  assert.equal(new URL(observed.url).search, '?status=PROPOSED');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/relationships/open?foo=1'), env)).status, 404);
   const familyRelationshipRecord = await proxyPublicRequest(
     request('/api/app/family/relationships/recorded?request_id=rel-fam-http01'),
     env

@@ -252,3 +252,33 @@ export async function listFamilyPeople(database, actor) {
     }))
   };
 }
+
+export async function listFamilyRelationships(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Family relationships are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const accountSubject = subject(actor.subject);
+  const rows = await database.prepare(
+    `SELECT r.id,r.family_id,r.person_a_id,r.person_b_id,r.relationship_type,r.status
+     FROM family_relationship_versions r
+     JOIN family_memberships m ON m.family_id=r.family_id
+     WHERE m.account_subject=? AND m.status='ACTIVE'
+     ORDER BY r.created_at DESC,r.id ASC
+     LIMIT 50`
+  ).bind(accountSubject).all();
+  return {
+    faith_inferred: false,
+    photo_attached: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      relationship_id: row.id,
+      family_id: row.family_id,
+      person_a_id: row.person_a_id,
+      person_b_id: row.person_b_id,
+      relationship_type: row.relationship_type,
+      status: row.status,
+      faith_inferred: false,
+      photo_attached: false
+    }))
+  };
+}

@@ -2213,6 +2213,27 @@ inviteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-relationship-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const relationshipStatus = document.getElementById('family-relationship-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/relationships/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (relationshipStatus) {
+      relationshipStatus.textContent = response.ok
+        ? 'Stored family relationships listed. The people and the family stay hidden. Faith is not inferred.'
+        : (payload?.error || 'Stored family relationships could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-relationship-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

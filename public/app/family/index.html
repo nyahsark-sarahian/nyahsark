@@ -819,6 +819,21 @@
       <label>Starts<input name="starts_at" type="datetime-local" required></label>
       <button class="button" type="submit">Save event</button>
     </form>
+    <form id="family-relationship-open-read-form" class="panel">
+      <h2>List visible family relationships</h2>
+      <p>Owner only. Lists relationships in this account's families. The people and the family stay hidden. Faith is not inferred. Photos stay off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="PROPOSED">Proposed</option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="DISPUTED">Disputed</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List family relationships</button>
+      <p id="family-relationship-open-status" role="status"></p>
+    </form>
     <form id="family-relationship-recorded-read-form" class="panel">
       <h2>Read a stored family relationship</h2>
       <p>Owner only. Reads the stored relationship. The people and the family stay hidden. Faith is not inferred and no payment is taken.</p>

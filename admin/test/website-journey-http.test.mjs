@@ -6,6 +6,7 @@ import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createFamilyPerson} from '../src/family-people-service.js';
+import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {publishArtisanInstructionalVideo} from '../src/artisan-video-progress-service.js';
@@ -56018,4 +56019,123 @@ test('recorded family person is listed after the person', async () => {
   assert.equal((await call(env, '/api/app/family/people/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/people/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/people/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded family relationship is listed after the relationship', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'rel-open-buyer', role: 'BUYER', prefix: 'rel-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const relationshipTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM family_relationship_versions'
+  ).first())?.n || 0);
+  assert.equal(await relationshipTotal(), 0);
+  const empty = await call(env, '/api/app/family/relationships/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.faith_inferred, false);
+  assert.equal(empty.payload.photo_attached, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/family/relationships/open', {token: buyer.token})).response.status, 403);
+  const ownerFamily = await createFamilySpace(env.DB, {
+    requestId: 'frel-open-space1',
+    creatorSubject: ownerSubject,
+    displayName: 'Owner family shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerFamily = await createFamilySpace(env.DB, {
+    requestId: 'frel-open-space2',
+    creatorSubject: buyerSubject,
+    displayName: 'Buyer family shelf'
+  }, {subject: ownerSubject, ownerSubject});
+  const ownerA = await createFamilyPerson(env.DB, {
+    requestId: 'frel-open-person-a',
+    familyId: ownerFamily.family_id,
+    actorSubject: ownerSubject,
+    displayName: 'Owner person A'
+  }, {subject: ownerSubject, ownerSubject});
+  const ownerB = await createFamilyPerson(env.DB, {
+    requestId: 'frel-open-person-b',
+    familyId: ownerFamily.family_id,
+    actorSubject: ownerSubject,
+    displayName: 'Owner person B'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerA = await createFamilyPerson(env.DB, {
+    requestId: 'frel-open-buyer-a',
+    familyId: buyerFamily.family_id,
+    actorSubject: buyerSubject,
+    displayName: 'Buyer person A'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerB = await createFamilyPerson(env.DB, {
+    requestId: 'frel-open-buyer-b',
+    familyId: buyerFamily.family_id,
+    actorSubject: buyerSubject,
+    displayName: 'Buyer person B'
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await createFamilyRelationship(env.DB, {
+    requestId: 'frel-open-http1',
+    familyId: ownerFamily.family_id,
+    actorSubject: ownerSubject,
+    personAId: ownerA.person_id,
+    personBId: ownerB.person_id,
+    relationshipType: 'PARENT_OF'
+  }, {subject: ownerSubject, ownerSubject});
+  const buyerRelationship = await createFamilyRelationship(env.DB, {
+    requestId: 'frel-open-buyer1',
+    familyId: buyerFamily.family_id,
+    actorSubject: buyerSubject,
+    personAId: buyerA.person_id,
+    personBId: buyerB.person_id,
+    relationshipType: 'SIBLING_OF'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'PROPOSED');
+  assert.equal(created.relationship_type, 'PARENT_OF');
+  assert.equal(await relationshipTotal(), 2);
+  const open = await call(env, '/api/app/family/relationships/open?status=PROPOSED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PROPOSED');
+  assert.equal(open.payload.items[0].relationship_type, 'PARENT_OF');
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].photo_attached, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.relationship_id), false);
+  assert.equal(hidden.includes(buyerRelationship.relationship_id), false);
+  assert.equal(hidden.includes(ownerA.person_id), false);
+  assert.equal(hidden.includes(ownerB.person_id), false);
+  assert.equal(hidden.includes(ownerFamily.family_id), false);
+  assert.equal(hidden.includes('family-rel-'), false);
+  assert.equal(hidden.includes('family-person-'), false);
+  assert.equal(hidden.includes('Owner person A'), false);
+  assert.equal(hidden.includes('Buyer person A'), false);
+  assert.equal(hidden.includes('SIBLING_OF'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT family_id, person_a_id, person_b_id, relationship_type, status FROM family_relationship_versions WHERE id=?'
+  ).bind(created.relationship_id).first();
+  assert.equal(stored.family_id, ownerFamily.family_id);
+  assert.equal(stored.person_a_id, ownerA.person_id);
+  assert.equal(stored.person_b_id, ownerB.person_id);
+  assert.equal(stored.relationship_type, 'PARENT_OF');
+  assert.equal(stored.status, 'PROPOSED');
+  const accepted = await call(env, '/api/app/family/relationships/open?status=ACCEPTED', {token: ownerToken});
+  assert.equal(accepted.response.status, 200);
+  assert.equal(accepted.payload.items.length, 0);
+  const disputed = await call(env, '/api/app/family/relationships/open?status=DISPUTED', {token: ownerToken});
+  assert.equal(disputed.response.status, 200);
+  assert.equal(disputed.payload.items.length, 0);
+  const withdrawn = await call(env, '/api/app/family/relationships/open?status=WITHDRAWN', {token: ownerToken});
+  assert.equal(withdrawn.response.status, 200);
+  assert.equal(withdrawn.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/relationships/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/relationships/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/relationships/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/relationships/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

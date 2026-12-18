@@ -809,6 +809,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/people/open': ['GET'],
       '/api/app/family/people/recorded': ['GET'],
       '/api/app/family/relationships': ['GET', 'POST'],
+      '/api/app/family/relationships/open': ['GET'],
       '/api/app/family/relationships/recorded': ['GET'],
       '/api/app/family/forum': ['GET', 'POST'],
       '/api/app/family/forum/recorded': ['GET'],
@@ -13072,6 +13073,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!familyId || params.getAll('family_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
     return `?family_id=${encodeURIComponent(familyId)}`;
+  }
+  if (url.pathname === '/api/app/family/relationships/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['PROPOSED', 'ACCEPTED', 'DISPUTED', 'WITHDRAWN'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/family/relationships/recorded') {
     if (method !== 'GET') return null;

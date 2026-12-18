@@ -8423,6 +8423,69 @@ for (const [key, label] of formationGoalFlags) {
   });
 }
 
+function healthcareFindingRow(overrides = {}, omit = []) {
+  const row = {
+    finding_id: 'health-aaaaaaaa',
+    finding_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function healthcareFindingPayload(overrides = {}, omit = [], item = healthcareFindingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    finding_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function healthcareFindingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHealthcareFindings() { return payload; }
+    }
+  });
+  return shell.openHealthcareFindings();
+}
+
+const healthcareFindingFlags = [
+  ['finding_published', 'finding'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of healthcareFindingFlags) {
+  test(`Rosary healthcare findings refuses an empty ${label} flag`, async () => {
+    const done = await healthcareFindingCase(healthcareFindingPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website healthcare findings/i);
+  });
+  test(`Rosary healthcare findings keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await healthcareFindingCase(healthcareFindingPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Healthcare findings stay on the website Worker/i);
+  });
+  test(`Rosary healthcare findings refuses an empty ${label} flag on a finding row`, async () => {
+    const done = await healthcareFindingCase(healthcareFindingPayload({}, [], healthcareFindingRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website healthcare findings/i);
+  });
+  test(`Rosary healthcare findings keeps the overlay when a finding row ${label} flag is omitted`, async () => {
+    const done = await healthcareFindingCase(healthcareFindingPayload({}, [], healthcareFindingRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Healthcare findings stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

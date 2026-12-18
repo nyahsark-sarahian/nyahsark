@@ -5659,6 +5659,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.finding_published || payload.live_email) {
       throw new Error('Native app refused website healthcare findings.');
     }
+    if (payload.finding_published === '') {
+      throw new Error('Native app refused website healthcare findings.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website healthcare findings.');
+    }
+    const healthcareFindingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (healthcareFindingItems.some((item) => item?.finding_published || item?.live_email)) {
+      throw new Error('Native app refused website healthcare findings.');
+    }
+    if (healthcareFindingItems.some((item) => item?.finding_published === '')) {
+      throw new Error('Native app refused website healthcare findings.');
+    }
+    if (healthcareFindingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website healthcare findings.');
+    }
     return {route: 'website-healthcare-findings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-rights') {

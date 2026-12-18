@@ -545,3 +545,91 @@ test('MyWorks settings save keeps email off when the fields are omitted', async 
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No live email/i);
 });
+
+function questionShapeRow(extra = {}) {
+  const row = {
+    question_id: 'question-aaaaaaaa',
+    autonomous_answer: false,
+    dispatch: false,
+    live_email: false,
+    human_review: true,
+    faith_scope: 'CATHOLIC',
+    theological_question: true,
+    safety_review: true,
+    privacy_scope: 'PARISH_MODERATED',
+    moderation_state: 'PENDING_REVIEW',
+    review_state: 'SUBMITTED',
+    delivered: false,
+    consent_recorded: true
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function questionShapeCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async createQuestion() { return questionShapeRow(extra); },
+      async listQuestions() {
+        return {
+          autonomous_answer: false,
+          dispatch: false,
+          live_email: false,
+          human_review: true,
+          items: []
+        };
+      },
+      async getQuestion() { return questionShapeRow(); }
+    }
+  });
+  shell.setQuestionText('A parish question.');
+  return shell.submitQuestion();
+}
+
+test('MyWorks question shape refuses an empty faith scope', async () => {
+  const done = await questionShapeCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'question');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question shape refuses an empty privacy scope', async () => {
+  const done = await questionShapeCase({privacy_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question shape refuses an empty moderation state', async () => {
+  const done = await questionShapeCase({moderation_state: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question shape refuses an empty review state', async () => {
+  const done = await questionShapeCase({review_state: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks question shape keeps human review when the fields are omitted', async () => {
+  const done = await questionShapeCase({
+    faith_scope: 'OMIT',
+    privacy_scope: 'OMIT',
+    moderation_state: 'OMIT',
+    review_state: 'OMIT'
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human review/i);
+  assert.match(done.status, /No autonomous answer/i);
+});
+
+test('MyWorks question shape keeps human review when the fields stay closed', async () => {
+  const done = await questionShapeCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /queued for human review/i);
+  assert.match(done.status, /No autonomous answer/i);
+});

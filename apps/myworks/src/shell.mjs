@@ -163,6 +163,9 @@ function rejectQuestionShape(row, expected = {}) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.faith_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.theological_question === false || row?.safety_review === false) {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
@@ -175,10 +178,19 @@ function rejectQuestionShape(row, expected = {}) {
   if (row?.privacy_scope && row.privacy_scope !== 'PARISH_MODERATED') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.privacy_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (row?.moderation_state && row.moderation_state !== 'PENDING_REVIEW') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.moderation_state === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if (expected.review && row?.review_state && row.review_state !== expected.review) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.review_state === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (row?.consent_recorded === false) {

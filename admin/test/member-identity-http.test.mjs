@@ -762,6 +762,212 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded canon flag is read after the flag POST', async () => {
+  const {env} = await fixture();
+  const flagTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM canon_issue_flags`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cflg-boot-0001', handle: 'cflg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cflg-login-001', handle: 'cflg-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cflg-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-cnf-00001', matter_id: 'can-mat-absent0001', issue_summary: 'private confession note', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await flagTotal(), 0);
+  const finding = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-fnd-00001', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence', is_finding: true}
+  });
+  assert.equal(finding.response.status, 400);
+  assert.equal(await flagTotal(), 0);
+  const shortMatter = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-bad-00001', matter_id: 'short', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(shortMatter.response.status, 400);
+  assert.equal(await flagTotal(), 0);
+  const missing = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-mis-00001', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await flagTotal(), 0);
+  const hebrew = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-heb-00001', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await flagTotal(), 0);
+  const yiddish = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-yid-00001', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await flagTotal(), 0);
+  const photo = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-photo-001', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await flagTotal(), 0);
+  const autonomous = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-aut-00001', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await flagTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-buyer-001', handle: 'cflg-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cflg-blogin-001', handle: 'cflg-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cflg-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'cflg-buyer-002', matter_id: 'can-mat-absent0001', issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await flagTotal(), 0);
+  const matter = await call(env, '/api/app/canon-law/matters', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-mat-00001', public_slug: 'sandbox-matter', title: 'Sandbox matter', document_version_label: 'Sandbox version'}
+  });
+  assert.equal(matter.response.status, 201);
+  const emptyIssue = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-iss-00001', matter_id: matter.payload.matter_id, issue_summary: ' ', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(emptyIssue.response.status, 400);
+  assert.equal(await flagTotal(), 0);
+  const created = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-art-http1', matter_id: matter.payload.matter_id, issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(created.payload.is_finding, false);
+  assert.equal(await flagTotal(), 1);
+  const storedMatter = await env.DB.prepare(
+    `SELECT status FROM canon_research_matters WHERE id=?`
+  ).bind(matter.payload.matter_id).first();
+  assert.equal(storedMatter?.status, 'OPEN');
+  const replay = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-art-http1', matter_id: matter.payload.matter_id, issue_summary: 'Sandbox issue', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await flagTotal(), 1);
+  const changedIssue = await call(env, '/api/app/canon-law/flags', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cflg-art-http1', matter_id: matter.payload.matter_id, issue_summary: 'Changed issue', evidence_summary: 'Sandbox evidence'}
+  });
+  assert.equal(changedIssue.response.status, 409);
+  assert.equal(await flagTotal(), 1);
+  const buyerRead = await call(env, '/api/app/canon-law/flags/recorded?request_id=cflg-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/canon-law/flags/recorded?request_id=cflg-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/canon-law/flags/recorded?request_id=cflg-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/canon-law/flags/recorded?request_id=cflg-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.legal_advice, false);
+  assert.equal(read.payload.outcome_predicted, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('can-flg-'), false);
+  assert.equal(hidden.includes('can-mat-'), false);
+  assert.equal(hidden.includes('Sandbox issue'), false);
+  assert.equal(hidden.includes('Sandbox evidence'), false);
+  const command = await call(env, '/api/app/canon-law/flags/command?request_id=cflg-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.is_finding, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM canon_law_commands WHERE request_id=? AND action='CREATE_ISSUE_FLAG'`
+  ).bind('cflg-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.matter_id, matter.payload.matter_id);
+  assert.equal(storedResult.issue_summary, 'Sandbox issue');
+  assert.equal(storedResult.evidence_summary, 'Sandbox evidence');
+  assert.equal(storedResult.status, 'OPEN');
+  assert.equal(storedResult.is_finding, false);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedFlag = await env.DB.prepare(
+    `SELECT status, is_finding FROM canon_issue_flags WHERE id=?`
+  ).bind(created.payload.flag_id).first();
+  assert.equal(storedFlag?.status, 'OPEN');
+  assert.equal(Number(storedFlag?.is_finding), 0);
+});
+
 test('recorded canon matter is read after the matter POST', async () => {
   const {env} = await fixture();
   const matterTotal = async () => Number((await env.DB.prepare(

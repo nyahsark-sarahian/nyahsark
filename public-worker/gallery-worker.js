@@ -1498,6 +1498,7 @@ function publicRoute(pathname, method) {
       '/api/app/canon-law/matter': ['GET'],
       '/api/app/canon-law/flags': ['GET', 'POST'],
       '/api/app/canon-law/flags/command': ['GET'],
+      '/api/app/canon-law/flags/recorded': ['GET'],
       '/api/app/canon-law/flag': ['GET'],
       '/api/app/canon-law/dispose': ['POST'],
       '/api/app/canon-law/dispose/command': ['GET'],
@@ -3775,6 +3776,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/canon-law/dispose/command') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/canon-law/flags/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;

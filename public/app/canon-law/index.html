@@ -227,6 +227,14 @@
       </label>
       <button class="button" type="submit">Record flag</button>
     </form>
+    <form id="canon-flag-recorded-read-form" class="panel">
+      <h2>Read a stored flag</h2>
+      <p>Owner only. Reads the stored open flag. The issue stays hidden. This is not a finding and is not legal advice.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored flag</button>
+    </form>
     <form id="flag-command-read-form" class="panel">
       <label>Flag request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

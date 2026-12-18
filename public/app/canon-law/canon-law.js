@@ -407,6 +407,27 @@ document.getElementById('matter-form')?.addEventListener('submit', async (event)
   }, 'flag-result', 'Opening matter…', 'The matter could not be opened.', null, 'matter_id');
 });
 
+document.getElementById('canon-flag-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/canon-law/flags/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('flag-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored flag read. The issue stays hidden. This open flag is not a finding.'
+        : (payload?.error || 'The stored flag could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('flag-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

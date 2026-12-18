@@ -58260,6 +58260,25 @@ test('recorded contractor application is read after the application POST', async
   });
   assert.equal(unattested.response.status, 400);
   assert.equal(await applicationCount('ctr-app-attest-0001'), 0);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?status=REVIEWED', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/contractor/applications/open?status=APPLIED&status=APPLIED', {token: login.payload.token})).response.status, 404);
+  const emptyApplicationOpen = await call(env, '/api/app/contractor/applications/open', {token: login.payload.token});
+  assert.equal(emptyApplicationOpen.response.status, 200);
+  assert.equal(emptyApplicationOpen.payload.items.length, 0);
+  assert.equal(Number((await env.DB.prepare(`SELECT COUNT(*) AS n FROM contractor_qualification_applications`).first())?.n || 0), 0);
+  assert.equal(emptyApplicationOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyApplicationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyApplicationOpen.payload.faith_inferred, false);
+  assert.equal(emptyApplicationOpen.payload.live_email_sent, false);
+  assert.equal(emptyApplicationOpen.payload.payment_executed, false);
+  assert.equal(emptyApplicationOpen.payload.kyc_live, false);
+  assert.equal(emptyApplicationOpen.payload.payments_enabled, false);
+  assert.equal(emptyApplicationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/contractor/applications', {
     method: 'POST',
     token: login.payload.token,
@@ -58365,6 +58384,46 @@ test('recorded contractor application is read after the application POST', async
   assert.equal(text.includes('COUNSEL_COPY_PLACEHOLDER'), false);
   assert.equal(text.includes('does not constitute legal advice'), false);
   assert.equal(text.includes('HEBREW_JEWISH'), false);
+  assert.equal((await call(env, '/api/app/contractor/applications/open', {token: buyerLogin.payload.token})).response.status, 403);
+  const applicationOpen = await call(env, '/api/app/contractor/applications/open?status=APPLIED', {token: login.payload.token});
+  assert.equal(applicationOpen.response.status, 200);
+  assert.equal(applicationOpen.payload.items.length, 1);
+  assert.equal(applicationOpen.payload.items[0].status, 'APPLIED');
+  assert.equal(applicationOpen.payload.items[0].seller_type, 'MERCHANT');
+  assert.equal(applicationOpen.payload.items[0].storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(applicationOpen.payload.items[0].catholic_attestation, true);
+  assert.equal(applicationOpen.payload.items[0].kyc_live, false);
+  assert.equal(applicationOpen.payload.items[0].payments_enabled, false);
+  assert.equal(applicationOpen.payload.items[0].live, false);
+  assert.equal(applicationOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(applicationOpen.payload.items[0].faith_inferred, false);
+  assert.equal(applicationOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(applicationOpen.payload.items[0].public, false);
+  assert.equal(applicationOpen.payload.items[0].file_uploaded, false);
+  assert.equal(applicationOpen.payload.items[0].teaching_authority, false);
+  assert.equal(applicationOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(applicationOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(applicationOpen.payload.items[0].live_email, false);
+  assert.equal(applicationOpen.payload.items[0].live_payment, false);
+  const applicationOpenText = JSON.stringify(applicationOpen.payload);
+  assert.equal(applicationOpenText.includes('Sandbox merchant'), false);
+  assert.equal(applicationOpenText.includes('display_name'), false);
+  assert.equal(applicationOpenText.includes('application_id'), false);
+  assert.equal(applicationOpenText.includes('ctr-app-'), false);
+  assert.equal(applicationOpenText.includes('COUNSEL_COPY_PLACEHOLDER'), false);
+  assert.equal(applicationOpenText.includes('does not constitute legal advice'), false);
+  assert.equal(applicationOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal(applicationOpen.payload.identity_verification.enabled, false);
+  assert.equal(applicationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(applicationOpen.payload.faith_inferred, false);
+  assert.equal(applicationOpen.payload.live_email_sent, false);
+  assert.equal(applicationOpen.payload.payment_executed, false);
+  assert.equal(applicationOpen.payload.kyc_live, false);
+  assert.equal(applicationOpen.payload.payments_enabled, false);
+  assert.equal(applicationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const existingApplications = await call(env, '/api/app/contractor/applications', {token: login.payload.token});
+  assert.equal(existingApplications.response.status, 200);
+  assert.equal(JSON.stringify(existingApplications.payload).includes('Sandbox merchant'), true);
   const commandStill = await call(env, '/api/app/contractor/applications/command?request_id=ctr-app-http-000001', {
     token: login.payload.token
   });

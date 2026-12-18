@@ -1033,6 +1033,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/progress/recorded': ['GET'],
       '/api/app/artisan/progress/item': ['GET'],
       '/api/app/contractor/applications': ['GET', 'POST'],
+      '/api/app/contractor/applications/open': ['GET'],
       '/api/app/contractor/applications/command': ['GET'],
       '/api/app/contractor/applications/recorded': ['GET'],
       '/api/app/contractor/application': ['GET'],
@@ -7461,6 +7462,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/contractor/applications/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && status !== 'APPLIED') return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/contractor/applications/command') {
     if (!params.has('request_id')) return null;

@@ -1353,6 +1353,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /seller_type/);
   assert.match(contractor, /application-result/);
   assert.match(contractor, /application-command-read-form/);
+  assert.match(contractor, /application-open-read-form/);
   assert.match(contractor, /application-recorded-read-form/);
   assert.match(contractor, /\/api\/app\/contractor\/applications\/recorded\?request_id=/);
   assert.match(contractor, /data-app-state="empty"/);
@@ -5606,6 +5607,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(contractorApplicationsPost.status, 200);
+  const contractorApplicationOpen = await proxyPublicRequest(
+    request('/api/app/contractor/applications/open?status=APPLIED'),
+    env
+  );
+  assert.equal(contractorApplicationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/contractor/applications/open');
+  assert.equal(new URL(observed.url).search, '?status=APPLIED');
+  assert.equal((await proxyPublicRequest(request('/api/app/contractor/applications/open?status=APPLIED&foo=1'), env)).status, 404);
   const contractorApplicationCommand = await proxyPublicRequest(
     request('/api/app/contractor/applications/command?request_id=http-contractor-0001'),
     env

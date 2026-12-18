@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Contractor application open list | Contractor application open list | LOCAL_TESTED |
 | Publication target open list | Publication target open list | LOCAL_TESTED |
 | Delay notice open list | Delay notice open list | LOCAL_TESTED |
 | Quote proof open list | Quote proof open list | LOCAL_TESTED |

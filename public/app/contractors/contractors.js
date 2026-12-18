@@ -324,6 +324,28 @@ document.getElementById('application-command-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('application-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('application-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/contractor/applications/open?status=APPLIED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const sellers = new Set(['MERCHANT', 'ARTIST']);
+    const safe = items?.every((item) => item?.status === 'APPLIED' && sellers.has(item?.seller_type) && item?.storefront_key === 'CATHOLIC_CHRISTIAN' && item?.catholic_attestation === true && item?.kyc_live === false && item?.payments_enabled === false && item?.live === false && item?.hebrew_invented === false && item?.faith_inferred === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.kyc_live === false && payload.payments_enabled === false && payload.identity_verification?.enabled === false
+        ? 'Visible applications keep the display name hidden.'
+        : (payload?.error || 'Visible applications could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('application-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

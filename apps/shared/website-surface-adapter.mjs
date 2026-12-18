@@ -8816,6 +8816,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.enrollment_sent || payload.live_email) {
       throw new Error('Native app refused website seminary enrollments.');
     }
+    if (payload.enrollment_sent === '') {
+      throw new Error('Native app refused website seminary enrollments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary enrollments.');
+    }
+    const seminaryEnrollmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminaryEnrollmentItems.some((item) => item?.enrollment_sent || item?.live_email)) {
+      throw new Error('Native app refused website seminary enrollments.');
+    }
+    if (seminaryEnrollmentItems.some((item) => item?.enrollment_sent === '')) {
+      throw new Error('Native app refused website seminary enrollments.');
+    }
+    if (seminaryEnrollmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary enrollments.');
+    }
     return {route: 'website-seminary-enrollments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary-resources') {

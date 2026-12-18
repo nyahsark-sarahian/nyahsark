@@ -3003,6 +3003,75 @@ for (const [key, label] of leftoverWebsiteFlags) {
   });
 }
 
+function safeguardingRow(overrides = {}, omit = []) {
+  const row = {
+    report_id: 'safe-aaaaaaaa',
+    report_sent: false,
+    live_email: false,
+    live_report: false,
+    dispatch: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function safeguardingPayload(overrides = {}, omit = [], item = safeguardingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    report_sent: false,
+    live_email: false,
+    live_report: false,
+    dispatch: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function safeguardingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSafeguarding() { return payload; }
+    }
+  });
+  return shell.openSafeguarding();
+}
+
+const safeguardingFlags = [
+  ['report_sent', 'report-sent'],
+  ['live_email', 'email'],
+  ['live_report', 'live-report'],
+  ['dispatch', 'dispatch']
+];
+
+for (const [key, label] of safeguardingFlags) {
+  test(`Rosary safeguarding refuses an empty ${label} flag`, async () => {
+    const done = await safeguardingCase(safeguardingPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website safeguarding/i);
+  });
+  test(`Rosary safeguarding keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await safeguardingCase(safeguardingPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Safeguarding reports stay on the website Worker/i);
+  });
+  test(`Rosary safeguarding refuses an empty ${label} flag on a safeguarding row`, async () => {
+    const done = await safeguardingCase(safeguardingPayload({}, [], safeguardingRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website safeguarding/i);
+  });
+  test(`Rosary safeguarding keeps the overlay when a safeguarding row ${label} flag is omitted`, async () => {
+    const done = await safeguardingCase(safeguardingPayload({}, [], safeguardingRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Safeguarding reports stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -3571,6 +3571,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.report_sent || payload.live_email || payload.live_report || payload.dispatch) {
       throw new Error('Native app refused website safeguarding.');
     }
+    if (payload.report_sent === '') {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (payload.live_report === '') {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    const safeguardingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (safeguardingItems.some((item) => item?.report_sent || item?.live_email || item?.live_report || item?.dispatch)) {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (safeguardingItems.some((item) => item?.report_sent === '')) {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (safeguardingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (safeguardingItems.some((item) => item?.live_report === '')) {
+      throw new Error('Native app refused website safeguarding.');
+    }
+    if (safeguardingItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website safeguarding.');
+    }
     return {route: 'website-safeguarding', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-volunteer') {

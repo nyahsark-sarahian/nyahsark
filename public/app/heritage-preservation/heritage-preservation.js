@@ -488,6 +488,27 @@ document.getElementById('need-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('heritage-transition-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('heritage-transition-open-status');
+  button.disabled = true;
+  try {
+    const transitionStatus = form.elements.status.value;
+    const query = transitionStatus ? `?status=${encodeURIComponent(transitionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/transitions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored need transitions listed. The rationale stays hidden.'
+        : (payload?.error || 'Stored need transitions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('transition-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

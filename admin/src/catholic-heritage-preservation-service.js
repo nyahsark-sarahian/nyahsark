@@ -340,6 +340,29 @@ export async function transitionPreservationNeed(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listHeritageNeedTransitions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Preservation need transitions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,need_id,to_status,rationale,actor_subject
+     FROM heritage_need_transitions
+     WHERE actor_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      transition_id: row.id,
+      need_id: row.need_id,
+      status: row.to_status,
+      rationale: row.rationale,
+      actor_subject: row.actor_subject
+    }))
+  };
+}
+
 export async function openHeritageInventoryRun(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Heritage inventories are temporarily unavailable');

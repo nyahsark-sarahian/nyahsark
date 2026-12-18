@@ -2293,6 +2293,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /\/api\/app\/heritage-preservation\/needs\/open\?status=REPORTED/);
   assert.match(heritage, /heritage-need-recorded-read-form/);
   assert.match(heritage, /need-command-read-form/);
+  assert.match(heritage, /id="heritage-transition-open-read-form"/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/transitions\/open/);
   assert.match(heritage, /transition-command-read-form/);
   assert.match(heritage, /heritage-inventory-open-read-form/);
   assert.match(heritage, /\/api\/app\/heritage-preservation\/inventories\/open\?status=OPEN/);
@@ -10258,6 +10260,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(heritageNeedRow.status, 200);
   assert.equal(new URL(observed.url).search, '?need_id=her-need-need-0000000001');
+  const heritageTransitionOpen = await proxyPublicRequest(request('/api/app/heritage-preservation/transitions/open?status=TRIAGED'), env);
+  assert.equal(heritageTransitionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/transitions/open');
+  assert.equal(new URL(observed.url).search, '?status=TRIAGED');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/transitions/open?foo=1'), env)).status, 404);
   const heritageTransitionCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/transition/command?request_id=http-her-trn-000000001'), env);
   assert.equal(heritageTransitionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/transition/command');

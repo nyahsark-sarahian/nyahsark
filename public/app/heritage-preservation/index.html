@@ -197,6 +197,24 @@
       </label>
       <button class="button" type="submit">Record transition</button>
     </form>
+    <form id="heritage-transition-open-read-form" class="panel">
+      <h2>List visible need transitions</h2>
+      <p>Owner only. Lists stored triaged preservation transitions. The rationale stays hidden. The transition stays triaged. The need stays triaged. A model does not choose treatment. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="TRIAGED">Triaged</option>
+          <option value="ASSESSED">Assessed</option>
+          <option value="PLANNED">Planned</option>
+          <option value="APPROVED">Approved</option>
+          <option value="IN_PROGRESS">In progress</option>
+          <option value="CLOSED">Closed</option>
+          <option value="BLOCKED">Blocked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List triaged transitions</button>
+      <p id="heritage-transition-open-status" role="status"></p>
+    </form>
     <form id="transition-command-read-form" class="panel">
       <label>Transition request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

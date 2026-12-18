@@ -78,6 +78,7 @@ import {offerSacramentalSlot} from '../src/sacramental-scheduling-service.js';
 import {offerClergyAppointmentTime} from '../src/clergy-administrative-assistant-service.js';
 import {requestArtisanScheduleChange} from '../src/artisan-schedule-service.js';
 import {archiveVaultDocument} from '../src/vault-archive-service.js';
+import {transitionPreservationNeed} from '../src/catholic-heritage-preservation-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -60997,4 +60998,81 @@ test('archived vault document is listed after the archive', async () => {
   assert.equal((await call(env, '/api/app/vault/archives/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/archives/open?status=ARCHIVED&status=RESTORED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/archives/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('triaged heritage need transition is listed after the transition', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ht-buyer', role: 'BUYER', prefix: 'ht-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const transitionTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM heritage_need_transitions'
+  ).first())?.n || 0);
+  assert.equal(await transitionTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO heritage_sites(
+      id,public_slug,title,site_type,provenance_summary,location_class,public_location_summary,status,faith_scope,content_hash
+    ) VALUES('her-site-trn1','chapel-bench-site','Chapel bench site','Chapel','Local bench provenance','PUBLIC_APPROXIMATE','Chapel yard','VERIFIED','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO heritage_preservation_needs(
+      id,site_id,reporter_subject,need_summary,status,treatment_by_model,faith_scope,content_hash
+    ) VALUES('her-need-trn1','her-site-trn1',?,'Local bench need','REPORTED',0,'CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/heritage-preservation/transitions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open', {token: buyer.token})).response.status, 403);
+  const created = await transitionPreservationNeed(env.DB, {
+    requestId: 'her-open-http1',
+    needId: 'her-need-trn1',
+    toStatus: 'TRIAGED',
+    rationale: 'Local bench rationale'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.to_status, 'TRIAGED');
+  assert.equal(created.treatment_by_model, false);
+  assert.equal(await transitionTotal(), 1);
+  const need = await env.DB.prepare(
+    'SELECT status, treatment_by_model FROM heritage_preservation_needs WHERE id=?'
+  ).bind('her-need-trn1').first();
+  assert.equal(need.status, 'TRIAGED');
+  assert.equal(Number(need.treatment_by_model), 0);
+  const open = await call(env, '/api/app/heritage-preservation/transitions/open?status=TRIAGED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'TRIAGED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO heritage_need_transitions(
+      id,need_id,from_status,to_status,actor_subject,rationale,faith_scope,content_hash
+    ) VALUES('her-trn-oth1','her-need-trn1','REPORTED','TRIAGED','other-her-1','Other bench rationale','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/heritage-preservation/transitions/open?status=TRIAGED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.transition_id), false);
+  assert.equal(hidden.includes('her-need-trn1'), false);
+  assert.equal(hidden.includes('Local bench rationale'), false);
+  assert.equal(hidden.includes('Local bench need'), false);
+  assert.equal(hidden.includes('Chapel yard'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT rationale, to_status FROM heritage_need_transitions WHERE id=?'
+  ).bind(created.transition_id).first();
+  assert.equal(stored.rationale, 'Local bench rationale');
+  assert.equal(stored.to_status, 'TRIAGED');
+  const blocked = await call(env, '/api/app/heritage-preservation/transitions/open?status=BLOCKED', {token: ownerToken});
+  assert.equal(blocked.response.status, 200);
+  assert.equal(blocked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?status=TRIAGED&status=BLOCKED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -5564,6 +5564,16 @@ test('recorded archive rights evidence is read after the evidence POST', async (
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await evidenceTotal(), 0);
+  const rightsEvidenceEmpty = await call(env, '/api/app/archive-rights/evidence/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(rightsEvidenceEmpty.response.status, 200);
+  assert.deepEqual(rightsEvidenceEmpty.payload.items, []);
+  assert.equal(rightsEvidenceEmpty.payload.identity_verification.enabled, false);
+  const rightsEvidenceBad = await call(env, '/api/app/archive-rights/evidence/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(rightsEvidenceBad.response.status, 400);
+  const rightsEvidencePhoto = await call(env, '/api/app/archive-rights/evidence/open?photo=1', {token: login.payload.token});
+  assert.equal(rightsEvidencePhoto.response.status, 400);
+  const rightsEvidenceStorefront = await call(env, '/api/app/archive-rights/evidence/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(rightsEvidenceStorefront.response.status, 404);
   const owner = await env.DB.prepare(
     `SELECT account_subject FROM member_accounts WHERE handle=?`
   ).bind('revd-owner').first();
@@ -5709,6 +5719,33 @@ test('recorded archive rights evidence is read after the evidence POST', async (
     `SELECT status FROM archive_rights_works WHERE id=?`
   ).bind(work.work_id).first();
   assert.equal(workRow?.status, 'RESEARCHING');
+  const rightsEvidenceBuyer = await call(env, '/api/app/archive-rights/evidence/open?status=RECORDED', {token: buyerLogin.payload.token});
+  assert.equal(rightsEvidenceBuyer.response.status, 403);
+  const rightsEvidenceOpen = await call(env, '/api/app/archive-rights/evidence/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(rightsEvidenceOpen.response.status, 200);
+  assert.equal(rightsEvidenceOpen.payload.items.length, 1);
+  assert.equal(rightsEvidenceOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(rightsEvidenceOpen.payload.items[0].legal_ownership_claimed, false);
+  assert.equal(rightsEvidenceOpen.payload.items[0].legal_guarantee, false);
+  assert.equal(rightsEvidenceOpen.payload.items[0].kyc_live, false);
+  assert.equal(rightsEvidenceOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(rightsEvidenceOpen.payload.items[0].live_email, false);
+  assert.equal(rightsEvidenceOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(rightsEvidenceOpen.payload.items[0].live_payment, false);
+  assert.equal(rightsEvidenceOpen.payload.identity_verification.enabled, false);
+  assert.equal(rightsEvidenceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(rightsEvidenceOpen.payload.payment_executed, false);
+  assert.equal(rightsEvidenceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const rightsEvidenceText = JSON.stringify(rightsEvidenceOpen.payload);
+  assert.equal(rightsEvidenceText.includes('Sandbox evidence note'), false);
+  assert.equal(rightsEvidenceText.includes('Sandbox citation'), false);
+  assert.equal(rightsEvidenceText.includes('Sandbox reliability'), false);
+  assert.equal(rightsEvidenceText.includes('rgt-evd-'), false);
+  assert.equal(rightsEvidenceText.includes('rgt-own-'), false);
+  assert.equal(rightsEvidenceText.includes('legal advice'), false);
+  const rightsEvidenceStill = await call(env, '/api/app/archive-rights/evidence', {token: login.payload.token});
+  assert.equal(rightsEvidenceStill.response.status, 200);
+  assert.equal(JSON.stringify(rightsEvidenceStill.payload).includes('rgt-evd-'), true);
 });
 
 test('recorded vault IP record is read after the IP POST', async () => {

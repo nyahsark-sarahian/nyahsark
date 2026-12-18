@@ -258,6 +258,27 @@ document.getElementById('assertion-form')?.addEventListener('submit', async (eve
   }, 'assertion-result', 'Recording assertion…', 'The assertion could not be recorded.', loadArchiveRights, showAssertion, 'assertion_id');
 });
 
+document.getElementById('evidence-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('evidence-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/archive-rights/evidence/open?status=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECORDED' && item?.legal_guarantee === false && item?.legal_ownership_claimed === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible ownership evidence keeps the summary hidden.'
+        : (payload?.error || 'Visible ownership evidence could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('evidence-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

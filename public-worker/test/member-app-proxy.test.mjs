@@ -1213,6 +1213,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/assignments\/owner-decision/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments/);
   assert.match(artisan, /time-list/);
+  assert.match(artisan, /time-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/times\/open\?status=DRAFT/);
   assert.match(artisan, /time-recorded-read-form/);
   assert.match(artisan, /time-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/assignments/);
@@ -3783,6 +3785,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/times/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=tim-art-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/times/recorded?request_id=tim-art-http01&foo=1'), env)).status, 404);
+  const artisanTimeOpen = await proxyPublicRequest(request('/api/app/artisan/times/open?status=DRAFT'), env);
+  assert.equal(artisanTimeOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/times/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/times/open?status=DRAFT&foo=1'), env)).status, 404);
   const timeCommand = await proxyPublicRequest(
     request('/api/app/artisan/times?request_id=http-artisan-time-00001'),
     env

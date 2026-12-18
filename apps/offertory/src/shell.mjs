@@ -386,6 +386,24 @@ function rejectPastoralPromise(payload) {
   if (payload?.dispatch || payload?.immediate_availability_promised || payload?.payment_fields || payload?.donation_prerequisite || payload?.charged || payload?.live_email || (payload?.routing && payload.routing !== 'HUMAN')) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
+  if (payload?.dispatch === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (payload?.immediate_availability_promised === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (payload?.payment_fields === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (payload?.donation_prerequisite === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (payload?.charged === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (payload?.live_email === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
   if (payload?.routing != null && payload.routing !== 'HUMAN') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }

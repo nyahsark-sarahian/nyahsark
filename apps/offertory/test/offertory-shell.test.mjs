@@ -105691,3 +105691,121 @@ test('Offertory parish write keeps the parish when the closed write flags are fa
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Home parish is a private preference/i);
 });
+
+test('Offertory pastoral save refuses an empty dispatch flag', async () => {
+  await assertPastoralSummary({
+    createExtra: {dispatch: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the dispatch flag is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {dispatch: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses an empty availability promise', async () => {
+  await assertPastoralSummary({
+    createExtra: {immediate_availability_promised: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the availability promise is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {immediate_availability_promised: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses empty payment fields', async () => {
+  await assertPastoralSummary({
+    createExtra: {payment_fields: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the payment fields are omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {payment_fields: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses an empty donation prerequisite', async () => {
+  await assertPastoralSummary({
+    createExtra: {donation_prerequisite: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the donation prerequisite is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {donation_prerequisite: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses an empty charge flag', async () => {
+  await assertPastoralSummary({
+    createExtra: {charged: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the charge flag is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {charged: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save refuses an empty email flag', async () => {
+  await assertPastoralSummary({
+    createExtra: {live_email: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the email flag is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {live_email: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the closed promise flags are false', async () => {
+  await assertPastoralSummary({
+    createExtra: {
+      dispatch: false,
+      immediate_availability_promised: false,
+      payment_fields: false,
+      donation_prerequisite: false,
+      charged: false,
+      live_email: false
+    },
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});

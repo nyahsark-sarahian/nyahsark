@@ -785,6 +785,19 @@
       </label>
       <button class="button" type="submit">Read RSVP command</button>
     </form>
+    <form id="family-rsvp-open-read-form" class="panel">
+      <h2>List visible RSVPs</h2>
+      <p>Owner only. Lists stored family RSVPs. The event, the family, and the account stay hidden. No email is sent and no payment is taken.</p>
+      <label>Response
+        <select name="response">
+          <option value="">Any stored response</option>
+          <option value="YES">Yes</option>
+          <option value="NO">No</option>
+          <option value="MAYBE">Maybe</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List RSVPs</button>
+    </form>
     <form id="calendar-form" class="panel" hidden>
       <h2>Add a family event</h2>
       <input type="hidden" name="family_id">

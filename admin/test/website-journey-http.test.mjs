@@ -54028,3 +54028,91 @@ test('recorded TV caption is listed after the caption request', async () => {
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded English captions'), true);
 });
+
+test('recorded family RSVP is listed after the RSVP request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-rsvp-open-buyer', role: 'BUYER', prefix: 'trsv'});
+  const rsvpTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM family_event_rsvps`
+  ).first())?.n || 0);
+  const space = await call(env, '/api/app/family/space', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'trsv-space-http1', display_name: 'RSVP open family'}
+  });
+  assert.equal(space.response.status, 201);
+  const event = await call(env, '/api/app/family/calendar', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'trsv-event-http1',
+      family_id: space.payload.family_id,
+      title: 'Recorded gathering',
+      starts_at: Math.floor(Date.now() / 1000) + 86400
+    }
+  });
+  assert.equal(event.response.status, 201);
+  const emptyOpen = await call(env, '/api/app/family/rsvp/open?response=YES', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/family/rsvp/open?response=YES', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/family/rsvp/open?response=YES&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/rsvp/open?response=YES&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/rsvp/open?response=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/rsvp/open?response=YES&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/rsvp/open?response=YES&response=NO', {token: ownerToken})).response.status, 404);
+  assert.equal(await rsvpTotal(), 0);
+  const created = await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'trsv-art-http1',
+      family_id: space.payload.family_id,
+      event_id: event.payload.event_id,
+      response: 'YES'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await rsvpTotal(), 1);
+  assert.equal((await call(env, '/api/app/family/rsvp', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'trsv-buyer-http1',
+      family_id: space.payload.family_id,
+      event_id: event.payload.event_id,
+      response: 'YES'
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/family/rsvp/open?response=YES', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].response, 'YES');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.payload.rsvp_id), false);
+  assert.equal(hidden.includes(created.payload.account_subject), false);
+  assert.equal(hidden.includes(event.payload.event_id), false);
+  assert.equal(hidden.includes('Recorded gathering'), false);
+  assert.equal(hidden.includes('family-rsvp-'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const declined = await call(env, '/api/app/family/rsvp/open?response=NO', {token: ownerToken});
+  assert.equal(declined.response.status, 200);
+  assert.equal(declined.payload.items.length, 0);
+  const calendar = await call(env, `/api/app/family/calendar?family_id=${space.payload.family_id}`, {token: ownerToken});
+  assert.equal(calendar.response.status, 200);
+  assert.equal(JSON.stringify(calendar.payload).includes(created.payload.account_subject), true);
+  assert.equal(JSON.stringify(calendar.payload).includes('Recorded gathering'), true);
+});

@@ -2546,6 +2546,28 @@ document.getElementById('family-rsvp-command-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-rsvp-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const responseName = form.elements.namedItem('response').value;
+    const query = responseName ? `?response=${encodeURIComponent(responseName)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/rsvp/open${query}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('rsvp-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored RSVPs listed. The event, the family, and the account stay hidden. No email was sent and no payment ran.'
+        : (payload?.error || 'Stored RSVPs could not be listed.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-calendar-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

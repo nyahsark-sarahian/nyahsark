@@ -335,6 +335,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/disability-accommodation/profiles/recorded',
   '/api/app/disability-accommodation/request',
   '/api/app/disability-accommodation/requests/command',
+  '/api/app/disability-accommodation/requests/recorded',
   '/api/app/disability-accommodation/resource',
   '/api/app/disability-accommodation/resources/command',
   '/api/app/disability-accommodation/resources/recorded',

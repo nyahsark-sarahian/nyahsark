@@ -107631,3 +107631,50 @@ test('Offertory plan keeps an active plan', async () => {
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Scheduled charge stays disabled/i);
 });
+
+async function openPlansPaymentCase(lastPaymentStatus) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const plan = {
+    plan_id: 'plan-aaaaaaaa',
+    charged: false,
+    scheduled_charge_enabled: false,
+    payment_attempted: false
+  };
+  if (lastPaymentStatus !== undefined) plan.last_payment_status = lastPaymentStatus;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async listRecurringPlans() {
+        return {items: [plan]};
+      }
+    }
+  });
+  return shell.openPlans();
+}
+
+test('Offertory plan list refuses an empty last payment status', async () => {
+  const done = await openPlansPaymentCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'plans');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory plan list keeps the safe status when the last payment status is omitted', async () => {
+  const done = await openPlansPaymentCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No scheduled charge is enabled/i);
+});
+
+test('Offertory plan list keeps the safe status when the last payment status is none', async () => {
+  const done = await openPlansPaymentCase('NONE');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No scheduled charge is enabled/i);
+});
+
+test('Offertory plan list shows a failed payment when the last payment failed', async () => {
+  const done = await openPlansPaymentCase('FAILED');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Failed payments are shown/i);
+  assert.match(done.status, /nothing extra is charged/i);
+});

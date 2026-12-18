@@ -3160,6 +3160,9 @@ export function createOffertoryShell({client, session} = {}) {
         selectedPlan = null;
         const listed = await client.listRecurringPlans();
         plans = Array.isArray(listed.items) ? listed.items : [];
+        if (plans.some((plan) => plan.last_payment_status === '')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = plans.length ? 'success' : 'empty';
         status = plans.length
           ? plans.some((plan) => plan.last_payment_status === 'FAILED')

@@ -894,6 +894,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/vocation-resources/community',
   '/api/app/vocation-resources/director',
   '/api/app/vocation-resources/directors/command',
+  '/api/app/vocation-resources/directors/recorded',
   '/api/app/vocation-resources/inquiries/command',
   '/api/app/vocation-resources/inquiry',
   '/api/app/vocation-resources/path',

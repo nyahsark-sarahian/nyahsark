@@ -6388,6 +6388,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website OCIA inquiries.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website OCIA inquiries.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website OCIA inquiries.');
+    }
+    const ociaInquiryItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ociaInquiryItems.some((item) => item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website OCIA inquiries.');
+    }
+    if (ociaInquiryItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website OCIA inquiries.');
+    }
+    if (ociaInquiryItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website OCIA inquiries.');
+    }
     return {route: 'website-ocia-inquiries', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-adoration-substitutes') {

@@ -31178,6 +31178,22 @@ test('recorded OCIA inquiry is read after the inquiry POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?status=SUBMITTED&status=ACKNOWLEDGED', {token: login.payload.token})).response.status, 404);
+  const emptyInquiryOpen = await call(env, '/api/app/ocia/inquiries/open', {token: login.payload.token});
+  assert.equal(emptyInquiryOpen.response.status, 200);
+  assert.equal(emptyInquiryOpen.payload.items.length, 0);
+  assert.equal(emptyInquiryOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyInquiryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyInquiryOpen.payload.faith_inferred, false);
+  assert.equal(emptyInquiryOpen.payload.live_email_sent, false);
+  assert.equal(emptyInquiryOpen.payload.payment_executed, false);
+  assert.equal(emptyInquiryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/ocia/inquiries', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -31241,6 +31257,26 @@ test('recorded OCIA inquiry is read after the inquiry POST', async () => {
   assert.equal(command.payload.status, 'SUBMITTED');
   assert.equal(command.payload.automatic_enrollment, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox inquiry'), false);
+  const inquiryOpen = await call(env, '/api/app/ocia/inquiries/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(inquiryOpen.response.status, 200);
+  assert.equal(inquiryOpen.payload.items.length, 2);
+  assert.equal(inquiryOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.automatic_enrollment === false && item.account_required === false && item.faith_inference === false && item.location_retained === false && item.cross_parish_sharing === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const inquiryOpenText = JSON.stringify(inquiryOpen.payload);
+  assert.equal(inquiryOpenText.includes('Sandbox inquiry'), false);
+  assert.equal(inquiryOpenText.includes('Buyer inquiry'), false);
+  assert.equal(inquiryOpenText.includes('consent-v1'), false);
+  assert.equal(inquiryOpenText.includes('sandbox-inquiry-program'), false);
+  assert.equal(inquiryOpenText.includes('ocia-inq-'), false);
+  assert.equal(inquiryOpenText.includes('ocia-prg-'), false);
+  assert.equal((await call(env, '/api/app/ocia/inquiries/open?status=ACKNOWLEDGED', {token: login.payload.token})).payload.items.length, 0);
+  const existingInquiries = await call(env, '/api/app/ocia/inquiries', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingInquiries.payload).includes('ocia-inq-'), true);
+  assert.equal(inquiryOpen.payload.identity_verification.enabled, false);
+  assert.equal(inquiryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(inquiryOpen.payload.faith_inferred, false);
+  assert.equal(inquiryOpen.payload.live_email_sent, false);
+  assert.equal(inquiryOpen.payload.payment_executed, false);
+  assert.equal(inquiryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded formation plan is read after the plan POST', async () => {

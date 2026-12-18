@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| OCIA inquiry open list | OCIA inquiry open list | LOCAL_TESTED |
 | Triage request open list | Triage request open list | LOCAL_TESTED |
 | Ministry profile open list | Ministry profile open list | LOCAL_TESTED |
 | Triage referral open list | Triage referral open list | LOCAL_TESTED |

@@ -6667,6 +6667,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.progress_published || payload.live_email) {
       throw new Error('Native app refused website formation progress.');
     }
+    if (payload.progress_published === '') {
+      throw new Error('Native app refused website formation progress.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website formation progress.');
+    }
+    const formationProgressItems = Array.isArray(payload.items) ? payload.items : [];
+    if (formationProgressItems.some((item) => item?.progress_published || item?.live_email)) {
+      throw new Error('Native app refused website formation progress.');
+    }
+    if (formationProgressItems.some((item) => item?.progress_published === '')) {
+      throw new Error('Native app refused website formation progress.');
+    }
+    if (formationProgressItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website formation progress.');
+    }
     return {route: 'website-formation-progress', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vault-approvals') {

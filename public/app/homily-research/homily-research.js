@@ -410,6 +410,27 @@ document.getElementById('patristics-search-form')?.addEventListener('submit', as
   paintSurface(panel, 'ready', items.map((item) => item.locator_label).join('; ') + '. Qualification is required.');
 });
 
+document.getElementById('homily-context-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('homily-context-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/homily-research/context/open?status=REVIEWED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'REVIEWED' && item?.human_reviewed === true && item?.presented_as_doctrine === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible homily context keeps the title hidden.'
+        : (payload?.error || 'Visible homily context could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('homily-context-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

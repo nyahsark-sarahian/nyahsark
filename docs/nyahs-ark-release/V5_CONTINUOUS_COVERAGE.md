@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Homily context open list | Homily context open list | LOCAL_TESTED |
 | Homily packet open list | Homily packet open list | LOCAL_TESTED |
 | Liturgy norm open list | Liturgy norm open list | LOCAL_TESTED |
 | Liturgy passage open list | Liturgy passage open list | LOCAL_TESTED |

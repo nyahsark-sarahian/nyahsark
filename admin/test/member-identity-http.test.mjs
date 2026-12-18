@@ -9462,6 +9462,16 @@ test('recorded homily context is read after the context POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await contextTotal(), 0);
+  const homilyContextEmpty = await call(env, '/api/app/homily-research/context/open?status=REVIEWED', {token: login.payload.token});
+  assert.equal(homilyContextEmpty.response.status, 200);
+  assert.deepEqual(homilyContextEmpty.payload.items, []);
+  assert.equal(homilyContextEmpty.payload.identity_verification.enabled, false);
+  const homilyContextBad = await call(env, '/api/app/homily-research/context/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(homilyContextBad.response.status, 400);
+  const homilyContextPhoto = await call(env, '/api/app/homily-research/context/open?photo=1', {token: login.payload.token});
+  assert.equal(homilyContextPhoto.response.status, 400);
+  const homilyContextStorefront = await call(env, '/api/app/homily-research/context/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(homilyContextStorefront.response.status, 404);
   const created = await call(env, '/api/app/homily-research/context', {
     method: 'POST',
     token: login.payload.token,
@@ -9550,6 +9560,38 @@ test('recorded homily context is read after the context POST', async () => {
   assert.equal(storedEntry?.status, 'REVIEWED');
   assert.equal(Number(storedEntry?.presented_as_doctrine), 0);
   assert.equal(Number(storedEntry?.human_reviewed), 1);
+  const homilyContextBuyer = await call(env, '/api/app/homily-research/context/open?status=REVIEWED', {token: buyerLogin.payload.token});
+  assert.equal(homilyContextBuyer.response.status, 403);
+  const homilyContextDraft = await call(env, '/api/app/homily-research/context/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(homilyContextDraft.response.status, 200);
+  assert.deepEqual(homilyContextDraft.payload.items, []);
+  const homilyContextOpen = await call(env, '/api/app/homily-research/context/open?status=REVIEWED', {token: login.payload.token});
+  assert.equal(homilyContextOpen.response.status, 200);
+  assert.equal(homilyContextOpen.payload.items.length, 1);
+  assert.equal(homilyContextOpen.payload.items[0].status, 'REVIEWED');
+  assert.equal(homilyContextOpen.payload.items[0].human_reviewed, true);
+  assert.equal(homilyContextOpen.payload.items[0].presented_as_doctrine, false);
+  assert.equal(homilyContextOpen.payload.items[0].invented_or_conflated, false);
+  assert.equal(homilyContextOpen.payload.items[0].final_homily, false);
+  assert.equal(homilyContextOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(homilyContextOpen.payload.items[0].live_email, false);
+  assert.equal(homilyContextOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(homilyContextOpen.payload.items[0].live_payment, false);
+  assert.equal(homilyContextOpen.payload.identity_verification.enabled, false);
+  assert.equal(homilyContextOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(homilyContextOpen.payload.payment_executed, false);
+  assert.equal(homilyContextOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const homilyContextText = JSON.stringify(homilyContextOpen.payload);
+  assert.equal(homilyContextText.includes('Sandbox context'), false);
+  assert.equal(homilyContextText.includes('sandbox-context'), false);
+  assert.equal(homilyContextText.includes('Sandbox summary'), false);
+  assert.equal(homilyContextText.includes('Sandbox citation'), false);
+  assert.equal(homilyContextText.includes('Sandbox limits'), false);
+  assert.equal(homilyContextText.includes('hom-ctx-'), false);
+  assert.equal(homilyContextText.includes('legal advice'), false);
+  const homilyContextsStill = await call(env, '/api/app/homily-research/context', {token: login.payload.token});
+  assert.equal(homilyContextsStill.response.status, 200);
+  assert.equal(JSON.stringify(homilyContextsStill.payload).includes('Sandbox context'), true);
 });
 
 test('recorded homily patristic passage is read after the patristic POST', async () => {

@@ -198,6 +198,27 @@ document.getElementById('schedule-form')?.addEventListener('submit', async (even
   'schedule_id');
 });
 
+document.getElementById('adoration-commitment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('adoration-commitment-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/adoration-scheduler/commitments/open?status=RESERVED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RESERVED' && item?.confirmation === true && item?.public_roster === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible adoration reservations keep the hour hidden.'
+        : (payload?.error || 'Visible adoration reservations could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('adoration-commitment-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

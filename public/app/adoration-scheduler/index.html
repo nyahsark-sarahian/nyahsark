@@ -65,6 +65,12 @@
       <label>Schedule id <input name="schedule_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Reserve hour</button>
     </form>
+    <form id="adoration-commitment-open-read-form" class="panel">
+      <h2>Read visible adoration reservations</h2>
+      <p>Owner only. Lists reserved adoration hours. The hour and the ids stay hidden. No payment is taken and no identity check is run.</p>
+      <button class="button" type="submit">Read visible adoration reservations</button>
+      <p id="adoration-commitment-open-status" role="status"></p>
+    </form>
     <form id="adoration-commitment-recorded-read-form" class="panel">
       <h2>Read a stored reservation</h2>
       <p>Owner only. Reads the stored reserved hour. Confirmation stays recorded. The holder, the hour, and the schedule stay hidden.</p>

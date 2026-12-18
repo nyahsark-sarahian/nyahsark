@@ -22070,6 +22070,16 @@ test('recorded adoration reservation is read after the reservation POST', async 
   });
   assert.equal(autonomous.response.status, 400);
   assert.equal(await commitmentTotal(), 0);
+  const commitmentEmpty = await call(env, '/api/app/adoration-scheduler/commitments/open?status=RESERVED', {token: login.payload.token});
+  assert.equal(commitmentEmpty.response.status, 200);
+  assert.deepEqual(commitmentEmpty.payload.items, []);
+  assert.equal(commitmentEmpty.payload.identity_verification.enabled, false);
+  const commitmentBad = await call(env, '/api/app/adoration-scheduler/commitments/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(commitmentBad.response.status, 400);
+  const commitmentPhoto = await call(env, '/api/app/adoration-scheduler/commitments/open?photo=1', {token: login.payload.token});
+  assert.equal(commitmentPhoto.response.status, 400);
+  const commitmentStorefront = await call(env, '/api/app/adoration-scheduler/commitments/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(commitmentStorefront.response.status, 404);
   const buyer = await call(env, '/api/app/members', {
     method: 'POST',
     token: login.payload.token,
@@ -22174,6 +22184,34 @@ test('recorded adoration reservation is read after the reservation POST', async 
   assert.equal(JSON.stringify(command.payload).includes(holder.holder_subject), false);
   assert.equal(JSON.stringify(command.payload).includes('Friday hour'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox title'), false);
+  const commitmentBuyer = await call(env, '/api/app/adoration-scheduler/commitments/open?status=RESERVED', {token: buyerLogin.payload.token});
+  assert.equal(commitmentBuyer.response.status, 403);
+  const commitmentCancelled = await call(env, '/api/app/adoration-scheduler/commitments/open?status=CANCELLED', {token: login.payload.token});
+  assert.equal(commitmentCancelled.response.status, 200);
+  assert.deepEqual(commitmentCancelled.payload.items, []);
+  const commitmentOpen = await call(env, '/api/app/adoration-scheduler/commitments/open?status=RESERVED', {token: login.payload.token});
+  assert.equal(commitmentOpen.response.status, 200);
+  assert.equal(commitmentOpen.payload.items.length, 1);
+  assert.equal(commitmentOpen.payload.items[0].status, 'RESERVED');
+  assert.equal(commitmentOpen.payload.items[0].confirmation, true);
+  assert.equal(commitmentOpen.payload.items[0].public_roster, false);
+  assert.equal(commitmentOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(commitmentOpen.payload.items[0].live_email, false);
+  assert.equal(commitmentOpen.payload.items[0].live_payment, false);
+  assert.equal(commitmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(commitmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(commitmentOpen.payload.payment_executed, false);
+  assert.equal(commitmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const commitmentText = JSON.stringify(commitmentOpen.payload);
+  assert.equal(commitmentText.includes('ado-cmt-'), false);
+  assert.equal(commitmentText.includes('ado-sch-'), false);
+  assert.equal(commitmentText.includes(holder.holder_subject), false);
+  assert.equal(commitmentText.includes('Sandbox title'), false);
+  assert.equal(commitmentText.includes('Friday hour'), false);
+  assert.equal(commitmentText.includes('legal advice'), false);
+  const commitmentsStill = await call(env, '/api/app/adoration-scheduler/commitments', {token: login.payload.token});
+  assert.equal(commitmentsStill.response.status, 200);
+  assert.equal(JSON.stringify(commitmentsStill.payload).includes('ado-cmt-'), true);
 });
 
 test('recorded adoration schedule is read after the schedule POST', async () => {

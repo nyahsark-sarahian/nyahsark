@@ -2103,6 +2103,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(dossiers, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(dossiers), false);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultations/);
+  assert.match(synodPages, /synod-consultation-open-read-form/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultations\/open\?status=OPEN/);
   assert.match(synodPages, /synod-consultation-recorded-read-form/);
   assert.match(synodPages, /consultation-command-read-form/);
   assert.match(synodPages, /synod-grant-open-read-form/);
@@ -9553,6 +9555,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/consultations/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=scon-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultations/recorded?request_id=scon-art-http1&foo=1'), env)).status, 404);
+  const synodConsultationOpen = await proxyPublicRequest(request('/api/app/synodal-consultation/consultations/open?status=OPEN'), env);
+  assert.equal(synodConsultationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/consultations/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/consultations/open?status=OPEN&foo=1'), env)).status, 404);
   const synodConsultationCommand = await proxyPublicRequest(request('/api/app/synodal-consultation/consultations/command?request_id=http-syn-con-000000001'), env);
   assert.equal(synodConsultationCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/consultations/command');

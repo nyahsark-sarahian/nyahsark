@@ -12867,6 +12867,16 @@ test('recorded synod consultation is read after the consultation POST', async ()
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await consultationTotal(), 0);
+  const synodConsultationEmpty = await call(env, '/api/app/synodal-consultation/consultations/open?status=OPEN', {token: login.payload.token});
+  assert.equal(synodConsultationEmpty.response.status, 200);
+  assert.deepEqual(synodConsultationEmpty.payload.items, []);
+  assert.equal(synodConsultationEmpty.payload.identity_verification.enabled, false);
+  const synodConsultationBad = await call(env, '/api/app/synodal-consultation/consultations/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(synodConsultationBad.response.status, 400);
+  const synodConsultationPhoto = await call(env, '/api/app/synodal-consultation/consultations/open?photo=1', {token: login.payload.token});
+  assert.equal(synodConsultationPhoto.response.status, 400);
+  const synodConsultationStorefront = await call(env, '/api/app/synodal-consultation/consultations/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(synodConsultationStorefront.response.status, 404);
   const emptyTitle = await call(env, '/api/app/synodal-consultation/consultations', {
     method: 'POST',
     token: login.payload.token,
@@ -12958,6 +12968,34 @@ test('recorded synod consultation is read after the consultation POST', async ()
   ).bind(created.payload.consultation_id).first();
   assert.equal(storedConsultation?.status, 'OPEN');
   assert.equal(storedConsultation?.participation_mode, 'INVITED');
+  const synodConsultationBuyer = await call(env, '/api/app/synodal-consultation/consultations/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(synodConsultationBuyer.response.status, 403);
+  const synodConsultationDraft = await call(env, '/api/app/synodal-consultation/consultations/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(synodConsultationDraft.response.status, 200);
+  assert.deepEqual(synodConsultationDraft.payload.items, []);
+  const synodConsultationOpen = await call(env, '/api/app/synodal-consultation/consultations/open?status=OPEN', {token: login.payload.token});
+  assert.equal(synodConsultationOpen.response.status, 200);
+  assert.equal(synodConsultationOpen.payload.items.length, 1);
+  assert.equal(synodConsultationOpen.payload.items[0].status, 'OPEN');
+  assert.equal(synodConsultationOpen.payload.items[0].participation_mode, 'INVITED');
+  assert.equal(synodConsultationOpen.payload.items[0].ai_final_conclusion, false);
+  assert.equal(synodConsultationOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(synodConsultationOpen.payload.items[0].live_email, false);
+  assert.equal(synodConsultationOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(synodConsultationOpen.payload.items[0].live_payment, false);
+  assert.equal(synodConsultationOpen.payload.identity_verification.enabled, false);
+  assert.equal(synodConsultationOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(synodConsultationOpen.payload.payment_executed, false);
+  assert.equal(synodConsultationOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const synodConsultationText = JSON.stringify(synodConsultationOpen.payload);
+  assert.equal(synodConsultationText.includes('Sandbox consultation'), false);
+  assert.equal(synodConsultationText.includes('sandbox-consult'), false);
+  assert.equal(synodConsultationText.includes('Sandbox purpose'), false);
+  assert.equal(synodConsultationText.includes('syn-con-'), false);
+  assert.equal(synodConsultationText.includes('legal advice'), false);
+  const synodConsultationsStill = await call(env, '/api/app/synodal-consultation/consultations', {token: login.payload.token});
+  assert.equal(synodConsultationsStill.response.status, 200);
+  assert.equal(JSON.stringify(synodConsultationsStill.payload).includes('Sandbox consultation'), true);
 });
 
 test('recorded appointment requirement set is read after the set POST', async () => {

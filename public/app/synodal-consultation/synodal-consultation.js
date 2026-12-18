@@ -140,6 +140,28 @@ async function postForm(form, path, body, resultId, loadingCopy, errorCopy, show
   }
 }
 
+document.getElementById('synod-consultation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('synod-consultation-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/synodal-consultation/consultations/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const modes = new Set(['PUBLIC', 'INVITED', 'ANONYMOUS', 'PSEUDONYMOUS', 'IDENTIFIED']);
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'OPEN' && modes.has(item?.participation_mode) && item?.ai_final_conclusion === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible synod consultations keep the title hidden.'
+        : (payload?.error || 'Visible synod consultations could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('synod-consultation-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -3877,6 +3877,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.donation_executed || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website catholic charities.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (payload.donation_executed === '') {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    const charityItems = Array.isArray(payload.items) ? payload.items : [];
+    if (charityItems.some((item) => item?.inquiry_sent || item?.donation_executed || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (charityItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (charityItems.some((item) => item?.donation_executed === '')) {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (charityItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website catholic charities.');
+    }
+    if (charityItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website catholic charities.');
+    }
     return {route: 'website-charities', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-cyber-coach') {

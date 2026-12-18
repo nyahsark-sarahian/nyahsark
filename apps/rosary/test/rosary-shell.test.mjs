@@ -3774,6 +3774,75 @@ for (const [key, label] of supportToolkitFlags) {
   });
 }
 
+function catholicCharityRow(overrides = {}, omit = []) {
+  const row = {
+    charity_id: 'charity-aaaaaaaa',
+    inquiry_sent: false,
+    donation_executed: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function catholicCharityPayload(overrides = {}, omit = [], item = catholicCharityRow()) {
+  const row = {
+    items: item ? [item] : [],
+    inquiry_sent: false,
+    donation_executed: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function catholicCharityCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCatholicCharities() { return payload; }
+    }
+  });
+  return shell.openCatholicCharities();
+}
+
+const catholicCharityFlags = [
+  ['inquiry_sent', 'inquiry'],
+  ['donation_executed', 'donation'],
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of catholicCharityFlags) {
+  test(`Rosary catholic charities refuses an empty ${label} flag`, async () => {
+    const done = await catholicCharityCase(catholicCharityPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website catholic charities/i);
+  });
+  test(`Rosary catholic charities keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await catholicCharityCase(catholicCharityPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Catholic charity comparisons stay on the website Worker/i);
+  });
+  test(`Rosary catholic charities refuses an empty ${label} flag on a charity row`, async () => {
+    const done = await catholicCharityCase(catholicCharityPayload({}, [], catholicCharityRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website catholic charities/i);
+  });
+  test(`Rosary catholic charities keeps the overlay when a charity row ${label} flag is omitted`, async () => {
+    const done = await catholicCharityCase(catholicCharityPayload({}, [], catholicCharityRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Catholic charity comparisons stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

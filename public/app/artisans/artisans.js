@@ -1153,6 +1153,27 @@ document.getElementById('video-recorded-read-form')?.addEventListener('submit', 
   }
 });
 
+document.getElementById('benefits-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('benefits-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/benefits/open?status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PUBLISHED' && item?.certainty_claim === false && item?.catalog_published === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false && typeof item?.source_date_utc === 'string');
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible benefits keep the title hidden.'
+        : (payload?.error || 'Visible benefits could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('benefits-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -3336,6 +3336,24 @@ test('recorded benefits resource is read after the benefits POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?status=PUBLISHED&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyBenefitsOpen = await call(env, '/api/app/artisan/benefits/open', {token: login.payload.token});
+  assert.equal(emptyBenefitsOpen.response.status, 200);
+  assert.equal(emptyBenefitsOpen.payload.items.length, 0);
+  assert.equal(await resourceTotal(), 0);
+  assert.equal(emptyBenefitsOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyBenefitsOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyBenefitsOpen.payload.faith_inferred, false);
+  assert.equal(emptyBenefitsOpen.payload.live_email_sent, false);
+  assert.equal(emptyBenefitsOpen.payload.payment_executed, false);
+  assert.equal(emptyBenefitsOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/benefits', {
     method: 'POST',
     token: login.payload.token,
@@ -3417,6 +3435,41 @@ test('recorded benefits resource is read after the benefits POST', async () => {
   assert.equal(storedResource?.summary, 'Sandbox benefits summary');
   assert.equal(storedResource?.source_date_utc, '2026-12-17');
   assert.equal(Number(storedResource?.certainty_claim), 0);
+  const benefitsOpen = await call(env, '/api/app/artisan/benefits/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(benefitsOpen.response.status, 200);
+  assert.equal(benefitsOpen.payload.items.length, 1);
+  assert.equal(benefitsOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(benefitsOpen.payload.items[0].source_date_utc, '2026-12-17');
+  assert.equal(benefitsOpen.payload.items[0].certainty_claim, false);
+  assert.equal(benefitsOpen.payload.items[0].catalog_published, false);
+  assert.equal(benefitsOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(benefitsOpen.payload.items[0].public, false);
+  assert.equal(benefitsOpen.payload.items[0].file_uploaded, false);
+  assert.equal(benefitsOpen.payload.items[0].faith_inferred, false);
+  assert.equal(benefitsOpen.payload.items[0].teaching_authority, false);
+  assert.equal(benefitsOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(benefitsOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(benefitsOpen.payload.items[0].kyc_live, false);
+  assert.equal(benefitsOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(benefitsOpen.payload.items[0].live_email, false);
+  assert.equal(benefitsOpen.payload.items[0].live_payment, false);
+  const benefitsOpenText = JSON.stringify(benefitsOpen.payload);
+  assert.equal(benefitsOpenText.includes('Sandbox benefits title'), false);
+  assert.equal(benefitsOpenText.includes('Sandbox benefits summary'), false);
+  assert.equal(benefitsOpenText.includes('Sandbox counselor'), false);
+  assert.equal(benefitsOpenText.includes('Sandbox jurisdiction'), false);
+  assert.equal(benefitsOpenText.includes('Sandbox source'), false);
+  assert.equal(benefitsOpenText.includes('artisan-ben-'), false);
+  assert.equal((await call(env, '/api/app/artisan/benefits/open?status=DRAFT', {token: login.payload.token})).payload.items.length, 0);
+  const existingBenefits = await call(env, '/api/app/artisan/benefits', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingBenefits.payload).includes('Sandbox benefits title'), true);
+  assert.equal(JSON.stringify(existingBenefits.payload).includes('Sandbox counselor'), true);
+  assert.equal(benefitsOpen.payload.identity_verification.enabled, false);
+  assert.equal(benefitsOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(benefitsOpen.payload.faith_inferred, false);
+  assert.equal(benefitsOpen.payload.live_email_sent, false);
+  assert.equal(benefitsOpen.payload.payment_executed, false);
+  assert.equal(benefitsOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded archive permission request is read after the permission POST', async () => {

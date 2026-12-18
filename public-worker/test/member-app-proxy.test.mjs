@@ -1409,6 +1409,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
   assert.match(artisan, /Files stay off/);
   assert.match(artisan, /benefits-list/);
+  assert.match(artisan, /benefits-open-read-form/);
   assert.match(artisan, /benefits-recorded-read-form/);
   assert.match(artisan, /video-recorded-read-form/);
   assert.match(artisan, /video-grant-recorded-read-form/);
@@ -4765,6 +4766,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const benefitsOpen = await proxyPublicRequest(request('/api/app/artisan/benefits/open?status=PUBLISHED'), env);
+  assert.equal(benefitsOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/benefits/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/benefits/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const benefitsList = await proxyPublicRequest(request('/api/app/artisan/benefits'), env);
   assert.equal(benefitsList.status, 200);
   const benefitsRecord = await proxyPublicRequest(

@@ -8382,6 +8382,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inventory_published || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website heritage inventories.');
     }
+    if (payload.inventory_published === '') {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    const heritageInventoryItems = Array.isArray(payload.items) ? payload.items : [];
+    if (heritageInventoryItems.some((item) => item?.inventory_published || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (heritageInventoryItems.some((item) => item?.inventory_published === '')) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (heritageInventoryItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (heritageInventoryItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (heritageInventoryItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
+    if (heritageInventoryItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website heritage inventories.');
+    }
     return {route: 'website-heritage-inventories', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-patristic-passages') {

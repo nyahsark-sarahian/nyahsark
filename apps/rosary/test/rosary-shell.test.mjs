@@ -15849,6 +15849,96 @@ test('Rosary archive verification segments keeps the overlay when the closed fla
   assert.match(done.status, /Archive verification segments stay on the website Worker/i);
 });
 
+function heritageInventoryRow(overrides = {}, omit = []) {
+  const row = {
+    inventory_id: 'inventory-aaaaaaaa',
+    inventory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function heritageInventoryPayload(overrides = {}, omit = [], item = heritageInventoryRow()) {
+  const row = {
+    items: item ? [item] : [],
+    inventory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function heritageInventoryCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHeritageInventories() { return payload; }
+    }
+  });
+  return shell.openHeritageInventories();
+}
+
+const heritageInventoryFlags = [
+  ['inventory_published', 'inventory'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of heritageInventoryFlags) {
+  test(`Rosary heritage inventories refuses an empty ${label} flag`, async () => {
+    const done = await heritageInventoryCase(heritageInventoryPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website heritage inventories/i);
+  });
+  test(`Rosary heritage inventories keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await heritageInventoryCase(heritageInventoryPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Heritage inventories stay on the website Worker/i);
+  });
+  test(`Rosary heritage inventories refuses an empty ${label} flag on an inventory row`, async () => {
+    const done = await heritageInventoryCase(heritageInventoryPayload({}, [], heritageInventoryRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website heritage inventories/i);
+  });
+  test(`Rosary heritage inventories keeps the overlay when an inventory row ${label} flag is omitted`, async () => {
+    const done = await heritageInventoryCase(heritageInventoryPayload({}, [], heritageInventoryRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Heritage inventories stay on the website Worker/i);
+  });
+}
+
+test('Rosary heritage inventories keeps the overlay when the closed flags are false', async () => {
+  const done = await heritageInventoryCase(heritageInventoryPayload({
+    inventory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], heritageInventoryRow({
+    inventory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Heritage inventories stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

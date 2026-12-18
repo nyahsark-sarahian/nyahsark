@@ -618,6 +618,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.nextDueDate && listedPlan?.next_due_date && listedPlan.next_due_date !== expected.nextDueDate) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.nextDueDate != null && listedPlan?.next_due_date != null && listedPlan.next_due_date !== expected.nextDueDate) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (expected.planStatus && listedPlan?.status && listedPlan.status !== expected.planStatus) {
       throw new Error('Offertory app refused a charged or emailed response');
     }

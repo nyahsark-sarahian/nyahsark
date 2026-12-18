@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Archive use check open list | Archive use check open list | LOCAL_TESTED |
 | Appointment stage open list | Appointment stage open list | LOCAL_TESTED |
 | Appointment finding open list | Appointment finding open list | LOCAL_TESTED |
 | Appointment requirement set open list | Appointment requirement set open list | LOCAL_TESTED |

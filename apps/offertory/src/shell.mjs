@@ -3994,6 +3994,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedResource?.post_id && selectedResource.post_id !== value) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
+        if (selectedResource?.post_id != null && selectedResource.post_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
         route = 'resource';
         phase = 'success';
         status = 'Human follow-up queued. No legal determination. No automatic commitment. No live email.';

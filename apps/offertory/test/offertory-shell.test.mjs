@@ -93384,6 +93384,83 @@ test('Offertory resource follow-up keeps the resource when the post is omitted',
   assert.equal(reads, 1);
 });
 
+test('Offertory resource reload refuses an empty post', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async requestResourceFollowUp() {
+        return {
+          resource_id: 'resource-aaaaaaaa',
+          legal_product: false,
+          live_email: false,
+          charged: false,
+          professional_referral: true,
+          human_follow_up: true,
+          human_follow_up_queued: true
+        };
+      },
+      async getResource() {
+        reads += 1;
+        return {
+          resource_id: 'resource-aaaaaaaa',
+          post_id: '',
+          human_follow_up: true,
+          human_follow_up_queued: true,
+          professional_referral: true,
+          legal_product: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const queued = shell.requestResourceFollowUp('resource-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await queued;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory resource reload keeps the resource when the post is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async requestResourceFollowUp() {
+        return {
+          resource_id: 'resource-aaaaaaaa',
+          legal_product: false,
+          live_email: false,
+          charged: false,
+          professional_referral: true,
+          human_follow_up: true,
+          human_follow_up_queued: true
+        };
+      },
+      async getResource() {
+        reads += 1;
+        return {
+          resource_id: 'resource-aaaaaaaa',
+          human_follow_up: true,
+          human_follow_up_queued: true,
+          professional_referral: true,
+          legal_product: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.requestResourceFollowUp('resource-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human follow-up queued/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory resource reload refuses an empty resource', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -2222,6 +2222,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /seminary-assignment-recorded-read-form/);
   assert.match(seminary, /assignment-command-read-form/);
   assert.match(seminary, /submission-command-read-form/);
+  assert.match(seminary, /id="seminary-submission-open-read-form"/);
+  assert.match(seminary, /\/api\/app\/seminary-formation\/submissions\/open/);
   assert.match(seminary, /review-command-read-form/);
   assert.match(seminary, /seminary-resource-open-read-form/);
   assert.match(seminary, /seminary-resource-recorded-read-form/);
@@ -9850,6 +9852,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(seminarySubmissions.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/submissions');
   assert.equal(new URL(observed.url).search, '');
+  const seminarySubmissionOpen = await proxyPublicRequest(request('/api/app/seminary-formation/submissions/open?status=SUBMITTED'), env);
+  assert.equal(seminarySubmissionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/submissions/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/submissions/open?foo=1'), env)).status, 404);
   const seminarySubmissionCommand = await proxyPublicRequest(request('/api/app/seminary-formation/submissions/command?request_id=http-sfc-sub-000000001'), env);
   assert.equal(seminarySubmissionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/submissions/command');

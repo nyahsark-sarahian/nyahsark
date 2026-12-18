@@ -509,3 +509,26 @@ export async function listSeminaryFormationReviews(database, actor) {
     }))
   };
 }
+
+export async function listSeminaryAssignmentSubmissions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Formation submissions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,assignment_id,learner_subject,evidence_summary,status
+     FROM seminary_assignment_submissions
+     WHERE learner_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      submission_id: row.id,
+      assignment_id: row.assignment_id,
+      learner_subject: row.learner_subject,
+      evidence_summary: row.evidence_summary,
+      status: row.status
+    }))
+  };
+}

@@ -205,6 +205,20 @@
       </label>
       <button class="button" type="submit">Submit work</button>
     </form>
+    <form id="seminary-submission-open-read-form" class="panel">
+      <h2>List visible formation submissions</h2>
+      <p>Owner only. Lists stored submitted formation work. The evidence stays hidden. The submission stays submitted. The assignment is submitted. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="RETURNED">Returned</option>
+          <option value="ACCEPTED">Accepted</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List submitted work</button>
+      <p id="seminary-submission-open-status" role="status"></p>
+    </form>
     <form id="submission-command-read-form" class="panel">
       <label>Submission request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

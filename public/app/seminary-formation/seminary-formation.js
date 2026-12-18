@@ -618,6 +618,27 @@ document.getElementById('assign-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('seminary-submission-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('seminary-submission-open-status');
+  button.disabled = true;
+  try {
+    const submissionStatus = form.elements.status.value;
+    const query = submissionStatus ? `?status=${encodeURIComponent(submissionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/seminary-formation/submissions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored formation submissions listed. The evidence stays hidden.'
+        : (payload?.error || 'Stored formation submissions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('submission-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

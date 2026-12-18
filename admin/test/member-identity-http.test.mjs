@@ -18297,6 +18297,21 @@ test('recorded seminary program is read after the program POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await programTotal(), 0);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open?status=ACTIVE&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyProgramOpen = await call(env, '/api/app/seminary-formation/programs/open', {token: login.payload.token});
+  assert.equal(emptyProgramOpen.response.status, 200);
+  assert.equal(emptyProgramOpen.payload.items.length, 0);
+  assert.equal(emptyProgramOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProgramOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProgramOpen.payload.faith_inferred, false);
+  assert.equal(emptyProgramOpen.payload.live_email_sent, false);
+  assert.equal(emptyProgramOpen.payload.payment_executed, false);
+  assert.equal(emptyProgramOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/seminary-formation/programs', {
     method: 'POST',
     token: login.payload.token,
@@ -18370,6 +18385,23 @@ test('recorded seminary program is read after the program POST', async () => {
   assert.equal(storedResult.curriculum_summary, 'Sandbox curriculum');
   assert.equal(storedResult.status, 'ACTIVE');
   assert.equal(storedResult.vocation_score, null);
+  const programOpen = await call(env, '/api/app/seminary-formation/programs/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(programOpen.response.status, 200);
+  assert.equal(programOpen.payload.items.length, 1);
+  assert.equal(programOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.vocation_score === null && item.confession_content === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(programOpen.payload).includes('Sandbox seminary program'), false);
+  assert.equal(JSON.stringify(programOpen.payload).includes('sandbox-program'), false);
+  assert.equal(JSON.stringify(programOpen.payload).includes('Sandbox curriculum'), false);
+  assert.equal(JSON.stringify(programOpen.payload).includes('sfc-prg-'), false);
+  assert.equal((await call(env, '/api/app/seminary-formation/programs/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingPrograms = await call(env, '/api/app/seminary-formation/programs', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingPrograms.payload).includes('Sandbox seminary program'), true);
+  assert.equal(programOpen.payload.identity_verification.enabled, false);
+  assert.equal(programOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(programOpen.payload.faith_inferred, false);
+  assert.equal(programOpen.payload.live_email_sent, false);
+  assert.equal(programOpen.payload.payment_executed, false);
+  assert.equal(programOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded clergy office task is read after the task POST', async () => {

@@ -2357,6 +2357,29 @@ document.getElementById('proof-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('proof-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('proof-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/orders/proofs/open?status=SUBMITTED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const kinds = new Set(['CUSTOM_ARTWORK', 'PERSONALIZED_GIFT', 'APPAREL', 'ENGRAVING', 'MEMORIAL_MARKER']);
+    const states = new Set(['DRAFT', 'SUBMITTED', 'PRICED', 'APPROVED', 'REJECTED', 'EXPIRED']);
+    const safe = items?.every((item) => states.has(item?.status) && kinds.has(item?.proof_kind) && typeof item?.cemetery_restriction_ack === 'boolean' && item?.checkout_allowed === false && item?.price_selected === false && item?.photo_uploaded === false && item?.order_placed === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.price_selected === false && payload.photo_uploaded === false && payload.identity_verification?.enabled === false
+        ? 'Visible proofs keep the personal note hidden.'
+        : (payload?.error || 'Visible proofs could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('proof-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

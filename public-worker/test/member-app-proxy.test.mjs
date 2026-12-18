@@ -616,6 +616,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /engraving-profile-read-form/);
   assert.match(orders, /delay-read-form/);
   assert.match(orders, /delay-ack-read-form/);
+  assert.match(orders, /proof-open-read-form/);
   assert.match(orders, /proof-read-form/);
   assert.match(orders, /proof-price-read-form/);
   assert.match(orders, /proof-approve-read-form/);
@@ -13307,6 +13308,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
   );
   assert.equal(delayItem.status, 200);
   assert.equal(new URL(observed.url).search, '?notice_id=mtodelay-0123456789abcdef0123456789ab');
+  const proofOpen = await proxyPublicRequest(request('/api/app/orders/proofs/open?status=SUBMITTED', {headers}), env);
+  assert.equal(proofOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/proofs/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/proofs/open?status=SUBMITTED&foo=1', {headers}), env)).status, 404);
   const proofList = await proxyPublicRequest(request('/api/app/orders/proofs', {headers}), env);
   assert.equal(proofList.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/orders/proofs?foo=1', {headers}), env)).status, 404);

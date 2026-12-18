@@ -658,6 +658,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/delay': ['GET'],
       '/api/app/orders/delays/acknowledge': ['GET', 'POST'],
       '/api/app/orders/proofs': ['GET', 'POST'],
+      '/api/app/orders/proofs/open': ['GET'],
       '/api/app/orders/proofs/price': ['GET', 'POST'],
       '/api/app/orders/proofs/approve': ['GET', 'POST'],
       '/api/app/orders/proofs/bind': ['GET', 'POST'],
@@ -8524,6 +8525,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(reservationId)
       ? `?reservation_id=${encodeURIComponent(reservationId)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/proofs/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'SUBMITTED', 'PRICED', 'APPROVED', 'REJECTED', 'EXPIRED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/proofs') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

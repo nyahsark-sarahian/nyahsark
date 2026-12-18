@@ -177,6 +177,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('offertory-pastoral-request-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('offertory-pastoral-request-open-status');
+  button.disabled = true;
+  try {
+    const requestStatus = form.elements.status.value;
+    const query = requestStatus ? `?status=${encodeURIComponent(requestStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/pastoral-requests/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored pastoral requests listed. The summary stays hidden.'
+        : (payload?.error || 'Stored pastoral requests could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('pastoral-request-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const commandForm = event.currentTarget;

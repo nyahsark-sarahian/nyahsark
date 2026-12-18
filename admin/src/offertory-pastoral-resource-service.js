@@ -324,6 +324,28 @@ export async function submitPastoralRequest(database, input, actor = null) {
   return result;
 }
 
+export async function listOwnerOffertoryPastoralRequests(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory pastoral requests are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,summary,status,requester_key
+     FROM offertory_pastoral_requests
+     WHERE requester_key=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      request_id: row.id,
+      summary: row.summary,
+      status: row.status,
+      requester_key: row.requester_key
+    }))
+  };
+}
+
 export async function listPastoralRequests(database, input = {}, actor = null) {
   assertDatabase(database);
   const requester = requesterFrom(input, actor);

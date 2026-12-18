@@ -727,6 +727,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/support/cases/command': ['GET'],
       '/api/app/offertory/support/cases/messages/command': ['GET'],
       '/api/app/offertory/pastoral-requests/command': ['GET'],
+      '/api/app/offertory/pastoral-requests/open': ['GET'],
       '/api/app/offertory/pastoral-request/cancel/command': ['GET'],
       '/api/app/offertory/home-parish/clear': ['POST'],
       '/api/app/offertory/home-parish/clear/command': ['GET'],
@@ -3486,6 +3487,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = params.get('request_id');
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/offertory/pastoral-requests/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['SUBMITTED', 'ACKNOWLEDGED', 'CLOSED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/offertory/pastoral-requests/command') {
     if (method !== 'GET') return null;

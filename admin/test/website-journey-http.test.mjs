@@ -105,6 +105,7 @@ import {requestOffertoryDonationRefund} from '../src/offertory-transaction-integ
 import {reconcileOffertorySettlement} from '../src/offertory-transaction-integrity-service.js';
 import {ingestOffertoryProviderEvent} from '../src/offertory-transaction-integrity-service.js';
 import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
+import {submitPastoralRequest} from '../src/offertory-pastoral-resource-service.js';
 import {createOffertoryRecurringPlan} from '../src/offertory-recurring-plan-service.js';
 import {createOffertoryPolicyRecord} from '../src/offertory-policy-oversight-service.js';
 import {
@@ -62300,4 +62301,66 @@ test('owner vault document open list stays on the account and strips the storage
   assert.equal((await call(env, '/api/app/vault/documents/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/documents/open?status=ACTIVE&status=ARCHIVED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/documents/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('owner offertory pastoral request open list stays on the account and strips the summary', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'pr-buyer', role: 'BUYER', prefix: 'pr-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_pastoral_requests'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/pastoral-requests/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open', {token: buyer.token})).response.status, 403);
+  const created = await submitPastoralRequest(env.DB, {
+    requestId: 'pastoral-req-open1',
+    requestKind: 'PASTORAL',
+    summary: 'Chapel bench note'
+  }, actor);
+  assert.equal(created.status, 'SUBMITTED');
+  assert.equal(created.emergency_dispatch, false);
+  assert.equal(created.request_kind, 'PASTORAL');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/offertory/pastoral-requests/open?status=SUBMITTED', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'SUBMITTED');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Chapel bench note'), false);
+  assert.equal(serialized.includes(created.pastoral_request_id), false);
+  const stored = await env.DB.prepare(
+    `SELECT summary,status,requester_key,request_kind,emergency_dispatch,preferred_contact
+     FROM offertory_pastoral_requests WHERE id=?`
+  ).bind(created.pastoral_request_id).first();
+  assert.equal(stored.summary, 'Chapel bench note');
+  assert.equal(stored.status, 'SUBMITTED');
+  assert.equal(stored.requester_key, ownerSubject);
+  assert.equal(stored.request_kind, 'PASTORAL');
+  assert.equal(Number(stored.emergency_dispatch), 0);
+  assert.equal(stored.preferred_contact, 'IN_APP');
+  await env.DB.prepare(
+    `INSERT INTO offertory_pastoral_requests(
+      id,parish_id,request_kind,requester_key,requester_kind,summary,preferred_contact,
+      status,version,dispatch_promised,emergency_dispatch,faith_scope,content_hash
+    ) VALUES('opq-other-request-0001',NULL,'PASTORAL','other-past-1','ACCOUNT','Other bench note','IN_APP','SUBMITTED',1,0,0,'CATHOLIC',?)`
+  ).bind(hash).run();
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/offertory/pastoral-requests/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other bench note'), false);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?status=ACKNOWLEDGED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?status=SUBMITTED&status=CLOSED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });

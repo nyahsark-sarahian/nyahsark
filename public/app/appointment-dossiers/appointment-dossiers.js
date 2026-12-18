@@ -263,6 +263,27 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }, 'dossier-result', 'Recording grant…', 'The grant could not be recorded.', showDossier, 'dossier_id');
 });
 
+document.getElementById('appointment-set-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/requirement-sets/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('finding-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored requirement set read. The slug, title, and process stay hidden. Human approval stays recorded.'
+        : (payload?.error || 'The stored requirement set could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('set-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

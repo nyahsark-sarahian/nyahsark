@@ -1971,6 +1971,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(dossiers, /document-command-read-form/);
   assert.match(dossiers, /appointment-grant-recorded-read-form/);
   assert.match(dossiers, /grant-command-read-form/);
+  assert.match(dossiers, /appointment-set-recorded-read-form/);
   assert.match(dossiers, /set-command-read-form/);
   assert.match(dossiers, /finding-command-read-form/);
   assert.match(dossiers, /stage-command-read-form/);
@@ -8857,6 +8858,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(grantRow.status, 200);
   assert.equal(new URL(observed.url).search, '?grant_id=dos-grn-grant-0000000001');
+  const dossierSetRecord = await proxyPublicRequest(
+    request('/api/app/appointment-dossiers/requirement-sets/recorded?request_id=dset-art-http1'),
+    env
+  );
+  assert.equal(dossierSetRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/requirement-sets/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=dset-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/requirement-sets/recorded?request_id=dset-art-http1&foo=1'), env)).status, 404);
   const dossierSetCommand = await proxyPublicRequest(request('/api/app/appointment-dossiers/requirement-sets/command?request_id=http-dos-req-000000001'), env);
   assert.equal(dossierSetCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/requirement-sets/command');

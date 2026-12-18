@@ -147,6 +147,27 @@ document.getElementById('donation-refund-open-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('parish-post-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const postForm = event.currentTarget;
+  const button = postForm.querySelector('button[type="submit"]');
+  const postStatus = document.getElementById('parish-post-open-status');
+  button.disabled = true;
+  try {
+    const selected = postForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/parish-posts/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (postStatus) {
+      postStatus.textContent = response.ok
+        ? 'Stored parish posts listed. The parish and the text stay hidden.'
+        : (payload?.error || 'Stored parish posts could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('service-time-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const timeForm = event.currentTarget;

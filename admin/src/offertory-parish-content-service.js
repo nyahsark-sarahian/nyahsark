@@ -349,6 +349,31 @@ export async function createParishPost(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listParishPosts(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory parish content is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,parish_id,post_type,title,body,event_date,start_minute,status
+     FROM offertory_parish_posts
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      post_id: row.id,
+      parish_id: row.parish_id,
+      post_type: row.post_type,
+      title: row.title,
+      body: row.body,
+      event_date: row.event_date ?? null,
+      start_minute: row.start_minute == null ? null : Number(row.start_minute),
+      status: row.status
+    }))
+  };
+}
+
 export async function changeParishPost(database, input, actor) {
   assertDatabase(database);
   requireOwner(actor);

@@ -129,6 +129,20 @@
       <button class="button" type="submit">List donation refunds</button>
       <p id="donation-refund-open-status" role="status"></p>
     </form>
+    <form id="parish-post-open-read-form" class="panel">
+      <h2>List visible parish posts</h2>
+      <p>Owner only. Lists stored parish posts. The parish, the title, and the text stay hidden. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List posts</button>
+      <p id="parish-post-open-status" role="status"></p>
+    </form>
     <form id="service-time-open-read-form" class="panel">
       <h2>List visible service times</h2>
       <p>Owner only. Lists stored parish service times. The parish, the kind, and the place stay hidden. Live email stays off. Payments stay off.</p>

@@ -705,6 +705,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/provider-events/open': ['GET'],
       '/api/app/offertory/settlement-runs/open': ['GET'],
       '/api/app/offertory/donation-refunds/open': ['GET'],
+      '/api/app/offertory/parish-posts/open': ['GET'],
       '/api/app/offertory/service-times/open': ['GET'],
       '/api/app/offertory/annual-statements/open': ['GET'],
       '/api/app/offertory/donation-intents/open': ['GET'],
@@ -3264,6 +3265,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const status = params.get('status');
     if (params.getAll('status').length > 1) return null;
     if (status && !['REQUESTED', 'APPROVED', 'BLOCKED_LIVE', 'REJECTED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
+  }
+  if (url.pathname === '/api/app/offertory/parish-posts/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'PUBLISHED', 'WITHDRAWN'].includes(status)) return null;
     if ([...params.keys()].some((key) => key !== 'status')) return null;
     if (!status) return '';
     return `?status=${encodeURIComponent(status)}`;

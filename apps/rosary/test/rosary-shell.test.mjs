@@ -10770,6 +10770,72 @@ test('Rosary group decline reload refuses a different group', async () => {
   assert.equal(reads, 1);
 });
 
+function inviteRow(overrides = {}) {
+  return {
+    invite_id: 'ros-invite-aaaaaaaa',
+    group_id: 'rosary-group-aaaaaaaa',
+    status: 'IN_APP_QUEUED',
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+}
+
+async function inviteCase(created) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let lists = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return created;
+      },
+      async listGroupInvites() {
+        lists += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.inviteToGroup('rosary-group-aaaaaaaa');
+  return {done, lists};
+}
+
+test('Rosary group invite refuses an empty email flag', async () => {
+  const {done, lists} = await inviteCase(inviteRow({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 0);
+});
+
+test('Rosary group invite keeps the invite when the email flag is omitted', async () => {
+  const created = inviteRow();
+  delete created.live_email;
+  const {done, lists} = await inviteCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group invite refuses an empty hardware flag', async () => {
+  const {done, lists} = await inviteCase(inviteRow({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 0);
+});
+
+test('Rosary group invite keeps the invite when the hardware flag is omitted', async () => {
+  const created = inviteRow();
+  delete created.hardware;
+  const {done, lists} = await inviteCase(created);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(lists, 1);
+});
+
 test('Rosary group invite refuses an empty group id', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -200,6 +200,12 @@ function rejectInviteWrite(row) {
   if (row?.live_email || row?.hardware || items.some((item) => item?.live_email || item?.hardware || item?.channel === 'EMAIL')) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (row?.live_email === '' || items.some((item) => item?.live_email === '')) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
+  if (row?.hardware === '' || items.some((item) => item?.hardware === '')) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   return row;
 }
 

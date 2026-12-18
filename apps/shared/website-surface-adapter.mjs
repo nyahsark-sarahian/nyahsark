@@ -5584,6 +5584,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.commitment_booked || payload.live_email) {
       throw new Error('Native app refused website adoration preferences.');
     }
+    if (payload.commitment_booked === '') {
+      throw new Error('Native app refused website adoration preferences.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website adoration preferences.');
+    }
+    const adorationPreferenceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (adorationPreferenceItems.some((item) => item?.commitment_booked || item?.live_email)) {
+      throw new Error('Native app refused website adoration preferences.');
+    }
+    if (adorationPreferenceItems.some((item) => item?.commitment_booked === '')) {
+      throw new Error('Native app refused website adoration preferences.');
+    }
+    if (adorationPreferenceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website adoration preferences.');
+    }
     return {route: 'website-adoration-preferences', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-facilities-meters') {

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan recognition open list | Artisan recognition open list | LOCAL_TESTED |
 | Artisan portfolio open list | Artisan portfolio open list | LOCAL_TESTED |
 | Artisan benefits resource open list | Artisan benefits resource open list | LOCAL_TESTED |
 | Artisan benefits referral open list | Artisan benefits referral open list | LOCAL_TESTED |

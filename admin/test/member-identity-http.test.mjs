@@ -42608,6 +42608,24 @@ test('recorded artisan recognition is read after the recognition POST', async ()
   });
   assert.equal(profile.response.status, 201);
   body.participant_id = profile.payload.participant_id;
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?status=OFFERED&status=ACCEPTED', {token: login.payload.token})).response.status, 404);
+  const emptyRecognitionOpen = await call(env, '/api/app/artisan/recognitions/open', {token: login.payload.token});
+  assert.equal(emptyRecognitionOpen.response.status, 200);
+  assert.equal(emptyRecognitionOpen.payload.items.length, 0);
+  assert.equal(await recognitionTotal(), 0);
+  assert.equal(emptyRecognitionOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyRecognitionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyRecognitionOpen.payload.faith_inferred, false);
+  assert.equal(emptyRecognitionOpen.payload.live_email_sent, false);
+  assert.equal(emptyRecognitionOpen.payload.payment_executed, false);
+  assert.equal(emptyRecognitionOpen.payload.punitive_comparison, false);
+  assert.equal(emptyRecognitionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/recognitions', {
     method: 'POST',
     token: login.payload.token,
@@ -42657,6 +42675,7 @@ test('recorded artisan recognition is read after the recognition POST', async ()
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await recognitionTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/recognitions/recorded?request_id=rec-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -42713,6 +42732,44 @@ test('recorded artisan recognition is read after the recognition POST', async ()
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.body_summary), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const recognitionOpen = await call(env, '/api/app/artisan/recognitions/open?status=OFFERED', {token: login.payload.token});
+  assert.equal(recognitionOpen.response.status, 200);
+  assert.equal(recognitionOpen.payload.items.length, 1);
+  assert.equal(recognitionOpen.payload.items[0].status, 'OFFERED');
+  assert.equal(recognitionOpen.payload.items[0].public_share_consent, false);
+  assert.equal(recognitionOpen.payload.items[0].punitive_comparison, false);
+  assert.equal(recognitionOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(recognitionOpen.payload.items[0].public, false);
+  assert.equal(recognitionOpen.payload.items[0].file_uploaded, false);
+  assert.equal(recognitionOpen.payload.items[0].faith_inferred, false);
+  assert.equal(recognitionOpen.payload.items[0].teaching_authority, false);
+  assert.equal(recognitionOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(recognitionOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(recognitionOpen.payload.items[0].kyc_live, false);
+  assert.equal(recognitionOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(recognitionOpen.payload.items[0].live_email, false);
+  assert.equal(recognitionOpen.payload.items[0].live_payment, false);
+  const recognitionOpenText = JSON.stringify(recognitionOpen.payload);
+  assert.equal(recognitionOpenText.includes(stored.title), false);
+  assert.equal(recognitionOpenText.includes(stored.body_summary), false);
+  assert.equal(recognitionOpenText.includes(stored.id), false);
+  assert.equal(recognitionOpenText.includes(stored.participant_id), false);
+  assert.equal(recognitionOpenText.includes('artisan-rec-'), false);
+  assert.equal(recognitionOpenText.includes('artisan-person-'), false);
+  assert.equal(recognitionOpenText.includes('Sandbox artisan'), false);
+  assert.equal(recognitionOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal(recognitionOpenText.includes('comparison_rank'), false);
+  assert.equal((await call(env, '/api/app/artisan/recognitions/open?status=ACCEPTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingRecognitions = await call(env, '/api/app/artisan/recognitions', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingRecognitions.payload).includes(stored.title), true);
+  assert.equal(JSON.stringify(existingRecognitions.payload).includes(stored.body_summary), true);
+  assert.equal(recognitionOpen.payload.identity_verification.enabled, false);
+  assert.equal(recognitionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(recognitionOpen.payload.faith_inferred, false);
+  assert.equal(recognitionOpen.payload.live_email_sent, false);
+  assert.equal(recognitionOpen.payload.payment_executed, false);
+  assert.equal(recognitionOpen.payload.punitive_comparison, false);
+  assert.equal(recognitionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan independent arrangement is read after the arrangement POST', async () => {

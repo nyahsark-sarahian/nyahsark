@@ -1397,6 +1397,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /recognition-consent-form/);
   assert.match(artisan, /recognition-consent-command-read-form/);
   assert.match(artisan, /recognition-list/);
+  assert.match(artisan, /recognition-open-read-form/);
   assert.match(artisan, /recognition-recorded-read-form/);
   assert.match(artisan, /recognition-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/recognitions/);
@@ -4655,6 +4656,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const recognitionOpen = await proxyPublicRequest(request('/api/app/artisan/recognitions/open?status=OFFERED'), env);
+  assert.equal(recognitionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/recognitions/open');
+  assert.equal(new URL(observed.url).search, '?status=OFFERED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/recognitions/open?status=OFFERED&foo=1'), env)).status, 404);
   const recognitionList = await proxyPublicRequest(request('/api/app/artisan/recognitions'), env);
   assert.equal(recognitionList.status, 200);
   const artisanRecognitionRecord = await proxyPublicRequest(

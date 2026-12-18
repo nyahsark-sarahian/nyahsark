@@ -962,6 +962,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/independent-agreement': ['GET'],
       '/api/app/artisan/independent-agreements/catalog': ['GET', 'POST'],
       '/api/app/artisan/recognitions': ['GET', 'POST'],
+      '/api/app/artisan/recognitions/open': ['GET'],
       '/api/app/artisan/recognitions/recorded': ['GET'],
       '/api/app/artisan/recognition': ['GET'],
       '/api/app/artisan/recognitions/consent': ['GET', 'POST'],
@@ -9500,6 +9501,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!arrangementId || params.getAll('arrangement_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(arrangementId)) return null;
     return `?arrangement_id=${encodeURIComponent(arrangementId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/recognitions/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['OFFERED', 'ACCEPTED', 'DECLINED_PUBLIC'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/recognitions/recorded') {
     if (method !== 'GET') return null;

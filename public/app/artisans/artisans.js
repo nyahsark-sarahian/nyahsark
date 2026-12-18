@@ -4442,6 +4442,27 @@ document.getElementById('portfolio-consent-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('recognition-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('recognition-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/recognitions/open?status=OFFERED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => (item?.status === 'OFFERED' || item?.status === 'ACCEPTED' || item?.status === 'DECLINED_PUBLIC') && typeof item?.public_share_consent === 'boolean' && item?.punitive_comparison === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.punitive_comparison === false && payload.identity_verification?.enabled === false
+        ? 'Visible recognitions keep the title hidden.'
+        : (payload?.error || 'Visible recognitions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('recognition-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

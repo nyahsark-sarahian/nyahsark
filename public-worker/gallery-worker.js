@@ -1005,6 +1005,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/schedules/changes/recorded': ['GET'],
       '/api/app/artisan/schedules/change': ['GET'],
       '/api/app/artisan/profile': ['GET', 'POST'],
+      '/api/app/artisan/profile/open': ['GET'],
       '/api/app/artisan/profile/recorded': ['GET'],
       '/api/app/artisan/assessments': ['GET', 'POST'],
       '/api/app/artisan/assessments/open': ['GET'],
@@ -3668,6 +3669,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'privacy_level')) return null;
     if (!privacyLevel) return '';
     return `?privacy_level=${encodeURIComponent(privacyLevel)}`;
+  }
+  if (url.pathname === '/api/app/artisan/profile/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['PRIVATE', 'CONSENT_REQUIRED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/profile/recorded') {
     if (method !== 'GET') return null;

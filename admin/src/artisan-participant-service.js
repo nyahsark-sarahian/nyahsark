@@ -98,6 +98,29 @@ export async function createArtisanParticipantProfile(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerArtisanProfiles(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan profile is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,account_subject,display_name,communication_preference,privacy_level
+     FROM artisan_participants
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      participant_id: row.id,
+      account_subject: row.account_subject,
+      display_name: row.display_name,
+      communication_preference: row.communication_preference,
+      privacy_level: row.privacy_level
+    }))
+  };
+}
+
 export async function listArtisanParticipantProfiles(database, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Artisan profile is temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) {

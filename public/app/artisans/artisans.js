@@ -262,6 +262,27 @@ document.getElementById('artisan-profile-recorded-read-form')?.addEventListener(
   }
 });
 
+document.getElementById('artisan-profile-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('artisan-profile-open-status');
+  button.disabled = true;
+  try {
+    const profileStatus = form.elements.status.value;
+    const query = profileStatus ? `?status=${encodeURIComponent(profileStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/profile/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored artisan profiles listed. The display name stays hidden.'
+        : (payload?.error || 'Stored artisan profiles could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('artisan-profile-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

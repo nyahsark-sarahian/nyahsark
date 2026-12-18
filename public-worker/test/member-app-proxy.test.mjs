@@ -1403,6 +1403,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/schedule/);
   assert.match(artisan, /profile-form/);
   assert.match(artisan, /artisan-profile-command-read-form/);
+  assert.match(artisan, /id="artisan-profile-open-read-form"/);
   assert.match(artisan, /artisan-workspace-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/workspace\/open\?privacy_level=PRIVATE/);
   assert.match(artisan, /artisan-profile-recorded-read-form/);
@@ -4718,6 +4719,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(schedulesPost.status, 200);
+  const artisanProfileOpen = await proxyPublicRequest(request('/api/app/artisan/profile/open?status=PRIVATE'), env);
+  assert.equal(artisanProfileOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/profile/open');
+  assert.equal(new URL(observed.url).search, '?status=PRIVATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/profile/open?foo=1'), env)).status, 404);
   const profile = await proxyPublicRequest(request('/api/app/artisan/profile'), env);
   assert.equal(profile.status, 200);
   const profileCommand = await proxyPublicRequest(

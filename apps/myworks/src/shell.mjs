@@ -951,7 +951,19 @@ export function createMyWorksShell({
         if (created.privacy_level && created.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        if (created.privacy_level === '') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         if ((created.status && created.status !== 'ACTIVE') || (created.faith_scope && created.faith_scope !== 'CATHOLIC') || (created.preferred_language && created.preferred_language !== 'en')) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.status === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.faith_scope === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (created.preferred_language === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         const sentName = String(displayName || '').trim().replace(/\s+/g, ' ');
@@ -968,7 +980,19 @@ export function createMyWorksShell({
         if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        if (profile.privacy_level === '') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         if ((profile.status && profile.status !== 'ACTIVE') || (profile.faith_scope && profile.faith_scope !== 'CATHOLIC') || (profile.preferred_language && profile.preferred_language !== 'en')) {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (profile.status === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (profile.faith_scope === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (profile.preferred_language === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (sentName && profile.display_name && profile.display_name !== sentName) {

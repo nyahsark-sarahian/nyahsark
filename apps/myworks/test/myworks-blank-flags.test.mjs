@@ -701,3 +701,99 @@ test('MyWorks pastoral save keeps human routing when the fields stay closed', as
   assert.match(done.status, /human priest routing/i);
   assert.match(done.status, /Not dispatched/i);
 });
+
+function signInProfile(extra = {}) {
+  const row = {
+    profile_id: 'profile-aaaaaaaa',
+    privacy_level: 'PRIVATE',
+    status: 'ACTIVE',
+    faith_scope: 'CATHOLIC',
+    preferred_language: 'en',
+    dispatch: false,
+    live_email: false,
+    storefront_inferred: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function signInCase(createdExtra, loadedExtra = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async createProfile() { return signInProfile(createdExtra); },
+      async getProfile() { return signInProfile(loadedExtra); }
+    }
+  });
+  return shell.signIn();
+}
+
+test('MyWorks sign in refuses an empty created privacy level', async () => {
+  const done = await signInCase({privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks sign in refuses an empty created status', async () => {
+  const done = await signInCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks sign in refuses an empty created faith scope', async () => {
+  const done = await signInCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks sign in refuses an empty created language', async () => {
+  const done = await signInCase({preferred_language: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks sign in refuses an empty reloaded privacy level', async () => {
+  const done = await signInCase({}, {privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks sign in refuses an empty reloaded status', async () => {
+  const done = await signInCase({}, {status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks sign in refuses an empty reloaded faith scope', async () => {
+  const done = await signInCase({}, {faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks sign in refuses an empty reloaded language', async () => {
+  const done = await signInCase({}, {preferred_language: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks sign in keeps the profile private when the fields are omitted', async () => {
+  const omitted = {
+    privacy_level: 'OMIT',
+    status: 'OMIT',
+    faith_scope: 'OMIT',
+    preferred_language: 'OMIT'
+  };
+  const done = await signInCase(omitted, omitted);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Personal workspace selected/i);
+});
+
+test('MyWorks sign in keeps the profile private when the fields stay closed', async () => {
+  const done = await signInCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Personal workspace selected/i);
+  assert.match(done.status, /grant/i);
+});

@@ -974,6 +974,211 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded verified review is read after the review POST', async () => {
+  const {env} = await fixture();
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM impersonation_reviews`
+  ).first())?.n || 0);
+  const reviewBody = (requestId, checkId, extra = {}) => ({
+    request_id: requestId,
+    check_id: checkId,
+    suspicion_class: 'UNCLEAR',
+    note: 'Sandbox review note',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vrev-boot-001', handle: 'vrev-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vrev-login-01', handle: 'vrev-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vrev-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortCheck = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-shc-0001', 'short')
+  });
+  assert.equal(shortCheck.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const hebrew = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-heb-0001', 'vrev-miss-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await reviewTotal(), 0);
+  const yiddish = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-yid-0001', 'vrev-miss-0001', {storefront_key: 'YIDDISH'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await reviewTotal(), 0);
+  const setup = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vrev-chk-0001', submitted_code: 'vrev-code-0001'}
+  });
+  assert.equal(setup.response.status, 201);
+  assert.equal(setup.payload.result, 'UNKNOWN');
+  const checkId = setup.payload.check_id;
+  const shortRequest = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('short', checkId)
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const unknownClass = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-cls-0001', checkId, {suspicion_class: 'PAYMENT'})
+  });
+  assert.equal(unknownClass.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const emptyNote = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-nte-0001', checkId, {note: '   '})
+  });
+  assert.equal(emptyNote.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const missing = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-mis-0001', 'vrev-miss-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await reviewTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vrev-buyer-01', handle: 'vrev-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vrev-blogin01', handle: 'vrev-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vrev-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: reviewBody('vrev-buyer-02', checkId)
+  });
+  assert.equal(buyerPost.response.status, 404);
+  assert.equal(await reviewTotal(), 0);
+  const created = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-art-http1', checkId)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(created.payload.suspicion_class, 'UNCLEAR');
+  assert.equal(created.payload.faith_scope, 'CATHOLIC');
+  assert.equal(await reviewTotal(), 1);
+  const replay = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-art-http1', checkId)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reviewTotal(), 1);
+  const changedNote = await call(env, '/api/app/verified/reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('vrev-art-http1', checkId, {note: 'Changed review note'})
+  });
+  assert.equal(changedNote.response.status, 409);
+  assert.equal(await reviewTotal(), 1);
+  const buyerRead = await call(env, '/api/app/verified/reviews/recorded?request_id=vrev-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/verified/reviews/recorded?request_id=vrev-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/verified/reviews/recorded?request_id=vrev-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/verified/reviews/recorded?request_id=vrev-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.suspicion_class, 'UNCLEAR');
+  assert.equal(read.payload.kyc_live, false);
+  assert.equal(read.payload.payments_enabled, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vcc-rev-'), false);
+  assert.equal(hidden.includes('vcc-chk-'), false);
+  assert.equal(hidden.includes('Sandbox review note'), false);
+  const command = await call(env, '/api/app/verified/reviews/command?request_id=vrev-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.suspicion_class, 'UNCLEAR');
+  assert.equal(command.payload.kyc_live, false);
+  const checkCommand = await call(env, '/api/app/verified/checks/command?request_id=vrev-chk-0001', {
+    token: login.payload.token
+  });
+  assert.equal(checkCommand.response.status, 200);
+  assert.equal(checkCommand.payload.result, 'UNKNOWN');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM verified_comms_commands WHERE request_cmd_id=? AND action='OPEN_REVIEW'`
+  ).bind('vrev-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'OPEN');
+  assert.equal(storedResult.suspicion_class, 'UNCLEAR');
+  assert.equal(storedResult.note, 'Sandbox review note');
+  assert.equal(storedResult.check_id, checkId);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedReview = await env.DB.prepare(
+    `SELECT status, suspicion_class, note, check_id, faith_scope FROM impersonation_reviews WHERE id=?`
+  ).bind(created.payload.review_id).first();
+  assert.equal(storedReview?.status, 'OPEN');
+  assert.equal(storedReview?.suspicion_class, 'UNCLEAR');
+  assert.equal(storedReview?.note, 'Sandbox review note');
+  assert.equal(storedReview?.check_id, checkId);
+  assert.equal(storedReview?.faith_scope, 'CATHOLIC');
+  const storedCheck = await env.DB.prepare(
+    `SELECT result, announcement_id FROM verification_checks WHERE id=?`
+  ).bind(checkId).first();
+  assert.equal(storedCheck?.result, 'UNKNOWN');
+  assert.equal(storedCheck?.announcement_id, null);
+});
+
 test('recorded verified check is read after the check POST', async () => {
   const {env} = await fixture();
   const checkTotal = async () => Number((await env.DB.prepare(

@@ -340,7 +340,13 @@ function rejectHistoryLabel(row, expected) {
   if (expected === 'FAILED' && (row?.failed === false || row?.refunded === true || row?.pending === true)) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (expected === 'FAILED' && row?.failed === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (expected === 'REFUNDED' && (row?.refunded === false || row?.failed === true || row?.pending === true)) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (expected === 'REFUNDED' && row?.refunded === '') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   return row;

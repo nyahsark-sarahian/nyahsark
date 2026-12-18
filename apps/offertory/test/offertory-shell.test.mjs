@@ -106827,3 +106827,71 @@ test('Offertory campaign gift keeps the pledge when the reloaded campaign still 
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Nothing was charged/i);
 });
+
+function historyLabelRow(display, extra) {
+  return Object.assign({
+    intent_id: 'intent-aaaaaaaa',
+    status: 'INTENT_RECORDED',
+    visibility: 'NAMED',
+    faith_scope: 'CATHOLIC',
+    cadence: 'ONE_TIME',
+    currency_code: 'USD',
+    display_status: display,
+    failed: display === 'FAILED',
+    refunded: display === 'REFUNDED',
+    pending: false,
+    charged: false,
+    payment_attempted: false,
+    live_email: false
+  }, extra);
+}
+
+async function historyLabelCase(display, extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() { return historyLabelRow(display, extra); },
+      async getIntent() { return historyLabelRow(display); },
+      async listIntents() { return {items: [], charged: false, faith_scope: 'CATHOLIC'}; }
+    }
+  });
+  return display === 'FAILED'
+    ? shell.markHistoryFailed('intent-aaaaaaaa')
+    : shell.markHistoryRefunded('intent-aaaaaaaa');
+}
+
+test('Offertory history label refuses an empty failed flag', async () => {
+  const done = await historyLabelCase('FAILED', {failed: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'intent');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history label keeps the gift when the failed flag is omitted', async () => {
+  const done = await historyLabelCase('FAILED', {failed: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled failed/i);
+});
+
+test('Offertory history label refuses an empty refunded flag', async () => {
+  const done = await historyLabelCase('REFUNDED', {refunded: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history label keeps the gift when the refunded flag is omitted', async () => {
+  const done = await historyLabelCase('REFUNDED', {refunded: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled refunded/i);
+});
+
+test('Offertory history label keeps the gift when failed and refunded stay true', async () => {
+  const failed = await historyLabelCase('FAILED', {});
+  const refunded = await historyLabelCase('REFUNDED', {});
+  assert.equal(failed.phase, 'success');
+  assert.equal(refunded.phase, 'success');
+  assert.match(failed.status, /Nothing extra was charged/i);
+  assert.match(refunded.status, /Nothing extra was charged/i);
+});

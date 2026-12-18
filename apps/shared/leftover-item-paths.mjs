@@ -683,6 +683,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/offertory/travel-visits/command',
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/ops-health/alerts/command',
+  '/api/app/ops-health/alerts/recorded',
   '/api/app/ops-health/calibration',
   '/api/app/ops-health/rollback-smoke/command',
   '/api/app/ops-health/snapshots/command',

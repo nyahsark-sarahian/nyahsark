@@ -9100,6 +9100,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.community_published || payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website vocation communities.');
     }
+    if (payload.community_published === '') {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    const vocationCommunityItems = Array.isArray(payload.items) ? payload.items : [];
+    if (vocationCommunityItems.some((item) => item?.community_published || item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    if (vocationCommunityItems.some((item) => item?.community_published === '')) {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    if (vocationCommunityItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website vocation communities.');
+    }
+    if (vocationCommunityItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website vocation communities.');
+    }
     return {route: 'website-vocation-communities', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vocation-directors') {

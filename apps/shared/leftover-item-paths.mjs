@@ -84,6 +84,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/archive-verification/review',
   '/api/app/archive-verification/segment',
   '/api/app/archive-verification/segments/command',
+  '/api/app/archive-verification/segments/recorded',
   '/api/app/archive-verification/verify',
   '/api/app/archive-verification/verify/command',
   '/api/app/artisan/abilities/recorded',

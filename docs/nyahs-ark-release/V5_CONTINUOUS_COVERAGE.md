@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family archive open list | Family archive open list | LOCAL_TESTED |
 | Family occasion open list | Family occasion open list | LOCAL_TESTED |
 | Family media open list | Family media open list | LOCAL_TESTED |
 | Health status flags | Health status flags | LOCAL_TESTED |

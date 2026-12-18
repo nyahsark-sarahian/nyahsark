@@ -1015,6 +1015,15 @@
       </label>
       <button class="button" type="submit">Save ballot vote</button>
     </form>
+    <form id="family-archive-open-read-form" class="panel">
+      <h2>Read visible family records</h2>
+      <p>Owner only. Lists active records for one household. The title, the note, the person, and the file stay hidden. No file is stored. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible records</button>
+      <p id="family-archive-open-status" role="status"></p>
+    </form>
     <form id="family-archive-recorded-read-form" class="panel">
       <h2>Read a stored family record</h2>
       <p>Owner only. Reads the stored certificate. No file is uploaded. The title, note, and family stay hidden. Faith is not inferred and no payment is taken.</p>

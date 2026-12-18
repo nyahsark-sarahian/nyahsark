@@ -3191,6 +3191,28 @@ document.getElementById('family-household-memory-command-read-form')?.addEventLi
   }
 });
 
+document.getElementById('family-archive-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-archive-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/archive/open?family_id=${encodeURIComponent(familyId)}&record_type=CERTIFICATE`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.record_type === 'CERTIFICATE' && item.status === 'ACTIVE' && item.file_uploaded === false && item.live_storage === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.file_uploaded === false && payload.payment_executed === false
+        ? 'Visible family records keep the title and the person hidden.'
+        : (payload?.error || 'Visible family records could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-archive-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

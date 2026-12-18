@@ -867,6 +867,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-ballot-command-read-form/);
   assert.match(family, /family-ballot-vote-recorded-read-form/);
   assert.match(family, /family-ballot-vote-command-read-form/);
+  assert.match(family, /family-archive-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/archive\/open\?family_id=/);
   assert.match(family, /family-archive-recorded-read-form/);
   assert.match(family, /family-archive-command-read-form/);
   assert.match(family, /family-media-open-read-form/);
@@ -10942,6 +10944,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/archive/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=arc-fam-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/family/archive/recorded?request_id=arc-fam-http01&foo=1'), env)).status, 404);
+  const familyArchiveOpen = await proxyPublicRequest(
+    request('/api/app/family/archive/open?family_id=arc-fam-http01&record_type=CERTIFICATE'),
+    env
+  );
+  assert.equal(familyArchiveOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/archive/open');
+  assert.equal(new URL(observed.url).search, '?family_id=arc-fam-http01&record_type=CERTIFICATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/archive/open?family_id=arc-fam-http01&record_type=CERTIFICATE&foo=1'), env)).status, 404);
   const archiveCommand = await proxyPublicRequest(
     request('/api/app/family/archive?request_id=http-family-archive-0001'),
     env

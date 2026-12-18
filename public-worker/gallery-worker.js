@@ -805,6 +805,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/proposal': ['GET'],
       '/api/app/family/archive': ['GET', 'POST'],
       '/api/app/family/archive/recorded': ['GET'],
+      '/api/app/family/archive/open': ['GET'],
       '/api/app/family/archive/by-type': ['GET'],
       '/api/app/family/archive/record': ['GET'],
       '/api/app/family/media': ['GET', 'POST'],
@@ -6436,6 +6437,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/archive/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const recordType = params.get('record_type');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('record_type').length > 1) return null;
+    if (recordType && !['BIRTH', 'MARRIAGE', 'DEATH', 'DIPLOMA', 'CERTIFICATE', 'ACCOMPLISHMENT', 'PHOTO', 'VIDEO', 'OTHER'].includes(recordType)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'record_type')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (recordType) query.set('record_type', recordType);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/archive/recorded') {
     if (method !== 'GET') return null;

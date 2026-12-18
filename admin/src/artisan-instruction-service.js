@@ -162,6 +162,31 @@ export async function publishArtisanInstructionPack(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerArtisanInstructionSteps(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan instruction steps are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT s.id,s.body,s.visual_hint,p.status
+     FROM artisan_assignment_instruction_steps s
+     JOIN artisan_assignment_instruction_packs p ON p.id=s.pack_id
+     JOIN artisan_assignments a ON a.id=p.assignment_id
+     JOIN artisan_participants n ON n.id=a.participant_id
+     WHERE n.account_subject=?
+     ORDER BY p.created_at DESC,s.step_number ASC,s.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      step_id: row.id,
+      body: row.body,
+      visual_hint: row.visual_hint,
+      status: row.status
+    }))
+  };
+}
+
 export async function listOwnerArtisanInstructionPacks(database, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Artisan instructions are temporarily unavailable');
   if (!actor?.subject || actor.subject !== actor.ownerSubject) {

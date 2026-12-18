@@ -1438,6 +1438,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /instruction-step-recorded-read-form/);
   assert.match(artisan, /instruction-recorded-read-form/);
   assert.match(artisan, /instruction-command-read-form/);
+  assert.match(artisan, /id="instruction-step-open-read-form"/);
+  assert.match(artisan, /\/api\/app\/artisan\/instructions\/steps\/open/);
   assert.match(artisan, /id="instruction-open-read-form"/);
   assert.match(artisan, /\/api\/app\/artisan\/instructions/);
   assert.match(artisan, /\/api\/app\/artisan\/instruction/);
@@ -4886,6 +4888,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(assessmentsPost.status, 200);
+  const instructionStepOpen = await proxyPublicRequest(
+    request('/api/app/artisan/instructions/steps/open?status=DRAFT'),
+    env
+  );
+  assert.equal(instructionStepOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/instructions/steps/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/instructions/steps/open?status=READY'), env)).status, 404);
   const instructionOpen = await proxyPublicRequest(request('/api/app/artisan/instructions/open?status=DRAFT'), env);
   assert.equal(instructionOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/instructions/open');

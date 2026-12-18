@@ -62532,6 +62532,96 @@ test('owner pastoral escalation open list stays on the account and strips the ro
   assert.equal((await call(env, '/api/app/offertory/pastoral-escalations/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });
 
+test('owner instruction step open list stays on the account and strips the step', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'is-buyer', role: 'BUYER', prefix: 'is-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_assignment_instruction_steps'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/instructions/steps/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open', {token: buyer.token})).response.status, 403);
+  const person = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'istep-open-person1',
+    displayName: 'Chapel step artisan',
+    communicationPreference: 'assisted',
+    accountSubject: ownerSubject
+  }, actor);
+  assert.equal(person.privacy_level, 'PRIVATE');
+  const assignment = await createArtisanAssignment(env.DB, {
+    requestId: 'istep-open-assign1',
+    participantId: person.participant_id,
+    title: 'Chapel step assignment'
+  }, actor);
+  assert.equal(await storedTotal(), 0);
+  const created = await createArtisanInstructionPack(env.DB, {
+    requestId: 'artisan-istep-open1',
+    assignmentId: assignment.assignment_id,
+    format: 'STEPPED',
+    title: 'Chapel step pack',
+    steps: [{body: 'Sand the seat', visualHint: 'Use fine paper'}]
+  }, actor);
+  assert.equal(created.status, 'DRAFT');
+  assert.equal(created.step_count, 1);
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/artisan/instructions/steps/open?status=DRAFT', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'DRAFT');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Sand the seat'), false);
+  assert.equal(serialized.includes('Use fine paper'), false);
+  assert.equal(serialized.includes('Chapel step pack'), false);
+  const step = await env.DB.prepare(
+    'SELECT body,visual_hint FROM artisan_assignment_instruction_steps WHERE pack_id=?'
+  ).bind(created.pack_id).first();
+  assert.equal(step.body, 'Sand the seat');
+  assert.equal(step.visual_hint, 'Use fine paper');
+  const pack = await env.DB.prepare(
+    'SELECT status FROM artisan_assignment_instruction_packs WHERE id=?'
+  ).bind(created.pack_id).first();
+  assert.equal(pack.status, 'DRAFT');
+  const assignmentRow = await env.DB.prepare(
+    'SELECT status FROM artisan_assignments WHERE id=?'
+  ).bind(assignment.assignment_id).first();
+  assert.equal(assignmentRow.status, 'OFFERED');
+  const other = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'istep-open-person2',
+    displayName: 'Other step artisan',
+    communicationPreference: 'email',
+    accountSubject: 'other-step-1'
+  }, actor);
+  const otherAssignment = await createArtisanAssignment(env.DB, {
+    requestId: 'istep-open-assign2',
+    participantId: other.participant_id,
+    title: 'Other step assignment'
+  }, actor);
+  await createArtisanInstructionPack(env.DB, {
+    requestId: 'artisan-istep-open2',
+    assignmentId: otherAssignment.assignment_id,
+    format: 'STEPPED',
+    title: 'Other step pack',
+    steps: [{body: 'Other seat line'}]
+  }, actor);
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/artisan/instructions/steps/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other seat line'), false);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open?status=PUBLISHED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open?status=DRAFT&status=PUBLISHED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/instructions/steps/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
 test('owner offertory pastoral request open list stays on the account and strips the summary', async () => {
   const {env} = await fixture();
   const ownerToken = await readyOwner(env);

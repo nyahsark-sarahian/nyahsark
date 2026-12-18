@@ -346,6 +346,27 @@ document.getElementById('instruction-recorded-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('instruction-step-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('instruction-step-open-status');
+  button.disabled = true;
+  try {
+    const stepStatus = form.elements.status.value;
+    const query = stepStatus ? `?status=${encodeURIComponent(stepStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/instructions/steps/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored instruction steps listed. The step text stays hidden.'
+        : (payload?.error || 'Stored instruction steps could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('instruction-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

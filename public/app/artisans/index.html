@@ -840,6 +840,20 @@
       </label>
       <button class="button" type="submit">Read stored pack</button>
     </form>
+    <form id="instruction-step-open-read-form" class="panel">
+      <h2>List visible instruction steps</h2>
+      <p>Owner only. Lists stored draft steps for the account. The step text stays hidden. The pack stays a draft. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="RETIRED">Retired</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List instruction steps</button>
+      <p id="instruction-step-open-status" role="status"></p>
+    </form>
     <form id="instruction-open-read-form" class="panel">
       <h2>List visible instruction packs</h2>
       <p>Owner only. Lists stored draft instruction packs. The title and steps stay hidden. The pack stays a draft. Payments stay off.</p>

@@ -5310,6 +5310,69 @@ for (const [key, label] of familyArchiveFlags) {
   });
 }
 
+function familyForumRow(overrides = {}, omit = []) {
+  const row = {
+    post_id: 'forum-aaaaaaaa',
+    post_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyForumPayload(overrides = {}, omit = [], item = familyForumRow()) {
+  const row = {
+    items: item ? [item] : [],
+    post_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyForumCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyForum() { return payload; }
+    }
+  });
+  return shell.openFamilyForum();
+}
+
+const familyForumFlags = [
+  ['post_published', 'post'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyForumFlags) {
+  test(`Rosary family forum refuses an empty ${label} flag`, async () => {
+    const done = await familyForumCase(familyForumPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family forum/i);
+  });
+  test(`Rosary family forum keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyForumCase(familyForumPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family forum stays on the website Worker/i);
+  });
+  test(`Rosary family forum refuses an empty ${label} flag on a post row`, async () => {
+    const done = await familyForumCase(familyForumPayload({}, [], familyForumRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family forum/i);
+  });
+  test(`Rosary family forum keeps the overlay when a post row ${label} flag is omitted`, async () => {
+    const done = await familyForumCase(familyForumPayload({}, [], familyForumRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family forum stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -2055,6 +2055,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.charged != null && recordedWeekly?.charged != null && recordedWeekly.charged !== created.charged) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.payment_attempted != null && recordedWeekly?.payment_attempted != null && recordedWeekly.payment_attempted !== created.payment_attempted) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedPlan = rejectPlanSchedule(rejectPlanStatus(await client.getRecurringPlan(created.plan_id), 'ACTIVE'), weekly);
         if (created.plan_id && selectedPlan?.plan_id && selectedPlan.plan_id !== created.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');

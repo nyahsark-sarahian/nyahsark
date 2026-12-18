@@ -331,11 +331,17 @@ function rejectPublicHomeParish(payload) {
   if (payload?.privacy_visibility && payload.privacy_visibility !== 'PRIVATE') {
     throw new Error('Offertory app refused a public home-parish listing.');
   }
+  if (payload?.privacy_visibility != null && payload.privacy_visibility !== 'PRIVATE') {
+    throw new Error('Offertory app refused a public home-parish listing.');
+  }
   return payload;
 }
 
 function rejectPastoralPromise(payload) {
   if (payload?.dispatch || payload?.immediate_availability_promised || payload?.payment_fields || payload?.donation_prerequisite || payload?.charged || payload?.live_email || (payload?.routing && payload.routing !== 'HUMAN')) {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
+  if (payload?.routing != null && payload.routing !== 'HUMAN') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
   return payload;

@@ -19405,6 +19405,76 @@ test('Offertory travel parish reload refuses a different public slug', async () 
   assert.equal(reads, 1);
 });
 
+function homePrivacyClient({setExtra = {}, loadExtra = {}, reads}) {
+  return {
+    async getParish() {
+      return {parish_id: 'parish-aaaaaaaa', giving_eligible: false};
+    },
+    async saveParish() {
+      return {parish_id: 'parish-aaaaaaaa', saved: true, is_home: false, grants_staff_access: false, canonical_registration: false, charged: false, live_email: false};
+    },
+    async setHomeParish() {
+      return {
+        home_parish_id: 'parish-aaaaaaaa',
+        privacy_visibility: 'PRIVATE',
+        grants_staff_access: false,
+        canonical_registration: false,
+        charged: false,
+        live_email: false,
+        ...setExtra
+      };
+    },
+    async getHomeParish() {
+      return {
+        home_parish_id: 'parish-aaaaaaaa',
+        privacy_visibility: 'PRIVATE',
+        grants_staff_access: false,
+        canonical_registration: false,
+        charged: false,
+        live_email: false,
+        ...loadExtra
+      };
+    },
+    async listSavedParishes() {
+      reads.count += 1;
+      return {items: [], faith_scope: 'CATHOLIC', grants_staff_access: false, canonical_registration: false};
+    },
+    async getSavedParish() {
+      return {parish_id: 'parish-aaaaaaaa', grants_staff_access: false, canonical_registration: false};
+    }
+  };
+}
+
+async function startHomePrivacy(setExtra, loadExtra, reads) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: homePrivacyClient({setExtra, loadExtra, reads})
+  });
+  await shell.openParish('local-sandbox');
+  return {shell, saved: shell.saveCurrentParish()};
+}
+
+test('Offertory home parish save refuses an empty privacy visibility', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startHomePrivacy({privacy_visibility: ''}, {privacy_visibility: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public home-parish listing/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory home parish save keeps the parish when the privacy visibility is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startHomePrivacy({privacy_visibility: undefined}, {}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory home parish reload refuses an empty privacy visibility', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});
@@ -19453,7 +19523,7 @@ test('Offertory home parish reload refuses an empty privacy visibility', async (
   assert.equal(shell.getView().phase, 'loading');
   const done = await saved;
   assert.equal(done.phase, 'error');
-  assert.match(done.error, /canonical registration/i);
+  assert.match(done.error, /public home-parish listing/i);
   assert.equal(reads, 0);
 });
 
@@ -83260,7 +83330,7 @@ test('Offertory home clear home refuses an empty visibility', async () => {
   assert.equal(shell.getView().phase, 'loading');
   const done = await cleared;
   assert.equal(done.phase, 'error');
-  assert.match(done.error, /canonical registration/i);
+  assert.match(done.error, /public home-parish listing/i);
   assert.equal(lists, 0);
 });
 
@@ -91619,6 +91689,33 @@ function assertPastoralSummary({behalf = false, createExtra, listExtra = null, l
     assert.equal(reads.get, readsExpected.get);
   });
 }
+
+test('Offertory pastoral save refuses an empty routing', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({createExtra: {routing: ''}, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads.list, 0);
+  assert.equal(reads.get, 0);
+});
+
+test('Offertory pastoral save keeps the request when the routing is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {routing: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
 
 test('Offertory pastoral save refuses an empty category', async () => {
   await assertPastoralSummary({

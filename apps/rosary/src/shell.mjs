@@ -2703,6 +2703,9 @@ export function createRosaryShell({session, client} = {}) {
         if (created.donor_reference && selectedMemorial?.donor_reference && selectedMemorial.donor_reference !== created.donor_reference) {
           throw new Error('Rosary app refused a charged memorial checkout.');
         }
+        if (created.donor_reference != null && selectedMemorial?.donor_reference != null && selectedMemorial.donor_reference !== created.donor_reference) {
+          throw new Error('Rosary app refused a charged memorial checkout.');
+        }
         route = 'memorial';
         phase = 'success';
         status = 'Uncharged Offertory memorial handoff. Dedication stays private. Nothing was charged.';
@@ -2770,6 +2773,9 @@ export function createRosaryShell({session, client} = {}) {
         rejectRosarySettings(settings);
         assertSettingsSaveClosed(settings);
         if (saved.account_id && settings?.account_id && settings.account_id !== saved.account_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (saved.account_id != null && settings?.account_id != null && settings.account_id !== saved.account_id) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         if (saved.reminders?.preference_id && settings?.reminders?.preference_id && settings.reminders.preference_id !== saved.reminders.preference_id) {

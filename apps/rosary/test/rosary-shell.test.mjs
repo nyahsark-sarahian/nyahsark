@@ -10907,7 +10907,7 @@ async function decisionCase(method, status, savedGroup) {
   return {done, lists};
 }
 
-async function openInviteCase(item) {
+async function openInviteCase(item, envelope) {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
   let lists = 0;
@@ -10919,7 +10919,10 @@ async function openInviteCase(item) {
       },
       async listGroupInvites() {
         lists += 1;
-        return {items: [item], live_email: false, hardware: false};
+        if (lists === 1) return {items: [listedInvite()], live_email: false, hardware: false};
+        return envelope
+          ? {items: [item], ...envelope}
+          : {items: [item], live_email: false, hardware: false};
       }
     }
   });
@@ -10927,6 +10930,48 @@ async function openInviteCase(item) {
   if (opened.phase !== 'success') return {done: opened, lists};
   const done = await shell.openGroupInvite('ros-invite-aaaaaaaa');
   return {done, lists};
+}
+
+async function openGroupCase(group, listed) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let lists = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getGroup() {
+        return group;
+      },
+      async listGroupInvites() {
+        lists += 1;
+        return listed;
+      }
+    }
+  });
+  const done = await shell.openGroup('rosary-grp-aaaaaaaa');
+  return {done, lists};
+}
+
+function savedGroup(overrides = {}, omit = []) {
+  const row = {
+    group_id: 'rosary-grp-aaaaaaaa',
+    display_name: 'Local prayer circle',
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function inviteList(item, overrides = {}, omit = []) {
+  const row = {
+    items: item ? [item] : [],
+    live_email: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
 }
 
 function listedInvite(overrides = {}, omit = []) {
@@ -11203,6 +11248,104 @@ test('Rosary group invite inspect keeps the invite when the hardware flag is omi
   assert.equal(done.phase, 'success');
   assert.match(done.status, /In-app group invite/i);
   assert.equal(lists, 2);
+});
+
+test('Rosary group invite inspect refuses an empty email flag on the list', async () => {
+  const {done, lists} = await openInviteCase(listedInvite(), {live_email: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 2);
+});
+
+test('Rosary group invite inspect keeps the invite when the list email flag is omitted', async () => {
+  const {done, lists} = await openInviteCase(listedInvite(), {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite/i);
+  assert.equal(lists, 2);
+});
+
+test('Rosary group invite inspect refuses an empty hardware flag on the list', async () => {
+  const {done, lists} = await openInviteCase(listedInvite(), {hardware: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 2);
+});
+
+test('Rosary group invite inspect keeps the invite when the list hardware flag is omitted', async () => {
+  const {done, lists} = await openInviteCase(listedInvite(), {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite/i);
+  assert.equal(lists, 2);
+});
+
+test('Rosary group open refuses an empty hardware flag on the saved group', async () => {
+  const {done, lists} = await openGroupCase(savedGroup({hardware: ''}), inviteList(listedInvite()));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(lists, 0);
+});
+
+test('Rosary group open keeps the group when the saved hardware flag is omitted', async () => {
+  const {done, lists} = await openGroupCase(savedGroup({}, ['hardware']), inviteList(listedInvite()));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Local prayer circle/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open refuses an empty email flag on the list', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite(), {live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open keeps the group when the list email flag is omitted', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite(), {}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Local prayer circle/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open refuses an empty hardware flag on the list', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite(), {hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open keeps the group when the list hardware flag is omitted', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite(), {}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Local prayer circle/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open refuses an empty email flag on a listed invite', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite({live_email: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open keeps the group when a listed invite email flag is omitted', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite({}, ['live_email'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Local prayer circle/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open refuses an empty hardware flag on a listed invite', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite({hardware: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 1);
+});
+
+test('Rosary group open keeps the group when a listed invite hardware flag is omitted', async () => {
+  const {done, lists} = await openGroupCase(savedGroup(), inviteList(listedInvite({}, ['hardware'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Local prayer circle/i);
+  assert.equal(lists, 1);
 });
 
 test('Rosary device notice inspect refuses an empty email flag', async () => {

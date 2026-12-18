@@ -1679,13 +1679,26 @@ export function createRosaryShell({session, client} = {}) {
         }
         selectedGroup = await client.getGroup(value);
         if (selectedGroup.hardware) throw new Error('Rosary app refused a hardware pairing claim.');
+        if (selectedGroup.hardware === '') throw new Error('Rosary app refused a hardware pairing claim.');
         if (selectedGroup.group_id && typeof client.listGroupInvites === 'function') {
           const listed = await client.listGroupInvites(selectedGroup.group_id);
           if (listed.live_email || listed.hardware) {
             throw new Error('Rosary app refused a live reminder channel.');
           }
+          if (listed.live_email === '') {
+            throw new Error('Rosary app refused a live reminder channel.');
+          }
+          if (listed.hardware === '') {
+            throw new Error('Rosary app refused a live reminder channel.');
+          }
           groupInvites = Array.isArray(listed.items) ? listed.items : [];
           if (groupInvites.some((item) => item?.live_email || item?.hardware || item?.channel === 'EMAIL')) {
+            throw new Error('Rosary app refused a live reminder channel.');
+          }
+          if (groupInvites.some((item) => item?.live_email === '')) {
+            throw new Error('Rosary app refused a live reminder channel.');
+          }
+          if (groupInvites.some((item) => item?.hardware === '')) {
             throw new Error('Rosary app refused a live reminder channel.');
           }
         } else {
@@ -2043,6 +2056,12 @@ export function createRosaryShell({session, client} = {}) {
         }
         const listed = await client.listGroupInvites(groupId);
         if (listed.live_email || listed.hardware) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (listed.live_email === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (listed.hardware === '') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         groupInvites = Array.isArray(listed.items) ? listed.items : [];

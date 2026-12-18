@@ -135,6 +135,18 @@
       </label>
       <button class="button" type="submit">Record grant</button>
     </form>
+    <form id="grant-open-read-form" class="panel">
+      <h2>Read visible grants</h2>
+      <p>Owner only. Lists stored grants. The grantee and the dossier stay hidden. Suitability is not scored.</p>
+      <label>Status
+        <select name="status" required>
+          <option value="ACTIVE">ACTIVE</option>
+          <option value="REVOKED">REVOKED</option>
+          <option value="EXPIRED">EXPIRED</option>
+        </select>
+      </label>
+      <button class="button" type="submit">Read visible grants</button>
+    </form>
     <form id="appointment-grant-recorded-read-form" class="panel">
       <h2>Read a stored grant</h2>
       <p>Owner only. Reads the stored reviewer grant. The grantee stays hidden. The dossier stays draft.</p>

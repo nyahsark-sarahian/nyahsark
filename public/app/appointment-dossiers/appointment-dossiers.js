@@ -231,6 +231,27 @@ document.getElementById('document-form')?.addEventListener('submit', async (even
   }, 'dossier-result', 'Recording document…', 'The document could not be recorded.', showDossier, 'dossier_id');
 });
 
+document.getElementById('grant-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/appointment-dossiers/grants/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('dossier-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible grants read. The grantee and the dossier stay hidden. Suitability is not scored.'
+        : (payload?.error || 'The visible grants could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('appointment-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

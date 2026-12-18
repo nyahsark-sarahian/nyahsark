@@ -13926,6 +13926,43 @@ test('recorded appointment grant is read after the grant POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await grantTotal(), 0);
+  const buyerGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerGrantOpen.response.status, 403);
+  const emptyGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(emptyGrantOpen.response.status, 200);
+  assert.equal(emptyGrantOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyGrantOpen.payload.items.length, 0);
+  assert.equal(emptyGrantOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyGrantOpen.payload.faith_inferred, false);
+  assert.equal(emptyGrantOpen.payload.live_email_sent, false);
+  assert.equal(emptyGrantOpen.payload.payment_executed, false);
+  assert.equal(emptyGrantOpen.payload.suitability_scored, false);
+  assert.equal(emptyGrantOpen.payload.confession_content, false);
+  const photoGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoGrantOpen.response.status, 400);
+  const extraGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extraGrantOpen.response.status, 404);
+  const readyGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=READY', {
+    token: login.payload.token
+  });
+  assert.equal(readyGrantOpen.response.status, 400);
+  const paidGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidGrantOpen.response.status, 400);
+  const duplicateGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE&status=REVOKED', {
+    token: login.payload.token
+  });
+  assert.equal(duplicateGrantOpen.response.status, 404);
+  assert.equal(await grantTotal(), 0);
   const dossier = await call(env, '/api/app/appointment-dossiers/dossiers', {
     method: 'POST',
     token: login.payload.token,
@@ -14001,6 +14038,41 @@ test('recorded appointment grant is read after the grant POST', async () => {
   assert.equal(hidden.includes('dos-grn-'), false);
   assert.equal(hidden.includes('dos-doss-'), false);
   assert.equal(hidden.includes('dgrn-person1'), false);
+  const grantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=ACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(grantOpen.response.status, 200);
+  assert.equal(grantOpen.payload.items.length, 1);
+  assert.equal(grantOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(grantOpen.payload.items[0].grant_scope, 'REVIEWER');
+  assert.equal(grantOpen.payload.items[0].suitability_scored, false);
+  assert.equal(grantOpen.payload.items[0].suitability_inferred, false);
+  assert.equal(grantOpen.payload.items[0].conclusion_exposed, false);
+  assert.equal(grantOpen.payload.items[0].autonomous, false);
+  assert.equal(grantOpen.payload.items[0].public, false);
+  assert.equal(grantOpen.payload.items[0].file_uploaded, false);
+  assert.equal(grantOpen.payload.items[0].confession_content, false);
+  assert.equal(grantOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(grantOpen.payload.items[0].faith_inferred, false);
+  assert.equal(grantOpen.payload.items[0].live_email, false);
+  assert.equal(grantOpen.payload.items[0].live_payment, false);
+  assert.equal(grantOpen.payload.items[0].kyc_live, false);
+  assert.equal(grantOpen.payload.items[0].emergency_dispatch, false);
+  const grantOpenHidden = JSON.stringify(grantOpen.payload);
+  assert.equal(grantOpenHidden.includes('dos-grn-'), false);
+  assert.equal(grantOpenHidden.includes('dos-doss-'), false);
+  assert.equal(grantOpenHidden.includes('dgrn-person1'), false);
+  assert.equal(grantOpenHidden.includes('does not constitute legal advice'), false);
+  const revokedGrantOpen = await call(env, '/api/app/appointment-dossiers/grants/open?status=REVOKED', {
+    token: login.payload.token
+  });
+  assert.equal(revokedGrantOpen.response.status, 200);
+  assert.equal(revokedGrantOpen.payload.items.length, 0);
+  const listedGrants = await call(env, '/api/app/appointment-dossiers/grants', {
+    token: login.payload.token
+  });
+  assert.equal(listedGrants.response.status, 200);
+  assert.equal(JSON.stringify(listedGrants.payload).includes('dos-doss-'), true);
   const command = await call(env, '/api/app/appointment-dossiers/grants/command?request_id=dgrn-art-http1', {
     token: login.payload.token
   });

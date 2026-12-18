@@ -278,3 +278,24 @@ export async function listParishVerifiedResponders(database, actor) {
     }))
   };
 }
+
+export async function listOwnerParishAssignments(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish assignments are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT a.id,a.state,a.reason
+     FROM parish_request_assignments a
+     WHERE a.responder_subject=?
+     ORDER BY a.created_at DESC,a.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      assignment_id: row.id,
+      status: row.state,
+      reason: row.reason
+    }))
+  };
+}

@@ -59,6 +59,7 @@ import {proposeParishRoutingAssignment} from '../src/parish-assistance-routing-s
 import {publishParishAssistanceTaxonomy} from '../src/parish-assistance-taxonomy-service.js';
 import {createParishTaxonomyIntakeDraft, submitParishTaxonomyIntake} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {registerParishVerifiedResponder} from '../src/parish-assistance-assignment-service.js';
+import {assignParishAssistanceRequest} from '../src/parish-assistance-assignment-service.js';
 import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-service.js';
 import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-service.js';
 import {createArtisanIndependentArrangement} from '../src/artisan-independent-selling-service.js';
@@ -62614,4 +62615,103 @@ test('owner translation segment open list stays on the account and strips the te
   assert.equal((await call(env, '/api/app/translation/segments/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/translation/segments/open?status=DRAFT&status=FLAGGED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/translation/segments/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('owner parish assignment open list stays on the responder and strips the reason', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'asg-buyer', role: 'BUYER', prefix: 'asg-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_request_assignments'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/assignments/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open', {token: buyer.token})).response.status, 403);
+  const category = await createParishServiceCategory(env.DB, {
+    requestId: 'parish-asg-cat-open1',
+    publicCode: 'home-visit',
+    displayName: 'Home visit',
+    sortOrder: 3
+  }, actor);
+  const request = await createParishAssistanceRequest(env.DB, {
+    requestId: 'parish-asg-req-open1',
+    categoryId: category.category_id,
+    requesterSubject: ownerSubject,
+    forSelf: true,
+    summary: 'Request a home visit'
+  }, actor);
+  assert.equal(request.status, 'SUBMITTED');
+  const responder = await registerParishVerifiedResponder(env.DB, {
+    requestId: 'parish-asg-resp-open1',
+    accountSubject: ownerSubject,
+    role: 'PRIEST',
+    organizationLabel: 'St. Example Parish'
+  }, actor);
+  assert.equal(responder.status, 'ACTIVE');
+  assert.equal(await storedTotal(), 0);
+  const created = await assignParishAssistanceRequest(env.DB, {
+    requestId: 'parish-asg-asg-open1',
+    assistanceRequestId: request.request_id,
+    responderId: responder.responder_id,
+    reason: 'Cover the home visit'
+  }, actor);
+  assert.equal(created.state, 'PROPOSED');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/parish-assistance/assignments/open?status=PROPOSED', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'PROPOSED');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Cover the home visit'), false);
+  assert.equal(serialized.includes('St. Example Parish'), false);
+  assert.equal(serialized.includes('Request a home visit'), false);
+  assert.equal(serialized.includes(created.assignment_id), false);
+  const stored = await env.DB.prepare(
+    'SELECT state,reason FROM parish_request_assignments WHERE id=?'
+  ).bind(created.assignment_id).first();
+  assert.equal(stored.state, 'PROPOSED');
+  assert.equal(stored.reason, 'Cover the home visit');
+  const requestRow = await env.DB.prepare(
+    'SELECT status FROM parish_assistance_requests WHERE id=?'
+  ).bind(request.request_id).first();
+  assert.equal(requestRow.status, 'SUBMITTED');
+  const responderRow = await env.DB.prepare(
+    'SELECT status FROM parish_verified_responders WHERE id=?'
+  ).bind(responder.responder_id).first();
+  assert.equal(responderRow.status, 'ACTIVE');
+  const otherRequest = await createParishAssistanceRequest(env.DB, {
+    requestId: 'parish-asg-req-open2',
+    categoryId: category.category_id,
+    requesterSubject: 'other-parish-1',
+    forSelf: true,
+    summary: 'Other parish visit'
+  }, actor);
+  const otherResponder = await registerParishVerifiedResponder(env.DB, {
+    requestId: 'parish-asg-resp-open2',
+    accountSubject: 'other-parish-1',
+    role: 'DEACON',
+    organizationLabel: 'Other Parish'
+  }, actor);
+  await assignParishAssistanceRequest(env.DB, {
+    requestId: 'parish-asg-asg-open2',
+    assistanceRequestId: otherRequest.request_id,
+    responderId: otherResponder.responder_id,
+    reason: 'Other parish cover'
+  }, actor);
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/parish-assistance/assignments/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other parish cover'), false);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open?status=ACCEPTED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open?status=PROPOSED&status=ACCEPTED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/assignments/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });

@@ -1047,6 +1047,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const parishAssistance = readFileSync(new URL('../../public/parish-assistance/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/parish-assistance/assistance.js', import.meta.url), 'utf8');
   assert.match(parishAssistance, /id="category-open-read-form"/);
+  assert.match(parishAssistance, /id="parish-assignment-open-read-form"/);
+  assert.match(parishAssistance, /\/api\/app\/parish-assistance\/assignments\/open/);
   assert.match(parishAssistance, /id="parish-appointment-open-read-form"/);
   assert.match(parishAssistance, /\/api\/app\/parish-assistance\/appointments\/open/);
   assert.match(parishAssistance, /id="taxonomy-version-open-read-form"/);
@@ -4262,6 +4264,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(assistanceRequestRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/requests/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=preq-art-http1');
+  const parishAssignmentOpen = await proxyPublicRequest(
+    request('/api/app/parish-assistance/assignments/open?status=PROPOSED'),
+    env
+  );
+  assert.equal(parishAssignmentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/assignments/open');
+  assert.equal(new URL(observed.url).search, '?status=PROPOSED');
+  assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/assignments/open?status=READY'), env)).status, 404);
   const parishAppointmentOpen = await proxyPublicRequest(
     request('/api/app/parish-assistance/appointments/open?status=PROPOSED'),
     env

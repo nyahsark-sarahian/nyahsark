@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('parish-assignment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('parish-assignment-open-status');
+  button.disabled = true;
+  try {
+    const assignmentStatus = form.elements.status.value;
+    const query = assignmentStatus ? `?status=${encodeURIComponent(assignmentStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/assignments/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored parish assignments listed. The reason stays hidden.'
+        : (payload?.error || 'Stored parish assignments could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('parish-appointment-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

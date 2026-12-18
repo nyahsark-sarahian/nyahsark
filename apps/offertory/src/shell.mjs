@@ -4367,6 +4367,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedFundId && created.fund_id && created.fund_id !== selectedFundId) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedFundId && created.fund_id != null && created.fund_id !== selectedFundId) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listMemorials());
         if ((listed.dedication_visibility && listed.dedication_visibility !== 'PRIVATE') || listed.dedication_consent_recorded === false) {
           throw new Error('Offertory app refused a public memorial dedication.');

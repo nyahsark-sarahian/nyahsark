@@ -33,6 +33,21 @@
       <li>Catholic faith scope fixed</li>
     </ul>
     <p><a class="button" href="/myworks/">Back to MyWorks</a></p>
+    <form id="intention-open-read-form" class="panel">
+      <h2>List visible private intentions</h2>
+      <p>Owner only. Lists this account's stored private intentions. The intention, the account, and the words stay hidden. Nothing is dispatched. Live email stays off. Payments stay off.</p>
+      <label>Moderation
+        <select name="moderation_state">
+          <option value="">Any stored state</option>
+          <option value="PRIVATE_ONLY">Private only</option>
+          <option value="PENDING_REVIEW">Pending review</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List private intentions</button>
+      <p id="intention-open-status" role="status"></p>
+    </form>
     <form id="intention-command-read-form" class="panel">
       <h2>Read a recorded intention</h2>
       <p>Owner only. Reads a private Catholic prayer intention that was already recorded. The intention, the account, and the words stay hidden. Nothing is dispatched. Live email stays off. Payments stay off. Faith is not inferred.</p>

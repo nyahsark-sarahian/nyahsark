@@ -994,6 +994,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/tv\/rooms/);
   const prayerIntentions = readFileSync(new URL('../../public/myworks/intentions/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/intentions/intentions.js', import.meta.url), 'utf8');
+  assert.match(prayerIntentions, /id="intention-open-read-form"/);
+  assert.match(prayerIntentions, /\/api\/app\/myworks\/intentions\/open/);
   assert.match(prayerIntentions, /id="intention-command-read-form"/);
   assert.match(prayerIntentions, /\/api\/app\/myworks\/intentions\/command\?request_id=/);
   const profileSettings = readFileSync(new URL('../../public/myworks/settings/index.html', import.meta.url), 'utf8')
@@ -3862,6 +3864,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/parish-assistance/requests/command');
   assert.equal(new URL(observed.url).search, '?request_id=parish-member-create-command-001');
   assert.equal((await proxyPublicRequest(request('/api/app/parish-assistance/requests/command?request_id=parish-member-create-command-001&foo=1'), env)).status, 404);
+  const intentionOpen = await proxyPublicRequest(request('/api/app/myworks/intentions/open?moderation_state=PRIVATE_ONLY'), env);
+  assert.equal(intentionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/intentions/open');
+  assert.equal(new URL(observed.url).search, '?moderation_state=PRIVATE_ONLY');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/intentions/open?foo=1'), env)).status, 404);
   const intentionCommand = await proxyPublicRequest(request('/api/app/myworks/intentions/command?request_id=myworks-member-intention-create-01'), env);
   assert.equal(intentionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/intentions/command');

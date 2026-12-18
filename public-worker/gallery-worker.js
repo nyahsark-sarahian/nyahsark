@@ -867,6 +867,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/request': ['GET'],
       '/api/app/myworks/request/cancel': ['POST'],
       '/api/app/myworks/request/cancel/command': ['GET'],
+      '/api/app/myworks/intentions/open': ['GET'],
       '/api/app/myworks/intentions': ['GET', 'POST'],
       '/api/app/myworks/intentions/command': ['GET'],
       '/api/app/myworks/resources/open': ['GET'],
@@ -2750,6 +2751,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/intentions/open') {
+    const moderationState = params.get('moderation_state');
+    if (params.getAll('moderation_state').length > 1) return null;
+    if (moderationState && !['PRIVATE_ONLY', 'PENDING_REVIEW', 'APPROVED', 'REJECTED'].includes(moderationState)) return null;
+    if ([...params.keys()].some((key) => key !== 'moderation_state')) return null;
+    if (!moderationState) return '';
+    return `?moderation_state=${encodeURIComponent(moderationState)}`;
   }
   if (pathname === '/api/app/myworks/intentions/command') {
     const values = singleValues(new Set(['request_id']));

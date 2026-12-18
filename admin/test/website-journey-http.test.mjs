@@ -54534,3 +54534,65 @@ test('recorded educational resource is listed after the resource request', async
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded parish guide'), true);
 });
+
+test('recorded private prayer intention is listed after the intention request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'intent-open-buyer', role: 'BUYER', prefix: 'intent-open'});
+  const intentionTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_prayer_intentions'
+  ).first())?.n || 0);
+  assert.equal(await intentionTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/intentions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/intentions/open', {token: buyer.token})).response.status, 403);
+  const created = await call(env, '/api/app/myworks/intentions', {
+    method: 'POST',
+    token: ownerToken,
+    body: {request_id: 'mint-art-http1', intention_text: 'Recorded private intention'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.moderation_state, 'PRIVATE_ONLY');
+  assert.equal(created.payload.privacy_scope, 'PRIVATE');
+  assert.equal(await intentionTotal(), 1);
+  assert.equal((await call(env, '/api/app/myworks/intentions', {
+    method: 'POST',
+    token: buyer.token,
+    body: {request_id: 'mint-buyer-art1', intention_text: 'Buyer private intention'}
+  })).response.status, 201);
+  const open = await call(env, '/api/app/myworks/intentions/open?moderation_state=PRIVATE_ONLY', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].moderation_state, 'PRIVATE_ONLY');
+  assert.equal(open.payload.items[0].privacy_scope, 'PRIVATE');
+  assert.equal(open.payload.items[0].consent_recorded, true);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].dispatch, false);
+  assert.equal(open.payload.items[0].published, false);
+  assert.equal(open.payload.items[0].shared, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.payload.intention_id), false);
+  assert.equal(hidden.includes('myworks-int-'), false);
+  assert.equal(hidden.includes('Recorded private intention'), false);
+  assert.equal(hidden.includes('Buyer private intention'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const pending = await call(env, '/api/app/myworks/intentions/open?moderation_state=PENDING_REVIEW', {token: ownerToken});
+  assert.equal(pending.response.status, 200);
+  assert.equal(pending.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/intentions/open?moderation_state=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/intentions/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/intentions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/intentions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  const listed = await call(env, '/api/app/myworks/intentions', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded private intention'), true);
+});

@@ -3389,6 +3389,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.ranking_public || payload.live_email || payload.hebrew_goods_invented) {
       throw new Error('Native app refused artisan recognition.');
     }
+    if (payload.ranking_public === '') {
+      throw new Error('Native app refused artisan recognition.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused artisan recognition.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused artisan recognition.');
+    }
+    const recognitionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (recognitionItems.some((item) => item?.ranking_public || item?.live_email || item?.hebrew_goods_invented)) {
+      throw new Error('Native app refused artisan recognition.');
+    }
+    if (recognitionItems.some((item) => item?.ranking_public === '')) {
+      throw new Error('Native app refused artisan recognition.');
+    }
+    if (recognitionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused artisan recognition.');
+    }
+    if (recognitionItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused artisan recognition.');
+    }
     return {route: 'artisan-recognition', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'artisan-portfolio') {

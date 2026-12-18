@@ -2583,6 +2583,115 @@ test('Rosary technology offerings keep the overlay when an offering row Hebrew-g
   assert.match(done.status, /Catholic technology offerings stay on the website/i);
 });
 
+function artisanRecognitionRow(overrides = {}, omit = []) {
+  const row = {
+    recognition_id: 'rec-aaaaaaaa',
+    ranking_public: false,
+    live_email: false,
+    hebrew_goods_invented: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanRecognitionPayload(overrides = {}, omit = [], item = artisanRecognitionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    ranking_public: false,
+    live_email: false,
+    hebrew_goods_invented: false,
+    website_slice: '0109-recognition',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanRecognitionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanRecognition() { return payload; }
+    }
+  });
+  return shell.openArtisanRecognition();
+}
+
+test('Rosary artisan recognition refuses an empty ranking flag', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({ranking_public: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan recognition/i);
+});
+
+test('Rosary artisan recognition keeps the overlay when the ranking flag is omitted', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, ['ranking_public']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
+});
+
+test('Rosary artisan recognition refuses an empty email flag', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan recognition/i);
+});
+
+test('Rosary artisan recognition keeps the overlay when the email flag is omitted', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
+});
+
+test('Rosary artisan recognition refuses an empty Hebrew-goods flag', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({hebrew_goods_invented: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan recognition/i);
+});
+
+test('Rosary artisan recognition keeps the overlay when the Hebrew-goods flag is omitted', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, ['hebrew_goods_invented']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
+});
+
+test('Rosary artisan recognition refuses an empty ranking flag on a recognition row', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, [], artisanRecognitionRow({ranking_public: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan recognition/i);
+});
+
+test('Rosary artisan recognition keeps the overlay when a recognition row ranking flag is omitted', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, [], artisanRecognitionRow({}, ['ranking_public'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
+});
+
+test('Rosary artisan recognition refuses an empty email flag on a recognition row', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, [], artisanRecognitionRow({live_email: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan recognition/i);
+});
+
+test('Rosary artisan recognition keeps the overlay when a recognition row email flag is omitted', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, [], artisanRecognitionRow({}, ['live_email'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
+});
+
+test('Rosary artisan recognition refuses an empty Hebrew-goods flag on a recognition row', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, [], artisanRecognitionRow({hebrew_goods_invented: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan recognition/i);
+});
+
+test('Rosary artisan recognition keeps the overlay when a recognition row Hebrew-goods flag is omitted', async () => {
+  const done = await artisanRecognitionCase(artisanRecognitionPayload({}, [], artisanRecognitionRow({}, ['hebrew_goods_invented'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

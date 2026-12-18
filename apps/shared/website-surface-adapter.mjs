@@ -3941,6 +3941,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_wcag_claimed || payload.live_email) {
       throw new Error('Native app refused website parish accessibility.');
     }
+    if (payload.live_wcag_claimed === '') {
+      throw new Error('Native app refused website parish accessibility.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website parish accessibility.');
+    }
+    const parishItems = Array.isArray(payload.items) ? payload.items : [];
+    if (parishItems.some((item) => item?.live_wcag_claimed || item?.live_email)) {
+      throw new Error('Native app refused website parish accessibility.');
+    }
+    if (parishItems.some((item) => item?.live_wcag_claimed === '')) {
+      throw new Error('Native app refused website parish accessibility.');
+    }
+    if (parishItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website parish accessibility.');
+    }
     return {route: 'website-parish-accessibility', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-benefits') {

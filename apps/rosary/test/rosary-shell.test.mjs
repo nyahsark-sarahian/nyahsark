@@ -3909,6 +3909,69 @@ for (const [key, label] of cyberCoachFlags) {
   });
 }
 
+function parishAccessRow(overrides = {}, omit = []) {
+  const row = {
+    parish_id: 'parish-aaaaaaaa',
+    live_wcag_claimed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function parishAccessPayload(overrides = {}, omit = [], item = parishAccessRow()) {
+  const row = {
+    items: item ? [item] : [],
+    live_wcag_claimed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function parishAccessCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectParishAccessibility() { return payload; }
+    }
+  });
+  return shell.openParishAccessibility();
+}
+
+const parishAccessFlags = [
+  ['live_wcag_claimed', 'certification'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of parishAccessFlags) {
+  test(`Rosary parish accessibility refuses an empty ${label} flag`, async () => {
+    const done = await parishAccessCase(parishAccessPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website parish accessibility/i);
+  });
+  test(`Rosary parish accessibility keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await parishAccessCase(parishAccessPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Parish accessibility stays on the website Worker/i);
+  });
+  test(`Rosary parish accessibility refuses an empty ${label} flag on a parish row`, async () => {
+    const done = await parishAccessCase(parishAccessPayload({}, [], parishAccessRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website parish accessibility/i);
+  });
+  test(`Rosary parish accessibility keeps the overlay when a parish row ${label} flag is omitted`, async () => {
+    const done = await parishAccessCase(parishAccessPayload({}, [], parishAccessRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Parish accessibility stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

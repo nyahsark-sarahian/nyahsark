@@ -8670,6 +8670,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.preference_saved || payload.live_email) {
       throw new Error('Native app refused website privacy preferences.');
     }
+    if (payload.preference_saved === '') {
+      throw new Error('Native app refused website privacy preferences.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website privacy preferences.');
+    }
+    const privacyPreferenceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (privacyPreferenceItems.some((item) => item?.preference_saved || item?.live_email)) {
+      throw new Error('Native app refused website privacy preferences.');
+    }
+    if (privacyPreferenceItems.some((item) => item?.preference_saved === '')) {
+      throw new Error('Native app refused website privacy preferences.');
+    }
+    if (privacyPreferenceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website privacy preferences.');
+    }
     return {route: 'website-privacy-preferences', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-parish-status-events') {

@@ -16574,6 +16574,81 @@ test('Rosary OCIA topics keeps the overlay when the closed flags are false', asy
   assert.match(done.status, /OCIA topics stay on the website Worker/i);
 });
 
+function privacyPreferenceRow(overrides = {}, omit = []) {
+  const row = {
+    preference_id: 'preference-aaaaaaaa',
+    preference_saved: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function privacyPreferencePayload(overrides = {}, omit = [], item = privacyPreferenceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    preference_saved: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function privacyPreferenceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectWebsitePrivacyPreferences() { return payload; }
+    }
+  });
+  return shell.openWebsitePrivacyPreferences();
+}
+
+const privacyPreferenceFlags = [
+  ['preference_saved', 'preference'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of privacyPreferenceFlags) {
+  test(`Rosary privacy preferences refuses an empty ${label} flag`, async () => {
+    const done = await privacyPreferenceCase(privacyPreferencePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website privacy preferences/i);
+  });
+  test(`Rosary privacy preferences keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await privacyPreferenceCase(privacyPreferencePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Offertory privacy preferences stay on the website Worker/i);
+  });
+  test(`Rosary privacy preferences refuses an empty ${label} flag on a preference row`, async () => {
+    const done = await privacyPreferenceCase(privacyPreferencePayload({}, [], privacyPreferenceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website privacy preferences/i);
+  });
+  test(`Rosary privacy preferences keeps the overlay when a preference row ${label} flag is omitted`, async () => {
+    const done = await privacyPreferenceCase(privacyPreferencePayload({}, [], privacyPreferenceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Offertory privacy preferences stay on the website Worker/i);
+  });
+}
+
+test('Rosary privacy preferences keeps the overlay when the closed flags are false', async () => {
+  const done = await privacyPreferenceCase(privacyPreferencePayload({
+    preference_saved: false,
+    live_email: false
+  }, [], privacyPreferenceRow({
+    preference_saved: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offertory privacy preferences stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

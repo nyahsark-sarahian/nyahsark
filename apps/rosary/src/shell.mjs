@@ -1777,7 +1777,13 @@ export function createRosaryShell({session, client} = {}) {
         if (created.invite_id && found?.invite_id && found.invite_id !== created.invite_id) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (created.invite_id != null && found?.invite_id != null && found.invite_id !== created.invite_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         if (found?.group_id && found.group_id !== value) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (found?.group_id != null && found.group_id !== value) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         selectedGroupInvite = closedInvite(found);

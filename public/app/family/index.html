@@ -1130,6 +1130,15 @@
       </label>
       <button class="button" type="submit">Read archive command</button>
     </form>
+    <form id="family-household-memory-open-read-form" class="panel">
+      <h2>Read visible household memories</h2>
+      <p>Owner only. Lists metadata-only memories for the primary household. Titles, notes, and names stay hidden. No file is uploaded. Faith is not inferred and no payment is taken.</p>
+      <label>Family
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible memories</button>
+      <p id="family-household-memory-open-status" role="status"></p>
+    </form>
     <form id="family-household-memory-recorded-read-form" class="panel">
       <h2>Read a stored household memory</h2>
       <p>Owner only. Reads the stored household memory. The record, family, household, title, and note stay hidden. No file is uploaded. Payments stay off.</p>

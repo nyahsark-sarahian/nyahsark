@@ -850,6 +850,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/households\/open\?family_id=/);
   assert.match(family, /family-household-calendar-recorded-read-form/);
   assert.match(family, /family-household-calendar-command-read-form/);
+  assert.match(family, /family-household-memory-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/household\/memories\/open\?family_id=/);
   assert.match(family, /family-household-memory-recorded-read-form/);
   assert.match(family, /family-household-memory-command-read-form/);
   assert.match(family, /family-rsvp-recorded-read-form/);
@@ -11046,6 +11048,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/archive/open');
   assert.equal(new URL(observed.url).search, '?family_id=arc-fam-http01&record_type=CERTIFICATE');
   assert.equal((await proxyPublicRequest(request('/api/app/family/archive/open?family_id=arc-fam-http01&record_type=CERTIFICATE&foo=1'), env)).status, 404);
+  const familyHouseholdMemoryOpen = await proxyPublicRequest(
+    request('/api/app/family/household/memories/open?family_id=arc-fam-http01&record_type=CERTIFICATE'),
+    env
+  );
+  assert.equal(familyHouseholdMemoryOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/household/memories/open');
+  assert.equal(new URL(observed.url).search, '?family_id=arc-fam-http01&record_type=CERTIFICATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/household/memories/open?family_id=arc-fam-http01&record_type=CERTIFICATE&foo=1'), env)).status, 404);
   const archiveCommand = await proxyPublicRequest(
     request('/api/app/family/archive?request_id=http-family-archive-0001'),
     env

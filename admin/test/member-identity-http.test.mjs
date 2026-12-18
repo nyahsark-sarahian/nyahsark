@@ -41539,6 +41539,18 @@ test('recorded family archive record is read after the archive POST', async () =
   assert.equal(openPhoto.response.status, 400);
   const openStorefront = await call(env, `/api/app/family/archive/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
   assert.equal(openStorefront.response.status, 404);
+  const memoryEmpty = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&record_type=CERTIFICATE`, {token: login.payload.token});
+  assert.equal(memoryEmpty.response.status, 200);
+  assert.deepEqual(memoryEmpty.payload.items, []);
+  assert.equal(memoryEmpty.payload.file_uploaded, false);
+  const memoryShort = await call(env, '/api/app/family/household/memories/open?family_id=short&record_type=CERTIFICATE', {token: login.payload.token});
+  assert.equal(memoryShort.response.status, 404);
+  const memoryBadType = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&record_type=PAYMENT`, {token: login.payload.token});
+  assert.equal(memoryBadType.response.status, 400);
+  const memoryPhoto = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(memoryPhoto.response.status, 400);
+  const memoryStorefront = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(memoryStorefront.response.status, 404);
   const body = {
     request_id: 'arc-fam-http01',
     family_id: familyId,
@@ -41702,6 +41714,35 @@ test('recorded family archive record is read after the archive POST', async () =
   const archiveStill = await call(env, `/api/app/family/archive?family_id=${familyId}`, {token: login.payload.token});
   assert.equal(archiveStill.response.status, 200);
   assert.equal(JSON.stringify(archiveStill.payload).includes(stored.title), true);
+  const memoryBuyer = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&record_type=CERTIFICATE`, {token: buyerLogin.payload.token});
+  assert.equal(memoryBuyer.response.status, 403);
+  const memoryMissing = await call(env, '/api/app/family/household/memories/open?family_id=arc-mem-miss1&record_type=CERTIFICATE', {token: login.payload.token});
+  assert.equal(memoryMissing.response.status, 404);
+  const memoryDiploma = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&record_type=DIPLOMA`, {token: login.payload.token});
+  assert.equal(memoryDiploma.response.status, 200);
+  assert.deepEqual(memoryDiploma.payload.items, []);
+  const memoryOpen = await call(env, `/api/app/family/household/memories/open?family_id=${familyId}&record_type=CERTIFICATE`, {token: login.payload.token});
+  assert.equal(memoryOpen.response.status, 200);
+  assert.equal(memoryOpen.payload.items.length, 1);
+  assert.equal(memoryOpen.payload.items[0].record_type, 'CERTIFICATE');
+  assert.equal(memoryOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(memoryOpen.payload.items[0].metadata_only, true);
+  assert.equal(memoryOpen.payload.items[0].file_uploaded, false);
+  assert.equal(memoryOpen.payload.items[0].live_storage, false);
+  assert.equal(memoryOpen.payload.payment_executed, false);
+  assert.equal(memoryOpen.payload.live_email_sent, false);
+  assert.equal(memoryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const memoryText = JSON.stringify(memoryOpen.payload);
+  assert.equal(memoryText.includes(stored.title), false);
+  assert.equal(memoryText.includes(stored.note), false);
+  assert.equal(memoryText.includes('household-'), false);
+  assert.equal(memoryText.includes(familyId), false);
+  const memoryHouseholds = await call(env, `/api/app/family/households?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(memoryHouseholds.response.status, 200);
+  const memoryHouseholdId = memoryHouseholds.payload.items[0].household_id;
+  const memoriesStill = await call(env, `/api/app/family/household/memories?family_id=${familyId}&household_id=${memoryHouseholdId}`, {token: login.payload.token});
+  assert.equal(memoriesStill.response.status, 200);
+  assert.equal(JSON.stringify(memoriesStill.payload).includes(stored.title), true);
 });
 
 test('recorded family occasion notice is read after the notice POST', async () => {

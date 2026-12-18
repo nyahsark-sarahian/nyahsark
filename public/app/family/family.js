@@ -3347,6 +3347,28 @@ ballotVoteForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-household-memory-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-household-memory-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/household/memories/open?family_id=${encodeURIComponent(familyId)}&record_type=CERTIFICATE`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.record_type === 'CERTIFICATE' && item.metadata_only === true && item.file_uploaded === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'Visible household memories keep titles and names hidden.'
+        : (payload?.error || 'Visible household memories could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-household-memory-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

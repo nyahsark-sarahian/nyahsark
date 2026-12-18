@@ -3701,6 +3701,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.summary && created.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (created.summary != null && created.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         pastoralNotes = '';
         const listed = rejectPastoralPromise(await client.listPastoralRequests());
         pastoralRequests = Array.isArray(listed.items) ? listed.items : [created];
@@ -3708,6 +3711,9 @@ export function createOffertoryShell({client, session} = {}) {
         const matched = pastoralRequests.find((item) => item?.request_id === created.request_id);
         if (matched) rejectPastoralClosed(matched, {forSelf: true, category});
         if (matched?.summary && matched.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (matched?.summary != null && matched.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (created.content_hash && matched?.content_hash && matched.content_hash !== created.content_hash) {
@@ -3751,6 +3757,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (selectedPastoral?.summary && selectedPastoral.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (selectedPastoral?.summary != null && selectedPastoral.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (created.content_hash && selectedPastoral?.content_hash && selectedPastoral.content_hash !== created.content_hash) {
@@ -3810,6 +3819,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.summary && created.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (created.summary != null && created.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         if (created.authority_note != null && created.authority_note !== sentAuthority) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
@@ -3820,6 +3832,9 @@ export function createOffertoryShell({client, session} = {}) {
         const matched = pastoralRequests.find((item) => item?.request_id === created.request_id);
         if (matched) rejectPastoralClosed(matched, {forSelf: false, category});
         if (matched?.summary && matched.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (matched?.summary != null && matched.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (matched?.authority_note != null && matched.authority_note !== sentAuthority) {
@@ -3860,6 +3875,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (selectedPastoral?.summary && selectedPastoral.summary !== sentSummary) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (selectedPastoral?.summary != null && selectedPastoral.summary !== sentSummary) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
         if (selectedPastoral?.authority_note != null && selectedPastoral.authority_note !== sentAuthority) {

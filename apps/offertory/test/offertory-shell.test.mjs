@@ -90175,6 +90175,175 @@ function pastoralRow(extra = {}) {
   };
 }
 
+function pastoralSummaryClient({createExtra = {summary: 'A household visit.'}, listExtra = null, loadExtra = {summary: 'A household visit.'}, behalf = false, reads}) {
+  const forSelf = !behalf;
+  return {
+    async createPastoralRequest() {
+      return pastoralRow({for_self: forSelf, ...createExtra});
+    },
+    async listPastoralRequests() {
+      reads.list += 1;
+      return {
+        items: listExtra == null ? [] : [pastoralRow({for_self: forSelf, ...listExtra})],
+        routing: 'HUMAN',
+        dispatch: false,
+        live_email: false,
+        charged: false
+      };
+    },
+    async getPastoralRequest() {
+      reads.get += 1;
+      return pastoralRow({for_self: forSelf, ...loadExtra});
+    }
+  };
+}
+
+function assertPastoralSummary({behalf = false, createExtra, listExtra = null, loadExtra, readsExpected, phase, status}) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({createExtra, listExtra, loadExtra, behalf, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = behalf ? shell.submitPastoralOnBehalf() : shell.submitPastoral();
+  return saved.then((done) => {
+    assert.equal(done.phase, phase);
+    if (status) assert.match(done.status, status);
+    if (phase === 'error') assert.match(done.error, /pastoral payment or dispatch/i);
+    assert.equal(reads.list, readsExpected.list);
+    assert.equal(reads.get, readsExpected.get);
+  });
+}
+
+test('Offertory pastoral save refuses an empty summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({createExtra: {summary: ''}, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoral();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads.list, 0);
+  assert.equal(reads.get, 0);
+});
+
+test('Offertory pastoral save keeps the summary when the summary is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral list refuses an empty summary', async () => {
+  await assertPastoralSummary({
+    listExtra: {summary: ''},
+    phase: 'error',
+    readsExpected: {list: 1, get: 0}
+  });
+});
+
+test('Offertory pastoral list keeps the summary when the summary is omitted', async () => {
+  await assertPastoralSummary({
+    listExtra: {},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral reload refuses an empty summary', async () => {
+  await assertPastoralSummary({
+    loadExtra: {summary: ''},
+    phase: 'error',
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral reload keeps the summary when the summary is omitted', async () => {
+  await assertPastoralSummary({
+    loadExtra: {},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral on-behalf save refuses an empty summary', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {list: 0, get: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: pastoralSummaryClient({behalf: true, createExtra: {summary: ''}, reads})
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoralOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads.list, 0);
+  assert.equal(reads.get, 0);
+});
+
+test('Offertory pastoral on-behalf save keeps the summary when the summary is omitted', async () => {
+  await assertPastoralSummary({
+    behalf: true,
+    createExtra: {},
+    phase: 'success',
+    status: /another person/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral on-behalf list refuses an empty summary', async () => {
+  await assertPastoralSummary({
+    behalf: true,
+    listExtra: {summary: ''},
+    phase: 'error',
+    readsExpected: {list: 1, get: 0}
+  });
+});
+
+test('Offertory pastoral on-behalf list keeps the summary when the summary is omitted', async () => {
+  await assertPastoralSummary({
+    behalf: true,
+    listExtra: {},
+    phase: 'success',
+    status: /another person/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral on-behalf reload refuses an empty summary', async () => {
+  await assertPastoralSummary({
+    behalf: true,
+    loadExtra: {summary: ''},
+    phase: 'error',
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
+test('Offertory pastoral on-behalf reload keeps the summary when the summary is omitted', async () => {
+  await assertPastoralSummary({
+    behalf: true,
+    loadExtra: {},
+    phase: 'success',
+    status: /another person/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
 test('Offertory pastoral save refuses a different summary', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

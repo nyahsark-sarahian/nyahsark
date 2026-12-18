@@ -17851,6 +17851,92 @@ test('Offertory current parish list refuses a different region', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory current parish reload refuses an empty region', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'Local City', region: '', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async listSavedParishes() {
+        return {
+          items: [{parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'Local City', region: ''}],
+          faith_scope: 'CATHOLIC',
+          grants_staff_access: false,
+          canonical_registration: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'Local City', region: 'Other Region', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const saved = shell.saveCurrentParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory current parish reload keeps the parish when the region is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'Local City', giving_eligible: false};
+      },
+      async saveParish() {
+        return {parish_id: 'parish-aaaaaaaa', saved: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async setHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      },
+      async listSavedParishes() {
+        return {
+          items: [{parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'Local City', region: 'Other Region'}],
+          faith_scope: 'CATHOLIC',
+          grants_staff_access: false,
+          canonical_registration: false,
+          charged: false,
+          live_email: false
+        };
+      },
+      async getSavedParish() {
+        reads += 1;
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', display_name: 'Local Sandbox', city: 'Local City', region: 'Other Region', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  const done = await shell.saveCurrentParish();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /private preference/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory current parish reload refuses a different region', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

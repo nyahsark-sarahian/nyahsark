@@ -4446,6 +4446,17 @@ test('recorded household calendar event is read after the event POST', async () 
   });
   assert.equal(buyerPost.response.status, 404);
   assert.equal(await eventTotal(), 0);
+  const calendarEmpty = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&timezone=America/New_York`, {token: login.payload.token});
+  assert.equal(calendarEmpty.response.status, 200);
+  assert.deepEqual(calendarEmpty.payload.items, []);
+  const calendarShort = await call(env, '/api/app/family/household/calendar/open?family_id=short&timezone=America/New_York', {token: login.payload.token});
+  assert.equal(calendarShort.response.status, 404);
+  const calendarBadZone = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&timezone=PAYMENT`, {token: login.payload.token});
+  assert.equal(calendarBadZone.response.status, 400);
+  const calendarPhoto = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(calendarPhoto.response.status, 400);
+  const calendarStorefront = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(calendarStorefront.response.status, 404);
   const created = await call(env, '/api/app/family/household/calendar', {
     method: 'POST',
     token: login.payload.token,
@@ -4532,6 +4543,30 @@ test('recorded household calendar event is read after the event POST', async () 
     `SELECT status FROM family_memberships WHERE family_id=?`
   ).bind(familyId).first();
   assert.equal(storedMembership?.status, 'ACTIVE');
+  const calendarBuyer = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&timezone=America/New_York`, {token: buyerLogin.payload.token});
+  assert.equal(calendarBuyer.response.status, 403);
+  const calendarMissing = await call(env, '/api/app/family/household/calendar/open?family_id=hcal-miss01&timezone=America/New_York', {token: login.payload.token});
+  assert.equal(calendarMissing.response.status, 404);
+  const calendarLondon = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&timezone=Europe/London`, {token: login.payload.token});
+  assert.equal(calendarLondon.response.status, 200);
+  assert.deepEqual(calendarLondon.payload.items, []);
+  const calendarOpen = await call(env, `/api/app/family/household/calendar/open?family_id=${familyId}&timezone=America/New_York`, {token: login.payload.token});
+  assert.equal(calendarOpen.response.status, 200);
+  assert.equal(calendarOpen.payload.items.length, 1);
+  assert.equal(calendarOpen.payload.items[0].status, 'SCHEDULED');
+  assert.equal(calendarOpen.payload.items[0].visibility, 'FAMILY_ONLY');
+  assert.equal(calendarOpen.payload.items[0].faith_inferred, false);
+  assert.equal(calendarOpen.payload.payment_executed, false);
+  assert.equal(calendarOpen.payload.live_email_sent, false);
+  assert.equal(calendarOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const calendarText = JSON.stringify(calendarOpen.payload);
+  assert.equal(calendarText.includes('Sandbox household supper'), false);
+  assert.equal(calendarText.includes('America/New_York'), false);
+  assert.equal(calendarText.includes(familyId), false);
+  assert.equal(calendarText.includes(householdId), false);
+  const calendarStill = await call(env, `/api/app/family/household/calendar?family_id=${familyId}&household_id=${householdId}`, {token: login.payload.token});
+  assert.equal(calendarStill.response.status, 200);
+  assert.equal(JSON.stringify(calendarStill.payload).includes('Sandbox household supper'), true);
 });
 
 test('recorded verified review is read after the review POST', async () => {

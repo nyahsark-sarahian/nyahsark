@@ -716,6 +716,15 @@
       <button class="button" type="submit">Read visible households</button>
       <p id="family-household-open-status" role="status"></p>
     </form>
+    <form id="family-household-calendar-open-read-form" class="panel">
+      <h2>Read visible household events</h2>
+      <p>Owner only. Lists scheduled events for the primary household. The title and the start time stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Family
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible household events</button>
+      <p id="family-household-calendar-open-status" role="status"></p>
+    </form>
     <form id="family-household-calendar-recorded-read-form" class="panel">
       <h2>Read a stored household event</h2>
       <p>Owner only. Reads the stored household event. The event, family, household, and title stay hidden. Payments stay off.</p>

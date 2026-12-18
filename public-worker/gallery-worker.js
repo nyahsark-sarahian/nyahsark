@@ -740,6 +740,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/household': ['GET'],
       '/api/app/family/household/calendar': ['GET', 'POST'],
       '/api/app/family/household/calendar/recorded': ['GET'],
+      '/api/app/family/household/calendar/open': ['GET'],
       '/api/app/family/household/members': ['GET'],
       '/api/app/family/household/members/open': ['GET'],
       '/api/app/family/household/memories': ['GET', 'POST'],
@@ -10686,6 +10687,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'living_status')) return null;
     const query = new URLSearchParams({family_id: familyId});
     if (livingStatus) query.set('living_status', livingStatus);
+    return `?${query}`;
+  }
+  if (url.pathname === '/api/app/family/household/calendar/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const timezone = params.get('timezone');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('timezone').length > 1) return null;
+    if (timezone && timezone !== 'America/New_York' && timezone !== 'Europe/London') return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'timezone')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (timezone) query.set('timezone', timezone);
     return `?${query}`;
   }
   if (url.pathname === '/api/app/family/household/memories/open') {

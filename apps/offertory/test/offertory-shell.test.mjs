@@ -105809,3 +105809,46 @@ test('Offertory pastoral save keeps the request when the closed promise flags ar
     readsExpected: {list: 1, get: 1}
   });
 });
+
+test('Offertory support save refuses an empty automated resolution', async () => {
+  await runSupportField({
+    createExtra: {automated_resolution: ''},
+    phase: 'error',
+    readsExpected: 0
+  });
+});
+
+test('Offertory support save keeps the case when the automated resolution is omitted', async () => {
+  await runSupportField({
+    createExtra: {automated_resolution: undefined},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support save refuses an empty human handling flag', async () => {
+  await runSupportField({
+    createExtra: {human_handling: ''},
+    phase: 'error',
+    readsExpected: 0
+  });
+});
+
+test('Offertory support save keeps the case when the human handling flag is omitted', async () => {
+  await runSupportField({
+    createExtra: {human_handling: undefined},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});
+
+test('Offertory support save keeps the case when resolution stays false and handling stays true', async () => {
+  await runSupportField({
+    createExtra: {automated_resolution: false, human_handling: true},
+    phase: 'success',
+    status: /Donor support case opened/i,
+    readsExpected: 1
+  });
+});

@@ -453,6 +453,12 @@ function rejectSupportAutomation(payload) {
   if (payload?.automated_resolution || payload?.human_handling === false) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (payload?.automated_resolution === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (payload?.human_handling === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (payload?.state && payload.state !== 'OPEN') {
     throw new Error('Offertory app refused a charged or emailed response');
   }

@@ -1895,6 +1895,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(institute, /institute-command-read-form/);
   assert.match(institute, /archive-collection-recorded-read-form/);
   assert.match(institute, /collection-command-read-form/);
+  assert.match(institute, /archive-record-open-read-form/);
   assert.match(institute, /archive-record-recorded-read-form/);
   assert.match(institute, /record-command-read-form/);
   assert.match(institute, /restricted-record-command-read-form/);
@@ -8262,6 +8263,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(records.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/records');
   assert.equal(new URL(observed.url).search, '');
+  const recordOpen = await proxyPublicRequest(request('/api/app/institute-knowledge/records/open?status=APPROVED_PUBLIC'), env);
+  assert.equal(recordOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/records/open');
+  assert.equal(new URL(observed.url).search, '?status=APPROVED_PUBLIC');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/records/open?status=APPROVED_PUBLIC&foo=1'), env)).status, 404);
   const recordRecord = await proxyPublicRequest(
     request('/api/app/institute-knowledge/records/recorded?request_id=rrec-art-http1'),
     env

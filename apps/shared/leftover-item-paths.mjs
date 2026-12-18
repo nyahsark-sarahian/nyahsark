@@ -648,6 +648,8 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/myworks/church',
   '/api/app/myworks/intention',
   '/api/app/myworks/intentions/command',
+  '/api/app/myworks/mercy-opportunities/command',
+  '/api/app/myworks/mercy-opportunities/recorded',
   '/api/app/myworks/opportunity',
   '/api/app/myworks/participating-churches/command',
   '/api/app/myworks/participating-churches/recorded',

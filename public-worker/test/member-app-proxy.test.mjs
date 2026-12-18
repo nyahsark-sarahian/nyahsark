@@ -2037,6 +2037,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(canonPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(canonPages), false);
   assert.match(homilyPages, /\/api\/app\/homily-research\/editions/);
+  assert.match(homilyPages, /homily-edition-recorded-read-form/);
   assert.match(homilyPages, /edition-command-read-form/);
   assert.match(homilyPages, /passage-command-read-form/);
   assert.match(homilyPages, /work-command-read-form/);
@@ -9271,6 +9272,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/passages/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/passages?request_id=http-hom-scp-000000001'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/passage?request_id=http-hom-scp-000000001'), env)).status, 404);
+  const homilyEditionRecord = await proxyPublicRequest(
+    request('/api/app/homily-research/editions/recorded?request_id=hedt-art-http1'),
+    env
+  );
+  assert.equal(homilyEditionRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/editions/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=hedt-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/editions/recorded?request_id=hedt-art-http1&foo=1'), env)).status, 404);
   const homilyEditionCommand = await proxyPublicRequest(request('/api/app/homily-research/editions/command?request_id=http-hom-edt-000000001'), env);
   assert.equal(homilyEditionCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/editions/command');

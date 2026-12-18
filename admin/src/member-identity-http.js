@@ -2110,6 +2110,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/canon-law/dispose/command',
   '/api/app/homily-research/editions',
   '/api/app/homily-research/editions/command',
+  '/api/app/homily-research/editions/recorded',
   '/api/app/homily-research/edition',
   '/api/app/homily-research/passages',
   '/api/app/homily-research/passages/command',
@@ -3048,6 +3049,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/canon-law/flags/recorded',
   '/api/app/canon-law/dispose/command',
   '/api/app/homily-research/editions/command',
+  '/api/app/homily-research/editions/recorded',
   '/api/app/homily-research/passages/command',
   '/api/app/homily-research/works/command',
   '/api/app/homily-research/patristic-passages/command',
@@ -48154,6 +48156,65 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('edition_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/editions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.status, r.language_tag, r.faith_scope
+       FROM homily_scripture_editions r
+       JOIN homily_research_commands k
+         ON k.action='PUBLISH_EDITION'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.edition_id')=r.id
+        AND json_extract(k.result_json, '$.public_slug')=r.public_slug
+        AND json_extract(k.result_json, '$.title')=r.title
+        AND json_extract(k.result_json, '$.language_tag')=r.language_tag
+        AND json_extract(k.result_json, '$.content_hash')=r.content_hash
+        AND IFNULL(json_extract(k.result_json, '$.invented_or_conflated'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.is_finding'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.faith_inferred'), 0)=0
+       WHERE r.status='AUTHORIZED'
+         AND r.language_tag='en'
+         AND r.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'AUTHORIZED' || rows[0].language_tag !== 'en' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Homily scripture edition not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'AUTHORIZED',
+      language_tag: 'en',
+      invented_or_conflated: false,
+      is_finding: false,
+      faith_inferred: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/homily-research/editions/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -32671,6 +32671,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
       automation_send: true
     }
   })).response.status, 400);
+  assert.equal(Number((await env.DB.prepare(`SELECT COUNT(*) AS n FROM crisis_alerts`).first())?.n || 0), 0);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?storefront=hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?status=OPEN', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?status=QUEUED&status=EXPIRED', {token: ownerToken})).response.status, 404);
+  const emptyCrisisAlertOpen = await call(env, '/api/app/crisis-coordination/alerts/open', {token: ownerToken});
+  assert.equal(emptyCrisisAlertOpen.response.status, 200);
+  assert.equal(emptyCrisisAlertOpen.payload.items.length, 0);
+  assert.equal(emptyCrisisAlertOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCrisisAlertOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCrisisAlertOpen.payload.faith_inferred, false);
+  assert.equal(emptyCrisisAlertOpen.payload.live_email_sent, false);
+  assert.equal(emptyCrisisAlertOpen.payload.payment_executed, false);
+  assert.equal(emptyCrisisAlertOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const crisisAlert = await call(env, '/api/app/crisis-coordination/alerts', {
     method: 'POST',
     token: ownerToken,
@@ -32773,6 +32790,27 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(alertList.payload.items[0].delivery_mode, 'DRILL_SANDBOX');
   assert.equal(alertList.payload.items[0].live_send, false);
   assert.equal(alertList.payload.items[0].alert_id, crisisAlert.payload.alert_id);
+  const crisisAlertOpen = await call(env, '/api/app/crisis-coordination/alerts/open?status=QUEUED', {token: ownerToken});
+  assert.equal(crisisAlertOpen.response.status, 200);
+  assert.equal(crisisAlertOpen.payload.items.length, 1);
+  assert.equal(crisisAlertOpen.payload.items.every((item) => item.status === 'QUEUED' && item.delivery_mode === 'DRILL_SANDBOX' && item.live_send === false && item.faith_scope === 'CATHOLIC' && item.emergency_dispatch === false && item.automation_dispatch === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const crisisAlertOpenText = JSON.stringify(crisisAlertOpen.payload);
+  assert.equal(crisisAlertOpenText.includes('Sandbox drill roster'), false);
+  assert.equal(crisisAlertOpenText.includes('remain in place'), false);
+  assert.equal(crisisAlertOpenText.includes(crisisAlert.payload.alert_id), false);
+  assert.equal(crisisAlertOpenText.includes(crisisIncident.payload.incident_id), false);
+  assert.equal(crisisAlertOpenText.includes(alertPrior.approved_by_subject), false);
+  assert.equal(crisisAlertOpenText.includes('crs-alt-'), false);
+  assert.equal((await call(env, '/api/app/crisis-coordination/alerts/open?status=EXPIRED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal(JSON.stringify(alertList.payload).includes('Sandbox drill roster'), true);
+  const incidentAfterAlert = await env.DB.prepare(`SELECT status FROM crisis_incidents WHERE id=?`).bind(crisisIncident.payload.incident_id).first();
+  assert.equal(incidentAfterAlert.status, 'DECLARED');
+  assert.equal(crisisAlertOpen.payload.identity_verification.enabled, false);
+  assert.equal(crisisAlertOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(crisisAlertOpen.payload.faith_inferred, false);
+  assert.equal(crisisAlertOpen.payload.live_email_sent, false);
+  assert.equal(crisisAlertOpen.payload.payment_executed, false);
+  assert.equal(crisisAlertOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const incidentCommandAfterAlert = await call(env, '/api/app/crisis-coordination/incidents/command?request_id=http-crs-inc-000000001', {token: ownerToken});
   assert.equal(incidentCommandAfterAlert.response.status, 200);
   assert.equal(incidentCommandAfterAlert.payload.action, 'DECLARE_INCIDENT');

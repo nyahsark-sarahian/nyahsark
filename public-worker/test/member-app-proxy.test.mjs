@@ -1916,6 +1916,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(crisis, /crisis-report-recorded-read-form/);
   assert.match(crisis, /report-command-read-form/);
   assert.match(crisis, /incident-command-read-form/);
+  assert.match(crisis, /crisis-alert-open-read-form/);
   assert.match(crisis, /alert-command-read-form/);
   assert.match(crisis, /crisis-task-open-read-form/);
   assert.match(crisis, /task-command-read-form/);
@@ -8414,6 +8415,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(alerts.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/alerts');
   assert.equal(new URL(observed.url).search, '');
+  const crisisAlertOpen = await proxyPublicRequest(request('/api/app/crisis-coordination/alerts/open?status=QUEUED'), env);
+  assert.equal(crisisAlertOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/alerts/open');
+  assert.equal(new URL(observed.url).search, '?status=QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/crisis-coordination/alerts/open?status=QUEUED&foo=1'), env)).status, 404);
   const crisisAlertCommand = await proxyPublicRequest(request('/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001'), env);
   assert.equal(crisisAlertCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/crisis-coordination/alerts/command');

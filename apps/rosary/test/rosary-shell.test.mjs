@@ -4482,6 +4482,69 @@ for (const [key, label] of healthcareEthicsFlags) {
   });
 }
 
+function translationProjectRow(overrides = {}, omit = []) {
+  const row = {
+    project_id: 'translation-aaaaaaaa',
+    translation_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function translationProjectPayload(overrides = {}, omit = [], item = translationProjectRow()) {
+  const row = {
+    items: item ? [item] : [],
+    translation_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function translationProjectCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectTranslationProjects() { return payload; }
+    }
+  });
+  return shell.openTranslationProjects();
+}
+
+const translationProjectFlags = [
+  ['translation_published', 'translation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of translationProjectFlags) {
+  test(`Rosary translation projects refuses an empty ${label} flag`, async () => {
+    const done = await translationProjectCase(translationProjectPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website translation projects/i);
+  });
+  test(`Rosary translation projects keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await translationProjectCase(translationProjectPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Translation projects stay on the website Worker/i);
+  });
+  test(`Rosary translation projects refuses an empty ${label} flag on a project row`, async () => {
+    const done = await translationProjectCase(translationProjectPayload({}, [], translationProjectRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website translation projects/i);
+  });
+  test(`Rosary translation projects keeps the overlay when a project row ${label} flag is omitted`, async () => {
+    const done = await translationProjectCase(translationProjectPayload({}, [], translationProjectRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Translation projects stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

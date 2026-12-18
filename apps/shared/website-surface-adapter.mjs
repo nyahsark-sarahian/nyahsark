@@ -4160,6 +4160,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.translation_published || payload.live_email) {
       throw new Error('Native app refused website translation projects.');
     }
+    if (payload.translation_published === '') {
+      throw new Error('Native app refused website translation projects.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website translation projects.');
+    }
+    const translationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (translationItems.some((item) => item?.translation_published || item?.live_email)) {
+      throw new Error('Native app refused website translation projects.');
+    }
+    if (translationItems.some((item) => item?.translation_published === '')) {
+      throw new Error('Native app refused website translation projects.');
+    }
+    if (translationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website translation projects.');
+    }
     return {route: 'website-translation', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-formation') {

@@ -399,6 +399,27 @@ document.getElementById('plan-form')?.addEventListener('submit', async (event) =
   }, 'plan-result', 'Creating plan…', 'The plan could not be created.', showPlan, 'plan_id');
 });
 
+document.getElementById('liturgy-item-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('liturgy-item-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/liturgical-rubrics/items/open?status=PENDING');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'PENDING' && item?.self === true && item?.live_email === false && item?.validity_guaranteed === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible plan items keep the summary hidden.'
+        : (payload?.error || 'Visible plan items could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('liturgy-item-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

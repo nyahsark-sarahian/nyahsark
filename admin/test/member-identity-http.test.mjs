@@ -7788,6 +7788,16 @@ test('recorded liturgy item is read after the item POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await itemTotal(), 0);
+  const liturgyItemEmpty = await call(env, '/api/app/liturgical-rubrics/items/open?status=PENDING', {token: login.payload.token});
+  assert.equal(liturgyItemEmpty.response.status, 200);
+  assert.deepEqual(liturgyItemEmpty.payload.items, []);
+  assert.equal(liturgyItemEmpty.payload.identity_verification.enabled, false);
+  const liturgyItemBad = await call(env, '/api/app/liturgical-rubrics/items/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(liturgyItemBad.response.status, 400);
+  const liturgyItemPhoto = await call(env, '/api/app/liturgical-rubrics/items/open?photo=1', {token: login.payload.token});
+  assert.equal(liturgyItemPhoto.response.status, 400);
+  const liturgyItemStorefront = await call(env, '/api/app/liturgical-rubrics/items/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(liturgyItemStorefront.response.status, 404);
   const plan = await call(env, '/api/app/liturgical-rubrics/plans', {
     method: 'POST',
     token: login.payload.token,
@@ -7904,6 +7914,37 @@ test('recorded liturgy item is read after the item POST', async () => {
   ).bind(created.payload.item_id).first();
   assert.equal(storedItem?.status, 'PENDING');
   assert.equal(storedItem?.assignee_subject, null);
+  const liturgyItemBuyer = await call(env, '/api/app/liturgical-rubrics/items/open?status=PENDING', {token: buyerLogin.payload.token});
+  assert.equal(liturgyItemBuyer.response.status, 403);
+  const liturgyItemDone = await call(env, '/api/app/liturgical-rubrics/items/open?status=DONE', {token: login.payload.token});
+  assert.equal(liturgyItemDone.response.status, 200);
+  assert.deepEqual(liturgyItemDone.payload.items, []);
+  const liturgyItemOpen = await call(env, '/api/app/liturgical-rubrics/items/open?status=PENDING', {token: login.payload.token});
+  assert.equal(liturgyItemOpen.response.status, 200);
+  assert.equal(liturgyItemOpen.payload.items.length, 1);
+  assert.equal(liturgyItemOpen.payload.items[0].status, 'PENDING');
+  assert.equal(liturgyItemOpen.payload.items[0].self, true);
+  assert.equal(liturgyItemOpen.payload.items[0].validity_guaranteed, false);
+  assert.equal(liturgyItemOpen.payload.items[0].silent_jurisdiction, false);
+  assert.equal(liturgyItemOpen.payload.items[0].sacrament_validity, false);
+  assert.equal(liturgyItemOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(liturgyItemOpen.payload.items[0].live_email, false);
+  assert.equal(liturgyItemOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(liturgyItemOpen.payload.items[0].live_payment, false);
+  assert.equal(liturgyItemOpen.payload.identity_verification.enabled, false);
+  assert.equal(liturgyItemOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(liturgyItemOpen.payload.payment_executed, false);
+  assert.equal(liturgyItemOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const liturgyItemText = JSON.stringify(liturgyItemOpen.payload);
+  assert.equal(liturgyItemText.includes('Sandbox item'), false);
+  assert.equal(liturgyItemText.includes('liturgist-owner-1'), false);
+  assert.equal(liturgyItemText.includes('lit-itm-'), false);
+  assert.equal(liturgyItemText.includes('lit-pln-'), false);
+  assert.equal(liturgyItemText.includes('legal advice'), false);
+  const liturgyItemsStill = await call(env, '/api/app/liturgical-rubrics/items', {token: login.payload.token});
+  assert.equal(liturgyItemsStill.response.status, 200);
+  assert.equal(JSON.stringify(liturgyItemsStill.payload).includes('lit-itm-'), true);
+  assert.equal(JSON.stringify(liturgyItemsStill.payload).includes('Sandbox item'), false);
 });
 
 test('recorded liturgy plan is read after the plan POST', async () => {

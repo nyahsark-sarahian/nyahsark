@@ -8506,6 +8506,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.item_published || payload.live_email) {
       throw new Error('Native app refused website liturgical items.');
     }
+    if (payload.item_published === '') {
+      throw new Error('Native app refused website liturgical items.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website liturgical items.');
+    }
+    const liturgicalItemItems = Array.isArray(payload.items) ? payload.items : [];
+    if (liturgicalItemItems.some((item) => item?.item_published || item?.live_email)) {
+      throw new Error('Native app refused website liturgical items.');
+    }
+    if (liturgicalItemItems.some((item) => item?.item_published === '')) {
+      throw new Error('Native app refused website liturgical items.');
+    }
+    if (liturgicalItemItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website liturgical items.');
+    }
     return {route: 'website-liturgical-items', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-liturgical-passages') {

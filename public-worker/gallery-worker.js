@@ -758,6 +758,7 @@ function publicRoute(pathname, method) {
       '/api/app/rosary/coordinated-sessions/recorded': ['GET'],
       '/api/app/rosary/coordinated-sessions/live': ['GET'],
       '/api/app/rosary/coordinated-sessions/command': ['GET'],
+      '/api/app/rosary/coordinated-sessions/participations/open': ['GET'],
       '/api/app/parish-assistance/categories/open': ['GET'],
       '/api/app/parish-assistance/categories': ['GET'],
       '/api/app/parish-assistance/requests/open': ['GET'],
@@ -3604,6 +3605,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (mysterySet && !['JOYFUL', 'SORROWFUL', 'GLORIOUS', 'LUMINOUS'].includes(mysterySet)) return null;
     if ([...params.keys()].some((key) => key !== 'mystery_set')) return null;
     return mysterySet ? `?mystery_set=${encodeURIComponent(mysterySet)}` : '';
+  }
+  if (url.pathname === '/api/app/rosary/coordinated-sessions/participations/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['JOINED', 'LEFT'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/rosary/coordinated-sessions/recorded' || url.pathname === '/api/app/rosary/coordinated-sessions/command') {
     if (method !== 'GET') return null;

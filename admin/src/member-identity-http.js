@@ -966,6 +966,7 @@ import {listFamilyMemberships} from './family-invitation-service.js';
 import {listFacilitiesWorkOrders} from './church-facilities-management-service.js';
 import {listFacilitiesWorkOrderTransitions} from './church-facilities-management-service.js';
 import {listOwnerVaultApprovalRuns} from './vault-approval-service.js';
+import {listOwnerRosaryParticipations} from './rosary-coordinated-session-service.js';
 import {listEvangelResearchPackets} from './catholic-evangelization-assistant-service.js';
 import {listSafeguardingReferrals} from './safeguarding-service.js';
 import {listClergyCorrespondenceDrafts} from './clergy-administrative-assistant-service.js';
@@ -1228,6 +1229,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/rosary/prayer-sessions/command',
   '/api/app/rosary/prayer-session',
   '/api/app/rosary/coordinated-sessions',
+  '/api/app/rosary/coordinated-sessions/participations/open',
   '/api/app/rosary/coordinated-sessions/recorded',
   '/api/app/rosary/coordinated-sessions/live',
   '/api/app/rosary/coordinated-sessions/command',
@@ -2796,6 +2798,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/rosary/coordinated-sessions/recorded',
   '/api/app/rosary/coordinated-sessions/live',
   '/api/app/rosary/coordinated-sessions/command',
+  '/api/app/rosary/coordinated-sessions/participations/open',
   '/api/app/rosary/accounts/recorded',
   '/api/app/rosary/accounts/command',
   '/api/app/rosary/accounts/open',
@@ -7795,6 +7798,54 @@ async function dispatchMember(request, env, url) {
       photo_attached: false,
       identity_verified: false,
       hardware_control: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/rosary/coordinated-sessions/participations/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['JOINED', 'LEFT']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listOwnerRosaryParticipations(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/rosary/coordinated-sessions/live') {

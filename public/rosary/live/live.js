@@ -21,6 +21,27 @@ document.getElementById('rosary-live-open-read-form')?.addEventListener('submit'
   }
 });
 
+document.getElementById('rosary-participation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('rosary-participation-open-status');
+  button.disabled = true;
+  try {
+    const participationStatus = form.elements.status.value;
+    const query = participationStatus ? `?status=${encodeURIComponent(participationStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/coordinated-sessions/participations/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored Rosary participations listed. The session title stays hidden.'
+        : (payload?.error || 'Stored Rosary participations could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-live-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

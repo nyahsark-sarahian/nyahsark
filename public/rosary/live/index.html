@@ -39,6 +39,19 @@
       <button class="button" type="submit">Read live sessions</button>
       <p id="rosary-live-open-status" role="status"></p>
     </form>
+    <form id="rosary-participation-open-read-form" class="panel">
+      <h2>List visible Rosary participations</h2>
+      <p>Owner only. Lists stored joined participations for the account. The session title stays hidden. Individuals stay unenumerated. The participation stays joined. The session stays live. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="JOINED">Joined</option>
+          <option value="LEFT">Left</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List joined participations</button>
+      <p id="rosary-participation-open-status" role="status"></p>
+    </form>
     <form id="rosary-live-recorded-read-form" class="panel">
       <h2>Read a recorded live Rosary session</h2>
       <p>Owner only. Reads a Catholic coordinated session that was already saved. The session, the slug, and the title stay hidden. Individuals are not enumerated. Payments stay off.</p>

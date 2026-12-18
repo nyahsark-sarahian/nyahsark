@@ -95727,6 +95727,75 @@ test('Offertory memorial save refuses a missing dedication consent on the reload
   assert.match(done.error, /dedication consent/i);
 });
 
+test('Offertory history label refuses an empty intent', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          intent_id: '',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          failed: true,
+          refunded: false,
+          pending: false,
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', display_status: 'FAILED', failed: true, charged: false};
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const labeled = shell.markHistoryFailed('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await labeled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory history label keeps the gift when the intent is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          failed: true,
+          refunded: false,
+          pending: false,
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {intent_id: 'intent-aaaaaaaa', display_status: 'FAILED', failed: true, charged: false};
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const done = await shell.markHistoryFailed('intent-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled failed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory history label refuses a different intent', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

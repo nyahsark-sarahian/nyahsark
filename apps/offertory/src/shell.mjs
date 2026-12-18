@@ -3290,6 +3290,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (failed?.intent_id && failed.intent_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (failed?.intent_id != null && failed.intent_id !== value) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectHistoryLabel(await client.getIntent(value), 'FAILED');
         if (selectedIntent?.intent_id && selectedIntent.intent_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');

@@ -10968,6 +10968,16 @@ test('recorded canon matter is read after the matter POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await matterTotal(), 0);
+  const canonMatterEmpty = await call(env, '/api/app/canon-law/matters/open?status=OPEN', {token: login.payload.token});
+  assert.equal(canonMatterEmpty.response.status, 200);
+  assert.deepEqual(canonMatterEmpty.payload.items, []);
+  assert.equal(canonMatterEmpty.payload.identity_verification.enabled, false);
+  const canonMatterBad = await call(env, '/api/app/canon-law/matters/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(canonMatterBad.response.status, 400);
+  const canonMatterPhoto = await call(env, '/api/app/canon-law/matters/open?photo=1', {token: login.payload.token});
+  assert.equal(canonMatterPhoto.response.status, 400);
+  const canonMatterStorefront = await call(env, '/api/app/canon-law/matters/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(canonMatterStorefront.response.status, 404);
   const created = await call(env, '/api/app/canon-law/matters', {
     method: 'POST',
     token: login.payload.token,
@@ -11044,6 +11054,35 @@ test('recorded canon matter is read after the matter POST', async () => {
     `SELECT status FROM canon_research_matters WHERE id=?`
   ).bind(created.payload.matter_id).first();
   assert.equal(storedMatter?.status, 'OPEN');
+  const canonMatterBuyer = await call(env, '/api/app/canon-law/matters/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(canonMatterBuyer.response.status, 403);
+  const canonMatterReview = await call(env, '/api/app/canon-law/matters/open?status=IN_REVIEW', {token: login.payload.token});
+  assert.equal(canonMatterReview.response.status, 200);
+  assert.deepEqual(canonMatterReview.payload.items, []);
+  const canonMatterOpen = await call(env, '/api/app/canon-law/matters/open?status=OPEN', {token: login.payload.token});
+  assert.equal(canonMatterOpen.response.status, 200);
+  assert.equal(canonMatterOpen.payload.items.length, 1);
+  assert.equal(canonMatterOpen.payload.items[0].status, 'OPEN');
+  assert.equal(canonMatterOpen.payload.items[0].is_finding, false);
+  assert.equal(canonMatterOpen.payload.items[0].legal_advice, false);
+  assert.equal(canonMatterOpen.payload.items[0].outcome_predicted, false);
+  assert.equal(canonMatterOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(canonMatterOpen.payload.items[0].live_email, false);
+  assert.equal(canonMatterOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(canonMatterOpen.payload.items[0].live_payment, false);
+  assert.equal(canonMatterOpen.payload.identity_verification.enabled, false);
+  assert.equal(canonMatterOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(canonMatterOpen.payload.payment_executed, false);
+  assert.equal(canonMatterOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const canonMatterText = JSON.stringify(canonMatterOpen.payload);
+  assert.equal(canonMatterText.includes('Sandbox matter'), false);
+  assert.equal(canonMatterText.includes('sandbox-matter'), false);
+  assert.equal(canonMatterText.includes('Sandbox version'), false);
+  assert.equal(canonMatterText.includes('can-mat-'), false);
+  assert.equal(canonMatterText.includes('legal advice'), false);
+  const canonMattersStill = await call(env, '/api/app/canon-law/matters', {token: login.payload.token});
+  assert.equal(canonMattersStill.response.status, 200);
+  assert.equal(JSON.stringify(canonMattersStill.payload).includes('Sandbox matter'), true);
 });
 
 test('recorded canon jurisprudence is read after the jurisprudence POST', async () => {

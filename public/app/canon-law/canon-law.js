@@ -354,6 +354,27 @@ document.getElementById('jurisprudence-form')?.addEventListener('submit', async 
   }, 'jurisprudence-result', 'Publishing decision…', 'The decision could not be published.', showDecision, 'jurisprudence_id');
 });
 
+document.getElementById('canon-matter-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('canon-matter-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/canon-law/matters/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'OPEN' && item?.is_finding === false && item?.legal_advice === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible canon matters keep the title hidden.'
+        : (payload?.error || 'Visible canon matters could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('canon-matter-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

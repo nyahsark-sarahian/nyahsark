@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Canon matter open list | Canon matter open list | LOCAL_TESTED |
 | Canon flag open list | Canon flag open list | LOCAL_TESTED |
 | Homily edition open list | Homily edition open list | LOCAL_TESTED |
 | Homily scripture open list | Homily scripture open list | LOCAL_TESTED |

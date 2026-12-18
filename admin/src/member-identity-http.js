@@ -2089,6 +2089,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/curial-drafting/matter',
   '/api/app/curial-drafting/drafts',
   '/api/app/curial-drafting/drafts/command',
+  '/api/app/curial-drafting/drafts/open',
   '/api/app/curial-drafting/draft',
   '/api/app/curial-drafting/revisions',
   '/api/app/curial-drafting/revisions/command',
@@ -3254,6 +3255,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/curial-drafting/matters/command',
   '/api/app/curial-drafting/matters/recorded',
   '/api/app/curial-drafting/drafts/command',
+  '/api/app/curial-drafting/drafts/open',
   '/api/app/curial-drafting/revisions/command',
   '/api/app/curial-drafting/revisions/recorded',
   '/api/app/curial-drafting/revisions/open',
@@ -46861,6 +46863,46 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/drafts/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['DRAFT', 'IN_REVIEW', 'APPROVED', 'EXPORTED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberCurialDrafts(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        represented_as_issued: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        autonomous_theology: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/curial-drafting/drafts/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

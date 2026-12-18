@@ -36788,6 +36788,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM curial_drafting_commands WHERE request_id=?'
   ).bind('http-cdw-dft-000000003').first(), null);
+  const curialDraftEmpty = await call(env, '/api/app/curial-drafting/drafts/open?status=DRAFT', {token: ownerToken});
+  assert.equal(curialDraftEmpty.response.status, 200);
+  assert.deepEqual(curialDraftEmpty.payload.items, []);
+  assert.equal(curialDraftEmpty.payload.identity_verification.enabled, false);
+  const curialDraftBad = await call(env, '/api/app/curial-drafting/drafts/open?status=PAYMENT', {token: ownerToken});
+  assert.equal(curialDraftBad.response.status, 400);
+  const curialDraftPhoto = await call(env, '/api/app/curial-drafting/drafts/open?photo=1', {token: ownerToken});
+  assert.equal(curialDraftPhoto.response.status, 400);
+  const curialDraftStorefront = await call(env, '/api/app/curial-drafting/drafts/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(curialDraftStorefront.response.status, 404);
   const curialDraftHttp = await call(env, '/api/app/curial-drafting/drafts', {
     method: 'POST',
     token: ownerToken,
@@ -36894,6 +36904,32 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   const curialDraftList = await call(env, '/api/app/curial-drafting/drafts', {token: ownerToken});
   assert.equal(curialDraftList.response.status, 200);
   assert.equal(JSON.stringify(curialDraftList.payload).includes('Initial structured draft text.'), false);
+  assert.equal(JSON.stringify(curialDraftList.payload).includes('Working draft'), true);
+  const curialDraftBuyer = await call(env, '/api/app/curial-drafting/drafts/open?status=DRAFT', {token: buyer.token});
+  assert.equal(curialDraftBuyer.response.status, 403);
+  const curialDraftReview = await call(env, '/api/app/curial-drafting/drafts/open?status=IN_REVIEW', {token: ownerToken});
+  assert.equal(curialDraftReview.response.status, 200);
+  assert.deepEqual(curialDraftReview.payload.items, []);
+  const curialDraftOpen = await call(env, '/api/app/curial-drafting/drafts/open?status=DRAFT', {token: ownerToken});
+  assert.equal(curialDraftOpen.response.status, 200);
+  assert.equal(curialDraftOpen.payload.items.length, 1);
+  assert.equal(curialDraftOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(curialDraftOpen.payload.items[0].represented_as_issued, false);
+  assert.equal(curialDraftOpen.payload.items[0].kyc_live, false);
+  assert.equal(curialDraftOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(curialDraftOpen.payload.items[0].live_email, false);
+  assert.equal(curialDraftOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(curialDraftOpen.payload.items[0].live_payment, false);
+  assert.equal(curialDraftOpen.payload.identity_verification.enabled, false);
+  assert.equal(curialDraftOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(curialDraftOpen.payload.payment_executed, false);
+  assert.equal(curialDraftOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const curialDraftText = JSON.stringify(curialDraftOpen.payload);
+  assert.equal(curialDraftText.includes('Working draft'), false);
+  assert.equal(curialDraftText.includes('Initial structured draft text.'), false);
+  assert.equal(curialDraftText.includes('cdw-dft-'), false);
+  assert.equal(curialDraftText.includes('cdw-mat-'), false);
+  assert.equal(curialDraftText.includes('legal advice'), false);
   const matterCommandAfterDraftRead = await call(env, '/api/app/curial-drafting/matters/command?request_id=http-cdw-mat-000000001', {token: ownerToken});
   assert.equal(matterCommandAfterDraftRead.response.status, 200);
   assert.equal(matterCommandAfterDraftRead.payload.action, 'OPEN_MATTER');

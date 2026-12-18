@@ -32437,6 +32437,22 @@ test('recorded translation term is read after the term POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await termTotal(), 0);
+  assert.equal((await call(env, '/api/app/translation/terms/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/translation/terms/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/translation/terms/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/translation/terms/open?status=APPROVED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyTermOpen = await call(env, '/api/app/translation/terms/open', {token: login.payload.token});
+  assert.equal(emptyTermOpen.response.status, 200);
+  assert.equal(emptyTermOpen.payload.items.length, 0);
+  assert.equal(emptyTermOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyTermOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyTermOpen.payload.faith_inferred, false);
+  assert.equal(emptyTermOpen.payload.live_email_sent, false);
+  assert.equal(emptyTermOpen.payload.payment_executed, false);
+  assert.equal(emptyTermOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/translation/terms', {
     method: 'POST',
     token: login.payload.token,
@@ -32502,6 +32518,26 @@ test('recorded translation term is read after the term POST', async () => {
   assert.equal(command.payload.risk_level, 'LOW');
   assert.equal(command.payload.approval_blocked, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox source'), false);
+  const termOpen = await call(env, '/api/app/translation/terms/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(termOpen.response.status, 200);
+  assert.equal(termOpen.payload.items.length, 1);
+  assert.equal(termOpen.payload.items.every((item) => item.status === 'APPROVED' && item.risk_level === 'LOW' && item.approval_blocked === false && item.machine_approved === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const termOpenText = JSON.stringify(termOpen.payload);
+  assert.equal(termOpenText.includes('Sandbox source'), false);
+  assert.equal(termOpenText.includes('Sandbox target'), false);
+  assert.equal(termOpenText.includes('Sandbox note'), false);
+  assert.equal(termOpenText.includes('sandbox-v1'), false);
+  assert.equal(termOpenText.includes('Buyer source'), false);
+  assert.equal(termOpenText.includes('trn-trm-'), false);
+  assert.equal((await call(env, '/api/app/translation/terms/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingTerms = await call(env, '/api/app/translation/terms', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingTerms.payload).includes('Sandbox source'), true);
+  assert.equal(termOpen.payload.identity_verification.enabled, false);
+  assert.equal(termOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(termOpen.payload.faith_inferred, false);
+  assert.equal(termOpen.payload.live_email_sent, false);
+  assert.equal(termOpen.payload.payment_executed, false);
+  assert.equal(termOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded translation source is read after the source POST', async () => {

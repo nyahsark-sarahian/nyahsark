@@ -1750,6 +1750,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /project-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/project/);
   assert.match(translation, /\/api\/app\/translation\/terms/);
+  assert.match(translation, /translation-term-open-read-form/);
   assert.match(translation, /translation-term-recorded-read-form/);
   assert.match(translation, /term-command-read-form/);
   assert.match(translation, /\/api\/app\/translation\/issues/);
@@ -7320,6 +7321,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const translationTerms = await proxyPublicRequest(request('/api/app/translation/terms'), env);
   assert.equal(translationTerms.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/translation/terms?request_id=http-trn-trm-00000001'), env)).status, 404);
+  const translationTermOpen = await proxyPublicRequest(request('/api/app/translation/terms/open?status=APPROVED'), env);
+  assert.equal(translationTermOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/translation/terms/open');
+  assert.equal(new URL(observed.url).search, '?status=APPROVED');
+  assert.equal((await proxyPublicRequest(request('/api/app/translation/terms/open?status=APPROVED&foo=1'), env)).status, 404);
   const translationTermRecord = await proxyPublicRequest(
     request('/api/app/translation/terms/recorded?request_id=ttrm-art-http1'),
     env

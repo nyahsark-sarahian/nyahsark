@@ -371,6 +371,9 @@ function rejectParishWrite(row) {
   if (row?.saved === false || (row?.faith_scope && row.faith_scope !== 'CATHOLIC')) {
     throw new Error('Offertory app refused a canonical registration claim.');
   }
+  if (row?.saved === '') {
+    throw new Error('Offertory app refused a canonical registration claim.');
+  }
   if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a canonical registration claim.');
   }
@@ -379,6 +382,12 @@ function rejectParishWrite(row) {
 
 function rejectPreferenceChannel(row) {
   if ((row?.notification_channel && row.notification_channel !== 'IN_APP') || row?.anonymity === false || row?.dual_approval_required === false) {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.anonymity === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.dual_approval_required === '') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (row?.notification_channel != null && row.notification_channel !== 'IN_APP') {
@@ -515,6 +524,7 @@ function rejectLegalResource(payload) {
 }
 
 function fundIsClosed(fund) {
+  if (fund?.allocatable === '') return true;
   return Boolean(fund && (fund.allocatable === false || (fund.status && fund.status !== 'ACTIVE') || (fund.status != null && fund.status !== 'ACTIVE')));
 }
 

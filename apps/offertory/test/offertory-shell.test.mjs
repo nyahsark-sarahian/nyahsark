@@ -106895,3 +106895,129 @@ test('Offertory history label keeps the gift when failed and refunded stay true'
   assert.match(failed.status, /Nothing extra was charged/i);
   assert.match(refunded.status, /Nothing extra was charged/i);
 });
+
+test('Offertory parish write refuses an empty saved flag', async () => {
+  const homeWrites = {count: 0};
+  const {saved} = await startParishWrite({saved: ''}, homeWrites);
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(homeWrites.count, 0);
+});
+
+test('Offertory parish write keeps the parish when the saved flag is omitted', async () => {
+  const homeWrites = {count: 0};
+  const {saved} = await startParishWrite({saved: undefined}, homeWrites);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish is a private preference/i);
+  assert.equal(homeWrites.count, 1);
+});
+
+test('Offertory parish write keeps the parish when saved stays true', async () => {
+  const homeWrites = {count: 0};
+  const {saved} = await startParishWrite({}, homeWrites);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /not canonical registration/i);
+});
+
+test('Offertory preference save refuses an empty anonymity flag', async () => {
+  const reads = {count: 0};
+  const {saved} = await startPreferenceSave({anonymity: ''}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'preferences');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory preference save keeps the preference when the anonymity flag is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startPreferenceSave({anonymity: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Privacy stays PRIVATE/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory preference save refuses an empty dual approval flag', async () => {
+  const reads = {count: 0};
+  const {saved} = await startPreferenceSave({dual_approval_required: ''}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory preference save keeps the preference when the dual approval flag is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startPreferenceSave({dual_approval_required: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+test('Offertory preference save keeps the preference when anonymity and dual approval stay true', async () => {
+  const reads = {count: 0};
+  const {saved} = await startPreferenceSave({}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Anonymity on/i);
+  assert.match(done.status, /Dual entry is never skipped/i);
+});
+
+async function fundAllocatableCase(allocatable) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let quotes = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getFund() {
+        const fund = {
+          fund_id: 'fund-aaaaaaaa',
+          status: 'ACTIVE',
+          payments_processed: false,
+          charged: false,
+          allocatable: true
+        };
+        if (allocatable === undefined) delete fund.allocatable;
+        else fund.allocatable = allocatable;
+        return fund;
+      },
+      async quoteGive() {
+        quotes += 1;
+        return offertoryQuote();
+      }
+    }
+  });
+  await shell.openFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return {done: await shell.quoteGive(), quotes, shell};
+}
+
+test('Offertory fund refuses a blank allocatable flag', async () => {
+  const {done, quotes} = await fundAllocatableCase('');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'fund');
+  assert.match(done.error, /cannot receive a gift/i);
+  assert.equal(quotes, 0);
+});
+
+test('Offertory fund keeps the quote when the allocatable flag is omitted', async () => {
+  const {done, quotes, shell} = await fundAllocatableCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'give');
+  assert.equal(shell.getView().route, 'give');
+  assert.match(done.status, /Nothing was charged/i);
+  assert.equal(quotes, 1);
+});
+
+test('Offertory fund keeps the quote when the fund stays allocatable', async () => {
+  const {done, quotes} = await fundAllocatableCase(true);
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'give');
+  assert.match(done.status, /Uncharged quote/i);
+  assert.equal(quotes, 1);
+});

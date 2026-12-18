@@ -2123,6 +2123,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/homily-research/work',
   '/api/app/homily-research/patristic-passages',
   '/api/app/homily-research/patristic-passages/command',
+  '/api/app/homily-research/patristic-passages/recorded',
   '/api/app/homily-research/patristic-passage',
   '/api/app/homily-research/patristics-search',
   '/api/app/homily-research/context',
@@ -3057,6 +3058,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/homily-research/works/command',
   '/api/app/homily-research/works/recorded',
   '/api/app/homily-research/patristic-passages/command',
+  '/api/app/homily-research/patristic-passages/recorded',
   '/api/app/homily-research/context/command',
   '/api/app/homily-research/packets/command',
   '/api/app/liturgical-rubrics/norms/command',
@@ -48743,6 +48745,70 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('patristic_passage_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/homily-research/patristic-passages/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.status, p.faith_scope, w.status AS work_status
+       FROM homily_patristic_passages p
+       JOIN homily_patristic_works w ON w.id=p.work_id
+       JOIN homily_research_commands k
+         ON k.action='ADD_PATRISTIC_PASSAGE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.passage_id')=p.id
+        AND json_extract(k.result_json, '$.work_id')=p.work_id
+        AND json_extract(k.result_json, '$.locator_label')=p.locator_label
+        AND json_extract(k.result_json, '$.theme_label')=p.theme_label
+        AND json_extract(k.result_json, '$.passage_summary')=p.passage_summary
+        AND json_extract(k.result_json, '$.qualification_note')=p.qualification_note
+        AND json_extract(k.result_json, '$.content_hash')=p.content_hash
+        AND IFNULL(json_extract(k.result_json, '$.invented_or_conflated'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.presented_as_doctrine'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.final_homily'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.is_finding'), 0)=0
+       WHERE p.status='ACTIVE'
+         AND p.faith_scope='CATHOLIC'
+         AND w.status='PUBLISHED'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'ACTIVE' || rows[0].faith_scope !== 'CATHOLIC' || rows[0].work_status !== 'PUBLISHED') {
+      throw new HttpError(404, 'Homily patristic passage not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'ACTIVE',
+      invented_or_conflated: false,
+      presented_as_doctrine: false,
+      final_homily: false,
+      is_finding: false,
+      faith_inferred: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/homily-research/patristic-passages/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

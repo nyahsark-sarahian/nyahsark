@@ -332,6 +332,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   }, 'work-result', 'Publishing work…', 'The work could not be published.', showWork, 'work_id');
 });
 
+document.getElementById('homily-patristic-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/patristic-passages/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('patristic-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored patristic passage read. The summary stays hidden. Scripture is not invented.'
+        : (payload?.error || 'The stored patristic passage could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('patristic-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

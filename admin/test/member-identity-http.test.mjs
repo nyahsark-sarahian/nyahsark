@@ -762,6 +762,225 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded homily patristic passage is read after the patristic POST', async () => {
+  const {env} = await fixture();
+  const passageTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM homily_patristic_passages`
+  ).first())?.n || 0);
+  const passageBody = (requestId, workId, extra = {}) => ({
+    request_id: requestId,
+    work_id: workId,
+    locator_label: 'Sandbox locator',
+    theme_label: 'Sandbox theme',
+    passage_summary: 'Sandbox summary',
+    qualification_note: 'Sandbox note',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hpps-boot-0001', handle: 'hpps-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hpps-login-001', handle: 'hpps-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hpps-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-cnf-00001', 'hom-pat-absent0001', {passage_summary: 'private confession note'})
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const shortWork = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-bad-00001', 'short')
+  });
+  assert.equal(shortWork.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const missing = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-mis-00001', 'hom-pat-absent0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await passageTotal(), 0);
+  const hebrew = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-heb-00001', 'hom-pat-absent0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const yiddish = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-yid-00001', 'hom-pat-absent0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const photo = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-photo-001', 'hom-pat-absent0001', {photo: 'shot.png'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const autonomous = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-aut-00001', 'hom-pat-absent0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hpps-buyer-001', handle: 'hpps-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hpps-blogin-001', handle: 'hpps-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hpps-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: passageBody('hpps-buyer-002', 'hom-pat-absent0001')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await passageTotal(), 0);
+  const work = await call(env, '/api/app/homily-research/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hpps-wrk-00001',
+      public_slug: 'sandbox-work',
+      author_label: 'Sandbox author',
+      title: 'Sandbox work',
+      edition_label: 'Sandbox edition',
+      rights_class: 'PUBLIC_DOMAIN'
+    }
+  });
+  assert.equal(work.response.status, 201);
+  const emptySummary = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-sum-00001', work.payload.work_id, {passage_summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await passageTotal(), 0);
+  const created = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-art-http1', work.payload.work_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(await passageTotal(), 1);
+  const storedWork = await env.DB.prepare(
+    `SELECT status FROM homily_patristic_works WHERE id=?`
+  ).bind(work.payload.work_id).first();
+  assert.equal(storedWork?.status, 'PUBLISHED');
+  const replay = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-art-http1', work.payload.work_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await passageTotal(), 1);
+  const changedSummary = await call(env, '/api/app/homily-research/patristic-passages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: passageBody('hpps-art-http1', work.payload.work_id, {passage_summary: 'Changed summary'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await passageTotal(), 1);
+  const buyerRead = await call(env, '/api/app/homily-research/patristic-passages/recorded?request_id=hpps-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/homily-research/patristic-passages/recorded?request_id=hpps-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/homily-research/patristic-passages/recorded?request_id=hpps-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/homily-research/patristic-passages/recorded?request_id=hpps-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.invented_or_conflated, false);
+  assert.equal(read.payload.presented_as_doctrine, false);
+  assert.equal(read.payload.final_homily, false);
+  assert.equal(read.payload.is_finding, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('hom-pps-'), false);
+  assert.equal(hidden.includes('hom-pat-'), false);
+  assert.equal(hidden.includes('Sandbox locator'), false);
+  assert.equal(hidden.includes('Sandbox theme'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  assert.equal(hidden.includes('Sandbox note'), false);
+  const command = await call(env, '/api/app/homily-research/patristic-passages/command?request_id=hpps-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.invented_or_conflated, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM homily_research_commands WHERE request_id=? AND action='ADD_PATRISTIC_PASSAGE'`
+  ).bind('hpps-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.work_id, work.payload.work_id);
+  assert.equal(storedResult.locator_label, 'Sandbox locator');
+  assert.equal(storedResult.theme_label, 'Sandbox theme');
+  assert.equal(storedResult.passage_summary, 'Sandbox summary');
+  assert.equal(storedResult.qualification_note, 'Sandbox note');
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.invented_or_conflated, undefined);
+  assert.equal(storedResult.presented_as_doctrine, undefined);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedPassage = await env.DB.prepare(
+    `SELECT status FROM homily_patristic_passages WHERE id=?`
+  ).bind(created.payload.passage_id).first();
+  assert.equal(storedPassage?.status, 'ACTIVE');
+});
+
 test('recorded homily work is read after the work POST', async () => {
   const {env} = await fixture();
   const workTotal = async () => Number((await env.DB.prepare(

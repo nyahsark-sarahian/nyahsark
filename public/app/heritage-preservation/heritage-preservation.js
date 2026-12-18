@@ -354,6 +354,27 @@ document.getElementById('artifact-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('heritage-need-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/needs/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('need-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored preservation need read. The summary and the reporter stay hidden. No model treatment is recorded.'
+        : (payload?.error || 'The stored preservation need could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('need-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

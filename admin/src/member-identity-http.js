@@ -1967,6 +1967,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/heritage-preservation/artifact',
   '/api/app/heritage-preservation/needs',
   '/api/app/heritage-preservation/needs/command',
+  '/api/app/heritage-preservation/needs/recorded',
   '/api/app/heritage-preservation/need',
   '/api/app/heritage-preservation/transition',
   '/api/app/heritage-preservation/transition/command',
@@ -2961,6 +2962,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/heritage-preservation/artifacts/command',
   '/api/app/heritage-preservation/artifacts/recorded',
   '/api/app/heritage-preservation/needs/command',
+  '/api/app/heritage-preservation/needs/recorded',
   '/api/app/heritage-preservation/transition/command',
   '/api/app/heritage-preservation/inventories/command',
   '/api/app/heritage-preservation/entries/command',
@@ -42015,6 +42017,62 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/needs/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT n.status, n.faith_scope
+       FROM heritage_preservation_needs n
+       JOIN catholic_heritage_commands k
+         ON k.action='REPORT_NEED'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.need_id')=n.id
+        AND json_extract(k.result_json, '$.site_id')=n.site_id
+        AND json_extract(k.result_json, '$.reporter_subject')=n.reporter_subject
+        AND json_extract(k.result_json, '$.need_summary')=n.need_summary
+        AND json_extract(k.result_json, '$.treatment_by_model')=0
+        AND json_extract(k.result_json, '$.artifact_id') IS NULL
+       WHERE n.status='REPORTED'
+         AND n.artifact_id IS NULL
+         AND n.treatment_by_model=0
+         AND n.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'REPORTED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Preservation need not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'REPORTED',
+      treatment_by_model: false,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/needs/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -762,6 +762,235 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded preservation need is read after the need POST', async () => {
+  const {env} = await fixture();
+  const needTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_preservation_needs`
+  ).first())?.n || 0);
+  const siteTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_sites`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hned-boot-0001', handle: 'hned-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hned-login-001', handle: 'hned-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hned-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-mis-00001', site_id: 'her-sit-absent0001', need_summary: 'Sandbox need'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await needTotal(), 0);
+  const modeled = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-mdl-00001', site_id: 'her-sit-absent0001', need_summary: 'Sandbox need', treatment_by_model: true}
+  });
+  assert.equal(modeled.response.status, 400);
+  assert.equal(await needTotal(), 0);
+  const hebrew = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-heb-00001', site_id: 'her-sit-absent0001', need_summary: 'Sandbox need', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await needTotal(), 0);
+  const yiddish = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-yid-00001', site_id: 'her-sit-absent0001', need_summary: 'Sandbox need', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await needTotal(), 0);
+  const photo = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-photo-001', site_id: 'her-sit-absent0001', need_summary: 'Sandbox need', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await needTotal(), 0);
+  const autonomous = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-aut-00001', site_id: 'her-sit-absent0001', need_summary: 'Sandbox need', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await needTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-buyer-001', handle: 'hned-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hned-blogin-001', handle: 'hned-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hned-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const site = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hned-sit-00001',
+      public_slug: 'sandbox-site',
+      title: 'Sandbox heritage site',
+      site_type: 'Sandbox chapel',
+      provenance_summary: 'Sandbox provenance',
+      location_class: 'RESTRICTED',
+      restricted_location_note: 'Sandbox restricted note'
+    }
+  });
+  assert.equal(site.response.status, 201);
+  const emptySummary = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-sum-00001', site_id: site.payload.site_id, need_summary: ' '}
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await needTotal(), 0);
+  const buyerPost = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'hned-buyer-002', site_id: site.payload.site_id, need_summary: 'Buyer sandbox need'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(buyerPost.payload.status, 'REPORTED');
+  assert.equal(buyerPost.payload.treatment_by_model, false);
+  assert.equal(buyerPost.payload.artifact_id, null);
+  assert.equal(await needTotal(), 1);
+  const created = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-art-http1', site_id: site.payload.site_id, need_summary: 'Sandbox need'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'REPORTED');
+  assert.equal(created.payload.treatment_by_model, false);
+  assert.equal(created.payload.artifact_id, null);
+  assert.equal(await needTotal(), 2);
+  assert.equal(await siteTotal(), 1);
+  const storedSite = await env.DB.prepare(
+    `SELECT status FROM heritage_sites WHERE id=?`
+  ).bind(site.payload.site_id).first();
+  assert.equal(storedSite?.status, 'DRAFT');
+  const storedNeed = await env.DB.prepare(
+    `SELECT status, need_summary, reporter_subject, artifact_id, treatment_by_model, faith_scope
+     FROM heritage_preservation_needs WHERE id=?`
+  ).bind(created.payload.need_id).first();
+  assert.equal(storedNeed?.status, 'REPORTED');
+  assert.equal(storedNeed?.need_summary, 'Sandbox need');
+  assert.equal(typeof storedNeed?.reporter_subject, 'string');
+  assert.equal(storedNeed?.artifact_id, null);
+  assert.equal(storedNeed?.treatment_by_model, 0);
+  assert.equal(storedNeed?.faith_scope, 'CATHOLIC');
+  const storedBuyer = await env.DB.prepare(
+    `SELECT status, need_summary, reporter_subject FROM heritage_preservation_needs WHERE id=?`
+  ).bind(buyerPost.payload.need_id).first();
+  assert.equal(storedBuyer?.status, 'REPORTED');
+  assert.equal(storedBuyer?.need_summary, 'Buyer sandbox need');
+  assert.notEqual(storedBuyer?.reporter_subject, storedNeed?.reporter_subject);
+  const replay = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-art-http1', site_id: site.payload.site_id, need_summary: 'Sandbox need'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await needTotal(), 2);
+  const changedSummary = await call(env, '/api/app/heritage-preservation/needs', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hned-art-http1', site_id: site.payload.site_id, need_summary: 'Changed need'}
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await needTotal(), 2);
+  const buyerRead = await call(env, '/api/app/heritage-preservation/needs/recorded?request_id=hned-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const buyerOwnRead = await call(env, '/api/app/heritage-preservation/needs/recorded?request_id=hned-buyer-002', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerOwnRead.response.status, 403);
+  const absent = await call(env, '/api/app/heritage-preservation/needs/recorded?request_id=hned-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/heritage-preservation/needs/recorded?request_id=hned-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/heritage-preservation/needs/recorded?request_id=hned-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'REPORTED');
+  assert.equal(read.payload.treatment_by_model, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('her-need-'), false);
+  assert.equal(hidden.includes('her-sit-'), false);
+  assert.equal(hidden.includes('Sandbox need'), false);
+  assert.equal(hidden.includes('Buyer sandbox need'), false);
+  assert.equal(hidden.includes(storedNeed.reporter_subject), false);
+  assert.equal(hidden.includes(storedBuyer.reporter_subject), false);
+  const buyerRecord = await call(env, '/api/app/heritage-preservation/needs/recorded?request_id=hned-buyer-002', {
+    token: login.payload.token
+  });
+  assert.equal(buyerRecord.response.status, 200);
+  assert.equal(buyerRecord.payload.status, 'REPORTED');
+  assert.equal(JSON.stringify(buyerRecord.payload).includes('Buyer sandbox need'), false);
+  const command = await call(env, '/api/app/heritage-preservation/needs/command?request_id=hned-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'REPORTED');
+  assert.equal(command.payload.treatment_by_model, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM catholic_heritage_commands WHERE request_id=? AND action='REPORT_NEED'`
+  ).bind('hned-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.site_id, site.payload.site_id);
+  assert.equal(storedResult.need_summary, 'Sandbox need');
+  assert.equal(storedResult.reporter_subject, storedNeed.reporter_subject);
+  assert.equal(storedResult.artifact_id, null);
+  assert.equal(storedResult.treatment_by_model, false);
+  assert.equal(storedResult.status, 'REPORTED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+});
+
 test('recorded heritage artifact is read after the artifact POST', async () => {
   const {env} = await fixture();
   const artifactTotal = async () => Number((await env.DB.prepare(

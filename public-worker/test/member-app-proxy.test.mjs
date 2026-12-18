@@ -1896,6 +1896,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /site-command-read-form/);
   assert.match(heritage, /heritage-artifact-recorded-read-form/);
   assert.match(heritage, /artifact-command-read-form/);
+  assert.match(heritage, /heritage-need-recorded-read-form/);
   assert.match(heritage, /need-command-read-form/);
   assert.match(heritage, /transition-command-read-form/);
   assert.match(heritage, /inventory-command-read-form/);
@@ -8404,6 +8405,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(heritageNeedsProxy.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/needs');
   assert.equal(new URL(observed.url).search, '');
+  const heritageNeedRecord = await proxyPublicRequest(
+    request('/api/app/heritage-preservation/needs/recorded?request_id=hned-art-http1'),
+    env
+  );
+  assert.equal(heritageNeedRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/needs/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=hned-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/needs/recorded?request_id=hned-art-http1&foo=1'), env)).status, 404);
   const heritageNeedCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/needs/command?request_id=http-her-need-000000001'), env);
   assert.equal(heritageNeedCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/needs/command');

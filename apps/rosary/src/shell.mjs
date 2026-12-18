@@ -2750,8 +2750,41 @@ export function createRosaryShell({session, client} = {}) {
         if (refused.lighting || refused.lighting_command_accepted || refused.hardware || refused.illuminated || refused.hardware_claim_verified || refused.live_email) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (refused.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (refused.lighting_command_accepted === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (refused.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (refused.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (refused.hardware_claim_verified === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (refused.live_email === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         selectedDevice = await client.getDevice(value);
         if (selectedDevice.hardware_claim_verified || selectedDevice.lighting || selectedDevice.illuminated || selectedDevice.hardware || selectedDevice.live_email) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.hardware_claim_verified === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedDevice.live_email === '') {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'device';

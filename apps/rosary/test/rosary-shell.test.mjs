@@ -15375,6 +15375,207 @@ test('Rosary device disconnect reload refuses a device that stays paired', async
   assert.equal(reads, 1);
 });
 
+function lightingRefusal(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    lighting: false,
+    lighting_command_accepted: false,
+    hardware: false,
+    illuminated: false,
+    hardware_claim_verified: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function lightingDevice(overrides = {}, omit = []) {
+  const row = {
+    device_id: 'ros-device-aaaaaaaa',
+    hardware_claim_verified: false,
+    lighting: false,
+    illuminated: false,
+    hardware: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function lightingCase({refused, device} = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async requestLighting() { return refused || lightingRefusal(); },
+      async getDevice() {
+        reads += 1;
+        return device || lightingDevice();
+      }
+    }
+  });
+  const done = await shell.requestLighting('ros-device-aaaaaaaa');
+  return {done, reads};
+}
+
+test('Rosary lighting refusal refuses an empty lighting flag', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary lighting refusal keeps the refusal when the lighting flag is omitted', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty lighting command flag', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({lighting_command_accepted: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary lighting refusal keeps the refusal when the lighting command flag is omitted', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({}, ['lighting_command_accepted'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty hardware flag', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary lighting refusal keeps the refusal when the hardware flag is omitted', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty illumination flag', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary lighting refusal keeps the refusal when the illumination flag is omitted', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty hardware claim flag', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({hardware_claim_verified: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary lighting refusal keeps the refusal when the hardware claim flag is omitted', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({}, ['hardware_claim_verified'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty email flag', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary lighting refusal keeps the refusal when the email flag is omitted', async () => {
+  const {done, reads} = await lightingCase({refused: lightingRefusal({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty hardware claim flag on the reloaded device', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({hardware_claim_verified: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal keeps the refusal when the reloaded hardware claim flag is omitted', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({}, ['hardware_claim_verified'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty lighting flag on the reloaded device', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({lighting: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal keeps the refusal when the reloaded lighting flag is omitted', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({}, ['lighting'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty illumination flag on the reloaded device', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({illuminated: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal keeps the refusal when the reloaded illumination flag is omitted', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({}, ['illuminated'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty hardware flag on the reloaded device', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal keeps the refusal when the reloaded hardware flag is omitted', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({}, ['hardware'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal refuses an empty email flag on the reloaded device', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary lighting refusal keeps the refusal when the reloaded email flag is omitted', async () => {
+  const {done, reads} = await lightingCase({device: lightingDevice({}, ['live_email'])});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lighting command refused/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary lighting refusal refuses a verified hardware claim', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

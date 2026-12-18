@@ -3854,6 +3854,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.request_sent || payload.live_email) {
       throw new Error('Native app refused website support toolkit.');
     }
+    if (payload.request_sent === '') {
+      throw new Error('Native app refused website support toolkit.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website support toolkit.');
+    }
+    const supportItems = Array.isArray(payload.items) ? payload.items : [];
+    if (supportItems.some((item) => item?.request_sent || item?.live_email)) {
+      throw new Error('Native app refused website support toolkit.');
+    }
+    if (supportItems.some((item) => item?.request_sent === '')) {
+      throw new Error('Native app refused website support toolkit.');
+    }
+    if (supportItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website support toolkit.');
+    }
     return {route: 'website-support', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-charities') {

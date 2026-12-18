@@ -3711,6 +3711,69 @@ for (const [key, label] of disabilityFlags) {
   });
 }
 
+function supportToolkitRow(overrides = {}, omit = []) {
+  const row = {
+    request_id: 'support-aaaaaaaa',
+    request_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function supportToolkitPayload(overrides = {}, omit = [], item = supportToolkitRow()) {
+  const row = {
+    items: item ? [item] : [],
+    request_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function supportToolkitCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSupportToolkit() { return payload; }
+    }
+  });
+  return shell.openSupportToolkit();
+}
+
+const supportToolkitFlags = [
+  ['request_sent', 'request'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of supportToolkitFlags) {
+  test(`Rosary support toolkit refuses an empty ${label} flag`, async () => {
+    const done = await supportToolkitCase(supportToolkitPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website support toolkit/i);
+  });
+  test(`Rosary support toolkit keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await supportToolkitCase(supportToolkitPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Support toolkit requests stay on the website Worker/i);
+  });
+  test(`Rosary support toolkit refuses an empty ${label} flag on a request row`, async () => {
+    const done = await supportToolkitCase(supportToolkitPayload({}, [], supportToolkitRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website support toolkit/i);
+  });
+  test(`Rosary support toolkit keeps the overlay when a request row ${label} flag is omitted`, async () => {
+    const done = await supportToolkitCase(supportToolkitPayload({}, [], supportToolkitRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Support toolkit requests stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

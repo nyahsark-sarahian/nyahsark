@@ -895,6 +895,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/reunions\/locations\/open/);
   assert.match(family, /family-reunion-vote-recorded-read-form/);
   assert.match(family, /family-reunion-vote-read-form/);
+  assert.match(family, /family-reunion-vote-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/reunions\/votes\/open/);
   assert.match(family, /family-reunion-rsvp-recorded-read-form/);
   assert.match(family, /family-reunion-rsvp-read-form/);
   assert.match(family, /family-reunion-expense-open-read-form/);
@@ -12207,6 +12209,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/reunions/votes/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=vote-http-0001');
   assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/votes/recorded?request_id=vote-http-0001&foo=1'), env)).status, 404);
+  const voteOpen = await proxyPublicRequest(
+    request('/api/app/family/reunions/votes/open?vote_value=FOR'),
+    env
+  );
+  assert.equal(voteOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/reunions/votes/open');
+  assert.equal(new URL(observed.url).search, '?vote_value=FOR');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/votes/open?vote_value=FOR&foo=1'), env)).status, 404);
   const voteCommand = await proxyPublicRequest(
     request('/api/app/family/reunions/votes?request_id=http-family-reu-vote-0001'),
     env

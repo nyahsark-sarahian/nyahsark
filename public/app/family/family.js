@@ -3001,6 +3001,28 @@ document.getElementById('family-reunion-vote-read-form')?.addEventListener('subm
   }
 });
 
+document.getElementById('family-reunion-vote-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const voteValue = form.elements.namedItem('vote_value').value;
+    const query = voteValue ? `?vote_value=${encodeURIComponent(voteValue)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/reunions/votes/open${query}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('vote-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored votes listed. The proposal, the reunion, and the voter stay hidden. No email was sent and no payment ran.'
+        : (payload?.error || 'Stored votes could not be listed.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-rsvp-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

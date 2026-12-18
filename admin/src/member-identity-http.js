@@ -1436,6 +1436,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/reunions/locations',
   '/api/app/family/reunions/locations/recorded',
   '/api/app/family/reunions/location',
+  '/api/app/family/reunions/votes/open',
   '/api/app/family/reunions/votes',
   '/api/app/family/reunions/votes/recorded',
   '/api/app/family/reunions/vote',
@@ -2755,6 +2756,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/reunions/locations',
   '/api/app/family/reunions/locations/recorded',
   '/api/app/family/reunions/location',
+  '/api/app/family/reunions/votes/open',
   '/api/app/family/reunions/votes',
   '/api/app/family/reunions/votes/recorded',
   '/api/app/family/reunions/vote',
@@ -18954,6 +18956,59 @@ async function dispatchMember(request, env, url) {
       faith_inferred: false,
       live_email_sent: false,
       payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/votes/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['vote_value', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const values = new Set(['FOR', 'AGAINST', 'ABSTAIN']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const voteValue = url.searchParams.get('vote_value');
+    if (url.searchParams.getAll('vote_value').length > 1) throw new HttpError(404, 'Not found');
+    if (voteValue && !values.has(voteValue)) throw new HttpError(400, 'Vote is invalid');
+    const families = await listMemberFamily(env.DB, principal);
+    const gathered = [];
+    for (const space of families.items || []) {
+      const reunions = await listMemberFamilyReunions(env.DB, principal, space.family_id);
+      for (const reunion of reunions.items || []) {
+        for (const proposal of reunion.proposals || []) gathered.push(...(proposal.votes || []));
+      }
+    }
+    const items = gathered
+      .filter((item) => !voteValue || item.vote_value === voteValue)
+      .map((item) => ({
+        vote_value: item.vote_value,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email_sent: false,
+        payment_executed: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/votes') {

@@ -812,6 +812,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/reunions/locations': ['GET', 'POST'],
       '/api/app/family/reunions/locations/recorded': ['GET'],
       '/api/app/family/reunions/location': ['GET'],
+      '/api/app/family/reunions/votes/open': ['GET'],
       '/api/app/family/reunions/votes': ['GET', 'POST'],
       '/api/app/family/reunions/votes/recorded': ['GET'],
       '/api/app/family/reunions/vote': ['GET'],
@@ -7965,6 +7966,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/votes/open') {
+    if (method !== 'GET') return null;
+    const voteValue = params.get('vote_value');
+    if (params.getAll('vote_value').length > 1) return null;
+    if (voteValue && !['FOR', 'AGAINST', 'ABSTAIN'].includes(voteValue)) return null;
+    if ([...params.keys()].some((key) => key !== 'vote_value')) return null;
+    if (!voteValue) return '';
+    return `?vote_value=${encodeURIComponent(voteValue)}`;
   }
   if (url.pathname === '/api/app/family/reunions/votes') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

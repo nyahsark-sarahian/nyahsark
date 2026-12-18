@@ -985,6 +985,19 @@
       </label>
       <button class="button" type="submit">Read vote command</button>
     </form>
+    <form id="family-reunion-vote-open-read-form" class="panel">
+      <h2>List visible reunion votes</h2>
+      <p>Owner only. Lists stored location votes. The vote id, the proposal, the reunion, and the voter stay hidden. No email is sent and no payment is taken.</p>
+      <label>Vote
+        <select name="vote_value">
+          <option value="">Any stored vote</option>
+          <option value="FOR">For</option>
+          <option value="AGAINST">Against</option>
+          <option value="ABSTAIN">Abstain</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List votes</button>
+    </form>
     <form id="family-reunion-rsvp-recorded-read-form" class="panel">
       <h2>Read a stored reunion RSVP</h2>
       <p>Owner only. Reads the stored yes for a sandbox reunion. The RSVP, reunion, and account stay hidden. Faith is not inferred and no payment is taken.</p>

@@ -134,6 +134,21 @@
       </label>
       <button class="button" type="submit">Read stored offer</button>
     </form>
+    <form id="clergy-time-open-read-form" class="panel">
+      <h2>List visible clergy time offers</h2>
+      <p>Owner only. Lists stored offered appointment times. The times stay hidden. The offer stays offered. The appointment stays time offered. Nothing is accepted. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OFFERED">Offered</option>
+          <option value="ACCEPTED">Accepted</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List offered times</button>
+      <p id="clergy-time-open-status" role="status"></p>
+    </form>
     <form id="offer-command-read-form" class="panel">
       <label>Offered request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

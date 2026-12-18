@@ -75,6 +75,7 @@ import {submitSeminaryAssignment} from '../src/seminary-formation-companion-serv
 import {recordEcumenicalReview} from '../src/ecumenical-research-service.js';
 import {recordTriageDecision} from '../src/parish-assistance-triage-service.js';
 import {offerSacramentalSlot} from '../src/sacramental-scheduling-service.js';
+import {offerClergyAppointmentTime} from '../src/clergy-administrative-assistant-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -60739,4 +60740,86 @@ test('offered sacramental slot is listed after the offer', async () => {
   assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?status=OFFERED&status=ACCEPTED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?payment_executed=true', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/sacramental-scheduling/offers/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('offered clergy appointment time is listed after the offer', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ct-buyer', role: 'BUYER', prefix: 'ct-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const offerTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM clergy_calendar_offers'
+  ).first())?.n || 0);
+  assert.equal(await offerTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO clergy_offices(
+      id,public_slug,name,principal_subject,status,faith_scope,content_hash
+    ) VALUES('caa-off-tim1','chapel-bench-time','Chapel bench office',?,'ACTIVE','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO clergy_appointment_requests(
+      id,office_id,requester_subject,request_type,preferred_window_summary,status,version,eligibility_implied,faith_scope,content_hash
+    ) VALUES('caa-req-tim1','caa-off-tim1',?,'Visit','Morning','REQUESTED',1,0,'CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/clergy-office/offers/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/clergy-office/offers/open', {token: buyer.token})).response.status, 403);
+  const created = await offerClergyAppointmentTime(env.DB, {
+    requestId: 'caa-open-http1',
+    appointmentRequestId: 'caa-req-tim1',
+    startsAt: 1700000000,
+    endsAt: 1700003600,
+    expiresAt: 1700007200
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'OFFERED');
+  assert.equal(await offerTotal(), 1);
+  const request = await env.DB.prepare(
+    'SELECT status, version, eligibility_implied FROM clergy_appointment_requests WHERE id=?'
+  ).bind('caa-req-tim1').first();
+  assert.equal(request.status, 'TIME_OFFERED');
+  assert.equal(Number(request.version), 2);
+  assert.equal(Number(request.eligibility_implied), 0);
+  const open = await call(env, '/api/app/clergy-office/offers/open?status=OFFERED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OFFERED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO clergy_appointment_requests(
+      id,office_id,requester_subject,request_type,preferred_window_summary,status,version,eligibility_implied,faith_scope,content_hash
+    ) VALUES('caa-req-oth2','caa-off-tim1','other-cler-2','Visit','Evening','REQUESTED',1,0,'CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO clergy_calendar_offers(
+      id,request_id,starts_at,ends_at,expires_at,status,faith_scope,content_hash
+    ) VALUES('caa-offr-oth1','caa-req-oth2',1700010000,1700013600,1700017200,'OFFERED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/clergy-office/offers/open?status=OFFERED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.offer_id), false);
+  assert.equal(hidden.includes('caa-req-tim1'), false);
+  assert.equal(hidden.includes('Chapel bench office'), false);
+  assert.equal(hidden.includes('Morning'), false);
+  assert.equal(hidden.includes('1700000000'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT status FROM clergy_calendar_offers WHERE id=?'
+  ).bind(created.offer_id).first();
+  assert.equal(stored.status, 'OFFERED');
+  const accepted = await call(env, '/api/app/clergy-office/offers/open?status=ACCEPTED', {token: ownerToken});
+  assert.equal(accepted.response.status, 200);
+  assert.equal(accepted.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/clergy-office/offers/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/offers/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/offers/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/offers/open?status=OFFERED&status=ACCEPTED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/offers/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -238,6 +238,30 @@ export async function offerClergyAppointmentTime(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listClergyCalendarOffers(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Clergy calendar offers are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT o.id,o.request_id,o.starts_at,o.ends_at,o.status
+     FROM clergy_calendar_offers o
+     JOIN clergy_appointment_requests r ON r.id=o.request_id
+     WHERE r.requester_subject=?
+     ORDER BY o.created_at DESC,o.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      offer_id: row.id,
+      request_id: row.request_id,
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+      status: row.status
+    }))
+  };
+}
+
 export async function acceptClergyAppointmentOffer(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Clergy appointment acceptance is temporarily unavailable');

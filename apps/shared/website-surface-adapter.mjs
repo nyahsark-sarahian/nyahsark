@@ -5526,6 +5526,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.artifact_published || payload.file_bytes_stored || payload.upload_accepted || payload.live_email) {
       throw new Error('Native app refused website heritage artifacts.');
     }
+    if (payload.artifact_published === '') {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    const heritageArtifactItems = Array.isArray(payload.items) ? payload.items : [];
+    if (heritageArtifactItems.some((item) => item?.artifact_published || item?.file_bytes_stored || item?.upload_accepted || item?.live_email)) {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (heritageArtifactItems.some((item) => item?.artifact_published === '')) {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (heritageArtifactItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (heritageArtifactItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
+    if (heritageArtifactItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website heritage artifacts.');
+    }
     return {route: 'website-heritage-artifacts', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-institute-records') {

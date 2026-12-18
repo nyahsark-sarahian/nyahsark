@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan skill assessment open list | Artisan skill assessment open list | LOCAL_TESTED |
 | Marketplace interest open list | Marketplace interest open list | LOCAL_TESTED |
 | Marketplace listing open list | Marketplace listing open list | LOCAL_TESTED |
 | Vault folder open list | Vault folder open list | LOCAL_TESTED |

@@ -391,6 +391,28 @@ async function openInstruction(packId) {
   }
 }
 
+document.getElementById('assessment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('assessment-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/assessments/open?status=DRAFT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const levels = ['UNKNOWN', 'SUPPORT', 'GUIDED', 'INDEPENDENT'];
+    const safe = items?.every((item) => item?.status === 'DRAFT' && levels.includes(item?.motor_level) && levels.includes(item?.attention_level) && levels.includes(item?.communication_level) && item?.auto_assigned === false && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible skill assessments keep the notes hidden.'
+        : (payload?.error || 'Visible skill assessments could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('assessment-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

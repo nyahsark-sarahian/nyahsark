@@ -1263,6 +1263,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /Save skill assessment/);
   assert.match(artisan, /assessment-history/);
   assert.match(artisan, /assessment-list/);
+  assert.match(artisan, /assessment-open-read-form/);
   assert.match(artisan, /assessment-recorded-read-form/);
   assert.match(artisan, /assessment-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/assessments/);
@@ -4202,6 +4203,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(profilePost.status, 200);
   const assessments = await proxyPublicRequest(request('/api/app/artisan/assessments'), env);
   assert.equal(assessments.status, 200);
+  const artisanAssessmentOpen = await proxyPublicRequest(request('/api/app/artisan/assessments/open?status=DRAFT'), env);
+  assert.equal(artisanAssessmentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/assessments/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/assessments/open?status=DRAFT&foo=1'), env)).status, 404);
   const artisanAssessmentRecord = await proxyPublicRequest(
     request('/api/app/artisan/assessments/recorded?request_id=skl-art-http01'),
     env

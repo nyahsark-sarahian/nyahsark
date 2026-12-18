@@ -13539,6 +13539,86 @@ test('Rosary artisan instructions keeps the overlay when the closed flags are fa
   assert.match(done.status, /Artisan instructions stay on the website Worker/i);
 });
 
+function assistanceMinistryRow(overrides = {}, omit = []) {
+  const row = {
+    ministry_id: 'ministry-aaaaaaaa',
+    ministry_assigned: false,
+    aid_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function assistanceMinistryPayload(overrides = {}, omit = [], item = assistanceMinistryRow()) {
+  const row = {
+    items: item ? [item] : [],
+    ministry_assigned: false,
+    aid_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function assistanceMinistryCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAssistanceMinistries() { return payload; }
+    }
+  });
+  return shell.openAssistanceMinistries();
+}
+
+const assistanceMinistryFlags = [
+  ['ministry_assigned', 'ministry'],
+  ['aid_promised', 'aid'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of assistanceMinistryFlags) {
+  test(`Rosary assistance ministries refuses an empty ${label} flag`, async () => {
+    const done = await assistanceMinistryCase(assistanceMinistryPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance ministries/i);
+  });
+  test(`Rosary assistance ministries keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await assistanceMinistryCase(assistanceMinistryPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance ministries stay on the website Worker/i);
+  });
+  test(`Rosary assistance ministries refuses an empty ${label} flag on a ministry row`, async () => {
+    const done = await assistanceMinistryCase(assistanceMinistryPayload({}, [], assistanceMinistryRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website assistance ministries/i);
+  });
+  test(`Rosary assistance ministries keeps the overlay when a ministry row ${label} flag is omitted`, async () => {
+    const done = await assistanceMinistryCase(assistanceMinistryPayload({}, [], assistanceMinistryRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Assistance ministries stay on the website Worker/i);
+  });
+}
+
+test('Rosary assistance ministries keeps the overlay when the closed flags are false', async () => {
+  const done = await assistanceMinistryCase(assistanceMinistryPayload({
+    ministry_assigned: false,
+    aid_promised: false,
+    live_email: false
+  }, [], assistanceMinistryRow({
+    ministry_assigned: false,
+    aid_promised: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Assistance ministries stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

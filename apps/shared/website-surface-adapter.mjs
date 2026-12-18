@@ -7520,6 +7520,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.ministry_assigned || payload.aid_promised || payload.live_email) {
       throw new Error('Native app refused website assistance ministries.');
     }
+    if (payload.ministry_assigned === '') {
+      throw new Error('Native app refused website assistance ministries.');
+    }
+    if (payload.aid_promised === '') {
+      throw new Error('Native app refused website assistance ministries.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website assistance ministries.');
+    }
+    const assistanceMinistryItems = Array.isArray(payload.items) ? payload.items : [];
+    if (assistanceMinistryItems.some((item) => item?.ministry_assigned || item?.aid_promised || item?.live_email)) {
+      throw new Error('Native app refused website assistance ministries.');
+    }
+    if (assistanceMinistryItems.some((item) => item?.ministry_assigned === '')) {
+      throw new Error('Native app refused website assistance ministries.');
+    }
+    if (assistanceMinistryItems.some((item) => item?.aid_promised === '')) {
+      throw new Error('Native app refused website assistance ministries.');
+    }
+    if (assistanceMinistryItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website assistance ministries.');
+    }
     return {route: 'website-assistance-ministries', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-canon-flags') {

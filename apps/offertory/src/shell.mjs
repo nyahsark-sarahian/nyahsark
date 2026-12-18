@@ -283,6 +283,9 @@ function rejectPastoralClosed(row, expected = {}) {
   if (expected.category && row?.category && row.category !== expected.category) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
+  if (expected.category != null && row?.category != null && row.category !== expected.category) {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
   if (row?.urgency && row.urgency !== 'ROUTINE') {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }

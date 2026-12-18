@@ -90572,6 +90572,23 @@ function assertPastoralSummary({behalf = false, createExtra, listExtra = null, l
   });
 }
 
+test('Offertory pastoral save refuses an empty category', async () => {
+  await assertPastoralSummary({
+    createExtra: {category: ''},
+    phase: 'error',
+    readsExpected: {list: 0, get: 0}
+  });
+});
+
+test('Offertory pastoral save keeps the request when the category is omitted', async () => {
+  await assertPastoralSummary({
+    createExtra: {category: undefined},
+    phase: 'success',
+    status: /Pastoral request submitted for human routing/i,
+    readsExpected: {list: 1, get: 1}
+  });
+});
+
 test('Offertory pastoral save refuses an empty summary', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -72,6 +72,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/archive-rights/review/command',
   '/api/app/archive-rights/term',
   '/api/app/archive-rights/terms/command',
+  '/api/app/archive-rights/terms/recorded',
   '/api/app/archive-rights/work',
   '/api/app/archive-rights/works/command',
   '/api/app/archive-rights/works/recorded',

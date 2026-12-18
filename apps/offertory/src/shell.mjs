@@ -210,7 +210,13 @@ function rejectAnonymousGive(row, expected = {}) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.visibility && row.visibility !== 'ANONYMOUS') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.visibility != null && row.visibility !== 'ANONYMOUS') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (row?.cadence && row.cadence !== 'ONE_TIME') {

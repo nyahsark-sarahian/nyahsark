@@ -42889,6 +42889,58 @@ test('Offertory plan cancel refuses a different plan', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory plan cancel reload refuses an empty plan', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'CANCELLED', action: 'CANCEL', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        return {items: [{plan_id: 'plan-aaaaaaaa', status: 'CANCELLED', charged: false, payment_attempted: false, scheduled_charge_enabled: false}]};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: '', status: 'CANCELLED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const cancelled = shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cancelled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory plan cancel reload keeps the plan when the plan is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'CANCELLED', action: 'CANCEL', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        return {items: [{plan_id: 'plan-aaaaaaaa', status: 'CANCELLED', charged: false, payment_attempted: false, scheduled_charge_enabled: false}]};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {status: 'CANCELLED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const done = await shell.cancelPlan('plan-aaaaaaaa', 1);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan cancelled/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory plan cancel reload refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

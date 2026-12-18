@@ -774,6 +774,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/sacred-music/resources/command',
   '/api/app/sacred-music/work',
   '/api/app/sacred-music/works/command',
+  '/api/app/sacred-music/works/recorded',
   '/api/app/safeguarding/referral',
   '/api/app/safeguarding/referrals/command',
   '/api/app/safeguarding/report',

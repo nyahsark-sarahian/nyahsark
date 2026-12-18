@@ -3972,7 +3972,13 @@ export function createOffertoryShell({client, session} = {}) {
         if (queued.resource_id && queued.resource_id !== value) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
+        if (queued.resource_id != null && queued.resource_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
         if (queued.post_id && queued.post_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
+        if (queued.post_id != null && queued.post_id !== value) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
         selectedResource = rejectLegalResource(await client.getResource(value));
@@ -3980,6 +3986,9 @@ export function createOffertoryShell({client, session} = {}) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
         if (selectedResource?.resource_id && selectedResource.resource_id !== value) {
+          throw new Error('Offertory app refused a legal or cemetery product.');
+        }
+        if (selectedResource?.resource_id != null && selectedResource.resource_id !== value) {
           throw new Error('Offertory app refused a legal or cemetery product.');
         }
         if (selectedResource?.post_id && selectedResource.post_id !== value) {

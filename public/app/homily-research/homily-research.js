@@ -332,6 +332,27 @@ document.getElementById('work-form')?.addEventListener('submit', async (event) =
   }, 'work-result', 'Publishing work…', 'The work could not be published.', showWork, 'work_id');
 });
 
+document.getElementById('homily-patristic-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('homily-patristic-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/homily-research/patristic-passages/open?status=ACTIVE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'ACTIVE' && item?.presented_as_doctrine === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible patristic passages keep the locator hidden.'
+        : (payload?.error || 'Visible patristic passages could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('homily-patristic-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

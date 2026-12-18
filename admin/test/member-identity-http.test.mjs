@@ -9706,6 +9706,16 @@ test('recorded homily patristic passage is read after the patristic POST', async
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await passageTotal(), 0);
+  const homilyPatristicEmpty = await call(env, '/api/app/homily-research/patristic-passages/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(homilyPatristicEmpty.response.status, 200);
+  assert.deepEqual(homilyPatristicEmpty.payload.items, []);
+  assert.equal(homilyPatristicEmpty.payload.identity_verification.enabled, false);
+  const homilyPatristicBad = await call(env, '/api/app/homily-research/patristic-passages/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(homilyPatristicBad.response.status, 400);
+  const homilyPatristicPhoto = await call(env, '/api/app/homily-research/patristic-passages/open?photo=1', {token: login.payload.token});
+  assert.equal(homilyPatristicPhoto.response.status, 400);
+  const homilyPatristicStorefront = await call(env, '/api/app/homily-research/patristic-passages/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(homilyPatristicStorefront.response.status, 404);
   const work = await call(env, '/api/app/homily-research/works', {
     method: 'POST',
     token: login.payload.token,
@@ -9811,6 +9821,37 @@ test('recorded homily patristic passage is read after the patristic POST', async
     `SELECT status FROM homily_patristic_passages WHERE id=?`
   ).bind(created.payload.passage_id).first();
   assert.equal(storedPassage?.status, 'ACTIVE');
+  const homilyPatristicBuyer = await call(env, '/api/app/homily-research/patristic-passages/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(homilyPatristicBuyer.response.status, 403);
+  const homilyPatristicWithdrawn = await call(env, '/api/app/homily-research/patristic-passages/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(homilyPatristicWithdrawn.response.status, 200);
+  assert.deepEqual(homilyPatristicWithdrawn.payload.items, []);
+  const homilyPatristicOpen = await call(env, '/api/app/homily-research/patristic-passages/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(homilyPatristicOpen.response.status, 200);
+  assert.equal(homilyPatristicOpen.payload.items.length, 1);
+  assert.equal(homilyPatristicOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(homilyPatristicOpen.payload.items[0].presented_as_doctrine, false);
+  assert.equal(homilyPatristicOpen.payload.items[0].invented_or_conflated, false);
+  assert.equal(homilyPatristicOpen.payload.items[0].final_homily, false);
+  assert.equal(homilyPatristicOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(homilyPatristicOpen.payload.items[0].live_email, false);
+  assert.equal(homilyPatristicOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(homilyPatristicOpen.payload.items[0].live_payment, false);
+  assert.equal(homilyPatristicOpen.payload.identity_verification.enabled, false);
+  assert.equal(homilyPatristicOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(homilyPatristicOpen.payload.payment_executed, false);
+  assert.equal(homilyPatristicOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const homilyPatristicText = JSON.stringify(homilyPatristicOpen.payload);
+  assert.equal(homilyPatristicText.includes('Sandbox locator'), false);
+  assert.equal(homilyPatristicText.includes('Sandbox theme'), false);
+  assert.equal(homilyPatristicText.includes('Sandbox summary'), false);
+  assert.equal(homilyPatristicText.includes('Sandbox note'), false);
+  assert.equal(homilyPatristicText.includes('hom-pps-'), false);
+  assert.equal(homilyPatristicText.includes('hom-pat-'), false);
+  assert.equal(homilyPatristicText.includes('legal advice'), false);
+  const homilyPatristicsStill = await call(env, '/api/app/homily-research/patristic-passages', {token: login.payload.token});
+  assert.equal(homilyPatristicsStill.response.status, 200);
+  assert.equal(JSON.stringify(homilyPatristicsStill.payload).includes('Sandbox locator'), true);
 });
 
 test('recorded homily work is read after the work POST', async () => {

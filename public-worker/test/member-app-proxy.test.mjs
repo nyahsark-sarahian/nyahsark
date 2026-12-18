@@ -2158,6 +2158,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(homilyPages, /passage-command-read-form/);
   assert.match(homilyPages, /homily-work-recorded-read-form/);
   assert.match(homilyPages, /work-command-read-form/);
+  assert.match(homilyPages, /homily-patristic-open-read-form/);
+  assert.match(homilyPages, /\/api\/app\/homily-research\/patristic-passages\/open\?status=ACTIVE/);
   assert.match(homilyPages, /homily-patristic-recorded-read-form/);
   assert.match(homilyPages, /patristic-command-read-form/);
   assert.match(homilyPages, /homily-context-open-read-form/);
@@ -9854,6 +9856,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/patristic-passages/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=hpps-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/homily-research/patristic-passages/recorded?request_id=hpps-art-http1&foo=1'), env)).status, 404);
+  const homilyPatristicOpen = await proxyPublicRequest(request('/api/app/homily-research/patristic-passages/open?status=ACTIVE'), env);
+  assert.equal(homilyPatristicOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/patristic-passages/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/homily-research/patristic-passages/open?status=ACTIVE&foo=1'), env)).status, 404);
   const homilyPatristicCommand = await proxyPublicRequest(request('/api/app/homily-research/patristic-passages/command?request_id=http-hom-pps-000000001'), env);
   assert.equal(homilyPatristicCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/homily-research/patristic-passages/command');

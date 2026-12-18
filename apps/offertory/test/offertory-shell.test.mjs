@@ -107072,3 +107072,147 @@ test('Offertory pastoral save keeps the request when it stays for self', async (
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Not dispatched/i);
 });
+
+function subscribeFlagRow(extra) {
+  return Object.assign({
+    post_id: 'post-aaaaaaaa',
+    post_type: 'ANNOUNCEMENT',
+    subscribed: true,
+    canceled: false,
+    live_email: false,
+    charged: false
+  }, extra);
+}
+
+async function subscribeFlagCase(responseExtra, loadExtra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() { return subscribeFlagRow(responseExtra); },
+      async getPost() { return subscribeFlagRow(loadExtra); }
+    }
+  });
+  return shell.subscribePost('post-aaaaaaaa');
+}
+
+test('Offertory post subscribe refuses an empty subscribed flag', async () => {
+  const done = await subscribeFlagCase({subscribed: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'post');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post subscribe keeps the announcement when the subscribed flag is omitted', async () => {
+  const done = await subscribeFlagCase({subscribed: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Published announcement/i);
+});
+
+test('Offertory post subscribe reload refuses an empty subscribed flag', async () => {
+  const done = await subscribeFlagCase({}, {subscribed: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post subscribe reload keeps the announcement when the subscribed flag is omitted', async () => {
+  const done = await subscribeFlagCase({}, {subscribed: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+});
+
+test('Offertory post subscribe keeps the announcement when subscribed stays true', async () => {
+  const done = await subscribeFlagCase({}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});
+
+function cancelFlagRow(extra) {
+  return Object.assign({
+    post_id: 'post-aaaaaaaa',
+    post_type: 'EVENT',
+    canceled: true,
+    live_email: false,
+    charged: false
+  }, extra);
+}
+
+async function cancelFlagCase(responseExtra, loadExtra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async cancelPost() { return cancelFlagRow(responseExtra); },
+      async getPost() { return cancelFlagRow(loadExtra); }
+    }
+  });
+  return shell.cancelCalendarEvent('post-aaaaaaaa');
+}
+
+test('Offertory cancel refuses an empty canceled flag', async () => {
+  const done = await cancelFlagCase({canceled: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'post');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel keeps the event when the canceled flag is omitted', async () => {
+  const done = await cancelFlagCase({canceled: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Published announcement/i);
+});
+
+test('Offertory cancel reload refuses an empty canceled flag', async () => {
+  const done = await cancelFlagCase({}, {canceled: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel reload keeps the event when the canceled flag is omitted', async () => {
+  const done = await cancelFlagCase({}, {canceled: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+async function cancelListCase(itemCanceled) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getParish() {
+        return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox', giving_eligible: false};
+      },
+      async cancelPost() { return cancelFlagRow({}); },
+      async getPost() { return cancelFlagRow({}); },
+      async getPosts() {
+        const item = cancelFlagRow({payment_attempted: false, email_sent: false});
+        if (itemCanceled === undefined) delete item.canceled;
+        else item.canceled = itemCanceled;
+        return {items: [item], live_email: false, charged: false, payment_attempted: false, email_sent: false};
+      }
+    }
+  });
+  await shell.openParish('local-sandbox');
+  return shell.cancelCalendarEvent('post-aaaaaaaa');
+}
+
+test('Offertory cancel list refuses an empty canceled flag', async () => {
+  const done = await cancelListCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory cancel list keeps the event when the canceled flag is omitted', async () => {
+  const done = await cancelListCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /labeled canceled/i);
+});
+
+test('Offertory cancel keeps the event when canceled stays true', async () => {
+  const done = await cancelFlagCase({}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});

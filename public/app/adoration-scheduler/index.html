@@ -176,6 +176,12 @@
       <label>Commitment id <input name="commitment_id" type="text" required minlength="8" maxlength="80"></label>
       <button class="button" type="submit">Request substitute</button>
     </form>
+    <form id="adoration-substitute-open-read-form" class="panel">
+      <h2>Read visible substitute requests</h2>
+      <p>Owner only. Lists open substitute requests. The requester and the commitment stay hidden. No public identity is exposed and nothing is sent.</p>
+      <button class="button" type="submit">Read visible substitute requests</button>
+      <p id="adoration-substitute-open-status" role="status"></p>
+    </form>
     <form id="adoration-substitute-recorded-read-form" class="panel">
       <h2>Read a stored substitute request</h2>
       <p>Owner only. Reads the stored open substitute request. Identity stays private. The requester and the hour stay hidden.</p>

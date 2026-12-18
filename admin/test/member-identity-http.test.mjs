@@ -21437,6 +21437,16 @@ test('recorded substitute request is read after the substitute POST', async () =
   });
   assert.equal(outsiderPost.response.status, 403);
   assert.equal(await substituteTotal(), 0);
+  const substituteEmpty = await call(env, '/api/app/adoration-scheduler/substitutes/open?status=OPEN', {token: login.payload.token});
+  assert.equal(substituteEmpty.response.status, 200);
+  assert.deepEqual(substituteEmpty.payload.items, []);
+  assert.equal(substituteEmpty.payload.identity_verification.enabled, false);
+  const substituteBad = await call(env, '/api/app/adoration-scheduler/substitutes/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(substituteBad.response.status, 400);
+  const substitutePhoto = await call(env, '/api/app/adoration-scheduler/substitutes/open?photo=1', {token: login.payload.token});
+  assert.equal(substitutePhoto.response.status, 400);
+  const substituteStorefront = await call(env, '/api/app/adoration-scheduler/substitutes/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(substituteStorefront.response.status, 404);
   const holderPost = await call(env, '/api/app/adoration-scheduler/substitutes', {
     method: 'POST',
     token: holderLogin.payload.token,
@@ -21508,6 +21518,30 @@ test('recorded substitute request is read after the substitute POST', async () =
   assert.equal(command.payload.status, 'OPEN');
   assert.equal(command.payload.public_identity_exposed, false);
   assert.equal(JSON.stringify(command.payload).includes(String(requester?.requester_subject || 'missing-requester')), false);
+  const substituteOutsider = await call(env, '/api/app/adoration-scheduler/substitutes/open?status=OPEN', {token: outsiderLogin.payload.token});
+  assert.equal(substituteOutsider.response.status, 403);
+  const substituteFilled = await call(env, '/api/app/adoration-scheduler/substitutes/open?status=FILLED', {token: login.payload.token});
+  assert.equal(substituteFilled.response.status, 200);
+  assert.deepEqual(substituteFilled.payload.items, []);
+  const substituteOpen = await call(env, '/api/app/adoration-scheduler/substitutes/open?status=OPEN', {token: login.payload.token});
+  assert.equal(substituteOpen.response.status, 200);
+  assert.equal(substituteOpen.payload.items.length, 2);
+  assert.equal(substituteOpen.payload.items.every((item) => item.status === 'OPEN' && item.public_identity_exposed === false), true);
+  assert.equal(substituteOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(substituteOpen.payload.items[0].live_email, false);
+  assert.equal(substituteOpen.payload.items[0].live_payment, false);
+  assert.equal(substituteOpen.payload.identity_verification.enabled, false);
+  assert.equal(substituteOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(substituteOpen.payload.payment_executed, false);
+  assert.equal(substituteOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const substituteText = JSON.stringify(substituteOpen.payload);
+  assert.equal(substituteText.includes('ado-sub-'), false);
+  assert.equal(substituteText.includes('ado-cmt-'), false);
+  assert.equal(substituteText.includes(String(requester?.requester_subject || 'missing-requester')), false);
+  assert.equal(substituteText.includes('legal advice'), false);
+  const substitutesStill = await call(env, '/api/app/adoration-scheduler/substitutes', {token: login.payload.token});
+  assert.equal(substitutesStill.response.status, 200);
+  assert.equal(JSON.stringify(substitutesStill.payload).includes('ado-sub-'), true);
 });
 
 test('recorded adoration reminder is read after the reminder POST', async () => {

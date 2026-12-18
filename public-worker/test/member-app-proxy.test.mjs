@@ -2311,6 +2311,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /preference-command-read-form/);
   assert.match(adorationPages, /adoration-reminder-recorded-read-form/);
   assert.match(adorationPages, /reminder-command-read-form/);
+  assert.match(adorationPages, /adoration-substitute-open-read-form/);
+  assert.match(adorationPages, /\/api\/app\/adoration-scheduler\/substitutes\/open\?status=OPEN/);
   assert.match(adorationPages, /adoration-substitute-recorded-read-form/);
   assert.match(adorationPages, /substitute-command-read-form/);
   assert.match(adorationPages, /offer-recorded-read-form/);
@@ -10538,6 +10540,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/substitutes/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=asub-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/substitutes/recorded?request_id=asub-art-http1&foo=1'), env)).status, 404);
+  const adorationSubstituteOpen = await proxyPublicRequest(request('/api/app/adoration-scheduler/substitutes/open?status=OPEN'), env);
+  assert.equal(adorationSubstituteOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/substitutes/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/adoration-scheduler/substitutes/open?status=OPEN&foo=1'), env)).status, 404);
   const adorationSubstituteCommand = await proxyPublicRequest(request('/api/app/adoration-scheduler/substitutes/command?request_id=http-ado-sub-000000001'), env);
   assert.equal(adorationSubstituteCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/adoration-scheduler/substitutes/command');

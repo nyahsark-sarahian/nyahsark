@@ -53,6 +53,7 @@ import {registerParishVerifiedResponder} from '../src/parish-assistance-assignme
 import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-service.js';
 import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-service.js';
 import {createArtisanIndependentArrangement} from '../src/artisan-independent-selling-service.js';
+import {grantOffertoryPastoralRole} from '../src/offertory-pastoral-workflow-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -57731,4 +57732,72 @@ test('recorded independent arrangement is listed after the arrangement', async (
   assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/independent-arrangements/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded pastoral role grant is listed after the grant', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'role-buyer', role: 'BUYER', prefix: 'role-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const grantTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_pastoral_role_grants'
+  ).first())?.n || 0);
+  assert.equal(await grantTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/pastoral-role-grants/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open', {token: buyer.token})).response.status, 403);
+  const created = await grantOffertoryPastoralRole(env.DB, {
+    requestId: 'role-open-http1',
+    subject: ownerSubject,
+    role: 'PASTORAL_INTAKE'
+  }, ownerActor);
+  const buyerGrant = await grantOffertoryPastoralRole(env.DB, {
+    requestId: 'role-open-buyer1',
+    subject: buyerSubject,
+    role: 'PASTORAL_INTAKE'
+  }, buyerActor);
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.role, 'PASTORAL_INTAKE');
+  assert.equal(created.parish_id, null);
+  assert.equal(await grantTotal(), 2);
+  const open = await call(env, '/api/app/offertory/pastoral-role-grants/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.grant_id), false);
+  assert.equal(hidden.includes(buyerGrant.grant_id), false);
+  assert.equal(hidden.includes('offpgrant-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('PASTORAL_INTAKE'), false);
+  assert.equal(hidden.includes('AUTHORIZED_CLERGY'), false);
+  const stored = await env.DB.prepare(
+    'SELECT subject, role, parish_id, status FROM offertory_pastoral_role_grants WHERE id=?'
+  ).bind(created.grant_id).first();
+  assert.equal(stored.subject, ownerSubject);
+  assert.equal(stored.role, 'PASTORAL_INTAKE');
+  assert.equal(stored.parish_id, null);
+  assert.equal(stored.status, 'ACTIVE');
+  const revoked = await call(env, '/api/app/offertory/pastoral-role-grants/open?status=REVOKED', {token: ownerToken});
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-role-grants/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

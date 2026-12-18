@@ -105,6 +105,27 @@ document.getElementById('donation-intent-open-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('pastoral-role-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const grantStatus = document.getElementById('pastoral-role-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/pastoral-role-grants/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (grantStatus) {
+      grantStatus.textContent = response.ok
+        ? 'Stored pastoral role grants listed. The role and the parish stay hidden. Live email stays off.'
+        : (payload?.error || 'Stored pastoral role grants could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('support-case-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

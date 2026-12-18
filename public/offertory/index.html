@@ -97,6 +97,19 @@
       <button class="button" type="submit">List donation intents</button>
       <p id="donation-intent-open-status" role="status"></p>
     </form>
+    <form id="pastoral-role-open-read-form" class="panel">
+      <h2>List visible pastoral role grants</h2>
+      <p>Owner only. Lists pastoral role grants recorded for this account. The role and the parish stay hidden. Live email stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List pastoral role grants</button>
+      <p id="pastoral-role-open-status" role="status"></p>
+    </form>
     <form id="support-case-open-read-form" class="panel">
       <h2>List visible support cases</h2>
       <p>Owner only. Lists support cases recorded for this account. The subject and the details stay hidden. Financial records stay in place. Live email stays off.</p>

@@ -468,3 +468,28 @@ export async function closeOffertoryPastoralRequest(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listOffertoryPastoralRoleGrants(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory pastoral workflow is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,subject,role,parish_id,status
+     FROM offertory_pastoral_role_grants
+     WHERE subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      grant_id: row.id,
+      subject: row.subject,
+      role: row.role,
+      parish_id: row.parish_id,
+      status: row.status,
+      live_email_sent: false
+    }))
+  };
+}

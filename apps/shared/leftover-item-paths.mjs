@@ -550,6 +550,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/homily-research/context/command',
   '/api/app/homily-research/edition',
   '/api/app/homily-research/editions/command',
+  '/api/app/homily-research/editions/recorded',
   '/api/app/homily-research/packet',
   '/api/app/homily-research/packets/command',
   '/api/app/homily-research/passage',

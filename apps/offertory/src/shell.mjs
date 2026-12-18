@@ -4073,6 +4073,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.case_id && selectedSupport?.case_id && selectedSupport.case_id !== created.case_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.case_id != null && selectedSupport?.case_id != null && selectedSupport.case_id !== created.case_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.owner_subject && selectedSupport?.owner_subject && selectedSupport.owner_subject !== created.owner_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

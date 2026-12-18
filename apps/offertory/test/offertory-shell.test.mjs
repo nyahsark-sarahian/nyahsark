@@ -92037,6 +92037,93 @@ test('Offertory support reload refuses a different summary', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory support reload refuses an empty case', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          case_id: '',
+          category: 'PRIVACY',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        return {charged: false, live_email: false, human_handling: true, items: []};
+      },
+      async getSupport() {
+        reads += 1;
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'PRIVACY',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      }
+    }
+  });
+  shell.setSupportCategory('PRIVACY');
+  shell.setSupportNotes('Need a privacy copy.');
+  const saved = shell.submitSupport();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory support reload keeps the case when the case is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createSupport() {
+        return {
+          category: 'PRIVACY',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      },
+      async listSupport() {
+        return {charged: false, live_email: false, human_handling: true, items: []};
+      },
+      async getSupport() {
+        reads += 1;
+        return {
+          case_id: 'support-aaaaaaaa',
+          category: 'PRIVACY',
+          state: 'OPEN',
+          charged: false,
+          live_email: false,
+          automated_resolution: false,
+          human_handling: true
+        };
+      }
+    }
+  });
+  shell.setSupportCategory('PRIVACY');
+  shell.setSupportNotes('Need a privacy copy.');
+  const done = await shell.submitSupport();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Donor support case opened/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory support reload refuses a different case', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -263,6 +263,27 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }, 'dossier-result', 'Recording grant…', 'The grant could not be recorded.', showDossier, 'dossier_id');
 });
 
+document.getElementById('appointment-set-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('appointment-set-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/appointment-dossiers/requirement-sets/open?status=APPROVED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'APPROVED' && item?.human_approved === true && item?.suitability_inferred === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible requirement sets keep the title hidden.'
+        : (payload?.error || 'Visible requirement sets could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('appointment-set-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

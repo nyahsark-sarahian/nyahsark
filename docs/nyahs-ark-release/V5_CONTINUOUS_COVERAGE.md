@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Appointment requirement set open list | Appointment requirement set open list | LOCAL_TESTED |
 | Synod consultation open list | Synod consultation open list | LOCAL_TESTED |
 | Synod grant open list | Synod grant open list | LOCAL_TESTED |
 | Synod response open list | Synod response open list | LOCAL_TESTED |

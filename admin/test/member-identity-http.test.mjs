@@ -13094,6 +13094,16 @@ test('recorded appointment requirement set is read after the set POST', async ()
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await setTotal(), 0);
+  const requirementSetEmpty = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(requirementSetEmpty.response.status, 200);
+  assert.deepEqual(requirementSetEmpty.payload.items, []);
+  assert.equal(requirementSetEmpty.payload.identity_verification.enabled, false);
+  const requirementSetBad = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(requirementSetBad.response.status, 400);
+  const requirementSetPhoto = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?photo=1', {token: login.payload.token});
+  assert.equal(requirementSetPhoto.response.status, 400);
+  const requirementSetStorefront = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(requirementSetStorefront.response.status, 404);
   const emptyTitle = await call(env, '/api/app/appointment-dossiers/requirement-sets', {
     method: 'POST',
     token: login.payload.token,
@@ -13178,6 +13188,36 @@ test('recorded appointment requirement set is read after the set POST', async ()
   ).bind(created.payload.requirement_set_id).first();
   assert.equal(storedSet?.status, 'APPROVED');
   assert.equal(storedSet?.human_approved, 1);
+  const requirementSetBuyer = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?status=APPROVED', {token: buyerLogin.payload.token});
+  assert.equal(requirementSetBuyer.response.status, 403);
+  const requirementSetDraft = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(requirementSetDraft.response.status, 200);
+  assert.deepEqual(requirementSetDraft.payload.items, []);
+  const requirementSetOpen = await call(env, '/api/app/appointment-dossiers/requirement-sets/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(requirementSetOpen.response.status, 200);
+  assert.equal(requirementSetOpen.payload.items.length, 1);
+  assert.equal(requirementSetOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(requirementSetOpen.payload.items[0].human_approved, true);
+  assert.equal(requirementSetOpen.payload.items[0].suitability_inferred, false);
+  assert.equal(requirementSetOpen.payload.items[0].conclusion_exposed, false);
+  assert.equal(requirementSetOpen.payload.items[0].kyc_live, false);
+  assert.equal(requirementSetOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(requirementSetOpen.payload.items[0].live_email, false);
+  assert.equal(requirementSetOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(requirementSetOpen.payload.items[0].live_payment, false);
+  assert.equal(requirementSetOpen.payload.identity_verification.enabled, false);
+  assert.equal(requirementSetOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(requirementSetOpen.payload.payment_executed, false);
+  assert.equal(requirementSetOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const requirementSetText = JSON.stringify(requirementSetOpen.payload);
+  assert.equal(requirementSetText.includes('Sandbox set'), false);
+  assert.equal(requirementSetText.includes('sandbox-set'), false);
+  assert.equal(requirementSetText.includes('Sandbox process'), false);
+  assert.equal(requirementSetText.includes('dos-req-'), false);
+  assert.equal(requirementSetText.includes('legal advice'), false);
+  const requirementSetsStill = await call(env, '/api/app/appointment-dossiers/requirement-sets', {token: login.payload.token});
+  assert.equal(requirementSetsStill.response.status, 200);
+  assert.equal(JSON.stringify(requirementSetsStill.payload).includes('Sandbox set'), true);
 });
 
 test('recorded appointment grant is read after the grant POST', async () => {

@@ -817,6 +817,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/intentions/command': ['GET'],
       '/api/app/myworks/resources': ['GET', 'POST'],
       '/api/app/myworks/resources/command': ['GET'],
+      '/api/app/myworks/resources/recorded': ['GET'],
       '/api/app/myworks/intention': ['GET'],
       '/api/app/myworks/churches': ['GET'],
       '/api/app/myworks/church': ['GET'],
@@ -2445,6 +2446,11 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
   }
   if (pathname === '/api/app/myworks/requests/command') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/resources/recorded') {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;

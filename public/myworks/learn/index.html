@@ -46,6 +46,15 @@
       <button class="button" type="submit">Publish guide</button>
       <p id="resource-status" role="status"></p>
     </form>
+    <form id="learn-resource-recorded-read-form" class="panel">
+      <h2>Read a stored guide</h2>
+      <p>Owner only. Reads the stored published guide. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored guide</button>
+      <p id="learn-resource-recorded-status" role="status"></p>
+    </form>
     <form id="resource-command-read-form" class="panel">
       <h2>Read a published guide</h2>
       <p>Owner only. Reads a Catholic guide that was already recorded. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered.</p>

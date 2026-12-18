@@ -18,6 +18,26 @@ function paintList(items) {
   list.hidden = items.length === 0;
 }
 
+document.getElementById('learn-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('learn-resource-recorded-status');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/myworks/resources/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored guide read. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered.'
+        : (payload?.error || 'The stored guide could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('resource-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1122,6 +1122,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/intention',
   '/api/app/myworks/resources',
   '/api/app/myworks/resources/command',
+  '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
@@ -2364,6 +2365,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/intentions/command',
   '/api/app/myworks/intention',
   '/api/app/myworks/resources/command',
+  '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches',
   '/api/app/myworks/church',
   '/api/app/myworks/opportunities',
@@ -6403,6 +6405,61 @@ async function dispatchMember(request, env, url) {
       myWorksPrivateIntentionProjection(result),
       result.idempotent ? 200 : 201
     );
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/resources/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.status, r.resource_kind, r.faith_scope
+       FROM myworks_educational_resources r
+       JOIN myworks_learn_commands k
+         ON k.action='CREATE_RESOURCE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.resource_id')=r.id
+        AND json_extract(k.result_json, '$.public_slug')=r.public_slug
+        AND json_extract(k.result_json, '$.title')=r.title
+        AND json_extract(k.result_json, '$.summary')=r.summary
+        AND json_extract(k.result_json, '$.resource_kind')=r.resource_kind
+        AND json_extract(k.result_json, '$.status')=r.status
+        AND json_extract(k.result_json, '$.faith_scope')=r.faith_scope
+        AND json_extract(k.result_json, '$.content_hash')=r.content_hash
+       WHERE r.status='PUBLISHED'
+         AND r.faith_scope='CATHOLIC'
+         AND r.resource_kind IN ('ARTICLE','GUIDE')`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'PUBLISHED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Educational resource not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'PUBLISHED',
+      resource_kind: rows[0].resource_kind,
+      media_attached: false,
+      doctrine_answered: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/resources/command') {
     const requestId = url.searchParams.get('request_id');

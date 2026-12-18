@@ -974,6 +974,218 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded educational resource is read after the resource POST', async () => {
+  const {env} = await fixture();
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_educational_resources`
+  ).first())?.n || 0);
+  const resourceBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    public_slug: 'sandbox-guide',
+    title: 'Sandbox guide',
+    summary: 'Sandbox summary',
+    resource_kind: 'ARTICLE',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mres-boot-001', handle: 'mres-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mres-login-01', handle: 'mres-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mres-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const queried = await call(env, '/api/app/myworks/resources?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-qry-0001')
+  });
+  assert.equal(queried.response.status, 404);
+  assert.equal(await resourceTotal(), 0);
+  const photo = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-pho-0001', {photo: 'sandbox'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const hebrew = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-yid-0001', {storefront_key: 'YIDDISH'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const liveEmail = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-eml-0001', {live_email_sent: true})
+  });
+  assert.equal(liveEmail.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const video = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-vid-0001', {resource_kind: 'VIDEO'})
+  });
+  assert.equal(video.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const shortSlug = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-slg-0001', {public_slug: 'ab'})
+  });
+  assert.equal(shortSlug.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-ttl-0001', {title: '   '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const emptySummary = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-sum-0001', {summary: '   '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const shortRequest = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mres-buyer-01', handle: 'mres-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mres-blogin01', handle: 'mres-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mres-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: resourceBody('mres-buyer-02', {public_slug: 'sandbox-buyer'})
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const created = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'PUBLISHED');
+  assert.equal(created.payload.resource_kind, 'ARTICLE');
+  assert.equal(created.payload.media_attached, false);
+  assert.equal(created.payload.doctrine_answered, false);
+  assert.equal(created.payload.live_email_sent, false);
+  assert.equal(await resourceTotal(), 1);
+  const replay = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await resourceTotal(), 1);
+  const changedTitle = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('mres-art-http1', {title: 'Changed guide title'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/myworks/resources/recorded?request_id=mres-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/myworks/resources/recorded?request_id=mres-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/myworks/resources/recorded?request_id=mres-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/myworks/resources/recorded?request_id=mres-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.resource_kind, 'ARTICLE');
+  assert.equal(read.payload.media_attached, false);
+  assert.equal(read.payload.doctrine_answered, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('myw-edu-'), false);
+  assert.equal(hidden.includes('sandbox-guide'), false);
+  assert.equal(hidden.includes('Sandbox guide'), false);
+  assert.equal(hidden.includes('Sandbox summary'), false);
+  const command = await call(env, '/api/app/myworks/resources/command?request_id=mres-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.resource_kind, 'ARTICLE');
+  assert.equal(command.payload.media_attached, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM myworks_learn_commands WHERE request_id=? AND action='CREATE_RESOURCE'`
+  ).bind('mres-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'PUBLISHED');
+  assert.equal(storedResult.resource_kind, 'ARTICLE');
+  assert.equal(storedResult.public_slug, 'sandbox-guide');
+  assert.equal(storedResult.title, 'Sandbox guide');
+  assert.equal(storedResult.summary, 'Sandbox summary');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const storedResource = await env.DB.prepare(
+    `SELECT status, resource_kind, title, faith_scope FROM myworks_educational_resources WHERE id=?`
+  ).bind(created.payload.resource_id).first();
+  assert.equal(storedResource?.status, 'PUBLISHED');
+  assert.equal(storedResource?.resource_kind, 'ARTICLE');
+  assert.equal(storedResource?.title, 'Sandbox guide');
+  assert.equal(storedResource?.faith_scope, 'CATHOLIC');
+});
+
 test('recorded archive rights evidence is read after the evidence POST', async () => {
   const {env} = await fixture();
   const evidenceTotal = async () => Number((await env.DB.prepare(

@@ -946,6 +946,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(prayer, /\/api\/app\/rosary\/prayer-sessions\/command\?request_id=/);
   const learn = readFileSync(new URL('../../public/myworks/learn/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/learn/learn.js', import.meta.url), 'utf8');
+  assert.match(learn, /id="learn-resource-recorded-read-form"/);
   assert.match(learn, /id="resource-command-read-form"/);
   const volunteerPage = readFileSync(new URL('../../public/myworks/volunteer/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/volunteer/volunteer.js', import.meta.url), 'utf8');
@@ -3249,6 +3250,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/requests/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-member-request-create-01');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/requests/command?request_id=myworks-member-request-create-01&foo=1'), env)).status, 404);
+  const learnResourceRecord = await proxyPublicRequest(
+    request('/api/app/myworks/resources/recorded?request_id=mres-art-http1'),
+    env
+  );
+  assert.equal(learnResourceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=mres-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/resources/recorded?request_id=mres-art-http1&foo=1'), env)).status, 404);
   const learnResourceCommand = await proxyPublicRequest(request('/api/app/myworks/resources/command?request_id=myworks-edu-0001'), env);
   assert.equal(learnResourceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/resources/command');

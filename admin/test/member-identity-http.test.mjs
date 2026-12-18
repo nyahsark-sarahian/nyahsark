@@ -39237,6 +39237,16 @@ test('recorded artisan assignment offer is read after the assignment POST', asyn
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await offerTotal(), 0);
+  const offerEmpty = await call(env, '/api/app/artisan/assignments/open?status=OFFERED', {token: login.payload.token});
+  assert.equal(offerEmpty.response.status, 200);
+  assert.deepEqual(offerEmpty.payload.items, []);
+  assert.equal(offerEmpty.payload.identity_verification.enabled, false);
+  const offerBad = await call(env, '/api/app/artisan/assignments/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(offerBad.response.status, 400);
+  const offerPhoto = await call(env, '/api/app/artisan/assignments/open?photo=1', {token: login.payload.token});
+  assert.equal(offerPhoto.response.status, 400);
+  const offerStorefront = await call(env, '/api/app/artisan/assignments/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(offerStorefront.response.status, 404);
   const created = await call(env, '/api/app/artisan/assignments', {
     method: 'POST',
     token: login.payload.token,
@@ -39338,6 +39348,29 @@ test('recorded artisan assignment offer is read after the assignment POST', asyn
   assert.equal(commandStill.payload.support_needed, false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const offerBuyer = await call(env, '/api/app/artisan/assignments/open?status=OFFERED', {token: buyerLogin.payload.token});
+  assert.equal(offerBuyer.response.status, 403);
+  const offerAccepted = await call(env, '/api/app/artisan/assignments/open?status=ACCEPTED', {token: login.payload.token});
+  assert.equal(offerAccepted.response.status, 200);
+  assert.deepEqual(offerAccepted.payload.items, []);
+  const offerOpen = await call(env, '/api/app/artisan/assignments/open?status=OFFERED', {token: login.payload.token});
+  assert.equal(offerOpen.response.status, 200);
+  assert.equal(offerOpen.payload.items.length, 1);
+  assert.equal(offerOpen.payload.items[0].status, 'OFFERED');
+  assert.equal(offerOpen.payload.items[0].support_needed, false);
+  assert.equal(offerOpen.payload.identity_verification.enabled, false);
+  assert.equal(offerOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(offerOpen.payload.payment_executed, false);
+  assert.equal(offerOpen.payload.live_email_sent, false);
+  assert.equal(offerOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const offerText = JSON.stringify(offerOpen.payload);
+  assert.equal(offerText.includes(stored.title), false);
+  assert.equal(offerText.includes(stored.summary), false);
+  assert.equal(offerText.includes(stored.id), false);
+  assert.equal(offerText.includes(stored.participant_id), false);
+  const offersStill = await call(env, '/api/app/artisan/assignments', {token: login.payload.token});
+  assert.equal(offersStill.response.status, 200);
+  assert.equal(JSON.stringify(offersStill.payload).includes(stored.title), true);
 });
 
 test('recorded family TV media grant is read after the grant POST', async () => {

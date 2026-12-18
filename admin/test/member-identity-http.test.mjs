@@ -17144,6 +17144,21 @@ test('recorded ecclesiastical archive is read after the archive POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await archiveTotal(), 0);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open?status=ACTIVE&status=INACTIVE', {token: login.payload.token})).response.status, 404);
+  const emptyArchiveOpen = await call(env, '/api/app/archive-verification/archives/open', {token: login.payload.token});
+  assert.equal(emptyArchiveOpen.response.status, 200);
+  assert.equal(emptyArchiveOpen.payload.items.length, 0);
+  assert.equal(emptyArchiveOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyArchiveOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyArchiveOpen.payload.faith_inferred, false);
+  assert.equal(emptyArchiveOpen.payload.live_email_sent, false);
+  assert.equal(emptyArchiveOpen.payload.payment_executed, false);
+  assert.equal(emptyArchiveOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/archive-verification/archives', {
     method: 'POST',
     token: login.payload.token,
@@ -17216,6 +17231,23 @@ test('recorded ecclesiastical archive is read after the archive POST', async () 
   assert.equal(storedResult.holding_summary, 'Sandbox holding');
   assert.equal(storedResult.status, 'ACTIVE');
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const archiveOpen = await call(env, '/api/app/archive-verification/archives/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(archiveOpen.response.status, 200);
+  assert.equal(archiveOpen.payload.items.length, 1);
+  assert.equal(archiveOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(archiveOpen.payload).includes('Sandbox archive'), false);
+  assert.equal(JSON.stringify(archiveOpen.payload).includes('sandbox-archive'), false);
+  assert.equal(JSON.stringify(archiveOpen.payload).includes('Sandbox holding'), false);
+  assert.equal(JSON.stringify(archiveOpen.payload).includes('eav-arc-'), false);
+  assert.equal((await call(env, '/api/app/archive-verification/archives/open?status=INACTIVE', {token: login.payload.token})).payload.items.length, 0);
+  const existingArchives = await call(env, '/api/app/archive-verification/archives', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingArchives.payload).includes('Sandbox archive'), true);
+  assert.equal(archiveOpen.payload.identity_verification.enabled, false);
+  assert.equal(archiveOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(archiveOpen.payload.faith_inferred, false);
+  assert.equal(archiveOpen.payload.live_email_sent, false);
+  assert.equal(archiveOpen.payload.payment_executed, false);
+  assert.equal(archiveOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded seminary resource is read after the resource POST', async () => {

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Ecclesiastical archive open list | Ecclesiastical archive open list | LOCAL_TESTED |
 | Archive document open list | Archive document open list | LOCAL_TESTED |
 | Archive segment open list | Archive segment open list | LOCAL_TESTED |
 | Archive inconsistency open list | Archive inconsistency open list | LOCAL_TESTED |

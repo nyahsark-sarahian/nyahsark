@@ -228,6 +228,12 @@
       </label>
       <button class="button" type="submit">Open stage</button>
     </form>
+    <form id="stage-open-read-form" class="panel">
+      <h2>Read visible review stages</h2>
+      <p>Owner only. Lists assigned review stages. The stage label stays hidden. A stage is not a conclusion.</p>
+      <button class="button" type="submit">Read visible review stages</button>
+      <p id="stage-open-status" role="status"></p>
+    </form>
     <form id="stage-command-read-form" class="panel">
       <label>Stage request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

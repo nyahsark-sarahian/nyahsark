@@ -39804,6 +39804,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM appt_dossier_commands WHERE request_id=?'
   ).bind('http-dos-stg-000000002').first(), null);
+  const dossierStageEmpty = await call(env, '/api/app/appointment-dossiers/stages/open?status=ASSIGNED', {token: ownerToken});
+  assert.equal(dossierStageEmpty.response.status, 200);
+  assert.deepEqual(dossierStageEmpty.payload.items, []);
+  assert.equal(dossierStageEmpty.payload.identity_verification.enabled, false);
+  const dossierStageBad = await call(env, '/api/app/appointment-dossiers/stages/open?status=PAYMENT', {token: ownerToken});
+  assert.equal(dossierStageBad.response.status, 400);
+  const dossierStagePhoto = await call(env, '/api/app/appointment-dossiers/stages/open?photo=1', {token: ownerToken});
+  assert.equal(dossierStagePhoto.response.status, 400);
+  const dossierStageStorefront = await call(env, '/api/app/appointment-dossiers/stages/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(dossierStageStorefront.response.status, 404);
   const stageHttp = await call(env, '/api/app/appointment-dossiers/stages', {
     method: 'POST',
     token: ownerToken,
@@ -39851,6 +39861,35 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(dossierStagePrior.suitability_scored, undefined);
   assert.equal(dossierStagePrior.legal_ownership_claimed, undefined);
   assert.equal(dossierStagePrior.legal_guarantee, undefined);
+  const dossierStageBuyer = await call(env, '/api/app/appointment-dossiers/stages/open?status=ASSIGNED', {token: buyer.token});
+  assert.equal(dossierStageBuyer.response.status, 403);
+  const dossierStagePending = await call(env, '/api/app/appointment-dossiers/stages/open?status=PENDING', {token: ownerToken});
+  assert.equal(dossierStagePending.response.status, 200);
+  assert.deepEqual(dossierStagePending.payload.items, []);
+  const dossierStageOpen = await call(env, '/api/app/appointment-dossiers/stages/open?status=ASSIGNED', {token: ownerToken});
+  assert.equal(dossierStageOpen.response.status, 200);
+  assert.equal(dossierStageOpen.payload.items.length, 1);
+  assert.equal(dossierStageOpen.payload.items[0].status, 'ASSIGNED');
+  assert.equal(dossierStageOpen.payload.items[0].conclusion_exposed, false);
+  assert.equal(dossierStageOpen.payload.items[0].kyc_live, false);
+  assert.equal(dossierStageOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(dossierStageOpen.payload.items[0].live_email, false);
+  assert.equal(dossierStageOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(dossierStageOpen.payload.items[0].live_payment, false);
+  assert.equal(dossierStageOpen.payload.identity_verification.enabled, false);
+  assert.equal(dossierStageOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(dossierStageOpen.payload.payment_executed, false);
+  assert.equal(dossierStageOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const dossierStageText = JSON.stringify(dossierStageOpen.payload);
+  assert.equal(dossierStageText.includes('Canonical review'), false);
+  assert.equal(dossierStageText.includes('2026-12-20'), false);
+  assert.equal(dossierStageText.includes('reviewer-subject-0001'), false);
+  assert.equal(dossierStageText.includes('dos-stg-'), false);
+  assert.equal(dossierStageText.includes('dos-doss-'), false);
+  assert.equal(dossierStageText.includes('legal advice'), false);
+  const dossierStagesStill = await call(env, '/api/app/appointment-dossiers/stages', {token: ownerToken});
+  assert.equal(dossierStagesStill.response.status, 200);
+  assert.equal(JSON.stringify(dossierStagesStill.payload).includes('Canonical review'), true);
   assert.equal((await call(env, '/api/app/appointment-dossiers/stages/command?request_id=http-dos-stg-000000001', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/appointment-dossiers/stages/command?request_id=http-dos-stg-000000001', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/appointment-dossiers/stages/command', {token: ownerToken})).response.status, 404);

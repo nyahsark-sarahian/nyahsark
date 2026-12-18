@@ -2086,6 +2086,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(dossiers, /document-command-read-form/);
   assert.match(dossiers, /appointment-grant-recorded-read-form/);
   assert.match(dossiers, /grant-command-read-form/);
+  assert.match(dossiers, /stage-open-read-form/);
+  assert.match(dossiers, /\/api\/app\/appointment-dossiers\/stages\/open\?status=ASSIGNED/);
   assert.match(dossiers, /finding-open-read-form/);
   assert.match(dossiers, /\/api\/app\/appointment-dossiers\/findings\/open\?status=RECORDED/);
   assert.match(dossiers, /appointment-set-open-read-form/);
@@ -9523,6 +9525,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(findingRow.status, 200);
   assert.equal(new URL(observed.url).search, '?finding_id=dos-fnd-finding-00000001');
+  const dossierStageOpen = await proxyPublicRequest(request('/api/app/appointment-dossiers/stages/open?status=ASSIGNED'), env);
+  assert.equal(dossierStageOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/stages/open');
+  assert.equal(new URL(observed.url).search, '?status=ASSIGNED');
+  assert.equal((await proxyPublicRequest(request('/api/app/appointment-dossiers/stages/open?status=ASSIGNED&foo=1'), env)).status, 404);
   const dossierStageCommand = await proxyPublicRequest(request('/api/app/appointment-dossiers/stages/command?request_id=http-dos-stg-000000001'), env);
   assert.equal(dossierStageCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/appointment-dossiers/stages/command');

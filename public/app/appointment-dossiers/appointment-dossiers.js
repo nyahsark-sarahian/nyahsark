@@ -394,6 +394,27 @@ document.getElementById('finding-form')?.addEventListener('submit', async (event
   }, 'finding-result', 'Recording finding…', 'The finding could not be recorded.', showFinding, 'finding_id');
 });
 
+document.getElementById('stage-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('stage-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/appointment-dossiers/stages/open?status=ASSIGNED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'ASSIGNED' && item?.conclusion_exposed === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible review stages keep the label hidden.'
+        : (payload?.error || 'Visible review stages could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('stage-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

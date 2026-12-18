@@ -356,6 +356,21 @@
       <label>Title<input name="title" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Save document metadata</button>
     </form>
+    <form id="vault-version-open-read-form" class="panel">
+      <h2>List visible vault document versions</h2>
+      <p>Owner only. Lists stored draft versions for the account. The storage key stays hidden. The version stays a draft. The document stays active. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List vault versions</button>
+      <p id="vault-version-open-status" role="status"></p>
+    </form>
     <form id="vault-document-open-read-form" class="panel">
       <h2>List visible vault documents</h2>
       <p>Owner only. Lists stored active documents for the account. The title and storage key stay hidden. The document stays active. Payments stay off.</p>

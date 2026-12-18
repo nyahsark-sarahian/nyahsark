@@ -62306,6 +62306,83 @@ test('owner vault document open list stays on the account and strips the storage
   assert.equal((await call(env, '/api/app/vault/documents/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
 
+test('owner vault version open list stays on the account and strips the storage key', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'vv-buyer', role: 'BUYER', prefix: 'vv-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'ab'.repeat(32);
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM vault_document_versions'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/vault/versions/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/versions/open', {token: buyer.token})).response.status, 403);
+  const project = await createVaultProject(env.DB, {
+    requestId: 'vault-prj-ver-open1',
+    publicSlug: 'chapel-vault-version',
+    displayName: 'Chapel vault version'
+  }, actor);
+  assert.equal(project.status, 'ACTIVE');
+  const created = await createVaultDocument(env.DB, {
+    requestId: 'vault-ver-open1',
+    projectId: project.project_id,
+    title: 'Chapel version note',
+    objectKey: 'private/vault-version-key',
+    mimeType: 'application/octet-stream',
+    byteSize: 12
+  }, actor);
+  assert.equal(created.approval_state, 'DRAFT');
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/vault/versions/open?status=DRAFT', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'DRAFT');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('private/vault-version-key'), false);
+  assert.equal(serialized.includes('Chapel version note'), false);
+  assert.equal(serialized.includes(created.version_id), false);
+  const stored = await env.DB.prepare(
+    'SELECT object_key,approval_state,uploaded_by_subject FROM vault_document_versions WHERE id=?'
+  ).bind(created.version_id).first();
+  assert.equal(stored.object_key, 'private/vault-version-key');
+  assert.equal(stored.approval_state, 'DRAFT');
+  assert.equal(stored.uploaded_by_subject, ownerSubject);
+  const documentRow = await env.DB.prepare(
+    'SELECT status FROM vault_documents WHERE id=?'
+  ).bind(created.document_id).first();
+  assert.equal(documentRow.status, 'ACTIVE');
+  const projectRow = await env.DB.prepare(
+    'SELECT status FROM vault_projects WHERE id=?'
+  ).bind(project.project_id).first();
+  assert.equal(projectRow.status, 'ACTIVE');
+  await env.DB.prepare(
+    `INSERT INTO vault_documents(id,project_id,folder_id,title,status,current_version,content_hash)
+     VALUES('vault-oth-doc2',?,NULL,'Other version note','ACTIVE',1,?)`
+  ).bind(project.project_id, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO vault_document_versions(
+      id,document_id,project_id,version_number,object_key,mime_type,byte_size,uploaded_by_subject,approval_state,content_hash
+    ) VALUES('vault-oth-ver2','vault-oth-doc2',?,1,'private/other-version-key','application/octet-stream',12,'other-doc-1','DRAFT',?)`
+  ).bind(project.project_id, hash).run();
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/vault/versions/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('private/other-version-key'), false);
+  assert.equal((await call(env, '/api/app/vault/versions/open?status=SUBMITTED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/versions/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/versions/open?object_key=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/versions/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/versions/open?status=DRAFT&status=SUBMITTED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/versions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
 test('owner offertory pastoral request open list stays on the account and strips the summary', async () => {
   const {env} = await fixture();
   const ownerToken = await readyOwner(env);

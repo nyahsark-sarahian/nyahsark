@@ -161,6 +161,27 @@ export async function listOwnerVaultDocuments(database, actor) {
   };
 }
 
+export async function listOwnerVaultDocumentVersions(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Project Vault document versions are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,object_key,approval_state
+     FROM vault_document_versions
+     WHERE uploaded_by_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      version_id: row.id,
+      object_key: row.object_key,
+      status: row.approval_state
+    }))
+  };
+}
+
 export async function submitVaultDocumentVersion(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Project Vault documents are temporarily unavailable');

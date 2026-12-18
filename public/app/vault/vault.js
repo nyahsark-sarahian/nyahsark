@@ -634,6 +634,27 @@ async function loadVault() {
   if (params.get('record_id')) await openIpRecord(params.get('record_id'));
 }
 
+document.getElementById('vault-version-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('vault-version-open-status');
+  button.disabled = true;
+  try {
+    const versionStatus = form.elements.status.value;
+    const query = versionStatus ? `?status=${encodeURIComponent(versionStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/vault/versions/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored vault versions listed. The storage key stays hidden.'
+        : (payload?.error || 'Stored vault versions could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('vault-document-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

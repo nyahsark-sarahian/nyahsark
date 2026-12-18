@@ -2086,6 +2086,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/folders/command': ['GET'],
       '/api/app/vault/folders/recorded': ['GET'],
       '/api/app/vault/documents': ['GET', 'POST'],
+      '/api/app/vault/versions/open': ['GET'],
       '/api/app/vault/documents/open': ['GET'],
       '/api/app/vault/documents/command': ['GET'],
       '/api/app/vault/folder': ['GET'],
@@ -13872,6 +13873,14 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!commentId || params.getAll('comment_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(commentId)) return null;
     return `?comment_id=${encodeURIComponent(commentId)}`;
+  }
+  if (url.pathname === '/api/app/vault/versions/open') {
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/vault/documents/open') {
     const status = params.get('status');

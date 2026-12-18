@@ -636,6 +636,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.faithScope != null && listedPlan?.faith_scope != null && listedPlan.faith_scope !== expected.faithScope) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.charged != null && listedPlan?.charged != null && listedPlan.charged !== expected.charged) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -2510,7 +2513,8 @@ export function createOffertoryShell({client, session} = {}) {
           idempotent: paused.idempotent,
           action: paused.action,
           currencyCode: paused.currency_code,
-          faithScope: paused.faith_scope
+          faithScope: paused.faith_scope,
+          charged: paused.charged
         });
       });
     },

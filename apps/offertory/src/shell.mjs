@@ -2730,7 +2730,8 @@ export function createOffertoryShell({client, session} = {}) {
           action: cancelled.action,
           currencyCode: cancelled.currency_code,
           faithScope: cancelled.faith_scope,
-          charged: cancelled.charged
+          charged: cancelled.charged,
+          paymentAttempted: cancelled.payment_attempted
         });
       });
     },

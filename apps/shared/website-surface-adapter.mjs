@@ -6899,6 +6899,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.draft_sent || payload.live_email) {
       throw new Error('Native app refused website clergy drafts.');
     }
+    if (payload.draft_sent === '') {
+      throw new Error('Native app refused website clergy drafts.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website clergy drafts.');
+    }
+    const clergyDraftItems = Array.isArray(payload.items) ? payload.items : [];
+    if (clergyDraftItems.some((item) => item?.draft_sent || item?.live_email)) {
+      throw new Error('Native app refused website clergy drafts.');
+    }
+    if (clergyDraftItems.some((item) => item?.draft_sent === '')) {
+      throw new Error('Native app refused website clergy drafts.');
+    }
+    if (clergyDraftItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website clergy drafts.');
+    }
     return {route: 'website-clergy-drafts', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-contractor-protections') {

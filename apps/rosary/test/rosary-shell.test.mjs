@@ -11793,6 +11793,81 @@ test('Rosary canon law provisions keeps the overlay when the closed flags are fa
   assert.match(done.status, /Canon law provisions stay on the website Worker/i);
 });
 
+function clergyDraftRow(overrides = {}, omit = []) {
+  const row = {
+    draft_id: 'draft-aaaaaaaa',
+    draft_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function clergyDraftPayload(overrides = {}, omit = [], item = clergyDraftRow()) {
+  const row = {
+    items: item ? [item] : [],
+    draft_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function clergyDraftCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectClergyDrafts() { return payload; }
+    }
+  });
+  return shell.openClergyDrafts();
+}
+
+const clergyDraftFlags = [
+  ['draft_sent', 'draft'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of clergyDraftFlags) {
+  test(`Rosary clergy drafts refuses an empty ${label} flag`, async () => {
+    const done = await clergyDraftCase(clergyDraftPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy drafts/i);
+  });
+  test(`Rosary clergy drafts keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await clergyDraftCase(clergyDraftPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy drafts stay on the website Worker/i);
+  });
+  test(`Rosary clergy drafts refuses an empty ${label} flag on a draft row`, async () => {
+    const done = await clergyDraftCase(clergyDraftPayload({}, [], clergyDraftRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy drafts/i);
+  });
+  test(`Rosary clergy drafts keeps the overlay when a draft row ${label} flag is omitted`, async () => {
+    const done = await clergyDraftCase(clergyDraftPayload({}, [], clergyDraftRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy drafts stay on the website Worker/i);
+  });
+}
+
+test('Rosary clergy drafts keeps the overlay when the closed flags are false', async () => {
+  const done = await clergyDraftCase(clergyDraftPayload({
+    draft_sent: false,
+    live_email: false
+  }, [], clergyDraftRow({
+    draft_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Clergy drafts stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

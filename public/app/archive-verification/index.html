@@ -44,6 +44,14 @@
       </label>
       <button class="button" type="submit">Register archive</button>
     </form>
+    <form id="archive-recorded-read-form" class="panel">
+      <h2>Read a stored ecclesiastical archive</h2>
+      <p>Owner only. Reads the stored active archive. The slug, title, and holding summary stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored ecclesiastical archive</button>
+    </form>
     <form id="archive-command-read-form" class="panel">
       <label>Archive request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

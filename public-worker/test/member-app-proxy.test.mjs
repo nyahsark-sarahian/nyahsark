@@ -1869,6 +1869,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(seminary), false);
   assert.match(archive, /\/api\/app\/archive-verification\/archives/);
+  assert.match(archive, /archive-recorded-read-form/);
   assert.match(archive, /archive-command-read-form/);
   assert.match(archive, /document-command-read-form/);
   assert.match(archive, /segment-command-read-form/);
@@ -8190,6 +8191,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(eavArchives.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/archives');
   assert.equal(new URL(observed.url).search, '');
+  const eavArchiveRecord = await proxyPublicRequest(
+    request('/api/app/archive-verification/archives/recorded?request_id=earc-art-http1'),
+    env
+  );
+  assert.equal(eavArchiveRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/archives/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=earc-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/archives/recorded?request_id=earc-art-http1&foo=1'), env)).status, 404);
   const eavArchiveCommand = await proxyPublicRequest(request('/api/app/archive-verification/archives/command?request_id=http-eav-arc-000000001'), env);
   assert.equal(eavArchiveCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/archives/command');

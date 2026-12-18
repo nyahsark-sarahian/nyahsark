@@ -7213,6 +7213,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.norm_published || payload.live_email) {
       throw new Error('Native app refused website liturgical norms.');
     }
+    if (payload.norm_published === '') {
+      throw new Error('Native app refused website liturgical norms.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website liturgical norms.');
+    }
+    const liturgicalNormItems = Array.isArray(payload.items) ? payload.items : [];
+    if (liturgicalNormItems.some((item) => item?.norm_published || item?.live_email)) {
+      throw new Error('Native app refused website liturgical norms.');
+    }
+    if (liturgicalNormItems.some((item) => item?.norm_published === '')) {
+      throw new Error('Native app refused website liturgical norms.');
+    }
+    if (liturgicalNormItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website liturgical norms.');
+    }
     return {route: 'website-liturgical-norms', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacramental-offerings') {

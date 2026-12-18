@@ -12669,6 +12669,81 @@ test('Rosary institute contributions keeps the overlay when the closed flags are
   assert.match(done.status, /Institute contributions stay on the website Worker/i);
 });
 
+function liturgicalNormRow(overrides = {}, omit = []) {
+  const row = {
+    norm_id: 'norm-aaaaaaaa',
+    norm_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function liturgicalNormPayload(overrides = {}, omit = [], item = liturgicalNormRow()) {
+  const row = {
+    items: item ? [item] : [],
+    norm_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function liturgicalNormCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectLiturgicalNorms() { return payload; }
+    }
+  });
+  return shell.openLiturgicalNorms();
+}
+
+const liturgicalNormFlags = [
+  ['norm_published', 'norm'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of liturgicalNormFlags) {
+  test(`Rosary liturgical norms refuses an empty ${label} flag`, async () => {
+    const done = await liturgicalNormCase(liturgicalNormPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website liturgical norms/i);
+  });
+  test(`Rosary liturgical norms keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await liturgicalNormCase(liturgicalNormPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Liturgical norms stay on the website Worker/i);
+  });
+  test(`Rosary liturgical norms refuses an empty ${label} flag on a norm row`, async () => {
+    const done = await liturgicalNormCase(liturgicalNormPayload({}, [], liturgicalNormRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website liturgical norms/i);
+  });
+  test(`Rosary liturgical norms keeps the overlay when a norm row ${label} flag is omitted`, async () => {
+    const done = await liturgicalNormCase(liturgicalNormPayload({}, [], liturgicalNormRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Liturgical norms stay on the website Worker/i);
+  });
+}
+
+test('Rosary liturgical norms keeps the overlay when the closed flags are false', async () => {
+  const done = await liturgicalNormCase(liturgicalNormPayload({
+    norm_published: false,
+    live_email: false
+  }, [], liturgicalNormRow({
+    norm_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Liturgical norms stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

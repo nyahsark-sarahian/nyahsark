@@ -707,6 +707,15 @@
       </label>
       <button class="button" type="submit">Read event command</button>
     </form>
+    <form id="family-household-detail-open-read-form" class="panel">
+      <h2>Read a visible household</h2>
+      <p>Owner only. Reads the primary household for one family. The family name and the household id stay hidden. Faith is not inferred and no payment is taken.</p>
+      <label>Family
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible household</button>
+      <p id="family-household-detail-open-status" role="status"></p>
+    </form>
     <form id="family-household-open-read-form" class="panel">
       <h2>Read visible family households</h2>
       <p>Owner only. Lists the primary household for one family. The family name, the household summary, and the household id stay hidden. Faith is not inferred and no payment is taken.</p>

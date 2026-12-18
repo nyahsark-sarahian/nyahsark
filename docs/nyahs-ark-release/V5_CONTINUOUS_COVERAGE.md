@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family household detail open read | Family household detail open read | LOCAL_TESTED |
 | Family household calendar open list | Family household calendar open list | LOCAL_TESTED |
 | Family household memory open list | Family household memory open list | LOCAL_TESTED |
 | Family household member open list | Family household member open list | LOCAL_TESTED |

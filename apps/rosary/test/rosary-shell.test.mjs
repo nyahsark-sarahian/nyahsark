@@ -17914,6 +17914,81 @@ test('Rosary disability resources keeps the overlay when the closed flags are fa
   assert.match(done.status, /Disability resources stay on the website Worker/i);
 });
 
+function ecumenicalSourceRow(overrides = {}, omit = []) {
+  const row = {
+    source_id: 'source-aaaaaaaa',
+    source_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function ecumenicalSourcePayload(overrides = {}, omit = [], item = ecumenicalSourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    source_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function ecumenicalSourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEcumenicalSources() { return payload; }
+    }
+  });
+  return shell.openEcumenicalSources();
+}
+
+const ecumenicalSourceFlags = [
+  ['source_published', 'source'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of ecumenicalSourceFlags) {
+  test(`Rosary ecumenical sources refuses an empty ${label} flag`, async () => {
+    const done = await ecumenicalSourceCase(ecumenicalSourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ecumenical sources/i);
+  });
+  test(`Rosary ecumenical sources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await ecumenicalSourceCase(ecumenicalSourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ecumenical sources stay on the website Worker/i);
+  });
+  test(`Rosary ecumenical sources refuses an empty ${label} flag on a source row`, async () => {
+    const done = await ecumenicalSourceCase(ecumenicalSourcePayload({}, [], ecumenicalSourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ecumenical sources/i);
+  });
+  test(`Rosary ecumenical sources keeps the overlay when a source row ${label} flag is omitted`, async () => {
+    const done = await ecumenicalSourceCase(ecumenicalSourcePayload({}, [], ecumenicalSourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ecumenical sources stay on the website Worker/i);
+  });
+}
+
+test('Rosary ecumenical sources keeps the overlay when the closed flags are false', async () => {
+  const done = await ecumenicalSourceCase(ecumenicalSourcePayload({
+    source_published: false,
+    live_email: false
+  }, [], ecumenicalSourceRow({
+    source_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Ecumenical sources stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

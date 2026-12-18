@@ -7020,6 +7020,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.source_published || payload.live_email) {
       throw new Error('Native app refused website ecumenical sources.');
     }
+    if (payload.source_published === '') {
+      throw new Error('Native app refused website ecumenical sources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website ecumenical sources.');
+    }
+    const ecumenicalSourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ecumenicalSourceItems.some((item) => item?.source_published || item?.live_email)) {
+      throw new Error('Native app refused website ecumenical sources.');
+    }
+    if (ecumenicalSourceItems.some((item) => item?.source_published === '')) {
+      throw new Error('Native app refused website ecumenical sources.');
+    }
+    if (ecumenicalSourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website ecumenical sources.');
+    }
     return {route: 'website-ecumenical-sources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ethics-comparisons') {

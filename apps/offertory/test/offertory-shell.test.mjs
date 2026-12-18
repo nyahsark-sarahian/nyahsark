@@ -75496,6 +75496,74 @@ test('Offertory pastoral on-behalf list refuses a different content hash', async
   assert.equal(reads, 0);
 });
 
+test('Offertory pastoral on-behalf reload refuses an empty content hash', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const authority = 'Requesting for a household member with their consent. No payment. Not dispatched.';
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.', for_self: false, authority_note: authority, content_hash: ''});
+      },
+      async listPastoralRequests() {
+        return {
+          items: [pastoralRow({summary: 'A household visit.', for_self: false, authority_note: authority, content_hash: ''})],
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', for_self: false, authority_note: authority, content_hash: 'hash-aaaaaaaa'});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const saved = shell.submitPastoralOnBehalf();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory pastoral on-behalf reload keeps the request when the content hash is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const authority = 'Requesting for a household member with their consent. No payment. Not dispatched.';
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() {
+        return pastoralRow({summary: 'A household visit.', for_self: false, authority_note: authority});
+      },
+      async listPastoralRequests() {
+        return {
+          items: [pastoralRow({summary: 'A household visit.', for_self: false, authority_note: authority})],
+          routing: 'HUMAN',
+          dispatch: false,
+          live_email: false,
+          charged: false
+        };
+      },
+      async getPastoralRequest() {
+        reads += 1;
+        return pastoralRow({summary: 'A household visit.', for_self: false, authority_note: authority, content_hash: 'hash-aaaaaaaa'});
+      }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  const done = await shell.submitPastoralOnBehalf();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /another person/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory pastoral on-behalf reload refuses a different content hash', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

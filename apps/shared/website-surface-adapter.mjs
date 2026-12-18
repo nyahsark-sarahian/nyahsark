@@ -6284,6 +6284,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.report_sent || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website crisis reports.');
     }
+    if (payload.report_sent === '') {
+      throw new Error('Native app refused website crisis reports.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website crisis reports.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website crisis reports.');
+    }
+    const crisisReportItems = Array.isArray(payload.items) ? payload.items : [];
+    if (crisisReportItems.some((item) => item?.report_sent || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website crisis reports.');
+    }
+    if (crisisReportItems.some((item) => item?.report_sent === '')) {
+      throw new Error('Native app refused website crisis reports.');
+    }
+    if (crisisReportItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website crisis reports.');
+    }
+    if (crisisReportItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website crisis reports.');
+    }
     return {route: 'website-crisis-reports', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-facilities-readings') {

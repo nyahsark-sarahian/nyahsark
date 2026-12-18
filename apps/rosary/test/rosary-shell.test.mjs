@@ -5373,6 +5373,69 @@ for (const [key, label] of familyForumFlags) {
   });
 }
 
+function familyTimelineRow(overrides = {}, omit = []) {
+  const row = {
+    timeline_id: 'timeline-aaaaaaaa',
+    timeline_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyTimelinePayload(overrides = {}, omit = [], item = familyTimelineRow()) {
+  const row = {
+    items: item ? [item] : [],
+    timeline_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyTimelineCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyTimelines() { return payload; }
+    }
+  });
+  return shell.openFamilyTimelines();
+}
+
+const familyTimelineFlags = [
+  ['timeline_published', 'timeline'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyTimelineFlags) {
+  test(`Rosary family timelines refuse an empty ${label} flag`, async () => {
+    const done = await familyTimelineCase(familyTimelinePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family timelines/i);
+  });
+  test(`Rosary family timelines keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyTimelineCase(familyTimelinePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family timelines stay on the website Worker/i);
+  });
+  test(`Rosary family timelines refuse an empty ${label} flag on a timeline row`, async () => {
+    const done = await familyTimelineCase(familyTimelinePayload({}, [], familyTimelineRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family timelines/i);
+  });
+  test(`Rosary family timelines keep the overlay when a timeline row ${label} flag is omitted`, async () => {
+    const done = await familyTimelineCase(familyTimelinePayload({}, [], familyTimelineRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family timelines stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

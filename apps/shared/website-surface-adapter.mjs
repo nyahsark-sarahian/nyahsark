@@ -4500,6 +4500,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.timeline_published || payload.live_email) {
       throw new Error('Native app refused website family timelines.');
     }
+    if (payload.timeline_published === '') {
+      throw new Error('Native app refused website family timelines.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family timelines.');
+    }
+    const timelineItems = Array.isArray(payload.items) ? payload.items : [];
+    if (timelineItems.some((item) => item?.timeline_published || item?.live_email)) {
+      throw new Error('Native app refused website family timelines.');
+    }
+    if (timelineItems.some((item) => item?.timeline_published === '')) {
+      throw new Error('Native app refused website family timelines.');
+    }
+    if (timelineItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family timelines.');
+    }
     return {route: 'website-family-timelines', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-tree') {

@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('recurring-plan-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const planForm = event.currentTarget;
+  const button = planForm.querySelector('button[type="submit"]');
+  const planStatus = document.getElementById('recurring-plan-open-status');
+  button.disabled = true;
+  try {
+    const selected = planForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/recurring-plans/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (planStatus) {
+      planStatus.textContent = response.ok
+        ? 'Stored recurring plans listed. The parish and the donor stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored recurring plans could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('memorial-gift-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const giftForm = event.currentTarget;

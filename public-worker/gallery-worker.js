@@ -692,6 +692,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/home-parish/command': ['GET'],
       '/api/app/offertory/donation-intents/open': ['GET'],
       '/api/app/offertory/donation-intents/command': ['GET'],
+      '/api/app/offertory/recurring-plans/open': ['GET'],
       '/api/app/offertory/memorial-gifts/open': ['GET'],
       '/api/app/offertory/memorial-gifts/command': ['GET'],
       '/api/app/offertory/travel-visits/open': ['GET'],
@@ -3133,6 +3134,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = params.get('request_id');
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/offertory/recurring-plans/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'PAUSED', 'CANCELLED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/offertory/memorial-gifts/open') {
     if (method !== 'GET') return null;

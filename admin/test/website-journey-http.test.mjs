@@ -23,6 +23,7 @@ import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
 import {queueUnchargedMemorialGift} from '../src/offertory-pastoral-resource-service.js';
+import {createOffertoryRecurringPlan} from '../src/offertory-recurring-plan-service.js';
 import {
   buildCheckoutContext,
   upsertCheckoutShippingOption,
@@ -55069,4 +55070,116 @@ test('recorded memorial gift is listed after the gift', async () => {
   assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/offertory/memorial-gifts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded recurring plan is listed after the plan', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'plan-open-buyer', role: 'BUYER', prefix: 'rplan-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const planTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_recurring_plans'
+  ).first())?.n || 0);
+  assert.equal(await planTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/recurring-plans/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.charged, false);
+  assert.equal(empty.payload.scheduled_charge_enabled, false);
+  assert.equal((await call(env, '/api/app/offertory/recurring-plans/open', {token: buyer.token})).response.status, 403);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'rpar-open-http1',
+    publicSlug: 'recorded-recurring',
+    displayName: 'Recorded recurring parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'GIVING_ELIGIBLE',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, {subject: ownerSubject, ownerSubject});
+  const fund = await createOffertoryFund(env.DB, {
+    requestId: 'rfund-open-http1',
+    parishId: parish.parish_id,
+    publicCode: 'recorded-plan-fund',
+    displayName: 'Recorded plan fund'
+  }, {subject: ownerSubject, ownerSubject});
+  const created = await createOffertoryRecurringPlan(env.DB, {
+    requestId: 'rplan-open-http1',
+    fundId: fund.fund_id,
+    amountCents: 250,
+    cadence: 'DAILY',
+    startDate: '2026-12-01'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(created.charged, false);
+  assert.equal(created.payment_attempted, false);
+  assert.equal(created.scheduled_charge_enabled, false);
+  assert.equal(await planTotal(), 1);
+  assert.equal((await createOffertoryRecurringPlan(env.DB, {
+    requestId: 'rplan-buyer-art1',
+    fundId: fund.fund_id,
+    amountCents: 400,
+    cadence: 'WEEKLY',
+    weekday: 1,
+    startDate: '2026-12-02'
+  }, {subject: buyerSubject})).status, 'ACTIVE');
+  const open = await call(env, '/api/app/offertory/recurring-plans/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].cadence, 'DAILY');
+  assert.equal(open.payload.items[0].amount_cents, 250);
+  assert.equal(open.payload.items[0].currency_code, 'USD');
+  assert.equal(open.payload.items[0].weekday, null);
+  assert.equal(open.payload.items[0].month_day, null);
+  assert.equal(open.payload.items[0].next_due_date, '2026-12-01');
+  assert.equal(open.payload.items[0].charged, false);
+  assert.equal(open.payload.items[0].payment_attempted, false);
+  assert.equal(open.payload.items[0].payment_method_attached, false);
+  assert.equal(open.payload.items[0].scheduled_charge_enabled, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.charged, false);
+  assert.equal(open.payload.scheduled_charge_enabled, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.plan_id), false);
+  assert.equal(hidden.includes('offertory-plan-'), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes(fund.fund_id), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('recorded-recurring'), false);
+  assert.equal(hidden.includes('Recorded recurring parish'), false);
+  assert.equal(hidden.includes('recorded-plan-fund'), false);
+  assert.equal(hidden.includes('Recorded plan fund'), false);
+  assert.equal(hidden.includes('WEEKLY'), false);
+  assert.equal(hidden.includes('400'), false);
+  assert.equal(hidden.includes('2026-12-02'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const stored = await env.DB.prepare(
+    `SELECT donor_subject, payment_attempted, payment_method_attached, scheduled_charge_enabled
+     FROM offertory_recurring_plans WHERE id=?`
+  ).bind(created.plan_id).first();
+  assert.equal(stored.donor_subject, ownerSubject);
+  assert.equal(Number(stored.payment_attempted), 0);
+  assert.equal(Number(stored.payment_method_attached), 0);
+  assert.equal(Number(stored.scheduled_charge_enabled), 0);
+  const paused = await call(env, '/api/app/offertory/recurring-plans/open?status=PAUSED', {token: ownerToken});
+  assert.equal(paused.response.status, 200);
+  assert.equal(paused.payload.items.length, 0);
+  const cancelled = await call(env, '/api/app/offertory/recurring-plans/open?status=CANCELLED', {token: ownerToken});
+  assert.equal(cancelled.response.status, 200);
+  assert.equal(cancelled.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/recurring-plans/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

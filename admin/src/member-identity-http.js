@@ -1001,6 +1001,7 @@ import {listParishServiceCategories} from './parish-assistance-category-service.
 import {listTravelVisits} from './offertory-travel-service.js';
 import {listOffertoryDonationIntents} from './offertory-donation-intent-service.js';
 import {listUnchargedMemorialGifts} from './offertory-pastoral-resource-service.js';
+import {listOffertoryRecurringPlans} from './offertory-recurring-plan-service.js';
 import {createParishAssistanceDelegation} from './parish-assistance-taxonomy-intake-service.js';
 import {reviewMyWorksVolunteerEligibility} from './myworks-volunteer-review-service.js';
 import {
@@ -1103,6 +1104,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/donation-intents/open',
   '/api/app/offertory/donation-intents/command',
+  '/api/app/offertory/recurring-plans/open',
   '/api/app/offertory/memorial-gifts/open',
   '/api/app/offertory/memorial-gifts/command',
   '/api/app/offertory/travel-visits/open',
@@ -2654,6 +2656,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/donation-intents/open',
   '/api/app/offertory/donation-intents/command',
+  '/api/app/offertory/recurring-plans/open',
   '/api/app/offertory/memorial-gifts/open',
   '/api/app/offertory/memorial-gifts/command',
   '/api/app/offertory/travel-visits/open',
@@ -5528,6 +5531,67 @@ async function dispatchMember(request, env, url) {
       photo_attached: false,
       identity_verified: false,
       theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/recurring-plans/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['ACTIVE', 'PAUSED', 'CANCELLED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listOffertoryRecurringPlans(env.DB, principal.subject);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        cadence: item.cadence,
+        amount_cents: item.amount_cents,
+        currency_code: item.currency_code,
+        weekday: item.weekday,
+        month_day: item.month_day,
+        next_due_date: item.next_due_date,
+        charged: false,
+        payment_attempted: false,
+        payment_method_attached: false,
+        scheduled_charge_enabled: false,
+        faith_scope: item.faith_scope,
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email_sent: false,
+        payment_executed: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      charged: false,
+      payment_attempted: false,
+      payment_method_attached: false,
+      scheduled_charge_enabled: false,
+      faith_scope: 'CATHOLIC',
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/offertory/memorial-gifts/open') {

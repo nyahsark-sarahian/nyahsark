@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Recurring plan open list | Recurring plan open list | LOCAL_TESTED |
 | Memorial gift open list | Memorial gift open list | LOCAL_TESTED |
 | Donation intent open list | Donation intent open list | LOCAL_TESTED |
 | Travel visit open list | Travel visit open list | LOCAL_TESTED |

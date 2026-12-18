@@ -17576,6 +17576,21 @@ test('recorded seminary assignment is read after the assignment POST', async () 
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await assignmentTotal(), 0);
   assert.equal(await enrollmentTotal(), 0);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open?status=ASSIGNED&status=SUBMITTED', {token: login.payload.token})).response.status, 404);
+  const emptyAssignmentOpen = await call(env, '/api/app/seminary-formation/assignments/open', {token: login.payload.token});
+  assert.equal(emptyAssignmentOpen.response.status, 200);
+  assert.equal(emptyAssignmentOpen.payload.items.length, 0);
+  assert.equal(emptyAssignmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyAssignmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyAssignmentOpen.payload.faith_inferred, false);
+  assert.equal(emptyAssignmentOpen.payload.live_email_sent, false);
+  assert.equal(emptyAssignmentOpen.payload.payment_executed, false);
+  assert.equal(emptyAssignmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const program = await call(env, '/api/app/seminary-formation/programs', {
     method: 'POST',
     token: login.payload.token,
@@ -17690,6 +17705,24 @@ test('recorded seminary assignment is read after the assignment POST', async () 
   assert.equal(storedResult.instructions_summary, 'Sandbox instructions');
   assert.equal(storedResult.status, 'ASSIGNED');
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  const assignmentOpen = await call(env, '/api/app/seminary-formation/assignments/open?status=ASSIGNED', {token: login.payload.token});
+  assert.equal(assignmentOpen.response.status, 200);
+  assert.equal(assignmentOpen.payload.items.length, 1);
+  assert.equal(assignmentOpen.payload.items.every((item) => item.status === 'ASSIGNED' && item.confession_content === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(assignmentOpen.payload).includes('Sandbox assignment'), false);
+  assert.equal(JSON.stringify(assignmentOpen.payload).includes('Sandbox instructions'), false);
+  assert.equal(JSON.stringify(assignmentOpen.payload).includes('formator-sandbox-1'), false);
+  assert.equal(JSON.stringify(assignmentOpen.payload).includes('sfc-asg-'), false);
+  assert.equal(JSON.stringify(assignmentOpen.payload).includes('sfc-enr-'), false);
+  assert.equal((await call(env, '/api/app/seminary-formation/assignments/open?status=SUBMITTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingAssignments = await call(env, '/api/app/seminary-formation/assignments', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingAssignments.payload).includes('Sandbox assignment'), true);
+  assert.equal(assignmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(assignmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(assignmentOpen.payload.faith_inferred, false);
+  assert.equal(assignmentOpen.payload.live_email_sent, false);
+  assert.equal(assignmentOpen.payload.payment_executed, false);
+  assert.equal(assignmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded seminary study module is read after the module POST', async () => {

@@ -681,6 +681,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/holds': ['GET', 'POST'],
       '/api/app/orders/stock-policies': ['GET', 'POST'],
       '/api/app/orders/work-date': ['GET'],
+      '/api/app/technology-offerings/open': ['GET'],
       '/api/app/technology-offerings': ['GET', 'POST'],
       '/api/app/offertory/saved-parishes': ['GET', 'POST'],
       '/api/app/offertory/saved-parishes/command': ['GET'],
@@ -9306,6 +9307,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(caseId)
       ? `?case_id=${encodeURIComponent(caseId)}`
       : null;
+  }
+  if (url.pathname === '/api/app/technology-offerings/open') {
+    if (method !== 'GET') return null;
+    const availability = params.get('availability');
+    if (params.getAll('availability').length > 1) return null;
+    if (availability && !['LIVE_LOCAL', 'DEPENDENCY_GATED'].includes(availability)) return null;
+    if ([...params.keys()].some((key) => key !== 'availability')) return null;
+    if (!availability) return '';
+    return `?availability=${encodeURIComponent(availability)}`;
   }
   if (url.pathname === '/api/app/technology-offerings') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

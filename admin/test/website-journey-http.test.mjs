@@ -53861,3 +53861,83 @@ test('recorded listing consultation is listed after the consultation request', a
   assert.equal(listedText.includes('resc-assess-0001'), true);
   assert.equal(listedText.includes('Sandbox reviewer'), true);
 });
+
+test('recorded technology offering is listed after the offering request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'http-tech-open-buyer', role: 'BUYER', prefix: 'tcof'});
+  const offeringTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_technology_offerings`
+  ).first())?.n || 0);
+  const emptyOpen = await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL', {token: ownerToken});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.equal(emptyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyOpen.payload.items.length, 0);
+  assert.equal(emptyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOpen.payload.faith_inferred, false);
+  assert.equal(emptyOpen.payload.live_email_sent, false);
+  assert.equal(emptyOpen.payload.payment_executed, false);
+  assert.equal(emptyOpen.payload.native_apps_listed, false);
+  assert.equal(emptyOpen.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL&photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL&foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/technology-offerings/open?availability=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL&payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL&availability=DEPENDENCY_GATED', {token: ownerToken})).response.status, 404);
+  assert.equal(await offeringTotal(), 0);
+  const created = await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'tcof-art-http1',
+      slug: 'local-tech-desk',
+      title: 'Recorded technology desk',
+      summary: 'A recorded Catholic technology desk for members.',
+      href: '/app/orders',
+      concept_code: '05',
+      availability: 'LIVE_LOCAL'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(await offeringTotal(), 1);
+  assert.equal((await call(env, '/api/app/technology-offerings', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'tcof-buyer-http1',
+      slug: 'buyer-tech-desk',
+      title: 'Buyer technology desk',
+      summary: 'A buyer technology desk stays off the owner list.',
+      href: '/app/orders',
+      concept_code: '05',
+      availability: 'LIVE_LOCAL'
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/technology-offerings/open?availability=LIVE_LOCAL', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].availability, 'LIVE_LOCAL');
+  assert.equal(open.payload.items[0].live_presented, true);
+  assert.equal(open.payload.items[0].native_app_listed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('local-tech-desk'), false);
+  assert.equal(hidden.includes('Recorded technology desk'), false);
+  assert.equal(hidden.includes('A recorded Catholic technology desk'), false);
+  assert.equal(hidden.includes('/app/orders'), false);
+  assert.equal(hidden.includes('ctech-'), false);
+  assert.equal(hidden.includes('concept_code'), false);
+  assert.equal(hidden.includes('GATED-01'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const gated = await call(env, '/api/app/technology-offerings/open?availability=DEPENDENCY_GATED', {token: ownerToken});
+  assert.equal(gated.response.status, 200);
+  assert.equal(gated.payload.items.length, 0);
+  const listed = await call(env, '/api/app/technology-offerings', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('local-tech-desk'), true);
+});

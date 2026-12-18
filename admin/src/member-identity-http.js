@@ -1355,6 +1355,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/holds',
   '/api/app/orders/stock-policies',
   '/api/app/orders/work-date',
+  '/api/app/technology-offerings/open',
   '/api/app/technology-offerings',
   '/api/app/family',
   '/api/app/family/spaces/open',
@@ -2908,6 +2909,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/queue/item',
   '/api/app/orders/material',
   '/api/app/orders/work-date',
+  '/api/app/technology-offerings/open',
   '/api/app/technology-offerings',
   '/api/app/cart',
   '/api/app/cart/quote',
@@ -14697,6 +14699,57 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/technology-offerings/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['availability', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const availabilities = new Set(['LIVE_LOCAL', 'DEPENDENCY_GATED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const availability = url.searchParams.get('availability');
+    if (url.searchParams.getAll('availability').length > 1) throw new HttpError(404, 'Not found');
+    if (availability && !availabilities.has(availability)) throw new HttpError(400, 'Availability is invalid');
+    const listed = await listCatholicTechnologyOfferings(env.DB);
+    const items = (listed.items || [])
+      .filter((item) => availabilities.has(item.availability) && (!availability || item.availability === availability))
+      .map((item) => ({
+        availability: item.availability,
+        live_presented: item.live_presented === true,
+        native_app_listed: false,
+        emergency_dispatch: false,
+        autonomous: false,
+        public: false,
+        file_uploaded: false,
+        faith_scope: 'CATHOLIC',
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        live_email: false,
+        live_email_sent: false,
+        live_payment: false,
+        kyc_live: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      native_apps_listed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/technology-offerings') {
     const requestId = url.searchParams.get('request_id');

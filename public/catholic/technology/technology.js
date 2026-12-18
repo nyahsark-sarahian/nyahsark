@@ -83,6 +83,23 @@ document.getElementById('technology-publish-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('technology-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const availability = form.elements.namedItem('availability').value;
+    const {response, payload} = await authorizedJson(`/api/app/technology-offerings/open?availability=${encodeURIComponent(availability)}`);
+    if (!requireSession(response, payload)) return;
+    status.textContent = response.ok
+      ? 'Visible offerings read. The title and the path stay hidden. Native apps stay off this list.'
+      : (payload?.error || 'The visible offerings could not be read.');
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 document.getElementById('technology-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

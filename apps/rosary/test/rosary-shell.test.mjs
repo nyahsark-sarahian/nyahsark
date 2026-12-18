@@ -14019,6 +14019,81 @@ test('Rosary disability appeals keeps the overlay when the closed flags are fals
   assert.match(done.status, /Disability appeals stay on the website Worker/i);
 });
 
+function ecumenicalReviewRow(overrides = {}, omit = []) {
+  const row = {
+    review_id: 'review-aaaaaaaa',
+    review_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function ecumenicalReviewPayload(overrides = {}, omit = [], item = ecumenicalReviewRow()) {
+  const row = {
+    items: item ? [item] : [],
+    review_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function ecumenicalReviewCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEcumenicalReviews() { return payload; }
+    }
+  });
+  return shell.openEcumenicalReviews();
+}
+
+const ecumenicalReviewFlags = [
+  ['review_published', 'review'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of ecumenicalReviewFlags) {
+  test(`Rosary ecumenical reviews refuses an empty ${label} flag`, async () => {
+    const done = await ecumenicalReviewCase(ecumenicalReviewPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ecumenical reviews/i);
+  });
+  test(`Rosary ecumenical reviews keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await ecumenicalReviewCase(ecumenicalReviewPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ecumenical reviews stay on the website Worker/i);
+  });
+  test(`Rosary ecumenical reviews refuses an empty ${label} flag on a review row`, async () => {
+    const done = await ecumenicalReviewCase(ecumenicalReviewPayload({}, [], ecumenicalReviewRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ecumenical reviews/i);
+  });
+  test(`Rosary ecumenical reviews keeps the overlay when a review row ${label} flag is omitted`, async () => {
+    const done = await ecumenicalReviewCase(ecumenicalReviewPayload({}, [], ecumenicalReviewRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ecumenical reviews stay on the website Worker/i);
+  });
+}
+
+test('Rosary ecumenical reviews keeps the overlay when the closed flags are false', async () => {
+  const done = await ecumenicalReviewCase(ecumenicalReviewPayload({
+    review_published: false,
+    live_email: false
+  }, [], ecumenicalReviewRow({
+    review_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Ecumenical reviews stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

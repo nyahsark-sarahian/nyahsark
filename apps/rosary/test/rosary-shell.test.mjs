@@ -16804,6 +16804,81 @@ test('Rosary sacramental custodians keeps the overlay when the closed flags are 
   assert.match(done.status, /Sacramental custodians stay on the website Worker/i);
 });
 
+function sacredRehearsalRow(overrides = {}, omit = []) {
+  const row = {
+    rehearsal_id: 'rehearsal-aaaaaaaa',
+    rehearsal_scheduled: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacredRehearsalPayload(overrides = {}, omit = [], item = sacredRehearsalRow()) {
+  const row = {
+    items: item ? [item] : [],
+    rehearsal_scheduled: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacredRehearsalCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacredRehearsals() { return payload; }
+    }
+  });
+  return shell.openSacredRehearsals();
+}
+
+const sacredRehearsalFlags = [
+  ['rehearsal_scheduled', 'rehearsal'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacredRehearsalFlags) {
+  test(`Rosary sacred music rehearsals refuses an empty ${label} flag`, async () => {
+    const done = await sacredRehearsalCase(sacredRehearsalPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music rehearsals/i);
+  });
+  test(`Rosary sacred music rehearsals keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacredRehearsalCase(sacredRehearsalPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music rehearsals stay on the website Worker/i);
+  });
+  test(`Rosary sacred music rehearsals refuses an empty ${label} flag on a rehearsal row`, async () => {
+    const done = await sacredRehearsalCase(sacredRehearsalPayload({}, [], sacredRehearsalRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacred music rehearsals/i);
+  });
+  test(`Rosary sacred music rehearsals keeps the overlay when a rehearsal row ${label} flag is omitted`, async () => {
+    const done = await sacredRehearsalCase(sacredRehearsalPayload({}, [], sacredRehearsalRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacred music rehearsals stay on the website Worker/i);
+  });
+}
+
+test('Rosary sacred music rehearsals keeps the overlay when the closed flags are false', async () => {
+  const done = await sacredRehearsalCase(sacredRehearsalPayload({
+    rehearsal_scheduled: false,
+    live_email: false
+  }, [], sacredRehearsalRow({
+    rehearsal_scheduled: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Sacred music rehearsals stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

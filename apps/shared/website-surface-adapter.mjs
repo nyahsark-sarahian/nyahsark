@@ -8752,6 +8752,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.rehearsal_scheduled || payload.live_email) {
       throw new Error('Native app refused website sacred music rehearsals.');
     }
+    if (payload.rehearsal_scheduled === '') {
+      throw new Error('Native app refused website sacred music rehearsals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacred music rehearsals.');
+    }
+    const sacredRehearsalItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacredRehearsalItems.some((item) => item?.rehearsal_scheduled || item?.live_email)) {
+      throw new Error('Native app refused website sacred music rehearsals.');
+    }
+    if (sacredRehearsalItems.some((item) => item?.rehearsal_scheduled === '')) {
+      throw new Error('Native app refused website sacred music rehearsals.');
+    }
+    if (sacredRehearsalItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacred music rehearsals.');
+    }
     return {route: 'website-sacred-rehearsals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacred-resources') {

@@ -915,6 +915,9 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/portfolio/consent': ['GET', 'POST'],
       '/api/app/artisan/benefits': ['GET', 'POST'],
       '/api/app/artisan/benefits/recorded': ['GET'],
+      '/api/app/artisan/videos': ['POST'],
+      '/api/app/artisan/videos/recorded': ['GET'],
+      '/api/app/artisan/videos/command': ['GET'],
       '/api/app/artisan/benefit': ['GET'],
       '/api/app/artisan/benefits/referrals': ['GET', 'POST'],
       '/api/app/artisan/benefits/referrals/recorded': ['GET'],
@@ -7581,6 +7584,18 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!itemId || params.getAll('item_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(itemId)) return null;
     return `?item_id=${encodeURIComponent(itemId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/videos') {
+    if (method !== 'POST' || [...params].length !== 0) return null;
+    return '';
+  }
+  if (url.pathname === '/api/app/artisan/videos/recorded' || url.pathname === '/api/app/artisan/videos/command') {
+    if (method !== 'GET') return null;
+    const requestId = params.get('request_id');
+    if (!requestId || params.getAll('request_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
+    if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/artisan/benefits/recorded') {
     if (method !== 'GET') return null;

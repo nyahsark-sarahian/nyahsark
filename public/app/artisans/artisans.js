@@ -961,6 +961,26 @@ async function openReferral(referralId) {
   );
 }
 
+document.getElementById('video-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('video-recorded-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/videos/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Recorded video read. The title and the object key stay hidden. The object stays private.'
+        : (payload?.error || 'The instructional video could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('benefits-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

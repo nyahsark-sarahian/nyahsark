@@ -7097,6 +7097,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.report_published || payload.work_dispatched || payload.live_email) {
       throw new Error('Native app refused website facilities reports.');
     }
+    if (payload.report_published === '') {
+      throw new Error('Native app refused website facilities reports.');
+    }
+    if (payload.work_dispatched === '') {
+      throw new Error('Native app refused website facilities reports.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website facilities reports.');
+    }
+    const facilitiesReportItems = Array.isArray(payload.items) ? payload.items : [];
+    if (facilitiesReportItems.some((item) => item?.report_published || item?.work_dispatched || item?.live_email)) {
+      throw new Error('Native app refused website facilities reports.');
+    }
+    if (facilitiesReportItems.some((item) => item?.report_published === '')) {
+      throw new Error('Native app refused website facilities reports.');
+    }
+    if (facilitiesReportItems.some((item) => item?.work_dispatched === '')) {
+      throw new Error('Native app refused website facilities reports.');
+    }
+    if (facilitiesReportItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website facilities reports.');
+    }
     return {route: 'website-facilities-reports', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-heritage-needs') {

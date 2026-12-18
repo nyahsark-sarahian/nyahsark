@@ -6359,6 +6359,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.report_published || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website financial reports.');
     }
+    if (payload.report_published === '') {
+      throw new Error('Native app refused website financial reports.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website financial reports.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website financial reports.');
+    }
+    const financialReportItems = Array.isArray(payload.items) ? payload.items : [];
+    if (financialReportItems.some((item) => item?.report_published || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website financial reports.');
+    }
+    if (financialReportItems.some((item) => item?.report_published === '')) {
+      throw new Error('Native app refused website financial reports.');
+    }
+    if (financialReportItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website financial reports.');
+    }
+    if (financialReportItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website financial reports.');
+    }
     return {route: 'website-financial-reports', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ocia-inquiries') {

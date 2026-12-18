@@ -10270,6 +10270,86 @@ test('Rosary family comments keeps the overlay when the closed flags are false',
   assert.match(done.status, /Family comments stay on the website Worker/i);
 });
 
+function financialReportRow(overrides = {}, omit = []) {
+  const row = {
+    report_id: 'report-aaaaaaaa',
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function financialReportPayload(overrides = {}, omit = [], item = financialReportRow()) {
+  const row = {
+    items: item ? [item] : [],
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function financialReportCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFinancialReports() { return payload; }
+    }
+  });
+  return shell.openFinancialReports();
+}
+
+const financialReportFlags = [
+  ['report_published', 'report'],
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of financialReportFlags) {
+  test(`Rosary financial reports refuses an empty ${label} flag`, async () => {
+    const done = await financialReportCase(financialReportPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website financial reports/i);
+  });
+  test(`Rosary financial reports keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await financialReportCase(financialReportPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Financial reports stay on the website Worker/i);
+  });
+  test(`Rosary financial reports refuses an empty ${label} flag on a report row`, async () => {
+    const done = await financialReportCase(financialReportPayload({}, [], financialReportRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website financial reports/i);
+  });
+  test(`Rosary financial reports keeps the overlay when a report row ${label} flag is omitted`, async () => {
+    const done = await financialReportCase(financialReportPayload({}, [], financialReportRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Financial reports stay on the website Worker/i);
+  });
+}
+
+test('Rosary financial reports keeps the overlay when the closed flags are false', async () => {
+  const done = await financialReportCase(financialReportPayload({
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false
+  }, [], financialReportRow({
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Financial reports stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

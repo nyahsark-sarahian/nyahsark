@@ -3111,6 +3111,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.content_hash && matched?.content_hash && matched.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.content_hash != null && matched?.content_hash != null && matched.content_hash !== created.content_hash) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.policy_version && matched?.policy_version && matched.policy_version !== created.policy_version) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

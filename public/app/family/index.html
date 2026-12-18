@@ -1218,6 +1218,15 @@
       <label>Occurs on<input name="occurs_on" type="date" required></label>
       <button class="button" type="submit">Queue in-app notice</button>
     </form>
+    <form id="family-timeline-open-read-form" class="panel">
+      <h2>Read visible family timelines</h2>
+      <p>Owner only. Lists people who have stored records. The name, the title, and the person stay hidden. No file is stored. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read visible timelines</button>
+      <p id="family-timeline-open-status" role="status"></p>
+    </form>
     <form id="family-timeline-recorded-read-form" class="panel">
       <h2>Read a stored timeline event</h2>
       <p>Owner only. Reads the stored person timeline event. The record, family, person, title, and note stay hidden. No file was uploaded. Payments stay off.</p>

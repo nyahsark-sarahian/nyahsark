@@ -1447,6 +1447,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/memorials/open',
   '/api/app/family/memorial',
   '/api/app/family/timelines',
+  '/api/app/family/timelines/open',
   '/api/app/family/timeline',
   '/api/app/family/timeline/recorded',
   '/api/app/family/ballots',
@@ -2565,6 +2566,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/memorials/open',
   '/api/app/family/memorial',
   '/api/app/family/timelines',
+  '/api/app/family/timelines/open',
   '/api/app/family/timeline',
   '/api/app/family/timeline/recorded',
   '/api/app/family/ballots',
@@ -18822,6 +18824,48 @@ async function dispatchMember(request, env, url) {
       emergency_dispatch: false,
       public: false,
       faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/timelines/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'living_status', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const living = new Set(['LIVING', 'DECEASED', 'UNKNOWN']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const livingStatus = url.searchParams.get('living_status');
+    if (url.searchParams.getAll('living_status').length > 1) throw new HttpError(404, 'Not found');
+    if (livingStatus && !living.has(livingStatus)) throw new HttpError(400, 'Living status is invalid');
+    const listed = await listMemberFamilyTimelines(env.DB, principal, familyId);
+    const items = (listed.items || [])
+      .filter((item) => !livingStatus || item.living_status === livingStatus)
+      .map((item) => ({
+        living_status: item.living_status,
+        item_count: item.item_count,
+        file_uploaded: false,
+        live_storage: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      file_uploaded: false,
+      live_storage: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/timelines') {

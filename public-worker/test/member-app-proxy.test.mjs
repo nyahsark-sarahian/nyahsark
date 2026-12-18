@@ -889,6 +889,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/occasions\/open\?family_id=/);
   assert.match(family, /family-occasion-recorded-read-form/);
   assert.match(family, /family-occasion-command-read-form/);
+  assert.match(family, /family-timeline-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/timelines\/open\?family_id=/);
   assert.match(family, /family-timeline-recorded-read-form/);
   assert.match(family, /family-timeline-command-read-form/);
   assert.match(family, /family-tv-room-form/);
@@ -11152,6 +11154,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/timeline/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=ftlm-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/family/timeline/recorded?request_id=ftlm-art-http1&foo=1'), env)).status, 404);
+  const familyTimelineOpen = await proxyPublicRequest(
+    request('/api/app/family/timelines/open?family_id=ftlm-art-http1&living_status=UNKNOWN'),
+    env
+  );
+  assert.equal(familyTimelineOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/timelines/open');
+  assert.equal(new URL(observed.url).search, '?family_id=ftlm-art-http1&living_status=UNKNOWN');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/timelines/open?family_id=ftlm-art-http1&living_status=UNKNOWN&foo=1'), env)).status, 404);
   const timelineCommand = await proxyPublicRequest(
     request('/api/app/family/timeline?request_id=http-family-timeline-0002'),
     env

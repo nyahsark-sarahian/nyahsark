@@ -3610,6 +3610,28 @@ occasionForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-timeline-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-timeline-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/timelines/open?family_id=${encodeURIComponent(familyId)}&living_status=UNKNOWN`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.living_status === 'UNKNOWN' && item.item_count >= 1 && item.file_uploaded === false && item.live_storage === false && item.faith_inferred === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'Visible family timelines keep the name and the title hidden.'
+        : (payload?.error || 'Visible family timelines could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-timeline-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

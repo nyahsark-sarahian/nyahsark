@@ -3704,6 +3704,18 @@ test('recorded family timeline event is read after the timeline POST', async () 
   assert.equal(person.response.status, 201);
   const personId = person.payload.person_id;
   assert.equal(await eventTotal(), 0);
+  const emptyOpen = await call(env, `/api/app/family/timelines/open?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.items, []);
+  assert.equal(emptyOpen.payload.file_uploaded, false);
+  const shortOpen = await call(env, '/api/app/family/timelines/open?family_id=short', {token: login.payload.token});
+  assert.equal(shortOpen.response.status, 404);
+  const badLiving = await call(env, `/api/app/family/timelines/open?family_id=${familyId}&living_status=PAYMENT`, {token: login.payload.token});
+  assert.equal(badLiving.response.status, 400);
+  const openPhoto = await call(env, `/api/app/family/timelines/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/family/timelines/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const missingFamily = await call(env, '/api/app/family/timeline', {
     method: 'POST',
     token: login.payload.token,
@@ -3829,6 +3841,31 @@ test('recorded family timeline event is read after the timeline POST', async () 
     `SELECT status FROM family_spaces WHERE id=?`
   ).bind(familyId).first();
   assert.equal(storedSpace?.status, 'ACTIVE');
+  const buyerOpen = await call(env, `/api/app/family/timelines/open?family_id=${familyId}&living_status=UNKNOWN`, {token: buyerLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const missingOpen = await call(env, '/api/app/family/timelines/open?family_id=ftlm-fam-miss1', {token: login.payload.token});
+  assert.equal(missingOpen.response.status, 404);
+  const living = await call(env, `/api/app/family/timelines/open?family_id=${familyId}&living_status=LIVING`, {token: login.payload.token});
+  assert.equal(living.response.status, 200);
+  assert.deepEqual(living.payload.items, []);
+  const openList = await call(env, `/api/app/family/timelines/open?family_id=${familyId}&living_status=UNKNOWN`, {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.equal(openList.payload.items[0].living_status, 'UNKNOWN');
+  assert.equal(openList.payload.items[0].item_count, 1);
+  assert.equal(openList.payload.items[0].file_uploaded, false);
+  assert.equal(openList.payload.items[0].live_storage, false);
+  assert.equal(openList.payload.items[0].faith_inferred, false);
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openText = JSON.stringify(openList.payload);
+  assert.equal(openText.includes('Sandbox person'), false);
+  assert.equal(openText.includes('Sandbox birth'), false);
+  assert.equal(openText.includes('Sandbox timeline family'), false);
+  assert.equal(openText.includes(personId), false);
+  const timelinesStill = await call(env, `/api/app/family/timelines?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(timelinesStill.response.status, 200);
+  assert.equal(JSON.stringify(timelinesStill.payload).includes('Sandbox person'), true);
 });
 
 test('recorded curial finding is read after the finding POST', async () => {

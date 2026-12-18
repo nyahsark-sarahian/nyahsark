@@ -39611,6 +39611,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM appt_dossier_commands WHERE request_id=?'
   ).bind('http-dos-fnd-000000003').first(), null);
+  const dossierFindingEmpty = await call(env, '/api/app/appointment-dossiers/findings/open?status=RECORDED', {token: ownerToken});
+  assert.equal(dossierFindingEmpty.response.status, 200);
+  assert.deepEqual(dossierFindingEmpty.payload.items, []);
+  assert.equal(dossierFindingEmpty.payload.identity_verification.enabled, false);
+  const dossierFindingBad = await call(env, '/api/app/appointment-dossiers/findings/open?status=PAYMENT', {token: ownerToken});
+  assert.equal(dossierFindingBad.response.status, 400);
+  const dossierFindingPhoto = await call(env, '/api/app/appointment-dossiers/findings/open?photo=1', {token: ownerToken});
+  assert.equal(dossierFindingPhoto.response.status, 400);
+  const dossierFindingStorefront = await call(env, '/api/app/appointment-dossiers/findings/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(dossierFindingStorefront.response.status, 404);
   const findingHttp = await call(env, '/api/app/appointment-dossiers/findings', {
     method: 'POST',
     token: ownerToken,
@@ -39659,6 +39669,34 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(dossierFindingPrior.conclusion_exposed, undefined);
   assert.equal(dossierFindingPrior.legal_ownership_claimed, undefined);
   assert.equal(dossierFindingPrior.legal_guarantee, undefined);
+  const dossierFindingBuyer = await call(env, '/api/app/appointment-dossiers/findings/open?status=RECORDED', {token: buyer.token});
+  assert.equal(dossierFindingBuyer.response.status, 403);
+  const dossierFindingOpen = await call(env, '/api/app/appointment-dossiers/findings/open?status=RECORDED', {token: ownerToken});
+  assert.equal(dossierFindingOpen.response.status, 200);
+  assert.equal(dossierFindingOpen.payload.items.length, 1);
+  assert.equal(dossierFindingOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(dossierFindingOpen.payload.items[0].finding_status, 'MISSING');
+  assert.equal(dossierFindingOpen.payload.items[0].suitability_inferred, false);
+  assert.equal(dossierFindingOpen.payload.items[0].conclusion_exposed, false);
+  assert.equal(dossierFindingOpen.payload.items[0].kyc_live, false);
+  assert.equal(dossierFindingOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(dossierFindingOpen.payload.items[0].live_email, false);
+  assert.equal(dossierFindingOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(dossierFindingOpen.payload.items[0].live_payment, false);
+  assert.equal(dossierFindingOpen.payload.identity_verification.enabled, false);
+  assert.equal(dossierFindingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(dossierFindingOpen.payload.payment_executed, false);
+  assert.equal(dossierFindingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const dossierFindingText = JSON.stringify(dossierFindingOpen.payload);
+  assert.equal(dossierFindingText.includes('medical-clearance'), false);
+  assert.equal(dossierFindingText.includes('Not on file.'), false);
+  assert.equal(dossierFindingText.includes('dos-fnd-'), false);
+  assert.equal(dossierFindingText.includes('dos-doss-'), false);
+  assert.equal(dossierFindingText.includes('dos-req-'), false);
+  assert.equal(dossierFindingText.includes('legal advice'), false);
+  const dossierFindingsStill = await call(env, '/api/app/appointment-dossiers/findings', {token: ownerToken});
+  assert.equal(dossierFindingsStill.response.status, 200);
+  assert.equal(JSON.stringify(dossierFindingsStill.payload).includes('medical-clearance'), true);
   assert.equal((await call(env, '/api/app/appointment-dossiers/findings/command?request_id=http-dos-fnd-000000001', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/appointment-dossiers/findings/command?request_id=http-dos-fnd-000000001', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/appointment-dossiers/findings/command', {token: ownerToken})).response.status, 404);

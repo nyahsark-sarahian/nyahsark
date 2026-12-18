@@ -338,6 +338,28 @@ document.getElementById('set-form')?.addEventListener('submit', async (event) =>
   }, 'finding-result', 'Approving set…', 'The requirement set could not be approved.', null, 'requirement_set_id');
 });
 
+document.getElementById('finding-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('finding-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/appointment-dossiers/findings/open?status=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const findings = new Set(['PRESENT', 'MISSING', 'INVALID', 'EXPIRED', 'WAIVED', 'NOT_APPLICABLE']);
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECORDED' && findings.has(item?.finding_status) && item?.suitability_inferred === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible appointment findings keep the evidence hidden.'
+        : (payload?.error || 'Visible appointment findings could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('finding-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

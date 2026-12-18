@@ -4137,6 +4137,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.finding_published || payload.live_email) {
       throw new Error('Native app refused website healthcare ethics.');
     }
+    if (payload.finding_published === '') {
+      throw new Error('Native app refused website healthcare ethics.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website healthcare ethics.');
+    }
+    const healthcareItems = Array.isArray(payload.items) ? payload.items : [];
+    if (healthcareItems.some((item) => item?.finding_published || item?.live_email)) {
+      throw new Error('Native app refused website healthcare ethics.');
+    }
+    if (healthcareItems.some((item) => item?.finding_published === '')) {
+      throw new Error('Native app refused website healthcare ethics.');
+    }
+    if (healthcareItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website healthcare ethics.');
+    }
     return {route: 'website-healthcare', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-translation') {

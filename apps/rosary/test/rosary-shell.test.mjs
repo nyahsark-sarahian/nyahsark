@@ -4419,6 +4419,69 @@ for (const [key, label] of passwordChangeFlags) {
   });
 }
 
+function healthcareEthicsRow(overrides = {}, omit = []) {
+  const row = {
+    finding_id: 'finding-aaaaaaaa',
+    finding_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function healthcareEthicsPayload(overrides = {}, omit = [], item = healthcareEthicsRow()) {
+  const row = {
+    items: item ? [item] : [],
+    finding_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function healthcareEthicsCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHealthcareEthics() { return payload; }
+    }
+  });
+  return shell.openHealthcareEthics();
+}
+
+const healthcareEthicsFlags = [
+  ['finding_published', 'finding'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of healthcareEthicsFlags) {
+  test(`Rosary healthcare ethics refuses an empty ${label} flag`, async () => {
+    const done = await healthcareEthicsCase(healthcareEthicsPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website healthcare ethics/i);
+  });
+  test(`Rosary healthcare ethics keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await healthcareEthicsCase(healthcareEthicsPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Healthcare ethics stays on the website Worker/i);
+  });
+  test(`Rosary healthcare ethics refuses an empty ${label} flag on a finding row`, async () => {
+    const done = await healthcareEthicsCase(healthcareEthicsPayload({}, [], healthcareEthicsRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website healthcare ethics/i);
+  });
+  test(`Rosary healthcare ethics keeps the overlay when a finding row ${label} flag is omitted`, async () => {
+    const done = await healthcareEthicsCase(healthcareEthicsPayload({}, [], healthcareEthicsRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Healthcare ethics stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

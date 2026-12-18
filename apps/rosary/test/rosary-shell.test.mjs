@@ -3330,6 +3330,69 @@ for (const [key, label] of tribunalCaseFlags) {
   });
 }
 
+function ociaPlanRow(overrides = {}, omit = []) {
+  const row = {
+    plan_id: 'ocia-aaaaaaaa',
+    inquiry_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function ociaPlanPayload(overrides = {}, omit = [], item = ociaPlanRow()) {
+  const row = {
+    items: item ? [item] : [],
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function ociaPlanCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectOciaPlans() { return payload; }
+    }
+  });
+  return shell.openOciaPlans();
+}
+
+const ociaPlanFlags = [
+  ['inquiry_sent', 'inquiry'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of ociaPlanFlags) {
+  test(`Rosary OCIA plans refuse an empty ${label} flag`, async () => {
+    const done = await ociaPlanCase(ociaPlanPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website OCIA plans/i);
+  });
+  test(`Rosary OCIA plans keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await ociaPlanCase(ociaPlanPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /OCIA plans stay on the website Worker/i);
+  });
+  test(`Rosary OCIA plans refuse an empty ${label} flag on a plan row`, async () => {
+    const done = await ociaPlanCase(ociaPlanPayload({}, [], ociaPlanRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website OCIA plans/i);
+  });
+  test(`Rosary OCIA plans keep the overlay when a plan row ${label} flag is omitted`, async () => {
+    const done = await ociaPlanCase(ociaPlanPayload({}, [], ociaPlanRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /OCIA plans stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

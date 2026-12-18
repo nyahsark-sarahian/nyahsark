@@ -2781,6 +2781,9 @@ export function createRosaryShell({session, client} = {}) {
         if (saved.reminders?.preference_id && settings?.reminders?.preference_id && settings.reminders.preference_id !== saved.reminders.preference_id) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (saved.reminders?.preference_id != null && settings?.reminders?.preference_id != null && settings.reminders.preference_id !== saved.reminders.preference_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         reminders = settings.reminders || reminders;
         route = 'settings';
         const kept = Boolean(settings?.account_id || settings?.preferred_language);
@@ -2971,6 +2974,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.account_id && prayer?.account_id && prayer.account_id !== reconciled.account_id) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.account_id != null && prayer?.account_id != null && prayer.account_id !== reconciled.account_id) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.status && prayer?.status && prayer.status !== reconciled.status) {

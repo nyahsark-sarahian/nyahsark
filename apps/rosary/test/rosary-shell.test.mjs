@@ -23596,6 +23596,100 @@ test('Rosary settings reload keeps the language when the account id is omitted',
   assert.equal(reads, 1);
 });
 
+test('Rosary settings reload refuses an empty preference id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {preference_id: 'ros-pref-aaaaaaaa', channel: 'NONE', enabled: false}
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {preference_id: '', channel: 'NONE', enabled: false}
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary settings reload keeps the language when the preference id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {preference_id: 'ros-pref-aaaaaaaa', channel: 'NONE', enabled: false}
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'NONE', enabled: false}
+        };
+      }
+    }
+  });
+  const done = await shell.saveSettings();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Language en saved/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary settings reload refuses a different account', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -26475,6 +26569,35 @@ test('Rosary offline reconcile reload keeps the session when the receipt status 
   const done = await shell.reconcileOffline();
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload refuses an empty account id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: 'rosary-pry-aaaaaaaa', account_id: '', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', account_id: 'rosary-acc-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
   assert.equal(reads, 2);
 });
 

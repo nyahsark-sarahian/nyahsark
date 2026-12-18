@@ -17488,6 +17488,16 @@ test('recorded vocation inquiry is read after the inquiry POST', async () => {
   });
   assert.equal(director.response.status, 201);
   assert.equal(await directorTotal(), 1);
+  const inquiryEmpty = await call(env, '/api/app/vocation-resources/inquiries/open?status=QUEUED', {token: login.payload.token});
+  assert.equal(inquiryEmpty.response.status, 200);
+  assert.deepEqual(inquiryEmpty.payload.items, []);
+  assert.equal(inquiryEmpty.payload.identity_verification.enabled, false);
+  const inquiryBad = await call(env, '/api/app/vocation-resources/inquiries/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(inquiryBad.response.status, 400);
+  const inquiryPhoto = await call(env, '/api/app/vocation-resources/inquiries/open?photo=1', {token: login.payload.token});
+  assert.equal(inquiryPhoto.response.status, 400);
+  const inquiryStorefront = await call(env, '/api/app/vocation-resources/inquiries/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(inquiryStorefront.response.status, 404);
   const buyer = await call(env, '/api/app/members', {
     method: 'POST',
     token: login.payload.token,
@@ -17609,6 +17619,35 @@ test('recorded vocation inquiry is read after the inquiry POST', async () => {
   ).bind(buyerPost.payload.inquiry_id).first();
   assert.equal(storedInquiry?.status, 'QUEUED');
   assert.equal(storedInquiry?.consented_summary, 'Sandbox consented summary');
+  const inquiryBuyer = await call(env, '/api/app/vocation-resources/inquiries/open?status=QUEUED', {token: buyerLogin.payload.token});
+  assert.equal(inquiryBuyer.response.status, 403);
+  const inquiryAcknowledged = await call(env, '/api/app/vocation-resources/inquiries/open?status=ACKNOWLEDGED', {token: login.payload.token});
+  assert.equal(inquiryAcknowledged.response.status, 200);
+  assert.deepEqual(inquiryAcknowledged.payload.items, []);
+  const inquiryOpen = await call(env, '/api/app/vocation-resources/inquiries/open?status=QUEUED', {token: login.payload.token});
+  assert.equal(inquiryOpen.response.status, 200);
+  assert.equal(inquiryOpen.payload.items.length, 1);
+  assert.equal(inquiryOpen.payload.items[0].status, 'QUEUED');
+  assert.equal(inquiryOpen.payload.items[0].consent_given, true);
+  assert.equal(inquiryOpen.payload.items[0].promise_made, false);
+  assert.equal(inquiryOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(inquiryOpen.payload.items[0].live_email, false);
+  assert.equal(inquiryOpen.payload.items[0].live_payment, false);
+  assert.equal(inquiryOpen.payload.identity_verification.enabled, false);
+  assert.equal(inquiryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(inquiryOpen.payload.payment_executed, false);
+  assert.equal(inquiryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const inquiryText = JSON.stringify(inquiryOpen.payload);
+  assert.equal(inquiryText.includes('Owner consented summary'), false);
+  assert.equal(inquiryText.includes('Sandbox consented summary'), false);
+  assert.equal(inquiryText.includes('Adult inquiry only'), false);
+  assert.equal(inquiryText.includes('voc-inq-'), false);
+  assert.equal(inquiryText.includes('voc-dir-'), false);
+  assert.equal(inquiryText.includes('legal advice'), false);
+  const inquiriesStill = await call(env, '/api/app/vocation-resources/inquiries', {token: login.payload.token});
+  assert.equal(inquiriesStill.response.status, 200);
+  assert.equal(JSON.stringify(inquiriesStill.payload).includes('voc-inq-'), true);
+  assert.equal(JSON.stringify(inquiriesStill.payload).includes('Owner consented summary'), false);
 });
 
 test('recorded vocation director is read after the director POST', async () => {

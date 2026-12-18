@@ -142,6 +142,12 @@
       <label>Safeguarding note <textarea name="safeguarding_note" required minlength="1" maxlength="400">Adult inquiry only. This is not emergency dispatch. EMERGENCY_NOTICE_PLACEHOLDER</textarea></label>
       <button class="button" type="submit">Submit inquiry</button>
     </form>
+    <form id="vocation-inquiry-open-read-form" class="panel">
+      <h2>Read visible vocation inquiries</h2>
+      <p>Owner only. Lists queued vocation inquiries. The consented summary and the safeguarding note stay hidden. No payment is taken and no identity check is run.</p>
+      <button class="button" type="submit">Read visible vocation inquiries</button>
+      <p id="vocation-inquiry-open-status" role="status"></p>
+    </form>
     <form id="vocation-inquiry-recorded-read-form" class="panel">
       <h2>Read a stored vocation inquiry</h2>
       <p>Owner only. Reads the stored queued inquiry. The consented summary and the safeguarding note stay hidden. No suitability recommendation is recorded. No outcome is promised.</p>

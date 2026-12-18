@@ -42919,6 +42919,23 @@ test('recorded artisan skills module is read after the module POST', async () =>
   });
   assert.equal(badStep.response.status, 400);
   assert.equal(await moduleTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?status=PUBLISHED&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyModuleOpen = await call(env, '/api/app/artisan/skills/modules/open', {token: login.payload.token});
+  assert.equal(emptyModuleOpen.response.status, 200);
+  assert.equal(emptyModuleOpen.payload.items.length, 0);
+  assert.equal(await moduleTotal(), 0);
+  assert.equal(emptyModuleOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyModuleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyModuleOpen.payload.faith_inferred, false);
+  assert.equal(emptyModuleOpen.payload.live_email_sent, false);
+  assert.equal(emptyModuleOpen.payload.payment_executed, false);
+  assert.equal(emptyModuleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/skills/modules', {
     method: 'POST',
     token: login.payload.token,
@@ -42975,6 +42992,7 @@ test('recorded artisan skills module is read after the module POST', async () =>
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await moduleTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/skills/modules/recorded?request_id=skm-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -43029,6 +43047,45 @@ test('recorded artisan skills module is read after the module POST', async () =>
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.body_summary), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const moduleOpen = await call(env, '/api/app/artisan/skills/modules/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(moduleOpen.response.status, 200);
+  assert.equal(moduleOpen.payload.items.length, 1);
+  assert.equal(moduleOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(moduleOpen.payload.items[0].step_order, 1);
+  assert.equal(moduleOpen.payload.items[0].milestone_present, false);
+  assert.equal(moduleOpen.payload.items[0].punitive_grading, false);
+  assert.equal(moduleOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(moduleOpen.payload.items[0].public, false);
+  assert.equal(moduleOpen.payload.items[0].file_uploaded, false);
+  assert.equal(moduleOpen.payload.items[0].faith_inferred, false);
+  assert.equal(moduleOpen.payload.items[0].teaching_authority, false);
+  assert.equal(moduleOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(moduleOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(moduleOpen.payload.items[0].kyc_live, false);
+  assert.equal(moduleOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(moduleOpen.payload.items[0].live_email, false);
+  assert.equal(moduleOpen.payload.items[0].live_payment, false);
+  const moduleOpenText = JSON.stringify(moduleOpen.payload);
+  assert.equal(moduleOpenText.includes('Sandbox module'), false);
+  assert.equal(moduleOpenText.includes('Sandbox body'), false);
+  assert.equal(moduleOpenText.includes('Sandbox program'), false);
+  assert.equal(moduleOpenText.includes('Sandbox summary'), false);
+  assert.equal(moduleOpenText.includes('Sandbox notes'), false);
+  assert.equal(moduleOpenText.includes('Sandbox artisan'), false);
+  assert.equal(moduleOpenText.includes('artisan-skm-'), false);
+  assert.equal(moduleOpenText.includes('artisan-skp-'), false);
+  assert.equal(moduleOpenText.includes(stored.id), false);
+  assert.equal(moduleOpenText.includes(stored.program_id), false);
+  assert.equal((await call(env, '/api/app/artisan/skills/modules/open?status=DRAFT', {token: login.payload.token})).payload.items.length, 0);
+  const existingModules = await call(env, '/api/app/artisan/skills/modules', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingModules.payload).includes('Sandbox module'), true);
+  assert.equal(JSON.stringify(existingModules.payload).includes('Sandbox body'), true);
+  assert.equal(moduleOpen.payload.identity_verification.enabled, false);
+  assert.equal(moduleOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(moduleOpen.payload.faith_inferred, false);
+  assert.equal(moduleOpen.payload.live_email_sent, false);
+  assert.equal(moduleOpen.payload.payment_executed, false);
+  assert.equal(moduleOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan skills program is read after the program POST', async () => {

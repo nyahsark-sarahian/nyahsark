@@ -1535,6 +1535,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/skills/enrollments/recorded',
   '/api/app/artisan/skills/enrollment',
   '/api/app/artisan/skills/modules',
+  '/api/app/artisan/skills/modules/open',
   '/api/app/artisan/skills/modules/recorded',
   '/api/app/artisan/skills/module',
   '/api/app/artisan/skills/progress',
@@ -2955,6 +2956,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/skills/enrollments/recorded',
   '/api/app/artisan/skills/enrollment',
   '/api/app/artisan/skills/modules',
+  '/api/app/artisan/skills/modules/open',
   '/api/app/artisan/skills/modules/recorded',
   '/api/app/artisan/skills/module',
   '/api/app/artisan/skills/progress',
@@ -25292,6 +25294,55 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/enrollment') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanSkillsEnrollment(env.DB, principal, url.searchParams.get('enrollment_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/modules/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['DRAFT', 'PUBLISHED', 'RETIRED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberArtisanSkillsModules(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .filter((item) => states.has(item.status))
+      .map((item) => ({
+        status: item.status,
+        step_order: item.step_order,
+        milestone_present: Boolean(item.optional_milestone_label),
+        punitive_grading: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/skills/modules/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

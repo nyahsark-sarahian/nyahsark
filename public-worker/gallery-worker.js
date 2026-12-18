@@ -944,6 +944,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/skills/enrollments/recorded': ['GET'],
       '/api/app/artisan/skills/enrollment': ['GET'],
       '/api/app/artisan/skills/modules': ['GET', 'POST'],
+      '/api/app/artisan/skills/modules/open': ['GET'],
       '/api/app/artisan/skills/modules/recorded': ['GET'],
       '/api/app/artisan/skills/module': ['GET'],
       '/api/app/artisan/skills/progress': ['GET', 'POST'],
@@ -9337,6 +9338,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!enrollmentId || params.getAll('enrollment_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(enrollmentId)) return null;
     return `?enrollment_id=${encodeURIComponent(enrollmentId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/skills/modules/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'PUBLISHED', 'RETIRED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/artisan/skills/modules/recorded') {
     if (method !== 'GET') return null;

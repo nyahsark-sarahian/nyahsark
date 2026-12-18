@@ -1260,6 +1260,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedPost.post_type && selectedPost.post_type !== 'EVENT' && selectedPost.post_type !== 'ANNOUNCEMENT') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedPost.post_type != null && selectedPost.post_type !== 'EVENT' && selectedPost.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedPost?.post_id && selectedPost.post_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
@@ -1310,6 +1313,9 @@ export function createOffertoryShell({client, session} = {}) {
         }));
         if (cleared.subscribed === true) throw new Error('Offertory app refused a charged or emailed response');
         if (cleared.post_type && cleared.post_type !== 'EVENT' && cleared.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (cleared.post_type != null && cleared.post_type !== 'EVENT' && cleared.post_type !== 'ANNOUNCEMENT') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (cleared.post_id && cleared.post_id !== value) {

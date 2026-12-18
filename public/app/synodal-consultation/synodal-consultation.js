@@ -246,6 +246,27 @@ document.getElementById('grant-form')?.addEventListener('submit', async (event) 
   }, 'consultation-result', 'Recording grant…', 'The grant could not be recorded.', showConsultation, 'consultation_id');
 });
 
+document.getElementById('synod-response-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/responses/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('response-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored response read. The participant, the answer, and the acknowledgment stay hidden. The consultation stays open.'
+        : (payload?.error || 'The stored response could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('response-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

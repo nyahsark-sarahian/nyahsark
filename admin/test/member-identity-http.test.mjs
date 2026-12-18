@@ -762,6 +762,209 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded synod response is read after the response POST', async () => {
+  const {env} = await fixture();
+  const responseTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM synod_consultation_responses`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'srsp-boot-0001', handle: 'srsp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'srsp-login-001', handle: 'srsp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'srsp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const confession = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-cnf-00001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'private confession note', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await responseTotal(), 0);
+  const unknownPrivacy = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-prv-00001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'RANKED'}
+  });
+  assert.equal(unknownPrivacy.response.status, 400);
+  assert.equal(await responseTotal(), 0);
+  const missing = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-mis-00001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await responseTotal(), 0);
+  const hebrew = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-heb-00001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await responseTotal(), 0);
+  const yiddish = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-yid-00001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await responseTotal(), 0);
+  const photo = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-photo-001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await responseTotal(), 0);
+  const autonomous = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-aut-00001', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await responseTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-buyer-001', handle: 'srsp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'srsp-blogin-001', handle: 'srsp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'srsp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'srsp-buyer-002', consultation_id: 'syn-con-absent0001', participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await responseTotal(), 0);
+  const consultation = await call(env, '/api/app/synodal-consultation/consultations', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-con-00001', public_slug: 'sandbox-consult', title: 'Sandbox consultation', purpose_summary: 'Sandbox purpose', participation_mode: 'PUBLIC'}
+  });
+  assert.equal(consultation.response.status, 201);
+  const emptyAnswer = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-ans-00001', consultation_id: consultation.payload.consultation_id, participant_subject: 'srsp-person1', answer_summary: ' ', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(emptyAnswer.response.status, 400);
+  assert.equal(await responseTotal(), 0);
+  const created = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-art-http1', consultation_id: consultation.payload.consultation_id, participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'SUBMITTED');
+  assert.equal(created.payload.privacy_choice, 'IDENTIFIED');
+  assert.equal(await responseTotal(), 1);
+  const storedConsultation = await env.DB.prepare(
+    `SELECT status, participation_mode FROM synod_consultations WHERE id=?`
+  ).bind(consultation.payload.consultation_id).first();
+  assert.equal(storedConsultation?.status, 'OPEN');
+  assert.equal(storedConsultation?.participation_mode, 'PUBLIC');
+  const replay = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-art-http1', consultation_id: consultation.payload.consultation_id, participant_subject: 'srsp-person1', answer_summary: 'Sandbox answer', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await responseTotal(), 1);
+  const changedAnswer = await call(env, '/api/app/synodal-consultation/responses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'srsp-art-http1', consultation_id: consultation.payload.consultation_id, participant_subject: 'srsp-person1', answer_summary: 'Changed answer', privacy_choice: 'IDENTIFIED'}
+  });
+  assert.equal(changedAnswer.response.status, 409);
+  assert.equal(await responseTotal(), 1);
+  const buyerRead = await call(env, '/api/app/synodal-consultation/responses/recorded?request_id=srsp-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/synodal-consultation/responses/recorded?request_id=srsp-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/synodal-consultation/responses/recorded?request_id=srsp-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/synodal-consultation/responses/recorded?request_id=srsp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.privacy_choice, 'IDENTIFIED');
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.ai_final_conclusion, false);
+  assert.equal(read.payload.human_approved, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('syn-rsp-'), false);
+  assert.equal(hidden.includes('syn-con-'), false);
+  assert.equal(hidden.includes('srsp-person1'), false);
+  assert.equal(hidden.includes('Sandbox answer'), false);
+  assert.equal(hidden.includes('ack-'), false);
+  const command = await call(env, '/api/app/synodal-consultation/responses/command?request_id=srsp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.privacy_choice, 'IDENTIFIED');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM synod_consultation_commands WHERE request_id=? AND action='SUBMIT_RESPONSE'`
+  ).bind('srsp-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.consultation_id, consultation.payload.consultation_id);
+  assert.equal(storedResult.participant_subject, 'srsp-person1');
+  assert.equal(storedResult.privacy_choice, 'IDENTIFIED');
+  assert.equal(storedResult.status, 'SUBMITTED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.answer_summary, undefined);
+  assert.equal(typeof storedResult.acknowledgment_code, 'string');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedResponse = await env.DB.prepare(
+    `SELECT status, privacy_choice, answer_summary FROM synod_consultation_responses WHERE id=?`
+  ).bind(created.payload.response_id).first();
+  assert.equal(storedResponse?.status, 'SUBMITTED');
+  assert.equal(storedResponse?.privacy_choice, 'IDENTIFIED');
+  assert.equal(storedResponse?.answer_summary, 'Sandbox answer');
+});
+
 test('recorded synod grant is read after the grant POST', async () => {
   const {env} = await fixture();
   const grantTotal = async () => Number((await env.DB.prepare(

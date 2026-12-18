@@ -1992,6 +1992,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /consultation-command-read-form/);
   assert.match(synodPages, /synod-grant-recorded-read-form/);
   assert.match(synodPages, /grant-command-read-form/);
+  assert.match(synodPages, /synod-response-recorded-read-form/);
   assert.match(synodPages, /response-command-read-form/);
   assert.match(synodPages, /withdraw-command-read-form/);
   assert.match(synodPages, /material-command-read-form/);
@@ -8980,6 +8981,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(synodGrantRow.status, 200);
   assert.equal(new URL(observed.url).search, '?grant_id=syn-grn-grant-0000000001');
+  const synodResponseRecord = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/responses/recorded?request_id=srsp-art-http1'),
+    env
+  );
+  assert.equal(synodResponseRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/responses/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=srsp-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/responses/recorded?request_id=srsp-art-http1&foo=1'), env)).status, 404);
   const synodResponseCommand = await proxyPublicRequest(request('/api/app/synodal-consultation/responses/command?request_id=http-syn-rsp-000000001'), env);
   assert.equal(synodResponseCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/responses/command');

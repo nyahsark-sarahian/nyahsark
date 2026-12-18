@@ -2063,6 +2063,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /decide-command-read-form/);
   assert.match(rights, /archive-rights-license-recorded-read-form/);
   assert.match(rights, /license-command-read-form/);
+  assert.match(rights, /archive-rights-term-open-read-form/);
+  assert.match(rights, /\/api\/app\/archive-rights\/terms\/open\?status=RECORDED/);
   assert.match(rights, /archive-rights-term-recorded-read-form/);
   assert.match(rights, /term-command-read-form/);
   assert.match(rights, /archive-rights-check-open-read-form/);
@@ -9377,6 +9379,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/terms/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=rtrm-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/terms/recorded?request_id=rtrm-art-http1&foo=1'), env)).status, 404);
+  const rightsTermOpen = await proxyPublicRequest(request('/api/app/archive-rights/terms/open?status=RECORDED'), env);
+  assert.equal(rightsTermOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/terms/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/terms/open?status=RECORDED&foo=1'), env)).status, 404);
   const rightsTermCommand = await proxyPublicRequest(request('/api/app/archive-rights/terms/command?request_id=http-rgt-trm-000000001'), env);
   assert.equal(rightsTermCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/terms/command');

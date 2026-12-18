@@ -14000,6 +14000,16 @@ test('recorded archive license term is read after the term POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await termTotal(), 0);
+  const rightsTermEmpty = await call(env, '/api/app/archive-rights/terms/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(rightsTermEmpty.response.status, 200);
+  assert.deepEqual(rightsTermEmpty.payload.items, []);
+  assert.equal(rightsTermEmpty.payload.identity_verification.enabled, false);
+  const rightsTermBad = await call(env, '/api/app/archive-rights/terms/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(rightsTermBad.response.status, 400);
+  const rightsTermPhoto = await call(env, '/api/app/archive-rights/terms/open?photo=1', {token: login.payload.token});
+  assert.equal(rightsTermPhoto.response.status, 400);
+  const rightsTermStorefront = await call(env, '/api/app/archive-rights/terms/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(rightsTermStorefront.response.status, 404);
   const work = await call(env, '/api/app/archive-rights/works', {
     method: 'POST',
     token: login.payload.token,
@@ -14096,6 +14106,33 @@ test('recorded archive license term is read after the term POST', async () => {
   assert.equal(typeof storedResult.content_hash, 'string');
   assert.equal(storedResult.legal_ownership_claimed, undefined);
   assert.equal(storedResult.legal_guarantee, undefined);
+  const rightsTermBuyer = await call(env, '/api/app/archive-rights/terms/open?status=RECORDED', {token: buyerLogin.payload.token});
+  assert.equal(rightsTermBuyer.response.status, 403);
+  const rightsTermOpen = await call(env, '/api/app/archive-rights/terms/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(rightsTermOpen.response.status, 200);
+  assert.equal(rightsTermOpen.payload.items.length, 1);
+  assert.equal(rightsTermOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(rightsTermOpen.payload.items[0].restriction_class, 'CONDITIONAL');
+  assert.equal(rightsTermOpen.payload.items[0].legal_ownership_claimed, false);
+  assert.equal(rightsTermOpen.payload.items[0].legal_guarantee, false);
+  assert.equal(rightsTermOpen.payload.items[0].kyc_live, false);
+  assert.equal(rightsTermOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(rightsTermOpen.payload.items[0].live_email, false);
+  assert.equal(rightsTermOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(rightsTermOpen.payload.items[0].live_payment, false);
+  assert.equal(rightsTermOpen.payload.identity_verification.enabled, false);
+  assert.equal(rightsTermOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(rightsTermOpen.payload.payment_executed, false);
+  assert.equal(rightsTermOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const rightsTermText = JSON.stringify(rightsTermOpen.payload);
+  assert.equal(rightsTermText.includes('Sandbox term'), false);
+  assert.equal(rightsTermText.includes('Sandbox clause'), false);
+  assert.equal(rightsTermText.includes('rgt-trm-'), false);
+  assert.equal(rightsTermText.includes('rgt-lic-'), false);
+  assert.equal(rightsTermText.includes('legal advice'), false);
+  const rightsTermsStill = await call(env, '/api/app/archive-rights/terms', {token: login.payload.token});
+  assert.equal(rightsTermsStill.response.status, 200);
+  assert.equal(JSON.stringify(rightsTermsStill.payload).includes('rgt-trm-'), true);
 });
 
 test('recorded archive license is read after the license POST', async () => {

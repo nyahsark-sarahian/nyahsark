@@ -535,6 +535,28 @@ document.getElementById('license-form')?.addEventListener('submit', async (event
   }, 'license-result', 'Registering license…', 'The license could not be registered.', loadArchiveRights, showLicense, 'license_id');
 });
 
+document.getElementById('archive-rights-term-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('archive-rights-term-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/archive-rights/terms/open?status=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const classes = new Set(['ALLOWED', 'PROHIBITED', 'CONDITIONAL', 'EXPIRED', 'UNRESOLVED']);
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECORDED' && classes.has(item?.restriction_class) && item?.legal_guarantee === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible license terms keep the summary hidden.'
+        : (payload?.error || 'Visible license terms could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('archive-rights-term-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

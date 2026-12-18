@@ -8004,6 +8004,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.membership_changed || payload.live_email) {
       throw new Error('Native app refused website family household members.');
     }
+    if (payload.membership_changed === '') {
+      throw new Error('Native app refused website family household members.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family household members.');
+    }
+    const familyMemberItems = Array.isArray(payload.items) ? payload.items : [];
+    if (familyMemberItems.some((item) => item?.membership_changed || item?.live_email)) {
+      throw new Error('Native app refused website family household members.');
+    }
+    if (familyMemberItems.some((item) => item?.membership_changed === '')) {
+      throw new Error('Native app refused website family household members.');
+    }
+    if (familyMemberItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family household members.');
+    }
     return {route: 'website-family-members', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-curial-precedents') {

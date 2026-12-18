@@ -546,6 +546,27 @@ document.getElementById('inventory-form')?.addEventListener('submit', async (eve
   }
 });
 
+document.getElementById('heritage-entry-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('heritage-entry-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/heritage-preservation/entries/open?custody_state=PRESENT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.custody_state === 'PRESENT' && item?.rewritten === false && item?.restricted_location_exposed === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible inventory entries keep the note hidden.'
+        : (payload?.error || 'Visible inventory entries could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('heritage-entry-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -15148,6 +15148,16 @@ test('recorded heritage inventory entry is read after the entry POST', async () 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await entryTotal(), 0);
+  const heritageEntryEmpty = await call(env, '/api/app/heritage-preservation/entries/open?custody_state=PRESENT', {token: login.payload.token});
+  assert.equal(heritageEntryEmpty.response.status, 200);
+  assert.deepEqual(heritageEntryEmpty.payload.items, []);
+  assert.equal(heritageEntryEmpty.payload.identity_verification.enabled, false);
+  const heritageEntryBad = await call(env, '/api/app/heritage-preservation/entries/open?custody_state=LOST', {token: login.payload.token});
+  assert.equal(heritageEntryBad.response.status, 400);
+  const heritageEntryPhoto = await call(env, '/api/app/heritage-preservation/entries/open?photo=1', {token: login.payload.token});
+  assert.equal(heritageEntryPhoto.response.status, 400);
+  const heritageEntryStorefront = await call(env, '/api/app/heritage-preservation/entries/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(heritageEntryStorefront.response.status, 404);
   const site = await call(env, '/api/app/heritage-preservation/sites', {
     method: 'POST',
     token: login.payload.token,
@@ -15269,6 +15279,36 @@ test('recorded heritage inventory entry is read after the entry POST', async () 
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
   assert.equal(typeof storedResult.content_hash, 'string');
   assert.equal(storedResult.rewritten, undefined);
+  const heritageEntryBuyer = await call(env, '/api/app/heritage-preservation/entries/open?custody_state=PRESENT', {token: buyerLogin.payload.token});
+  assert.equal(heritageEntryBuyer.response.status, 403);
+  const heritageEntryMoved = await call(env, '/api/app/heritage-preservation/entries/open?custody_state=MOVED', {token: login.payload.token});
+  assert.equal(heritageEntryMoved.response.status, 200);
+  assert.deepEqual(heritageEntryMoved.payload.items, []);
+  const heritageEntryOpen = await call(env, '/api/app/heritage-preservation/entries/open?custody_state=PRESENT', {token: login.payload.token});
+  assert.equal(heritageEntryOpen.response.status, 200);
+  assert.equal(heritageEntryOpen.payload.items.length, 1);
+  assert.equal(heritageEntryOpen.payload.items[0].custody_state, 'PRESENT');
+  assert.equal(heritageEntryOpen.payload.items[0].rewritten, false);
+  assert.equal(heritageEntryOpen.payload.items[0].restricted_location_exposed, false);
+  assert.equal(heritageEntryOpen.payload.items[0].treatment_by_model, false);
+  assert.equal(heritageEntryOpen.payload.items[0].kyc_live, false);
+  assert.equal(heritageEntryOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(heritageEntryOpen.payload.items[0].live_email, false);
+  assert.equal(heritageEntryOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(heritageEntryOpen.payload.items[0].live_payment, false);
+  assert.equal(heritageEntryOpen.payload.identity_verification.enabled, false);
+  assert.equal(heritageEntryOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(heritageEntryOpen.payload.payment_executed, false);
+  assert.equal(heritageEntryOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const heritageEntryText = JSON.stringify(heritageEntryOpen.payload);
+  assert.equal(heritageEntryText.includes('Sandbox note'), false);
+  assert.equal(heritageEntryText.includes('her-ent-'), false);
+  assert.equal(heritageEntryText.includes('her-inv-'), false);
+  assert.equal(heritageEntryText.includes('her-art-'), false);
+  assert.equal(heritageEntryText.includes('legal advice'), false);
+  const heritageEntriesStill = await call(env, '/api/app/heritage-preservation/entries', {token: login.payload.token});
+  assert.equal(heritageEntriesStill.response.status, 200);
+  assert.equal(JSON.stringify(heritageEntriesStill.payload).includes('her-ent-'), true);
 });
 
 test('recorded heritage inventory is read after the inventory POST', async () => {

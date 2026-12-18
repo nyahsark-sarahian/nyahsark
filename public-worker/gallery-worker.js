@@ -1448,6 +1448,7 @@ function publicRoute(pathname, method) {
       '/api/app/heritage-preservation/entries': ['GET', 'POST'],
       '/api/app/heritage-preservation/entries/command': ['GET'],
       '/api/app/heritage-preservation/entries/recorded': ['GET'],
+      '/api/app/heritage-preservation/entries/open': ['GET'],
       '/api/app/heritage-preservation/entry': ['GET'],
       '/api/app/curial-drafting/matters': ['GET', 'POST'],
       '/api/app/curial-drafting/matters/command': ['GET'],
@@ -5135,6 +5136,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/heritage-preservation/entries/open') {
+    if (method !== 'GET') return null;
+    const custodyState = url.searchParams.get('custody_state');
+    if (url.searchParams.getAll('custody_state').length > 1) return null;
+    if (custodyState && !['PRESENT', 'MOVED', 'MISSING', 'ADDED'].includes(custodyState)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'custody_state')) return null;
+    if (!custodyState) return '';
+    return `?custody_state=${encodeURIComponent(custodyState)}`;
   }
   if (url.pathname === '/api/app/heritage-preservation/entries/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

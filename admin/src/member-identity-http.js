@@ -2077,6 +2077,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/heritage-preservation/entries',
   '/api/app/heritage-preservation/entries/command',
   '/api/app/heritage-preservation/entries/recorded',
+  '/api/app/heritage-preservation/entries/open',
   '/api/app/heritage-preservation/entry',
   '/api/app/curial-drafting/matters',
   '/api/app/curial-drafting/matters/command',
@@ -3238,6 +3239,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/heritage-preservation/inventories/recorded',
   '/api/app/heritage-preservation/entries/command',
   '/api/app/heritage-preservation/entries/recorded',
+  '/api/app/heritage-preservation/entries/open',
   '/api/app/curial-drafting/matters/command',
   '/api/app/curial-drafting/matters/recorded',
   '/api/app/curial-drafting/drafts/command',
@@ -46328,6 +46330,48 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/entries/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['custody_state', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['PRESENT', 'MOVED', 'MISSING', 'ADDED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const custodyState = url.searchParams.get('custody_state');
+    if (url.searchParams.getAll('custody_state').length > 1) throw new HttpError(404, 'Not found');
+    if (custodyState && !states.has(custodyState)) throw new HttpError(400, 'Custody state is invalid');
+    const listed = await listMemberHeritageEntries(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !custodyState || item.custody_state === custodyState)
+      .map((item) => ({
+        custody_state: item.custody_state,
+        rewritten: false,
+        restricted_location_exposed: false,
+        treatment_by_model: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        autonomous_theology: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/entries/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

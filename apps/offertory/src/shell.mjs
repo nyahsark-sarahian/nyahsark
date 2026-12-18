@@ -764,6 +764,9 @@ export function createOffertoryShell({client, session} = {}) {
       if (expected.timezone && selectedPlan?.timezone && selectedPlan.timezone !== expected.timezone) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
+      if (expected.timezone != null && selectedPlan?.timezone != null && selectedPlan.timezone !== expected.timezone) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
       if (expected.policyVersion && selectedPlan?.policy_version && selectedPlan.policy_version !== expected.policyVersion) {
         throw new Error('Offertory app refused a charged or emailed response');
       }

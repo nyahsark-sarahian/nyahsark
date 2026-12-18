@@ -8196,6 +8196,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.anomaly_published || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website financial anomalies.');
     }
+    if (payload.anomaly_published === '') {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    const financialAnomalyItems = Array.isArray(payload.items) ? payload.items : [];
+    if (financialAnomalyItems.some((item) => item?.anomaly_published || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    if (financialAnomalyItems.some((item) => item?.anomaly_published === '')) {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    if (financialAnomalyItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website financial anomalies.');
+    }
+    if (financialAnomalyItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website financial anomalies.');
+    }
     return {route: 'website-financial-anomalies', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-financial-funds') {

@@ -18839,6 +18839,86 @@ test('Rosary translation sources keeps the overlay when the closed flags are fal
   assert.match(done.status, /Translation sources stay on the website Worker/i);
 });
 
+function tribunalGrantRow(overrides = {}, omit = []) {
+  const row = {
+    grant_id: 'grant-bbbbbbbb',
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function tribunalGrantPayload(overrides = {}, omit = [], item = tribunalGrantRow()) {
+  const row = {
+    items: item ? [item] : [],
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function tribunalGrantCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectTribunalGrants() { return payload; }
+    }
+  });
+  return shell.openTribunalGrants();
+}
+
+const tribunalGrantFlags = [
+  ['grant_sent', 'grant'],
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of tribunalGrantFlags) {
+  test(`Rosary tribunal grants refuses an empty ${label} flag`, async () => {
+    const done = await tribunalGrantCase(tribunalGrantPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website tribunal grants/i);
+  });
+  test(`Rosary tribunal grants keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await tribunalGrantCase(tribunalGrantPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Tribunal grants stay on the website Worker/i);
+  });
+  test(`Rosary tribunal grants refuses an empty ${label} flag on a grant row`, async () => {
+    const done = await tribunalGrantCase(tribunalGrantPayload({}, [], tribunalGrantRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website tribunal grants/i);
+  });
+  test(`Rosary tribunal grants keeps the overlay when a grant row ${label} flag is omitted`, async () => {
+    const done = await tribunalGrantCase(tribunalGrantPayload({}, [], tribunalGrantRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Tribunal grants stay on the website Worker/i);
+  });
+}
+
+test('Rosary tribunal grants keeps the overlay when the closed flags are false', async () => {
+  const done = await tribunalGrantCase(tribunalGrantPayload({
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false
+  }, [], tribunalGrantRow({
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Tribunal grants stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

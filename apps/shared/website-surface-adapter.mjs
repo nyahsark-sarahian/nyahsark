@@ -9296,6 +9296,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.grant_sent || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website tribunal grants.');
     }
+    if (payload.grant_sent === '') {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    const tribunalGrantItems = Array.isArray(payload.items) ? payload.items : [];
+    if (tribunalGrantItems.some((item) => item?.grant_sent || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    if (tribunalGrantItems.some((item) => item?.grant_sent === '')) {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    if (tribunalGrantItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website tribunal grants.');
+    }
+    if (tribunalGrantItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website tribunal grants.');
+    }
     return {route: 'website-tribunal-grants', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vault-ip-records') {

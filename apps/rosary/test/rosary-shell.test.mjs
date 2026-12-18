@@ -18609,6 +18609,86 @@ test('Rosary seminary resources keeps the overlay when the closed flags are fals
   assert.match(done.status, /Seminary resources stay on the website Worker/i);
 });
 
+function synodalGrantRow(overrides = {}, omit = []) {
+  const row = {
+    grant_id: 'grant-aaaaaaaa',
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function synodalGrantPayload(overrides = {}, omit = [], item = synodalGrantRow()) {
+  const row = {
+    items: item ? [item] : [],
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function synodalGrantCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSynodalGrants() { return payload; }
+    }
+  });
+  return shell.openSynodalGrants();
+}
+
+const synodalGrantFlags = [
+  ['grant_sent', 'grant'],
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of synodalGrantFlags) {
+  test(`Rosary synodal grants refuses an empty ${label} flag`, async () => {
+    const done = await synodalGrantCase(synodalGrantPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal grants/i);
+  });
+  test(`Rosary synodal grants keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await synodalGrantCase(synodalGrantPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal grants stay on the website Worker/i);
+  });
+  test(`Rosary synodal grants refuses an empty ${label} flag on a grant row`, async () => {
+    const done = await synodalGrantCase(synodalGrantPayload({}, [], synodalGrantRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website synodal grants/i);
+  });
+  test(`Rosary synodal grants keeps the overlay when a grant row ${label} flag is omitted`, async () => {
+    const done = await synodalGrantCase(synodalGrantPayload({}, [], synodalGrantRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Synodal grants stay on the website Worker/i);
+  });
+}
+
+test('Rosary synodal grants keeps the overlay when the closed flags are false', async () => {
+  const done = await synodalGrantCase(synodalGrantPayload({
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false
+  }, [], synodalGrantRow({
+    grant_sent: false,
+    live_payment_executed: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Synodal grants stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

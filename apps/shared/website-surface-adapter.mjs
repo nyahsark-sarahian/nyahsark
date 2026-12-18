@@ -9105,6 +9105,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.grant_sent || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website synodal grants.');
     }
+    if (payload.grant_sent === '') {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    const synodalGrantItems = Array.isArray(payload.items) ? payload.items : [];
+    if (synodalGrantItems.some((item) => item?.grant_sent || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    if (synodalGrantItems.some((item) => item?.grant_sent === '')) {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    if (synodalGrantItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website synodal grants.');
+    }
+    if (synodalGrantItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website synodal grants.');
+    }
     return {route: 'website-synodal-grants', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-synodal-materials') {

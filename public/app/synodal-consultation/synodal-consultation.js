@@ -418,6 +418,27 @@ document.getElementById('progress-form')?.addEventListener('submit', async (even
   }, 'material-result', 'Recording progress…', 'Progress could not be recorded.', showMaterial, 'material_id');
 });
 
+document.getElementById('synthesis-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('synthesis-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/synodal-consultation/synthesis/open?status=DRAFT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'DRAFT' && item?.human_approved === false && item?.ai_final_conclusion === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible synthesis runs keep the theme hidden.'
+        : (payload?.error || 'Visible synthesis runs could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('synthesis-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

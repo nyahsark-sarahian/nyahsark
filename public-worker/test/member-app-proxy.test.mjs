@@ -2118,6 +2118,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/consultation/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/responses/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/materials/);
+  assert.match(synodPages, /synthesis-open-read-form/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/synthesis\/open\?status=DRAFT/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/synthesis/);
   assert.match(synodPages, /AI cannot author a final consultation conclusion/);
   assert.match(synodPages, /Faith is never inferred/);
@@ -9646,6 +9648,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(synodProgressRow.status, 200);
   assert.equal(new URL(observed.url).search, '?progress_id=syn-prg-progress-000001');
+  const synodSynthesisOpen = await proxyPublicRequest(request('/api/app/synodal-consultation/synthesis/open?status=DRAFT'), env);
+  assert.equal(synodSynthesisOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/synthesis/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/synthesis/open?status=DRAFT&foo=1'), env)).status, 404);
   const synodSynthesisCommand = await proxyPublicRequest(request('/api/app/synodal-consultation/synthesis/command?request_id=http-syn-syn-000000001'), env);
   assert.equal(synodSynthesisCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/synthesis/command');

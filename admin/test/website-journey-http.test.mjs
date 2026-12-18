@@ -41059,6 +41059,16 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM synod_consultation_commands WHERE request_id=?'
   ).bind('http-syn-syn-000000003').first(), null);
+  const synodSynthesisEmpty = await call(env, '/api/app/synodal-consultation/synthesis/open?status=DRAFT', {token: ownerToken});
+  assert.equal(synodSynthesisEmpty.response.status, 200);
+  assert.deepEqual(synodSynthesisEmpty.payload.items, []);
+  assert.equal(synodSynthesisEmpty.payload.identity_verification.enabled, false);
+  const synodSynthesisBad = await call(env, '/api/app/synodal-consultation/synthesis/open?status=PAYMENT', {token: ownerToken});
+  assert.equal(synodSynthesisBad.response.status, 400);
+  const synodSynthesisPhoto = await call(env, '/api/app/synodal-consultation/synthesis/open?photo=1', {token: ownerToken});
+  assert.equal(synodSynthesisPhoto.response.status, 400);
+  const synodSynthesisStorefront = await call(env, '/api/app/synodal-consultation/synthesis/open?storefront=hebrew', {token: ownerToken});
+  assert.equal(synodSynthesisStorefront.response.status, 404);
   const synthesisHttp = await call(env, '/api/app/synodal-consultation/synthesis', {
     method: 'POST',
     token: ownerToken,
@@ -41109,6 +41119,33 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(synodSynthesisPrior.source_link_summary, undefined);
   assert.equal(synodSynthesisPrior.faith_inferred, undefined);
   assert.equal(synodSynthesisPrior.file_uploaded, undefined);
+  const synodSynthesisBuyer = await call(env, '/api/app/synodal-consultation/synthesis/open?status=DRAFT', {token: buyer.token});
+  assert.equal(synodSynthesisBuyer.response.status, 403);
+  const synodSynthesisReview = await call(env, '/api/app/synodal-consultation/synthesis/open?status=IN_REVIEW', {token: ownerToken});
+  assert.equal(synodSynthesisReview.response.status, 200);
+  assert.deepEqual(synodSynthesisReview.payload.items, []);
+  const synodSynthesisOpen = await call(env, '/api/app/synodal-consultation/synthesis/open?status=DRAFT', {token: ownerToken});
+  assert.equal(synodSynthesisOpen.response.status, 200);
+  assert.equal(synodSynthesisOpen.payload.items.length, 1);
+  assert.equal(synodSynthesisOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(synodSynthesisOpen.payload.items[0].human_approved, false);
+  assert.equal(synodSynthesisOpen.payload.items[0].ai_final_conclusion, false);
+  assert.equal(synodSynthesisOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(synodSynthesisOpen.payload.items[0].live_email, false);
+  assert.equal(synodSynthesisOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(synodSynthesisOpen.payload.items[0].live_payment, false);
+  assert.equal(synodSynthesisOpen.payload.identity_verification.enabled, false);
+  assert.equal(synodSynthesisOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(synodSynthesisOpen.payload.payment_executed, false);
+  assert.equal(synodSynthesisOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const synodSynthesisText = JSON.stringify(synodSynthesisOpen.payload);
+  assert.equal(synodSynthesisText.includes('Accessibility'), false);
+  assert.equal(synodSynthesisText.includes('Theme coding'), false);
+  assert.equal(synodSynthesisText.includes('syn-syn-'), false);
+  assert.equal(synodSynthesisText.includes('legal advice'), false);
+  const synodSynthesesStill = await call(env, '/api/app/synodal-consultation/synthesis', {token: ownerToken});
+  assert.equal(synodSynthesesStill.response.status, 200);
+  assert.equal(JSON.stringify(synodSynthesesStill.payload).includes('Accessibility'), true);
   assert.equal((await call(env, '/api/app/synodal-consultation/synthesis/command?request_id=http-syn-syn-000000001', {token: buyer.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/synodal-consultation/synthesis/command?request_id=http-syn-syn-000000001', {token: contributor.token})).response.status, 403);
   assert.equal((await call(env, '/api/app/synodal-consultation/synthesis/command', {token: ownerToken})).response.status, 404);

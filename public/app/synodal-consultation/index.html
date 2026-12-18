@@ -241,6 +241,12 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="synthesis-open-read-form" class="panel">
+      <h2>Read visible synthesis runs</h2>
+      <p>Owner only. Lists draft synthesis runs. The theme stays hidden. A draft is not an approval.</p>
+      <button class="button" type="submit">Read visible synthesis runs</button>
+      <p id="synthesis-open-status" role="status"></p>
+    </form>
     <form id="synthesis-command-read-form" class="panel">
       <label>Synthesis request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

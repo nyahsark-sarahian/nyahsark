@@ -4252,6 +4252,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.decision_issued || payload.live_email) {
       throw new Error('Native app refused website canon law.');
     }
+    if (payload.decision_issued === '') {
+      throw new Error('Native app refused website canon law.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website canon law.');
+    }
+    const canonItems = Array.isArray(payload.items) ? payload.items : [];
+    if (canonItems.some((item) => item?.decision_issued || item?.live_email)) {
+      throw new Error('Native app refused website canon law.');
+    }
+    if (canonItems.some((item) => item?.decision_issued === '')) {
+      throw new Error('Native app refused website canon law.');
+    }
+    if (canonItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website canon law.');
+    }
     return {route: 'website-canon-law', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vocation') {

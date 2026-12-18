@@ -34403,6 +34403,22 @@ test('recorded ethics project is read after the project POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/ethics/projects/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?status=OPEN&status=IN_REVIEW', {token: login.payload.token})).response.status, 404);
+  const emptyProjectOpen = await call(env, '/api/app/ethics/projects/open', {token: login.payload.token});
+  assert.equal(emptyProjectOpen.response.status, 200);
+  assert.equal(emptyProjectOpen.payload.items.length, 0);
+  assert.equal(emptyProjectOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProjectOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProjectOpen.payload.faith_inferred, false);
+  assert.equal(emptyProjectOpen.payload.live_email_sent, false);
+  assert.equal(emptyProjectOpen.payload.payment_executed, false);
+  assert.equal(emptyProjectOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/ethics/projects', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -34465,6 +34481,28 @@ test('recorded ethics project is read after the project POST', async () => {
   assert.equal(command.payload.status, 'OPEN');
   assert.equal(command.payload.personalized_advice, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox title'), false);
+  const projectOpen = await call(env, '/api/app/ethics/projects/open?status=OPEN', {token: login.payload.token});
+  assert.equal(projectOpen.response.status, 200);
+  assert.equal(projectOpen.payload.items.length, 1);
+  assert.equal(projectOpen.payload.items.every((item) => item.status === 'OPEN' && item.personalized_advice === false && item.moral_verdict === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const projectOpenText = JSON.stringify(projectOpen.payload);
+  assert.equal(projectOpenText.includes('Sandbox title'), false);
+  assert.equal(projectOpenText.includes('Buyer title'), false);
+  assert.equal(projectOpenText.includes('Sandbox boundary'), false);
+  assert.equal(projectOpenText.includes('research question'), false);
+  assert.equal(projectOpenText.includes('eth-prj-'), false);
+  assert.equal((await call(env, '/api/app/ethics/projects/open?status=IN_REVIEW', {token: login.payload.token})).payload.items.length, 0);
+  const existingProjects = await call(env, '/api/app/ethics/projects', {token: login.payload.token});
+  const existingProjectText = JSON.stringify(existingProjects.payload);
+  assert.equal(existingProjectText.includes('Sandbox title'), true);
+  assert.equal(existingProjectText.includes('Sandbox boundary'), true);
+  assert.equal(existingProjectText.includes('Buyer title'), false);
+  assert.equal(projectOpen.payload.identity_verification.enabled, false);
+  assert.equal(projectOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(projectOpen.payload.faith_inferred, false);
+  assert.equal(projectOpen.payload.live_email_sent, false);
+  assert.equal(projectOpen.payload.payment_executed, false);
+  assert.equal(projectOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded authority source is read after the source POST', async () => {

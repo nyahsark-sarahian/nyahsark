@@ -1679,6 +1679,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(factChecker, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(factChecker), false);
   assert.match(ethics, /\/api\/app\/ethics\/projects/);
+  assert.match(ethics, /ethics-project-open-read-form/);
   assert.match(ethics, /ethics-project-recorded-read-form/);
   assert.match(ethics, /project-command-read-form/);
   assert.match(ethics, /\/api\/app\/ethics\/project/);
@@ -6852,6 +6853,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const ethicsProjects = await proxyPublicRequest(request('/api/app/ethics/projects'), env);
   assert.equal(ethicsProjects.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects?request_id=http-eth-prj-0000001'), env)).status, 404);
+  const ethicsProjectOpen = await proxyPublicRequest(request('/api/app/ethics/projects/open?status=OPEN'), env);
+  assert.equal(ethicsProjectOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ethics/projects/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/ethics/projects/open?status=OPEN&foo=1'), env)).status, 404);
   const ethicsProjectRecord = await proxyPublicRequest(
     request('/api/app/ethics/projects/recorded?request_id=eprj-art-http1'),
     env

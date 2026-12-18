@@ -149,6 +149,27 @@ async function loadEthicsResearch() {
   if (query.get('comparison_id')) await showComparison(query.get('comparison_id'));
 }
 
+document.getElementById('ethics-project-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('ethics-project-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/ethics/projects/open?status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['OPEN', 'IN_REVIEW', 'CLOSED', 'WITHDRAWN'].includes(item?.status) && item?.status === 'OPEN' && item?.personalized_advice === false && item?.moral_verdict === false && item?.teaching_authority === false && item?.autonomous_theology === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible projects keep the title hidden.'
+        : (payload?.error || 'Visible projects could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('ethics-project-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

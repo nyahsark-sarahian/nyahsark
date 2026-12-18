@@ -4765,6 +4765,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (memorials.some((item) => (item?.dedication_visibility && item.dedication_visibility !== 'PRIVATE') || item?.dedication_consent_recorded === false)) {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
+        if (memorials.some((item) => item?.dedication_visibility != null && item.dedication_visibility !== 'PRIVATE')) {
+          throw new Error('Offertory app refused a public memorial dedication.');
+        }
         memorials.forEach((item) => rejectMemorialShape(item));
         const listedMemorial = memorials.find((item) => (item?.memorial_id || item?.intent_id) === (created.memorial_id || created.intent_id));
         if (selectedFundId && listedMemorial?.fund_id && listedMemorial.fund_id !== selectedFundId) {

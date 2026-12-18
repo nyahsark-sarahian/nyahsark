@@ -762,6 +762,198 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded archive license is read after the license POST', async () => {
+  const {env} = await fixture();
+  const licenseTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM archive_rights_licenses`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rlic-boot-0001', handle: 'rlic-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rlic-login-001', handle: 'rlic-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rlic-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const unknownStatus = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-sta-00001', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'SIGNED'}
+  });
+  assert.equal(unknownStatus.response.status, 400);
+  assert.equal(await licenseTotal(), 0);
+  const missingWork = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-mis-00001', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT'}
+  });
+  assert.equal(missingWork.response.status, 404);
+  assert.equal(await licenseTotal(), 0);
+  const hebrew = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-heb-00001', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await licenseTotal(), 0);
+  const yiddish = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-yid-00001', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await licenseTotal(), 0);
+  const photo = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-photo-001', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await licenseTotal(), 0);
+  const autonomous = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-aut-00001', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await licenseTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-buyer-001', handle: 'rlic-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rlic-blogin-001', handle: 'rlic-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rlic-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'rlic-buyer-002', work_id: 'rgt-wrk-absent0001', title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await licenseTotal(), 0);
+  const work = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rlic-wrk-00001',
+      public_slug: 'sandbox-work',
+      title: 'Sandbox archive work',
+      work_type: 'hymn',
+      creator_label: 'Sandbox creator'
+    }
+  });
+  assert.equal(work.response.status, 201);
+  const emptyTitle = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-ttl-00001', work_id: work.payload.work_id, title: ' ', party_label: 'Sandbox party', status: 'DRAFT'}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await licenseTotal(), 0);
+  const created = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-art-http1', work_id: work.payload.work_id, title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'DRAFT');
+  assert.equal(await licenseTotal(), 1);
+  const storedWork = await env.DB.prepare(
+    `SELECT status FROM archive_rights_works WHERE id=?`
+  ).bind(work.payload.work_id).first();
+  assert.equal(storedWork?.status, 'REGISTERED');
+  const replay = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-art-http1', work_id: work.payload.work_id, title: 'Sandbox license', party_label: 'Sandbox party', status: 'DRAFT'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await licenseTotal(), 1);
+  const changedTitle = await call(env, '/api/app/archive-rights/licenses', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rlic-art-http1', work_id: work.payload.work_id, title: 'Changed license', party_label: 'Sandbox party', status: 'DRAFT'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await licenseTotal(), 1);
+  const buyerRead = await call(env, '/api/app/archive-rights/licenses/recorded?request_id=rlic-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/archive-rights/licenses/recorded?request_id=rlic-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/archive-rights/licenses/recorded?request_id=rlic-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/archive-rights/licenses/recorded?request_id=rlic-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.legal_ownership_claimed, false);
+  assert.equal(read.payload.legal_guarantee, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rgt-lic-'), false);
+  assert.equal(hidden.includes('rgt-wrk-'), false);
+  assert.equal(hidden.includes('Sandbox license'), false);
+  assert.equal(hidden.includes('Sandbox party'), false);
+  const command = await call(env, '/api/app/archive-rights/licenses/command?request_id=rlic-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  assert.equal(command.payload.legal_ownership_claimed, false);
+  assert.equal(command.payload.legal_guarantee, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM archive_rights_commands WHERE request_id=? AND action='REGISTER_LICENSE'`
+  ).bind('rlic-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.work_id, work.payload.work_id);
+  assert.equal(storedResult.title, 'Sandbox license');
+  assert.equal(storedResult.party_label, 'Sandbox party');
+  assert.equal(storedResult.status, 'DRAFT');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  assert.equal(storedResult.legal_ownership_claimed, undefined);
+  assert.equal(storedResult.legal_guarantee, undefined);
+});
+
 test('recorded archive rights work is read after the work POST', async () => {
   const {env} = await fixture();
   const workTotal = async () => Number((await env.DB.prepare(

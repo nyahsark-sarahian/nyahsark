@@ -440,6 +440,27 @@ document.getElementById('decide-form')?.addEventListener('submit', async (event)
   }, 'permission-result', 'Recording decision…', 'The request could not be decided.', loadArchiveRights, showPermission, 'permission_request_id');
 });
 
+document.getElementById('archive-rights-license-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/licenses/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('license-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored archive license read. The title and the party stay hidden. No legal ownership is claimed.'
+        : (payload?.error || 'The stored archive license could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('license-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

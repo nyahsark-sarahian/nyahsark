@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Archive license read | Archive license read | LOCAL_TESTED |
 | Archive rights work read | Archive rights work read | LOCAL_TESTED |
 | Curial precedent read | Curial precedent read | LOCAL_TESTED |
 | Curial matter read | Curial matter read | LOCAL_TESTED |

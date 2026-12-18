@@ -128,6 +128,12 @@
       <input name="consent_version" type="hidden" value="sandbox-v1">
       <button class="button" type="submit" aria-describedby="sacramental-request-recovery" aria-controls="request-result">Submit request</button>
     </form>
+    <form id="record-request-open-read-form" class="panel">
+      <h2>List visible record requests</h2>
+      <p>Owner only. Lists submitted requests. The given name, family name, purpose, and year stay hidden. A request in review stays off this list.</p>
+      <button class="button" type="submit">List visible requests</button>
+      <p id="record-request-open-status" role="status"></p>
+    </form>
     <form id="record-request-recorded-read-form" class="panel">
       <h2>Read a stored certificate request</h2>
       <p>Owner only. Reads the stored submitted request. The request, names, purpose, consent, and account stay hidden. Register contents stay hidden. Dispatch is not promised. No file is uploaded.</p>

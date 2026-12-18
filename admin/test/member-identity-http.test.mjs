@@ -37870,6 +37870,22 @@ test('recorded sacramental record request is read after the request POST', async
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await requestTotal(), 0);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?status=SUBMITTED&status=IN_REVIEW', {token: login.payload.token})).response.status, 404);
+  const emptyRequestOpen = await call(env, '/api/app/sacramental-records/requests/open', {token: login.payload.token});
+  assert.equal(emptyRequestOpen.response.status, 200);
+  assert.equal(emptyRequestOpen.payload.items.length, 0);
+  assert.equal(emptyRequestOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyRequestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyRequestOpen.payload.faith_inferred, false);
+  assert.equal(emptyRequestOpen.payload.live_email_sent, false);
+  assert.equal(emptyRequestOpen.payload.payment_executed, false);
+  assert.equal(emptyRequestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/sacramental-records/requests', {
     method: 'POST',
     token: login.payload.token,
@@ -37912,6 +37928,7 @@ test('recorded sacramental record request is read after the request POST', async
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerPost = await call(env, '/api/app/sacramental-records/requests', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -37958,6 +37975,32 @@ test('recorded sacramental record request is read after the request POST', async
   assert.equal(command.payload.event_year, 1990);
   assert.equal(command.payload.register_contents_exposed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const requestOpen = await call(env, '/api/app/sacramental-records/requests/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(requestOpen.response.status, 200);
+  assert.equal(requestOpen.payload.items.length, 1);
+  assert.equal(requestOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.certificate_type === 'BAPTISM' && item.authority_basis === 'SELF' && item.person_match_returned === false && item.register_contents_exposed === false && item.certificate_issued === false && item.identity_verified === false && item.live_delivery === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const requestOpenText = JSON.stringify(requestOpen.payload);
+  assert.equal(requestOpenText.includes('Sandbox'), false);
+  assert.equal(requestOpenText.includes('Person'), false);
+  assert.equal(requestOpenText.includes('Buyer'), false);
+  assert.equal(requestOpenText.includes('sandbox-v1'), false);
+  assert.equal(requestOpenText.includes('1990'), false);
+  assert.equal(requestOpenText.includes('sac-req-'), false);
+  assert.equal((await call(env, '/api/app/sacramental-records/requests/open?status=IN_REVIEW', {token: login.payload.token})).payload.items.length, 0);
+  const existingRequests = await call(env, '/api/app/sacramental-records/requests', {token: login.payload.token});
+  const existingRequestText = JSON.stringify(existingRequests.payload);
+  assert.equal(existingRequestText.includes('Sandbox purpose'), true);
+  assert.equal(existingRequestText.includes('sandbox-v1'), true);
+  assert.equal(existingRequestText.includes('1990'), true);
+  assert.equal(existingRequestText.includes('BAPTISM'), true);
+  assert.equal(existingRequestText.includes('sac-req-'), true);
+  assert.equal(existingRequestText.includes('Buyer'), false);
+  assert.equal(requestOpen.payload.identity_verification.enabled, false);
+  assert.equal(requestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(requestOpen.payload.faith_inferred, false);
+  assert.equal(requestOpen.payload.live_email_sent, false);
+  assert.equal(requestOpen.payload.payment_executed, false);
+  assert.equal(requestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded sacramental custodian is read after the custodian POST', async () => {

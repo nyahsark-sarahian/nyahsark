@@ -211,6 +211,27 @@ document.getElementById('publish-custodian-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('record-request-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('record-request-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/sacramental-records/requests/open?status=SUBMITTED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['SUBMITTED', 'NEEDS_INFO', 'IN_REVIEW', 'FULFILLED', 'DECLINED', 'CANCELLED'].includes(item?.status) && item?.status === 'SUBMITTED' && ['BAPTISM', 'CONFIRMATION', 'MARRIAGE', 'DEATH', 'OTHER'].includes(item?.certificate_type) && ['SELF', 'PARENT_GUARDIAN', 'SPOUSE', 'LEGAL_REP', 'CLERGY', 'OTHER'].includes(item?.authority_basis) && item?.person_match_returned === false && item?.register_contents_exposed === false && item?.certificate_issued === false && item?.identity_verified === false && item?.dispatch_promised === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible requests keep the names hidden.'
+        : (payload?.error || 'Visible requests could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('record-request-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

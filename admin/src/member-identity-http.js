@@ -1710,6 +1710,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/sacramental-records/custodians/open',
   '/api/app/sacramental-records/custodian',
   '/api/app/sacramental-records/requests',
+  '/api/app/sacramental-records/requests/open',
   '/api/app/sacramental-records/requests/command',
   '/api/app/sacramental-records/requests/recorded',
   '/api/app/sacramental-records/request',
@@ -3091,6 +3092,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/sacramental-records/custodians/recorded',
   '/api/app/sacramental-records/custodians/open',
   '/api/app/sacramental-records/custodian',
+  '/api/app/sacramental-records/requests/open',
   '/api/app/sacramental-records/requests/command',
   '/api/app/sacramental-records/requests/recorded',
   '/api/app/sacramental-records/request',
@@ -31843,6 +31845,62 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/requests/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['SUBMITTED', 'NEEDS_INFO', 'IN_REVIEW', 'FULFILLED', 'DECLINED', 'CANCELLED']);
+    const certificates = new Set(['BAPTISM', 'CONFIRMATION', 'MARRIAGE', 'DEATH', 'OTHER']);
+    const bases = new Set(['SELF', 'PARENT_GUARDIAN', 'SPOUSE', 'LEGAL_REP', 'CLERGY', 'OTHER']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberSacramentalRecordRequests(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .filter((item) => certificates.has(item.certificate_type) && bases.has(item.authority_basis))
+      .map((item) => ({
+        status: item.status,
+        certificate_type: item.certificate_type,
+        authority_basis: item.authority_basis,
+        person_match_returned: false,
+        register_contents_exposed: false,
+        certificate_issued: false,
+        identity_verified: false,
+        live_delivery: false,
+        dispatch_promised: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/sacramental-records/requests/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

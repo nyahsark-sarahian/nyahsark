@@ -1571,6 +1571,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(sacramental, /custodian-command-read-form/);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/custodian/);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/requests/);
+  assert.match(sacramental, /record-request-open-read-form/);
   assert.match(sacramental, /record-request-recorded-read-form/);
   assert.match(sacramental, /record-request-command-read-form/);
   assert.match(sacramental, /\/api\/app\/sacramental-records\/request/);
@@ -6197,6 +6198,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const sacramentalRequestOpen = await proxyPublicRequest(request('/api/app/sacramental-records/requests/open?status=SUBMITTED'), env);
+  assert.equal(sacramentalRequestOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacramental-records/requests/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacramental-records/requests/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const sacramentalRequestRecord = await proxyPublicRequest(
     request('/api/app/sacramental-records/requests/recorded?request_id=sreq-art-http1'),
     env

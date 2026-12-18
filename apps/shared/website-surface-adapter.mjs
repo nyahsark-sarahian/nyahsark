@@ -7642,6 +7642,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.matter_published || payload.live_email) {
       throw new Error('Native app refused website curial matters.');
     }
+    if (payload.matter_published === '') {
+      throw new Error('Native app refused website curial matters.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website curial matters.');
+    }
+    const curialMatterItems = Array.isArray(payload.items) ? payload.items : [];
+    if (curialMatterItems.some((item) => item?.matter_published || item?.live_email)) {
+      throw new Error('Native app refused website curial matters.');
+    }
+    if (curialMatterItems.some((item) => item?.matter_published === '')) {
+      throw new Error('Native app refused website curial matters.');
+    }
+    if (curialMatterItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website curial matters.');
+    }
     return {route: 'website-curial-matters', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-disability-appeals') {

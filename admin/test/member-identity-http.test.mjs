@@ -762,6 +762,218 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded curial precedent is read after the precedent POST', async () => {
+  const {env} = await fixture();
+  const precedentTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM curial_precedent_documents`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'cpre-boot-0001', handle: 'cpre-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cpre-login-001', handle: 'cpre-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'cpre-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const precedentBody = {
+    public_slug: 'sandbox-precedent',
+    title: 'Sandbox curial precedent',
+    issuer_label: 'Sandbox issuer',
+    jurisdiction_label: 'Sandbox jurisdiction',
+    effective_status: 'EFFECTIVE',
+    snippet_summary: 'Sandbox snippet'
+  };
+  const badSlug = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-slg-00001', public_slug: 'Sandbox Precedent'}
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const unknownStatus = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-sta-00001', effective_status: 'DRAFT'}
+  });
+  assert.equal(unknownStatus.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const binding = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-bnd-00001', binding_determination: true}
+  });
+  assert.equal(binding.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-ttl-00001', title: ' '}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const confession = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-cnf-00001', title: 'confession note'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const hebrew = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-heb-00001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await precedentTotal(), 0);
+  const yiddish = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-yid-00001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await precedentTotal(), 0);
+  const photo = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-photo-001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const autonomous = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-aut-00001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await precedentTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'cpre-buyer-001', handle: 'cpre-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'cpre-blogin-001', handle: 'cpre-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'cpre-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...precedentBody, request_id: 'cpre-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await precedentTotal(), 0);
+  const created = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-art-http1'}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'PUBLISHED');
+  assert.equal(created.payload.effective_status, 'EFFECTIVE');
+  assert.equal(created.payload.binding_determination, false);
+  assert.equal(await precedentTotal(), 1);
+  const replay = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-art-http1'}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await precedentTotal(), 1);
+  const changedTitle = await call(env, '/api/app/curial-drafting/precedents', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...precedentBody, request_id: 'cpre-art-http1', title: 'Changed curial precedent'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await precedentTotal(), 1);
+  const buyerRead = await call(env, '/api/app/curial-drafting/precedents/recorded?request_id=cpre-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/curial-drafting/precedents/recorded?request_id=cpre-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/curial-drafting/precedents/recorded?request_id=cpre-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/curial-drafting/precedents/recorded?request_id=cpre-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.effective_status, 'EFFECTIVE');
+  assert.equal(read.payload.binding_determination, false);
+  assert.equal(read.payload.represented_as_issued, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('cdw-pre-'), false);
+  assert.equal(hidden.includes('sandbox-precedent'), false);
+  assert.equal(hidden.includes('Sandbox curial precedent'), false);
+  assert.equal(hidden.includes('Sandbox issuer'), false);
+  assert.equal(hidden.includes('Sandbox jurisdiction'), false);
+  assert.equal(hidden.includes('Sandbox snippet'), false);
+  const command = await call(env, '/api/app/curial-drafting/precedents/command?request_id=cpre-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.effective_status, 'EFFECTIVE');
+  assert.equal(command.payload.binding_determination, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM curial_drafting_commands WHERE request_id=? AND action='PUBLISH_PRECEDENT'`
+  ).bind('cpre-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-precedent');
+  assert.equal(storedResult.title, 'Sandbox curial precedent');
+  assert.equal(storedResult.issuer_label, 'Sandbox issuer');
+  assert.equal(storedResult.jurisdiction_label, 'Sandbox jurisdiction');
+  assert.equal(storedResult.snippet_summary, 'Sandbox snippet');
+  assert.equal(storedResult.effective_status, 'EFFECTIVE');
+  assert.equal(storedResult.binding_determination, false);
+  assert.equal(storedResult.status, 'PUBLISHED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  assert.equal(storedResult.represented_as_issued, undefined);
+  const storedRow = await env.DB.prepare(
+    `SELECT status, effective_status, binding_determination FROM curial_precedent_documents WHERE id=?`
+  ).bind(created.payload.precedent_id).first();
+  assert.equal(storedRow?.status, 'PUBLISHED');
+  assert.equal(storedRow?.effective_status, 'EFFECTIVE');
+  assert.equal(storedRow?.binding_determination, 0);
+});
+
 test('recorded curial matter is read after the matter POST', async () => {
   const {env} = await fixture();
   const matterTotal = async () => Number((await env.DB.prepare(

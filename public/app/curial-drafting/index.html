@@ -145,6 +145,14 @@
       </label>
       <button class="button" type="submit">Publish precedent</button>
     </form>
+    <form id="curial-precedent-recorded-read-form" class="panel">
+      <h2>Read a stored curial precedent</h2>
+      <p>Owner only. Reads the stored published precedent. The slug, title, issuer, jurisdiction, and snippet stay hidden. It is not a binding determination.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored curial precedent</button>
+    </form>
     <form id="precedent-command-read-form" class="panel">
       <label>Precedent request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

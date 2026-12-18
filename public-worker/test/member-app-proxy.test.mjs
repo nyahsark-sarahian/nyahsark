@@ -1921,6 +1921,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(curia, /matter-command-read-form/);
   assert.match(curia, /draft-command-read-form/);
   assert.match(curia, /revision-command-read-form/);
+  assert.match(curia, /curial-precedent-recorded-read-form/);
   assert.match(curia, /precedent-command-read-form/);
   assert.match(curia, /finding-command-read-form/);
   assert.match(curia, /resolve-command-read-form/);
@@ -8560,6 +8561,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(curialRevisionRow.status, 200);
   assert.equal(new URL(observed.url).search, '?revision_id=cdw-rev-revision-00000001');
+  const curialPrecedentRecord = await proxyPublicRequest(
+    request('/api/app/curial-drafting/precedents/recorded?request_id=cpre-art-http1'),
+    env
+  );
+  assert.equal(curialPrecedentRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/precedents/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=cpre-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/curial-drafting/precedents/recorded?request_id=cpre-art-http1&foo=1'), env)).status, 404);
   const curialPrecedentCommand = await proxyPublicRequest(request('/api/app/curial-drafting/precedents/command?request_id=http-cdw-pre-000000001'), env);
   assert.equal(curialPrecedentCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/curial-drafting/precedents/command');

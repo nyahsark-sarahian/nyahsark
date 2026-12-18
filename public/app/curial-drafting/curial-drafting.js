@@ -355,6 +355,27 @@ document.getElementById('revision-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('curial-precedent-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/curial-drafting/precedents/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('precedent-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored curial precedent read. The slug, title, issuer, jurisdiction, and snippet stay hidden. It is not a binding determination.'
+        : (payload?.error || 'The stored curial precedent could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('precedent-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

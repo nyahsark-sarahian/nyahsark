@@ -4923,6 +4923,72 @@ for (const [key, label] of evangelizationFlags) {
   });
 }
 
+function financialIntegrityRow(overrides = {}, omit = []) {
+  const row = {
+    report_id: 'financial-aaaaaaaa',
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function financialIntegrityPayload(overrides = {}, omit = [], item = financialIntegrityRow()) {
+  const row = {
+    items: item ? [item] : [],
+    report_published: false,
+    live_payment_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function financialIntegrityCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFinancialIntegrity() { return payload; }
+    }
+  });
+  return shell.openFinancialIntegrity();
+}
+
+const financialIntegrityFlags = [
+  ['report_published', 'report'],
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of financialIntegrityFlags) {
+  test(`Rosary financial integrity refuses an empty ${label} flag`, async () => {
+    const done = await financialIntegrityCase(financialIntegrityPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website financial integrity/i);
+  });
+  test(`Rosary financial integrity keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await financialIntegrityCase(financialIntegrityPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Financial integrity stays on the website Worker/i);
+  });
+  test(`Rosary financial integrity refuses an empty ${label} flag on a report row`, async () => {
+    const done = await financialIntegrityCase(financialIntegrityPayload({}, [], financialIntegrityRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website financial integrity/i);
+  });
+  test(`Rosary financial integrity keeps the overlay when a report row ${label} flag is omitted`, async () => {
+    const done = await financialIntegrityCase(financialIntegrityPayload({}, [], financialIntegrityRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Financial integrity stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -4321,6 +4321,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.report_published || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website financial integrity.');
     }
+    if (payload.report_published === '') {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    const financialItems = Array.isArray(payload.items) ? payload.items : [];
+    if (financialItems.some((item) => item?.report_published || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    if (financialItems.some((item) => item?.report_published === '')) {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    if (financialItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website financial integrity.');
+    }
+    if (financialItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website financial integrity.');
+    }
     return {route: 'website-financial', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-marketplace') {

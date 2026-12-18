@@ -2005,6 +2005,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(heritage, /\/api\/app\/heritage-preservation\/sites/);
   assert.match(heritage, /heritage-site-recorded-read-form/);
   assert.match(heritage, /site-command-read-form/);
+  assert.match(heritage, /heritage-artifact-open-read-form/);
+  assert.match(heritage, /\/api\/app\/heritage-preservation\/artifacts\/open\?status=DRAFT/);
   assert.match(heritage, /heritage-artifact-recorded-read-form/);
   assert.match(heritage, /artifact-command-read-form/);
   assert.match(heritage, /heritage-need-open-read-form/);
@@ -9007,6 +9009,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/artifacts/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=hart-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/artifacts/recorded?request_id=hart-art-http1&foo=1'), env)).status, 404);
+  const heritageArtifactOpen = await proxyPublicRequest(request('/api/app/heritage-preservation/artifacts/open?status=DRAFT'), env);
+  assert.equal(heritageArtifactOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/artifacts/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/heritage-preservation/artifacts/open?status=DRAFT&foo=1'), env)).status, 404);
   const heritageArtifactCommand = await proxyPublicRequest(request('/api/app/heritage-preservation/artifacts/command?request_id=http-her-art-000000001'), env);
   assert.equal(heritageArtifactCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/heritage-preservation/artifacts/command');

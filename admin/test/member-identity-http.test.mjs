@@ -15954,6 +15954,16 @@ test('recorded heritage artifact is read after the artifact POST', async () => {
   });
   assert.equal(unverified.response.status, 400);
   assert.equal(await artifactTotal(), 0);
+  const heritageArtifactEmpty = await call(env, '/api/app/heritage-preservation/artifacts/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(heritageArtifactEmpty.response.status, 200);
+  assert.deepEqual(heritageArtifactEmpty.payload.items, []);
+  assert.equal(heritageArtifactEmpty.payload.identity_verification.enabled, false);
+  const heritageArtifactBad = await call(env, '/api/app/heritage-preservation/artifacts/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(heritageArtifactBad.response.status, 400);
+  const heritageArtifactPhoto = await call(env, '/api/app/heritage-preservation/artifacts/open?photo=1', {token: login.payload.token});
+  assert.equal(heritageArtifactPhoto.response.status, 400);
+  const heritageArtifactStorefront = await call(env, '/api/app/heritage-preservation/artifacts/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(heritageArtifactStorefront.response.status, 404);
   const created = await call(env, '/api/app/heritage-preservation/artifacts', {
     method: 'POST',
     token: login.payload.token,
@@ -16034,6 +16044,35 @@ test('recorded heritage artifact is read after the artifact POST', async () => {
   assert.equal(storedResult.status, 'DRAFT');
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
   assert.equal(typeof storedResult.content_hash, 'string');
+  const heritageArtifactBuyer = await call(env, '/api/app/heritage-preservation/artifacts/open?status=DRAFT', {token: buyerLogin.payload.token});
+  assert.equal(heritageArtifactBuyer.response.status, 403);
+  const heritageArtifactVerified = await call(env, '/api/app/heritage-preservation/artifacts/open?status=VERIFIED', {token: login.payload.token});
+  assert.equal(heritageArtifactVerified.response.status, 200);
+  assert.deepEqual(heritageArtifactVerified.payload.items, []);
+  const heritageArtifactOpen = await call(env, '/api/app/heritage-preservation/artifacts/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(heritageArtifactOpen.response.status, 200);
+  assert.equal(heritageArtifactOpen.payload.items.length, 1);
+  assert.equal(heritageArtifactOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(heritageArtifactOpen.payload.items[0].restricted_location_exposed, false);
+  assert.equal(heritageArtifactOpen.payload.items[0].kyc_live, false);
+  assert.equal(heritageArtifactOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(heritageArtifactOpen.payload.items[0].live_email, false);
+  assert.equal(heritageArtifactOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(heritageArtifactOpen.payload.items[0].live_payment, false);
+  assert.equal(heritageArtifactOpen.payload.identity_verification.enabled, false);
+  assert.equal(heritageArtifactOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(heritageArtifactOpen.payload.payment_executed, false);
+  assert.equal(heritageArtifactOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const heritageArtifactText = JSON.stringify(heritageArtifactOpen.payload);
+  assert.equal(heritageArtifactText.includes('Sandbox heritage artifact'), false);
+  assert.equal(heritageArtifactText.includes('sandbox-artifact'), false);
+  assert.equal(heritageArtifactText.includes('Sandbox custody'), false);
+  assert.equal(heritageArtifactText.includes('her-art-'), false);
+  assert.equal(heritageArtifactText.includes('her-sit-'), false);
+  assert.equal(heritageArtifactText.includes('legal advice'), false);
+  const heritageArtifactsStill = await call(env, '/api/app/heritage-preservation/artifacts', {token: login.payload.token});
+  assert.equal(heritageArtifactsStill.response.status, 200);
+  assert.equal(JSON.stringify(heritageArtifactsStill.payload).includes('Sandbox heritage artifact'), true);
 });
 
 test('recorded heritage site is read after the site POST', async () => {

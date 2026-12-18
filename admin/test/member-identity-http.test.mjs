@@ -23179,6 +23179,16 @@ test('recorded maintenance report is read after the report POST', async () => {
   });
   assert.equal(blankDescription.response.status, 400);
   assert.equal(await reportTotal(), 0);
+  const reportEmpty = await call(env, '/api/app/facilities-management/reports/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(reportEmpty.response.status, 200);
+  assert.deepEqual(reportEmpty.payload.items, []);
+  assert.equal(reportEmpty.payload.identity_verification.enabled, false);
+  const reportBad = await call(env, '/api/app/facilities-management/reports/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(reportBad.response.status, 400);
+  const reportPhoto = await call(env, '/api/app/facilities-management/reports/open?photo=1', {token: login.payload.token});
+  assert.equal(reportPhoto.response.status, 400);
+  const reportStorefront = await call(env, '/api/app/facilities-management/reports/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(reportStorefront.response.status, 404);
   const body = {
     request_id: 'frep-art-http1',
     public_slug: 'sandbox-facility',
@@ -23285,6 +23295,33 @@ test('recorded maintenance report is read after the report POST', async () => {
   assert.equal(command.payload.emergency_dispatch, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox notice'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox site'), false);
+  const reportBuyer = await call(env, '/api/app/facilities-management/reports/open?status=SUBMITTED', {token: buyerLogin.payload.token});
+  assert.equal(reportBuyer.response.status, 403);
+  const reportTriaged = await call(env, '/api/app/facilities-management/reports/open?status=TRIAGED', {token: login.payload.token});
+  assert.equal(reportTriaged.response.status, 200);
+  assert.deepEqual(reportTriaged.payload.items, []);
+  const reportOpen = await call(env, '/api/app/facilities-management/reports/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(reportOpen.response.status, 200);
+  assert.equal(reportOpen.payload.items.length, 2);
+  assert.equal(reportOpen.payload.items.every((item) => item.status === 'SUBMITTED'), true);
+  assert.equal(reportOpen.payload.items.every((item) => item.human_triage_required === true), true);
+  assert.equal(reportOpen.payload.items.every((item) => item.emergency_dispatch === false), true);
+  assert.equal(reportOpen.payload.items.every((item) => item.live_email === false && item.live_payment === false), true);
+  assert.equal(reportOpen.payload.identity_verification.enabled, false);
+  assert.equal(reportOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(reportOpen.payload.payment_executed, false);
+  assert.equal(reportOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const reportText = JSON.stringify(reportOpen.payload);
+  assert.equal(reportText.includes('Sandbox site'), false);
+  assert.equal(reportText.includes('sandbox-facility'), false);
+  assert.equal(reportText.includes('Sandbox description'), false);
+  assert.equal(reportText.includes('Buyer description stays hidden'), false);
+  assert.equal(reportText.includes('Sandbox notice'), false);
+  assert.equal(reportText.includes('fac-rpt-'), false);
+  assert.equal(reportText.includes('legal advice'), false);
+  const reportsStill = await call(env, '/api/app/facilities-management/reports', {token: login.payload.token});
+  assert.equal(reportsStill.response.status, 200);
+  assert.equal(JSON.stringify(reportsStill.payload).includes('Sandbox site'), true);
 });
 
 test('recorded manuscript work is read after the work POST', async () => {

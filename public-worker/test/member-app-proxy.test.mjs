@@ -2330,6 +2330,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(adorationPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(adorationPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(adorationPages), false);
+  assert.match(facilitiesPages, /facilities-report-open-read-form/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/reports\/open\?status=SUBMITTED/);
   assert.match(facilitiesPages, /facilities-report-recorded-read-form/);
   assert.match(facilitiesPages, /report-command-read-form/);
   assert.match(facilitiesPages, /work-order-command-read-form/);
@@ -10739,6 +10741,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/reports/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=frep-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/reports/recorded?request_id=frep-art-http1&foo=1'), env)).status, 404);
+  const facilitiesReportOpen = await proxyPublicRequest(request('/api/app/facilities-management/reports/open?status=SUBMITTED'), env);
+  assert.equal(facilitiesReportOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/reports/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/reports/open?status=SUBMITTED&foo=1'), env)).status, 404);
   const facilitiesReportCommand = await proxyPublicRequest(request('/api/app/facilities-management/reports/command?request_id=http-fac-rpt-000000001'), env);
   assert.equal(facilitiesReportCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/reports/command');

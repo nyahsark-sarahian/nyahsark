@@ -41,6 +41,12 @@
       <label>Urgency <input name="urgency_label" type="text" required minlength="1" maxlength="80" value="High"></label>
       <button class="button" type="submit">Submit report</button>
     </form>
+    <form id="facilities-report-open-read-form" class="panel">
+      <h2>Read visible maintenance reports</h2>
+      <p>Owner only. Lists submitted maintenance reports. The site, the description, and the notice stay hidden. Human triage stays required and nothing is sent.</p>
+      <button class="button" type="submit">Read visible maintenance reports</button>
+      <p id="facilities-report-open-status" role="status"></p>
+    </form>
     <form id="facilities-report-recorded-read-form" class="panel">
       <h2>Read a stored maintenance report</h2>
       <p>Owner only. Reads the stored submitted report. Human triage stays required. The report, site, and description stay hidden. No responder is dispatched.</p>

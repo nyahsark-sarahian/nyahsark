@@ -44,6 +44,9 @@ function rejectSettledBudget(payload, expected = {}) {
   if (payload?.currency_code && payload.currency_code !== 'USD') {
     throw new Error('Offertory app refused a charged budget.');
   }
+  if (payload?.currency_code != null && payload.currency_code !== 'USD') {
+    throw new Error('Offertory app refused a charged budget.');
+  }
   if (payload?.faith_scope && payload.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged budget.');
   }

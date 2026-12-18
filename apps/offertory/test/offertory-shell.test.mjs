@@ -6451,6 +6451,55 @@ test('Offertory travel gift refuses a different country', async () => {
   assert.match(done.error, /charged or emailed/i);
 });
 
+test('Offertory statement refuses an empty reference', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getStatement() {
+        return {
+          donor_reference: '',
+          empty: false,
+          charged: false,
+          is_payment_receipt: false,
+          is_tax_substantiation: false,
+          intent_count: 1,
+          items: []
+        };
+      }
+    }
+  });
+  const opened = shell.openStatement('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /tax substantiation/i);
+});
+
+test('Offertory statement keeps the record when the reference is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getStatement() {
+        return {
+          empty: false,
+          charged: false,
+          is_payment_receipt: false,
+          is_tax_substantiation: false,
+          intent_count: 1,
+          items: []
+        };
+      }
+    }
+  });
+  const done = await shell.openStatement('NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not a payment receipt/i);
+});
+
 test('Offertory statement refuses a different reference', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

@@ -23507,6 +23507,16 @@ test('recorded manuscript work is read after the work POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await workTotal(), 0);
+  const workEmpty = await call(env, '/api/app/manuscript-transcription/works/open?status=INGESTING', {token: login.payload.token});
+  assert.equal(workEmpty.response.status, 200);
+  assert.deepEqual(workEmpty.payload.items, []);
+  assert.equal(workEmpty.payload.identity_verification.enabled, false);
+  const workBad = await call(env, '/api/app/manuscript-transcription/works/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(workBad.response.status, 400);
+  const workPhoto = await call(env, '/api/app/manuscript-transcription/works/open?photo=1', {token: login.payload.token});
+  assert.equal(workPhoto.response.status, 400);
+  const workStorefront = await call(env, '/api/app/manuscript-transcription/works/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(workStorefront.response.status, 404);
   const created = await call(env, '/api/app/manuscript-transcription/works', {
     method: 'POST',
     token: login.payload.token,
@@ -23566,6 +23576,33 @@ test('recorded manuscript work is read after the work POST', async () => {
   assert.equal(JSON.stringify(command.payload).includes('Sandbox manuscript'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox rights'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox provenance'), false);
+  const workBuyer = await call(env, '/api/app/manuscript-transcription/works/open?status=INGESTING', {token: buyerLogin.payload.token});
+  assert.equal(workBuyer.response.status, 403);
+  const workArchived = await call(env, '/api/app/manuscript-transcription/works/open?status=ARCHIVED', {token: login.payload.token});
+  assert.equal(workArchived.response.status, 200);
+  assert.deepEqual(workArchived.payload.items, []);
+  const workOpen = await call(env, '/api/app/manuscript-transcription/works/open?status=INGESTING', {token: login.payload.token});
+  assert.equal(workOpen.response.status, 200);
+  assert.equal(workOpen.payload.items.length, 1);
+  assert.equal(workOpen.payload.items[0].status, 'INGESTING');
+  assert.equal(workOpen.payload.items[0].source_altered, false);
+  assert.equal(workOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(workOpen.payload.items[0].live_email, false);
+  assert.equal(workOpen.payload.items[0].live_payment, false);
+  assert.equal(workOpen.payload.identity_verification.enabled, false);
+  assert.equal(workOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(workOpen.payload.payment_executed, false);
+  assert.equal(workOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const workText = JSON.stringify(workOpen.payload);
+  assert.equal(workText.includes('Sandbox manuscript'), false);
+  assert.equal(workText.includes('sandbox-manuscript'), false);
+  assert.equal(workText.includes('Sandbox rights'), false);
+  assert.equal(workText.includes('Sandbox provenance'), false);
+  assert.equal(workText.includes('mss-wrk-'), false);
+  assert.equal(workText.includes('legal advice'), false);
+  const worksStill = await call(env, '/api/app/manuscript-transcription/works', {token: login.payload.token});
+  assert.equal(worksStill.response.status, 200);
+  assert.equal(JSON.stringify(worksStill.payload).includes('Sandbox manuscript'), true);
 });
 
 test('recorded language contribution is read after the contribution POST', async () => {

@@ -39,6 +39,12 @@
       <label>Provenance <textarea name="provenance_label" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Ingest manuscript</button>
     </form>
+    <form id="manuscript-work-open-read-form" class="panel">
+      <h2>Read visible manuscripts</h2>
+      <p>Owner only. Lists manuscripts being ingested. The title, the rights, and the provenance stay hidden. The source stays unaltered and nothing is sent.</p>
+      <button class="button" type="submit">Read visible manuscripts</button>
+      <p id="manuscript-work-open-status" role="status"></p>
+    </form>
     <form id="manuscript-work-recorded-read-form" class="panel">
       <h2>Read a stored manuscript</h2>
       <p>Owner only. Reads the stored ingesting manuscript. The source stays unaltered. The manuscript, title, rights, and provenance stay hidden.</p>

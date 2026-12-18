@@ -2357,6 +2357,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(facilitiesPages, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(facilitiesPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(facilitiesPages), false);
+  assert.match(manuscriptPages, /manuscript-work-open-read-form/);
+  assert.match(manuscriptPages, /\/api\/app\/manuscript-transcription\/works\/open\?status=INGESTING/);
   assert.match(manuscriptPages, /manuscript-work-recorded-read-form/);
   assert.match(manuscriptPages, /work-command-read-form/);
   assert.match(manuscriptPages, /page-command-read-form/);
@@ -10844,6 +10846,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/works/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=mwrk-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works/recorded?request_id=mwrk-art-http1&foo=1'), env)).status, 404);
+  const manuscriptWorkOpen = await proxyPublicRequest(request('/api/app/manuscript-transcription/works/open?status=INGESTING'), env);
+  assert.equal(manuscriptWorkOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/works/open');
+  assert.equal(new URL(observed.url).search, '?status=INGESTING');
+  assert.equal((await proxyPublicRequest(request('/api/app/manuscript-transcription/works/open?status=INGESTING&foo=1'), env)).status, 404);
   const manuscriptWorkCommand = await proxyPublicRequest(request('/api/app/manuscript-transcription/works/command?request_id=http-mss-wrk-000000001'), env);
   assert.equal(manuscriptWorkCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/manuscript-transcription/works/command');

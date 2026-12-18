@@ -3321,6 +3321,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.requester_subject && selectedPastoral?.requester_subject && selectedPastoral.requester_subject !== created.requester_subject) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (created.requester_subject != null && selectedPastoral?.requester_subject != null && selectedPastoral.requester_subject !== created.requester_subject) {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         if (created.authority_note && selectedPastoral?.authority_note && selectedPastoral.authority_note !== created.authority_note) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }

@@ -337,3 +337,27 @@ export async function getFamilyTvRoomPrivacy(database, roomId, actor) {
     }))
   };
 }
+
+export async function listFamilyTvRecordingPreviews(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'FamilyTies TV recording preview is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,room_id,requested_by_subject,status
+     FROM family_tv_room_recording_previews
+     WHERE requested_by_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_recording_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      preview_id: row.id,
+      room_id: row.room_id,
+      requested_by_subject: row.requested_by_subject,
+      status: row.status,
+      live_recording_executed: false
+    }))
+  };
+}

@@ -1569,6 +1569,27 @@ document.getElementById('family-tv-preview-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('family-tv-preview-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const previewStatus = document.getElementById('family-tv-preview-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/family/tv/rooms/recording-preview/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (previewStatus) {
+      previewStatus.textContent = response.ok
+        ? 'Stored recording previews listed. The room stays hidden. Live recording stays off.'
+        : (payload?.error || 'Stored recording previews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-tv-preview-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

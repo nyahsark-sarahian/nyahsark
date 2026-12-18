@@ -267,6 +267,20 @@
       </label>
       <button class="button" type="submit">Save preview marker</button>
     </form>
+    <form id="family-tv-preview-open-read-form" class="panel">
+      <h2>List visible recording previews</h2>
+      <p>Owner only. Lists recording previews this account requested. The room stays hidden. Live recording stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="PREVIEW_ONLY">Preview only</option>
+          <option value="DECLINED">Declined</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recording previews</button>
+      <p id="family-tv-preview-open-status" role="status"></p>
+    </form>
     <form id="family-tv-preview-recorded-read-form" class="panel">
       <h2>Read a stored TV preview</h2>
       <p>Owner only. Reads the stored preview marker. The room stays hidden. Live recording stays off and no payment is taken.</p>

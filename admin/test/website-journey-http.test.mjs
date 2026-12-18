@@ -6,6 +6,7 @@ import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createFamilyTvRoom} from '../src/familyties-tv-room-service.js';
+import {previewFamilyTvRoomRecording, setFamilyTvRoomPrivacy} from '../src/familyties-tv-privacy-service.js';
 import {issueFamilyTvMediaGrant} from '../src/familyties-tv-media-service.js';
 import {createMyWorksMercyOpportunity, createMyWorksVolunteerSignup} from '../src/myworks-mercy-opportunity-service.js';
 import {publishMyWorksOpportunityPublic} from '../src/myworks-opportunity-public-service.js';
@@ -56791,4 +56792,103 @@ test('recorded charity gift preview is listed after the preview', async () => {
   assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded recording preview is listed after the preview', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'recprev-buyer', role: 'BUYER', prefix: 'recprev-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const previewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM family_tv_room_recording_previews'
+  ).first())?.n || 0);
+  assert.equal(await previewTotal(), 0);
+  const empty = await call(env, '/api/app/family/tv/rooms/recording-preview/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_recording_executed, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open', {token: buyer.token})).response.status, 403);
+  const ownerFamily = await createFamilySpace(env.DB, {
+    requestId: 'recprev-open-family1',
+    displayName: 'Owner preview family'
+  }, ownerActor);
+  const ownerRoom = await createFamilyTvRoom(env.DB, {
+    requestId: 'recprev-open-room1',
+    familySpaceId: ownerFamily.family_id,
+    title: 'Owner preview room'
+  }, ownerActor);
+  await setFamilyTvRoomPrivacy(env.DB, {
+    requestId: 'recprev-open-privacy1',
+    roomId: ownerRoom.room_id
+  }, ownerActor);
+  const created = await previewFamilyTvRoomRecording(env.DB, {
+    requestId: 'recprev-open-http1',
+    roomId: ownerRoom.room_id
+  }, ownerActor);
+  const buyerFamily = await createFamilySpace(env.DB, {
+    requestId: 'recprev-open-family2',
+    displayName: 'Buyer preview family'
+  }, buyerActor);
+  const buyerRoom = await createFamilyTvRoom(env.DB, {
+    requestId: 'recprev-open-room2',
+    familySpaceId: buyerFamily.family_id,
+    title: 'Buyer preview room'
+  }, buyerActor);
+  await setFamilyTvRoomPrivacy(env.DB, {
+    requestId: 'recprev-open-privacy2',
+    roomId: buyerRoom.room_id
+  }, buyerActor);
+  const buyerPreview = await previewFamilyTvRoomRecording(env.DB, {
+    requestId: 'recprev-open-buyer1',
+    roomId: buyerRoom.room_id
+  }, buyerActor);
+  assert.equal(created.status, 'PREVIEW_ONLY');
+  assert.equal(created.live_recording_executed, false);
+  assert.equal(await previewTotal(), 2);
+  const open = await call(env, '/api/app/family/tv/rooms/recording-preview/open?status=PREVIEW_ONLY', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PREVIEW_ONLY');
+  assert.equal(open.payload.items[0].live_recording_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_recording_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.preview_id), false);
+  assert.equal(hidden.includes(buyerPreview.preview_id), false);
+  assert.equal(hidden.includes(ownerRoom.room_id), false);
+  assert.equal(hidden.includes(buyerRoom.room_id), false);
+  assert.equal(hidden.includes('ftvrec-'), false);
+  assert.equal(hidden.includes('fttvroom-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Owner preview room'), false);
+  assert.equal(hidden.includes('Buyer preview room'), false);
+  const stored = await env.DB.prepare(
+    'SELECT room_id, requested_by_subject, status, live_recording_executed FROM family_tv_room_recording_previews WHERE id=?'
+  ).bind(created.preview_id).first();
+  assert.equal(stored.room_id, ownerRoom.room_id);
+  assert.equal(stored.requested_by_subject, ownerSubject);
+  assert.equal(stored.status, 'PREVIEW_ONLY');
+  assert.equal(Number(stored.live_recording_executed), 0);
+  const declined = await call(env, '/api/app/family/tv/rooms/recording-preview/open?status=DECLINED', {token: ownerToken});
+  assert.equal(declined.response.status, 200);
+  assert.equal(declined.payload.items.length, 0);
+  const cancelled = await call(env, '/api/app/family/tv/rooms/recording-preview/open?status=CANCELLED', {token: ownerToken});
+  assert.equal(cancelled.response.status, 200);
+  assert.equal(cancelled.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

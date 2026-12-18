@@ -5636,6 +5636,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.goal_sealed || payload.live_email) {
       throw new Error('Native app refused website formation goals.');
     }
+    if (payload.goal_sealed === '') {
+      throw new Error('Native app refused website formation goals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website formation goals.');
+    }
+    const formationGoalItems = Array.isArray(payload.items) ? payload.items : [];
+    if (formationGoalItems.some((item) => item?.goal_sealed || item?.live_email)) {
+      throw new Error('Native app refused website formation goals.');
+    }
+    if (formationGoalItems.some((item) => item?.goal_sealed === '')) {
+      throw new Error('Native app refused website formation goals.');
+    }
+    if (formationGoalItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website formation goals.');
+    }
     return {route: 'website-formation-goals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-healthcare-findings') {

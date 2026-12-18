@@ -7248,6 +7248,69 @@ for (const [key, label] of volunteerCompletionFlags) {
   });
 }
 
+function verifiedAnnouncementRow(overrides = {}, omit = []) {
+  const row = {
+    announcement_id: 'announce-aaaaaaaa',
+    announcement_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function verifiedAnnouncementPayload(overrides = {}, omit = [], item = verifiedAnnouncementRow()) {
+  const row = {
+    items: item ? [item] : [],
+    announcement_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function verifiedAnnouncementCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVerifiedAnnouncements() { return payload; }
+    }
+  });
+  return shell.openVerifiedAnnouncements();
+}
+
+const verifiedAnnouncementFlags = [
+  ['announcement_sent', 'announcement'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of verifiedAnnouncementFlags) {
+  test(`Rosary verified announcements refuses an empty ${label} flag`, async () => {
+    const done = await verifiedAnnouncementCase(verifiedAnnouncementPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website verified announcements/i);
+  });
+  test(`Rosary verified announcements keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await verifiedAnnouncementCase(verifiedAnnouncementPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Verified announcements stay on the website Worker/i);
+  });
+  test(`Rosary verified announcements refuses an empty ${label} flag on an announcement row`, async () => {
+    const done = await verifiedAnnouncementCase(verifiedAnnouncementPayload({}, [], verifiedAnnouncementRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website verified announcements/i);
+  });
+  test(`Rosary verified announcements keeps the overlay when an announcement row ${label} flag is omitted`, async () => {
+    const done = await verifiedAnnouncementCase(verifiedAnnouncementPayload({}, [], verifiedAnnouncementRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Verified announcements stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

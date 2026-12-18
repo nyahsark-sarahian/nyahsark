@@ -5215,6 +5215,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.announcement_sent || payload.live_email) {
       throw new Error('Native app refused website verified announcements.');
     }
+    if (payload.announcement_sent === '') {
+      throw new Error('Native app refused website verified announcements.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website verified announcements.');
+    }
+    const announcementItems = Array.isArray(payload.items) ? payload.items : [];
+    if (announcementItems.some((item) => item?.announcement_sent || item?.live_email)) {
+      throw new Error('Native app refused website verified announcements.');
+    }
+    if (announcementItems.some((item) => item?.announcement_sent === '')) {
+      throw new Error('Native app refused website verified announcements.');
+    }
+    if (announcementItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website verified announcements.');
+    }
     return {route: 'website-announcements', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-support-guides') {

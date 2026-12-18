@@ -1451,6 +1451,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/timeline/recorded',
   '/api/app/family/ballots',
   '/api/app/family/ballots/recorded',
+  '/api/app/family/ballots/open',
   '/api/app/family/ballots/links/recorded',
   '/api/app/family/ballot',
   '/api/app/family/ballots/votes',
@@ -2568,6 +2569,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/timeline/recorded',
   '/api/app/family/ballots',
   '/api/app/family/ballots/recorded',
+  '/api/app/family/ballots/open',
   '/api/app/family/ballots/links/recorded',
   '/api/app/family/ballot',
   '/api/app/family/ballots/votes',
@@ -18936,6 +18938,44 @@ async function dispatchMember(request, env, url) {
       status: 'OPEN',
       linked_count: 1,
       six_month: true,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/ballots/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'status', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const statuses = new Set(['SCHEDULED', 'OPEN', 'CLOSED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !statuses.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberFamilyBallots(env.DB, principal, familyId);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        six_month: item.six_month === true,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
       faith_inferred: false,
       live_email_sent: false,
       payment_executed: false

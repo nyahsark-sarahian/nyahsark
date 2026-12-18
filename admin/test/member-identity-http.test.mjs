@@ -36632,6 +36632,17 @@ test('recorded artisan independent arrangement is read after the arrangement POS
   });
   assert.equal(paid.response.status, 400);
   assert.equal(await arrangementTotal(), 0);
+  const arrangementEmpty = await call(env, '/api/app/artisan/independent-agreements/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(arrangementEmpty.response.status, 200);
+  assert.deepEqual(arrangementEmpty.payload.items, []);
+  assert.equal(arrangementEmpty.payload.live_payment_executed, false);
+  assert.equal(arrangementEmpty.payload.identity_verification.enabled, false);
+  const arrangementBad = await call(env, '/api/app/artisan/independent-agreements/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(arrangementBad.response.status, 400);
+  const arrangementPhoto = await call(env, '/api/app/artisan/independent-agreements/open?photo=1', {token: login.payload.token});
+  assert.equal(arrangementPhoto.response.status, 400);
+  const arrangementStorefront = await call(env, '/api/app/artisan/independent-agreements/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(arrangementStorefront.response.status, 404);
   const created = await call(env, '/api/app/artisan/independent-agreements', {
     method: 'POST',
     token: login.payload.token,
@@ -36737,6 +36748,32 @@ test('recorded artisan independent arrangement is read after the arrangement POS
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.label), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.participant_id), false);
+  const arrangementBuyer = await call(env, '/api/app/artisan/independent-agreements/open?status=DRAFT', {token: buyerLogin.payload.token});
+  assert.equal(arrangementBuyer.response.status, 403);
+  const arrangementApproved = await call(env, '/api/app/artisan/independent-agreements/open?status=APPROVED_SANDBOX', {token: login.payload.token});
+  assert.equal(arrangementApproved.response.status, 200);
+  assert.deepEqual(arrangementApproved.payload.items, []);
+  const arrangementOpen = await call(env, '/api/app/artisan/independent-agreements/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(arrangementOpen.response.status, 200);
+  assert.equal(arrangementOpen.payload.items.length, 1);
+  assert.equal(arrangementOpen.payload.items[0].status, 'DRAFT');
+  assert.equal(arrangementOpen.payload.items[0].classification, 'INDEPENDENT');
+  assert.equal(arrangementOpen.payload.items[0].catalog_assigned, false);
+  assert.equal(arrangementOpen.payload.items[0].storefront_key, 'UNASSIGNED');
+  assert.equal(arrangementOpen.payload.items[0].live_payment_executed, false);
+  assert.equal(arrangementOpen.payload.items[0].employment_mixed, false);
+  assert.equal(arrangementOpen.payload.live_payment_executed, false);
+  assert.equal(arrangementOpen.payload.payment_executed, false);
+  assert.equal(arrangementOpen.payload.identity_verification.enabled, false);
+  assert.equal(arrangementOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(arrangementOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const arrangementText = JSON.stringify(arrangementOpen.payload);
+  assert.equal(arrangementText.includes(stored.label), false);
+  assert.equal(arrangementText.includes(stored.id), false);
+  assert.equal(arrangementText.includes(stored.participant_id), false);
+  const arrangementsStill = await call(env, '/api/app/artisan/independent-agreements', {token: login.payload.token});
+  assert.equal(arrangementsStill.response.status, 200);
+  assert.equal(JSON.stringify(arrangementsStill.payload).includes(stored.label), true);
 });
 
 test('recorded artisan skills progress is read after the progress POST', async () => {

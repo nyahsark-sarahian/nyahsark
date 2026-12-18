@@ -1371,6 +1371,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(contractor, /Save sandbox availability/);
   assert.match(artisan, /payload.assignment_id/);
   assert.match(artisan, /independent-form/);
+  assert.match(artisan, /independent-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/independent-agreements\/open\?status=DRAFT/);
   assert.match(artisan, /independent-recorded-read-form/);
   assert.match(artisan, /independent-command-read-form/);
   assert.match(artisan, /independent-catalog-command-read-form/);
@@ -4287,6 +4289,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/independent-agreements/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=ind-art-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/independent-agreements/recorded?request_id=ind-art-http01&foo=1'), env)).status, 404);
+  const artisanIndependentOpen = await proxyPublicRequest(request('/api/app/artisan/independent-agreements/open?status=DRAFT'), env);
+  assert.equal(artisanIndependentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/independent-agreements/open');
+  assert.equal(new URL(observed.url).search, '?status=DRAFT');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/independent-agreements/open?status=DRAFT&foo=1'), env)).status, 404);
   const independentCommand = await proxyPublicRequest(
     request('/api/app/artisan/independent-agreements?request_id=http-artisan-ind-0001'),
     env

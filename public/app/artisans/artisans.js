@@ -3795,6 +3795,27 @@ document.getElementById('skills-module-form')?.addEventListener('submit', async 
   }
 });
 
+document.getElementById('independent-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('independent-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/independent-agreements/open?status=DRAFT');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'DRAFT' && item?.classification === 'INDEPENDENT' && item?.live_payment_executed === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.live_payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible arrangements keep the label hidden.'
+        : (payload?.error || 'Visible arrangements could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('independent-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

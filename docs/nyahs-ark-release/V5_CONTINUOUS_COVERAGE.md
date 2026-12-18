@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan arrangement open list | Artisan arrangement open list | LOCAL_TESTED |
 | Artisan review open list | Artisan review open list | LOCAL_TESTED |
 | Artisan submission open list | Artisan submission open list | LOCAL_TESTED |
 | Artisan time open list | Artisan time open list | LOCAL_TESTED |

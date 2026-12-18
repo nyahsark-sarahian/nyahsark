@@ -1541,6 +1541,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/skills/progress/item',
   '/api/app/artisan/independent-agreements',
   '/api/app/artisan/independent-agreements/recorded',
+  '/api/app/artisan/independent-agreements/open',
   '/api/app/artisan/independent-agreement',
   '/api/app/artisan/independent-agreements/catalog',
   '/api/app/artisan/recognitions',
@@ -2801,6 +2802,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/skills/progress/item',
   '/api/app/artisan/independent-agreements',
   '/api/app/artisan/independent-agreements/recorded',
+  '/api/app/artisan/independent-agreements/open',
   '/api/app/artisan/independent-agreement',
   '/api/app/artisan/independent-agreements/catalog',
   '/api/app/artisan/recognitions',
@@ -25243,6 +25245,46 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       payment_executed: false,
       emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/independent-agreements/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    const statuses = new Set(['DRAFT', 'APPROVED_SANDBOX']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !statuses.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberArtisanIndependentArrangements(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        classification: item.classification,
+        status: item.status,
+        catalog_assigned: item.catalog_assigned === true,
+        storefront_key: item.storefront_key,
+        live_payment_executed: false,
+        employment_mixed: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      live_payment_executed: false,
+      payment_executed: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/independent-agreements') {

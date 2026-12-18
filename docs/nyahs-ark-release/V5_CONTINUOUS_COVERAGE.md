@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Accessible media open list | Accessible media open list | LOCAL_TESTED |
 | Sacramental record request open list | Sacramental record request open list | LOCAL_TESTED |
 | Catholic charity open list | Catholic charity open list | LOCAL_TESTED |
 | Charity program open list | Charity program open list | LOCAL_TESTED |

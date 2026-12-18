@@ -1052,6 +1052,7 @@ function publicRoute(pathname, method) {
       '/api/app/accessibility/facts/open': ['GET'],
       '/api/app/accessibility/fact': ['GET'],
       '/api/app/accessibility/media': ['GET', 'POST'],
+      '/api/app/accessibility/media/open': ['GET'],
       '/api/app/accessibility/media/command': ['GET'],
       '/api/app/accessibility/media/recorded': ['GET'],
       '/api/app/accessibility/requests': ['GET', 'POST'],
@@ -7201,6 +7202,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/accessibility/media/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/accessibility/media/recorded') {
     if (!params.has('request_id')) return null;

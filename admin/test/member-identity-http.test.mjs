@@ -38945,6 +38945,22 @@ test('recorded accessible media is read after the media POST', async () => {
   });
   assert.equal(shortRef.response.status, 400);
   assert.equal(await mediaTotal(), 0);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyMediaOpen = await call(env, '/api/app/accessibility/media/open', {token: login.payload.token});
+  assert.equal(emptyMediaOpen.response.status, 200);
+  assert.equal(emptyMediaOpen.payload.items.length, 0);
+  assert.equal(emptyMediaOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyMediaOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyMediaOpen.payload.faith_inferred, false);
+  assert.equal(emptyMediaOpen.payload.live_email_sent, false);
+  assert.equal(emptyMediaOpen.payload.payment_executed, false);
+  assert.equal(emptyMediaOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const captionEmpty = await call(env, '/api/app/accessibility/captions/open?caption_status=PUBLISHED', {token: login.payload.token});
   assert.equal(captionEmpty.response.status, 200);
   assert.deepEqual(captionEmpty.payload.items, []);
@@ -39004,6 +39020,7 @@ test('recorded accessible media is read after the media POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/accessibility/media/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerPost = await call(env, '/api/app/accessibility/media', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -39047,6 +39064,27 @@ test('recorded accessible media is read after the media POST', async () => {
   assert.equal(command.payload.caption_status, 'PUBLISHED');
   assert.equal(command.payload.transcript_status, 'NONE');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const mediaOpen = await call(env, '/api/app/accessibility/media/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(mediaOpen.response.status, 200);
+  assert.equal(mediaOpen.payload.items.length, 1);
+  assert.equal(mediaOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.language_tag === 'en' && item.caption_status === 'PUBLISHED' && item.transcript_status === 'NONE' && item.availability_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const mediaOpenText = JSON.stringify(mediaOpen.payload);
+  assert.equal(mediaOpenText.includes('Sandbox media'), false);
+  assert.equal(mediaOpenText.includes('private-ref'), false);
+  assert.equal(mediaOpenText.includes('acc-media'), false);
+  assert.equal(mediaOpenText.includes('acc-med-'), false);
+  assert.equal((await call(env, '/api/app/accessibility/media/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingMedia = await call(env, '/api/app/accessibility/media?media_public_id=acc-media-0001', {token: login.payload.token});
+  const existingMediaText = JSON.stringify(existingMedia.payload);
+  assert.equal(existingMediaText.includes('Sandbox media'), true);
+  assert.equal(existingMediaText.includes('private-ref'), true);
+  assert.equal(existingMediaText.includes('acc-media-0001'), true);
+  assert.equal(mediaOpen.payload.identity_verification.enabled, false);
+  assert.equal(mediaOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(mediaOpen.payload.faith_inferred, false);
+  assert.equal(mediaOpen.payload.live_email_sent, false);
+  assert.equal(mediaOpen.payload.payment_executed, false);
+  assert.equal(mediaOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const captionBuyer = await call(env, '/api/app/accessibility/captions/open?caption_status=PUBLISHED', {token: buyerLogin.payload.token});
   assert.equal(captionBuyer.response.status, 403);
   const captionDraft = await call(env, '/api/app/accessibility/captions/open?caption_status=DRAFT', {token: login.payload.token});

@@ -1525,6 +1525,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(accessibility, /\/api\/app\/accessibility\/media/);
   assert.match(accessibility, /media-open-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/captions\/open\?caption_status=PUBLISHED/);
+  assert.match(accessibility, /media-open-read-form/);
   assert.match(accessibility, /media-recorded-read-form/);
   assert.match(accessibility, /media-command-read-form/);
   assert.match(accessibility, /\/api\/app\/accessibility\/requests/);
@@ -5932,6 +5933,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(accessibilityMediaPost.status, 200);
+  const accessibilityMediaOpen = await proxyPublicRequest(request('/api/app/accessibility/media/open?status=PUBLISHED'), env);
+  assert.equal(accessibilityMediaOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/accessibility/media/open');
+  assert.equal(new URL(observed.url).search, '?status=PUBLISHED');
+  assert.equal((await proxyPublicRequest(request('/api/app/accessibility/media/open?status=PUBLISHED&foo=1'), env)).status, 404);
   const accessibilityMediaRecord = await proxyPublicRequest(
     request('/api/app/accessibility/media/recorded?request_id=med-art-http01'),
     env

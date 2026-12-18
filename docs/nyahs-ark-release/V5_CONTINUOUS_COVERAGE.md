@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Preservation need open list | Preservation need open list | LOCAL_TESTED |
 | Heritage inventory open list | Heritage inventory open list | LOCAL_TESTED |
 | Heritage entry open list | Heritage entry open list | LOCAL_TESTED |
 | Archive work open list | Archive work open list | LOCAL_TESTED |

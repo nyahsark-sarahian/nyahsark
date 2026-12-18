@@ -15667,6 +15667,16 @@ test('recorded preservation need is read after the need POST', async () => {
   });
   assert.equal(emptySummary.response.status, 400);
   assert.equal(await needTotal(), 0);
+  const heritageNeedEmpty = await call(env, '/api/app/heritage-preservation/needs/open?status=REPORTED', {token: login.payload.token});
+  assert.equal(heritageNeedEmpty.response.status, 200);
+  assert.deepEqual(heritageNeedEmpty.payload.items, []);
+  assert.equal(heritageNeedEmpty.payload.identity_verification.enabled, false);
+  const heritageNeedBad = await call(env, '/api/app/heritage-preservation/needs/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(heritageNeedBad.response.status, 400);
+  const heritageNeedPhoto = await call(env, '/api/app/heritage-preservation/needs/open?photo=1', {token: login.payload.token});
+  assert.equal(heritageNeedPhoto.response.status, 400);
+  const heritageNeedStorefront = await call(env, '/api/app/heritage-preservation/needs/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(heritageNeedStorefront.response.status, 404);
   const buyerPost = await call(env, '/api/app/heritage-preservation/needs', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -15781,6 +15791,34 @@ test('recorded preservation need is read after the need POST', async () => {
   assert.equal(storedResult.status, 'REPORTED');
   assert.equal(storedResult.faith_scope, 'CATHOLIC');
   assert.equal(typeof storedResult.content_hash, 'string');
+  const heritageNeedBuyer = await call(env, '/api/app/heritage-preservation/needs/open?status=REPORTED', {token: buyerLogin.payload.token});
+  assert.equal(heritageNeedBuyer.response.status, 403);
+  const heritageNeedTriaged = await call(env, '/api/app/heritage-preservation/needs/open?status=TRIAGED', {token: login.payload.token});
+  assert.equal(heritageNeedTriaged.response.status, 200);
+  assert.deepEqual(heritageNeedTriaged.payload.items, []);
+  const heritageNeedOpen = await call(env, '/api/app/heritage-preservation/needs/open?status=REPORTED', {token: login.payload.token});
+  assert.equal(heritageNeedOpen.response.status, 200);
+  assert.equal(heritageNeedOpen.payload.items.length, 2);
+  assert.equal(heritageNeedOpen.payload.items.every((item) => item.status === 'REPORTED' && item.treatment_by_model === false), true);
+  assert.equal(heritageNeedOpen.payload.items[0].kyc_live, false);
+  assert.equal(heritageNeedOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(heritageNeedOpen.payload.items[0].live_email, false);
+  assert.equal(heritageNeedOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(heritageNeedOpen.payload.items[0].live_payment, false);
+  assert.equal(heritageNeedOpen.payload.identity_verification.enabled, false);
+  assert.equal(heritageNeedOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(heritageNeedOpen.payload.payment_executed, false);
+  assert.equal(heritageNeedOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const heritageNeedText = JSON.stringify(heritageNeedOpen.payload);
+  assert.equal(heritageNeedText.includes('Sandbox need'), false);
+  assert.equal(heritageNeedText.includes('Buyer sandbox need'), false);
+  assert.equal(heritageNeedText.includes('her-need-'), false);
+  assert.equal(heritageNeedText.includes('her-sit-'), false);
+  assert.equal(heritageNeedText.includes('her-art-'), false);
+  assert.equal(heritageNeedText.includes('legal advice'), false);
+  const heritageNeedsStill = await call(env, '/api/app/heritage-preservation/needs', {token: login.payload.token});
+  assert.equal(heritageNeedsStill.response.status, 200);
+  assert.equal(JSON.stringify(heritageNeedsStill.payload).includes('her-need-'), true);
 });
 
 test('recorded heritage artifact is read after the artifact POST', async () => {
